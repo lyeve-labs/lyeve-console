@@ -27,7 +27,10 @@
 # publishing the build from source. The ci.yml call still tests this
 # repository alone.
 #
-# Secrets:
+# Secrets. Every stored one is held by the `release` environment, which admits
+# only a `v*` tag ref, and every job that reads one names it. A repository
+# secret would reach a run dispatched from any branch. A manual re-publish is
+# therefore dispatched on the tag itself (`--ref vX.Y.Z -f tag=vX.Y.Z`).
 #   GITHUB_TOKEN. Built-in, used to push to GHCR (no setup needed).
 #   GHCR_TOKEN. Optional. When set, it pushes a package not linked to this
 #   repository.
@@ -79,6 +82,7 @@ jobs:
   suite-with-editors:
     name: suite with editors
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -111,6 +115,7 @@ jobs:
     name: build ${{ matrix.platform }}
     needs: [test, suite-with-editors]
     runs-on: ${{ matrix.runner }}
+    environment: release
     strategy:
       fail-fast: false
       matrix:
@@ -188,6 +193,7 @@ jobs:
   merge:
     name: merge manifest & push tags
     runs-on: ubuntu-24.04
+    environment: release
     needs: [build]
     steps:
       - name: Download digests
