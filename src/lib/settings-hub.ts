@@ -137,7 +137,7 @@ export function settingsHub(tree: NavTree, personal: PersonalPages): HubGroup[] 
 				? [{ id: 'devices', label: 'Trusted devices', href: '/admin/settings/devices', icon: MonitorSmartphone, description: 'The browsers that skip the second step, and a way to forget them.' }]
 				: []),
 			...(personal.connectedEditors
-				? [{ id: 'connected-editors', label: 'Connected editors', href: '/admin/settings/connected-editors', icon: Link2, description: 'Browsers you allowed to edit pages from the site builder, and a way to revoke them.' }]
+				? [{ id: 'connected-editors', label: 'Builder connections', href: '/admin/settings/connected-editors', icon: Link2, description: 'Browsers you allowed to edit pages from the site builder, and a way to revoke them.' }]
 				: []),
 		],
 	};
