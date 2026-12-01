@@ -323,10 +323,19 @@
 					<Card>
 						<dl class="flex flex-col gap-4">
 							{#each userFields as field (field.name)}
+								{@const back = isInverse(field) ? data.inverse?.[field.name] : undefined}
 								<div class="flex min-w-0 flex-col gap-1">
 									<dt class="text-sm font-medium text-fg">{humanizeFieldName(field.name)}</dt>
 									<dd class="min-w-0 text-sm break-words text-muted">
-										<FieldCell {field} value={shownValue(field)} />
+										{#if back?.state === 'failed'}
+											<span class="text-danger">Could not load the linked entries. Reload the page to try again.</span>
+										{:else if back?.state === 'unresolved'}
+											<span class="text-danger">
+												This relation is incomplete, so its linked entries cannot be shown. Ask an administrator to fix it in the schema builder.
+											</span>
+										{:else}
+											<FieldCell {field} value={shownValue(field)} />
+										{/if}
 									</dd>
 								</div>
 							{/each}
