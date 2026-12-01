@@ -468,6 +468,73 @@ describe('content entry editor under the reader\'s access rules', () => {
 		const posted = JSON.parse((container.querySelector('input[name="data"]') as HTMLInputElement).value);
 		expect(posted).not.toHaveProperty('summary');
 	});
+
+	/** What the read-only view shows for a field, by the label above it. */
+	function shown(label: string): string {
+		const term = within(screen.getByTestId('entry-read-only')).getByText(label, { selector: 'dt' });
+		return (term.nextElementSibling?.textContent ?? '').trim();
+	}
+
+	it('names the related entry of a belongs_to stored under its key column', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'post',
+						display_name: 'Posts',
+						fields: [
+							{ name: 'title', field_type: 'text' },
+							{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { title: 'Go', author_id: 'a1', _status: 'published' } },
+					relations: {
+						author: {
+							items: [{ id: 'a1', schema_name: 'author', created_at: '', updated_at: '', data: { title: 'Ann' } }],
+							total: 1,
+							failed: false,
+						},
+					},
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Author')).toBe('Ann');
+	});
+
+	it('counts the entries that point back at a has_one or has_many, as the list does', () => {
+		const back = { id: 'p1', label: 'Go', href: '/admin/content/post/p1' };
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'author',
+						display_name: 'Authors',
+						fields: [
+							{ name: 'name', field_type: 'text' },
+							{ name: 'posts', field_type: 'relation', relation_type: 'has_many', relation_to: 'post' },
+							{ name: 'latest', field_type: 'relation', relation_type: 'has_one', relation_to: 'post' },
+							{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { name: 'Ann', tags: ['t1'], _status: 'published' } },
+					// The panel reads a first page, and the count is the listing's.
+					inverse: {
+						posts: { state: 'read', items: [back], total: 25, listHref: '/admin/content/post?filters' },
+						latest: { state: 'read', items: [back], total: 1, listHref: null },
+					},
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Posts')).toBe('25 items');
+		expect(shown('Latest')).toBe('1 item');
+		expect(shown('Tags')).toBe('1 item');
+	});
 });
 
 describe('content entry editor, history travel', () => {
