@@ -10,7 +10,8 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey } from '#lib/utils/content-form.ts';
+	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
 	import ContentForm from '#lib/components/ContentForm.svelte';
@@ -115,6 +116,24 @@
 		data.item ? entryTitle(data.item, userFields) : { label: '', source: 'none' as const },
 	);
 	let heading = $derived(resolved.source === 'none' ? 'Untitled entry' : resolved.label);
+
+	// The read-only view draws each field as the entry list does. A belongs_to
+	// is stored under its key column and shown by the related entry's title. A
+	// has_one or has_many is a key on the other content type, so its value is
+	// the entries that point back. The panel reads only their first page, so the
+	// value is as long as the count the listing gave.
+	function shownValue(field: SchemaField): unknown {
+		const stored = data.item?.data ?? {};
+		if (field.field_type !== 'relation' || field.relation_type === 'many_to_many') return stored[field.name];
+		if (isInverse(field)) {
+			const back = data.inverse?.[field.name];
+			return back?.state === 'read' ? Array.from({ length: back.total }, (_, i) => back.items[i]?.id) : undefined;
+		}
+		const key = stored[fieldKey(field)];
+		const id = key === undefined || key === null || key === '' ? stored[field.name] : key;
+		const title = data.relations?.[field.relation_to ?? '']?.items.find((e) => e.id === id)?.data.title;
+		return title ? { id, title } : id;
+	}
 
 	let itemStatus = $derived((data.item?.data?._status as string) ?? 'published');
 	let isPublished = $derived(itemStatus === 'published');
@@ -307,7 +326,7 @@
 								<div class="flex min-w-0 flex-col gap-1">
 									<dt class="text-sm font-medium text-fg">{humanizeFieldName(field.name)}</dt>
 									<dd class="min-w-0 text-sm break-words text-muted">
-										<FieldCell {field} value={data.item?.data?.[field.name]} />
+										<FieldCell {field} value={shownValue(field)} />
 									</dd>
 								</div>
 							{/each}
