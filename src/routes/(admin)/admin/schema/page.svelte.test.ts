@@ -279,6 +279,17 @@ describe('schema builder relation panel', () => {
 		expect(folded()).toBe(true);
 	});
 
+	it('keeps the list rows inside the column, so a long name truncates', () => {
+		// A grid item is as wide as its longest unbroken word unless it may
+		// shrink, and a content type name has no break in it, so the rows would
+		// run under the pane beside the list. jsdom draws no layout, so the
+		// class that lets the item shrink stands in for the measurement.
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const rail = document.getElementById('schema-rail') as HTMLElement;
+		expect(rail.children).toHaveLength(1);
+		expect(rail.children[0].classList).toContain('min-w-0');
+	});
+
 	it('moves focus to the list toggle when a pick below lg folds the list away', async () => {
 		vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
 		try {
