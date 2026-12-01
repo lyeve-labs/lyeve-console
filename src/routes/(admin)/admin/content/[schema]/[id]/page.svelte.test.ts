@@ -535,6 +535,33 @@ describe('content entry editor under the reader\'s access rules', () => {
 		expect(shown('Latest')).toBe('1 item');
 		expect(shown('Tags')).toBe('1 item');
 	});
+
+	it('says the linked entries could not be loaded, never "Not set", when that read failed', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'author',
+						display_name: 'Authors',
+						fields: [
+							{ name: 'name', field_type: 'text' },
+							{ name: 'posts', field_type: 'relation', relation_type: 'has_many', relation_to: 'post' },
+							{ name: 'latest', field_type: 'relation', relation_type: 'has_one', relation_to: 'post' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { name: 'Ann', _status: 'published' } },
+					inverse: { posts: { state: 'failed' }, latest: { state: 'unresolved' } },
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Posts')).toBe('Could not load the linked entries. Reload the page to try again.');
+		expect(shown('Latest')).toBe(
+			'This relation is incomplete, so its linked entries cannot be shown. Ask an administrator to fix it in the schema builder.',
+		);
+	});
 });
 
 describe('content entry editor, history travel', () => {
