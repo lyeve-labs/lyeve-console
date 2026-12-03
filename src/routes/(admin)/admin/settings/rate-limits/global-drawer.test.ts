@@ -2,7 +2,7 @@
 import { render, cleanup } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RateRule } from '$lib/api/rate-limit';
+import type { RateRule } from '#lib/api/rate-limit.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
@@ -52,5 +52,14 @@ describe('the global limit drawer', () => {
 		expect(form()?.textContent).not.toContain('Could not save the global limit. Try again.');
 		await rerender({ error: 'Could not save the global limit. Try again.' });
 		expect(form()?.firstElementChild?.firstElementChild?.textContent).toContain('Could not save the global limit. Try again.');
+	});
+});
+
+describe('the burst hint', () => {
+	it('says what a burst is in plain words', () => {
+		const { component } = render(GlobalDrawer, { props: { error: '' } });
+		component.openGlobal(null);
+		flushSync();
+		expect(form()?.textContent).toContain('How many requests can arrive together in a burst.');
 	});
 });

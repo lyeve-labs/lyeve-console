@@ -1,8 +1,8 @@
 <script lang="ts">
-	import CaptureTabs from '$lib/components/CaptureTabs.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import RefusalNotice from '$lib/components/RefusalNotice.svelte';
-	import { formRefusal } from '$lib/api/refusal';
+	import CaptureTabs from '#lib/components/CaptureTabs.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
+	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		Alert,
 		Badge,
@@ -11,15 +11,16 @@
 		SectionHeading,
 		Table,
 		confirm as confirmDialog,
+		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import { CONFIRM_FIELD, CONFIRMED } from '$lib/confirmation';
-	import { confirmed } from '$lib/forms.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { enhance } from '#lib/enhance.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
+	import { confirmed } from '#lib/forms.svelte.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import { Play, Trash2 } from '@lucide/svelte';
-	import { diffChanged, type ReplaySet, type SetReplay } from '$lib/api/request-capture';
-	import { formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import { diffChanged, type ReplaySet, type SetReplay } from '#lib/api/request-capture.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -42,6 +43,9 @@
 	 * A replay sends each request again with the caller's own credentials in
 	 * place of the redacted ones, so the confirm says that before it runs.
 	 */
+	/** The replay that is running, by set and by whether it repeats writes, so only its button waits. */
+	let replaying = $state<string | null>(null);
+
 	function runSet(s: ReplaySet, writes: boolean): SubmitFunction {
 		return async ({ cancel, formData }) => {
 			const ok = await confirmDialog(
@@ -56,8 +60,13 @@
 				return;
 			}
 			formData.set(CONFIRM_FIELD, CONFIRMED);
+			replaying = `${s.id}:${writes}`;
 			return async ({ update }) => {
-				await update({ reset: false });
+				try {
+					await update({ reset: false });
+				} finally {
+					replaying = null;
+				}
 			};
 		};
 	}
@@ -90,7 +99,7 @@
 					<form method="POST" action="?/replaySet" class="mt-3" use:enhance={runSet(s, true)}>
 						<input type="hidden" name="id" value={s.id} />
 						<input type="hidden" name="confirm_mutating" value="true" />
-						<Button variant="secondary" size="sm" type="submit">Replay including writes</Button>
+						<Button variant="secondary" size="sm" type="submit" loading={replaying === `${s.id}:true`}>Replay including writes</Button>
 					</form>
 				{/if}
 			</Alert>
@@ -140,7 +149,7 @@
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/replaySet" use:enhance={runSet(s, false)}>
 											<input type="hidden" name="id" value={s.id} />
-											<Button variant="ghost" size="sm" type="submit" aria-label="Replay {s.name}" title="Replay">
+											<Button variant="ghost" size="sm" type="submit" loading={replaying === `${s.id}:false`} aria-label="Replay {s.name}" title="Replay">
 												<Play size={ICON.sm} />
 											</Button>
 										</form>
@@ -163,46 +172,50 @@
 			{/if}
 
 			{#if replay}
-				<div class="flex flex-col gap-3" data-testid="replay-results">
-					<SectionHeading level={3}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
-					<p class="text-sm text-muted">
-						{replay.results.filter((r) => r.diff && !diffChanged(r.diff)).length} of {replay.results.length} returned
-						the same response as when captured.
-					</p>
-					{#each replay.results as r (r.capture_id)}
-						<div class="rounded border border-line bg-surface-2 p-3">
-							<div class="flex flex-wrap items-center gap-2">
-								<!-- An expired capture comes back with no method or path, so
-								     its id is all there is to name it by. -->
-								{#if r.method && r.path}
-									<span class="font-mono text-xs text-fg">{r.method} {r.path}</span>
-								{:else}
-									<span class="font-mono text-xs text-faint">{r.capture_id}</span>
-								{/if}
-								{#if r.error}
-									<Badge tone="danger">Not replayed</Badge>
-								{:else if r.diff}
-									<Badge tone={diffChanged(r.diff) ? 'warn' : 'success'} dot>
-										{diffChanged(r.diff) ? 'Changed' : 'Same'}
-									</Badge>
-								{/if}
-							</div>
-							{#if r.error}
-								<p class="mt-1 text-xs text-muted">{r.error}</p>
-							{:else if r.diff}
-								<p class="mt-1 font-mono text-xs text-muted">
-									Status {r.diff.status_code1} then {r.diff.status_code2}, {Math.round(r.diff.duration1_ms)} ms then
-									{Math.round(r.diff.duration2_ms)} ms
-								</p>
-								{#if r.diff.headers_diff}
-									<pre class="mt-2 overflow-x-auto font-mono text-xs text-muted">{r.diff.headers_diff}</pre>
-								{/if}
-								{#if r.diff.body_diff}
-									<pre class="mt-2 overflow-x-auto font-mono text-xs text-muted">{r.diff.body_diff}</pre>
-								{/if}
-							{/if}
+				<div class="grid" transition:motion.collapse|global>
+					<div class="min-h-0">
+						<div class="flex flex-col gap-3" data-testid="replay-results">
+							<SectionHeading level={3}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
+							<p class="text-sm text-muted">
+								{replay.results.filter((r) => r.diff && !diffChanged(r.diff)).length} of {replay.results.length} returned
+								the same response as when captured.
+							</p>
+							{#each replay.results as r (r.capture_id)}
+								<div class="rounded border border-line bg-surface-2 p-3">
+									<div class="flex flex-wrap items-center gap-2">
+										<!-- An expired capture comes back with no method or path, so
+										     its id is all there is to name it by. -->
+										{#if r.method && r.path}
+											<span class="font-mono text-xs text-fg">{r.method} {r.path}</span>
+										{:else}
+											<span class="font-mono text-xs text-faint">{r.capture_id}</span>
+										{/if}
+										{#if r.error}
+											<Badge tone="danger">Not replayed</Badge>
+										{:else if r.diff}
+											<Badge tone={diffChanged(r.diff) ? 'warn' : 'success'} dot>
+												{diffChanged(r.diff) ? 'Changed' : 'Same'}
+											</Badge>
+										{/if}
+									</div>
+									{#if r.error}
+										<p class="mt-1 text-xs text-muted">{r.error}</p>
+									{:else if r.diff}
+										<p class="mt-1 font-mono text-xs text-muted">
+											Status {r.diff.status_code1} then {r.diff.status_code2}, {Math.round(r.diff.duration1_ms)} ms then
+											{Math.round(r.diff.duration2_ms)} ms
+										</p>
+										{#if r.diff.headers_diff}
+											<pre class="mt-2 overflow-x-auto font-mono text-xs text-muted">{r.diff.headers_diff}</pre>
+										{/if}
+										{#if r.diff.body_diff}
+											<pre class="mt-2 overflow-x-auto font-mono text-xs text-muted">{r.diff.body_diff}</pre>
+										{/if}
+									{/if}
+								</div>
+							{/each}
 						</div>
-					{/each}
+					</div>
 				</div>
 			{/if}
 		</section>

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 
 import { actions, load } from './+page.server';
-import { signedIn } from '$lib/server/test-support/signed-in';
+import { signedIn } from '#lib/server/test-support/signed-in.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -102,6 +102,28 @@ describe('admin/tenants load', () => {
 
 		expect(result.limit).toBe(500);
 		expect(seen[0]).toContain('limit=500');
+	});
+
+	it('sends the search and the status to the engine and back to the page', async () => {
+		const { event, seen } = loadEvent({ data: tenants(1), total_count: 1 }, '?q=acme&status=disabled');
+
+		const result = await run(event);
+
+		const asked = new URL(seen.find((u) => u.includes('/api/admin/tenants?'))!, 'http://e');
+		expect(asked.searchParams.get('q')).toBe('acme');
+		expect(asked.searchParams.get('status')).toBe('disabled');
+		expect(result).toMatchObject({ q: 'acme', status: 'disabled' });
+	});
+
+	it('drops a status it does not offer and cuts a search past 200 characters', async () => {
+		const { event, seen } = loadEvent({ data: tenants(1), total_count: 1 }, `?status=archived&q=${'a'.repeat(201)}`);
+
+		const result = await run(event);
+
+		const asked = seen.find((u) => u.includes('/api/admin/tenants?'))!;
+		expect(asked).not.toContain('status=');
+		expect(asked).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(result).toMatchObject({ q: 'a'.repeat(200), status: '' });
 	});
 
 	it('refuses a negative offset rather than passing it on', async () => {
@@ -276,7 +298,7 @@ describe('admin/tenants/+page.server.ts actions.create', () => {
 			status: 402,
 			data: { refused: { kind: 'cap', cap: 'tenants', limit: null, current: null, upgradeUrl: link } },
 		});
-		expect((result as { data: { error: string } }).data.error).toContain('This engine is at its limit for tenants.');
+		expect((result as { data: { error: string } }).data.error).toContain("You've reached the limit for tenants.");
 	});
 
 	it('sends the plan as typed', async () => {

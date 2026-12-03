@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LiveLogTail from './LiveLogTail.svelte';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 /** jsdom has no EventSource. The stub records its listeners so a case can play the stream. */
 class StubEventSource {
@@ -74,15 +75,28 @@ describe('LiveLogTail', () => {
 		expect(container.textContent).toContain('2 entries');
 	});
 
-	it('drops what arrives while paused, and clears on request', async () => {
+	it('cuts a long message when it arrives, so the table holds a bounded amount', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		last().emit('log', entry('x'.repeat(50_000)));
+		await tick();
+		const cell = [...container.querySelectorAll('tbody td')].find((td) => td.textContent?.startsWith('x'));
+		expect(cell?.textContent).toBe(`${'x'.repeat(2000)}\u2026`);
+	});
+
+	it('holds what arrives while paused, adds it on resume, and clears on request', async () => {
 		const { container, getByRole } = render(LiveLogTail, { props: { running: true } });
 		last().emit('log', entry('before the pause'));
 		await tick();
-		await fireEvent.click(getByRole('button', { name: 'Pause' }));
+		const pause = getByRole('button', { name: 'Pause' });
+		expect(pause.getAttribute('aria-pressed')).toBe('false');
+		await fireEvent.click(pause);
+		expect(pause.getAttribute('aria-pressed')).toBe('true');
 		last().emit('log', entry('during the pause'));
 		await tick();
 		expect(container.textContent).not.toContain('during the pause');
-		await fireEvent.click(getByRole('button', { name: 'Resume' }));
+		await fireEvent.click(pause);
+		expect(pause.getAttribute('aria-pressed')).toBe('false');
+		expect(container.textContent).toContain('during the pause');
 		await fireEvent.click(getByRole('button', { name: /clear/i }));
 		expect(container.textContent).not.toContain('before the pause');
 		expect(StubEventSource.all).toHaveLength(1);
@@ -141,5 +155,109 @@ describe('LiveLogTail', () => {
 		await tick();
 		expect(first.closed).toBe(true);
 		expect(StubEventSource.all).toHaveLength(1);
+	});
+});
+
+describe('LiveLogTail rows arriving', () => {
+	it('fades a new row in at the top', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		last().emit('log', entry('first'));
+		await tick();
+		const watch = watchTransitions();
+		try {
+			last().emit('log', entry('second'));
+			await tick();
+			const top = container.querySelector('tbody tr') as HTMLElement;
+			expect(top.textContent).toContain('second');
+			expect(watch.entered).toContain(top);
+		} finally {
+			watch.stop();
+		}
+	});
+
+	it('keeps the row a reader scrolled to in place as rows arrive above it', async () => {
+		// jsdom lays nothing out, so a row stands at 20px a row and the box keeps the offset it is given.
+		const rowTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+			return this instanceof HTMLTableRowElement ? this.sectionRowIndex * 20 : 0;
+		});
+		try {
+			const { container } = render(LiveLogTail, { props: { running: true } });
+			for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+			await tick();
+			const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+			let top = 30;
+			Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+
+			last().emit('log', entry('four'));
+			await tick();
+			await tick();
+			expect(top).toBe(50);
+
+			top = 0;
+			last().emit('log', entry('five'));
+			await tick();
+			await tick();
+			expect(top, 'a reader at the top sees the newest row arrive').toBe(0);
+		} finally {
+			rowTop.mockRestore();
+		}
+	});
+});
+
+describe('LiveLogTail resume', () => {
+	it('leaves the scroll alone when the held rows push the row read out of the table', async () => {
+		const rowTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+			return this instanceof HTMLTableRowElement ? this.sectionRowIndex * 20 : 0;
+		});
+		// An animation that never finishes, so a row that fades out stays in the
+		// table, inert, as it does in a browser for the length of its fade.
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = () => ({ cancel() {}, onfinish: null, currentTime: 0, playState: 'running', effect: null }) as unknown as Animation;
+		try {
+			const { container, getByRole } = render(LiveLogTail, { props: { running: true } });
+			for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+			await tick();
+			const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+			let top = 30;
+			Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+			const pause = getByRole('button', { name: 'Pause' });
+			await fireEvent.click(pause);
+			for (let i = 0; i < 200; i++) last().emit('log', entry(`held ${i}`));
+			await fireEvent.click(pause);
+			await tick();
+			await tick();
+			// The row read is fading out below two hundred new ones, so it marks no place.
+			expect(top).toBe(30);
+		} finally {
+			Element.prototype.animate = animate;
+			rowTop.mockRestore();
+		}
+	});
+});
+
+describe('LiveLogTail words', () => {
+	it('labels the keyword box and says how to apply it, with no placeholder to remember', () => {
+		const { getByLabelText, container } = render(LiveLogTail, { props: { running: true } });
+		const box = getByLabelText('Keyword') as HTMLInputElement;
+		expect(box.id).toBe('tail-keyword');
+		expect(box.getAttribute('placeholder') ?? '').toBe('');
+		expect(container.textContent).toContain('Press Enter to apply.');
+	});
+
+	it('tells the reader to reconnect with Try again, and the product does not speak', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		last().readyState = StubEventSource.CLOSED;
+		last().emit('error');
+		await tick();
+		expect(container.textContent).toContain('The connection was refused. Choose Try again to reconnect.');
+	});
+
+	it('names the four columns of the table', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		last().emit('log', entry('first'));
+		await tick();
+		const heads = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(heads).toEqual(['Time', 'Level', 'Message', 'Source']);
+		for (const th of container.querySelectorAll('thead th')) expect(th.getAttribute('scope')).toBe('col');
 	});
 });

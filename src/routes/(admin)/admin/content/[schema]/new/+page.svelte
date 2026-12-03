@@ -2,14 +2,16 @@
 	import { Alert, Card, Breadcrumb, Button, PageShell, Select } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
+	import { page } from '$app/state';
 	import { Globe } from '@lucide/svelte';
-	import { crumbsAfter } from '$lib/breadcrumb';
-	import { buildEmpty, validate, serialize, extractM2MRelations } from '$lib/utils/content-form';
-	import ContentForm from '$lib/components/ContentForm.svelte';
-	import { ICON } from '$lib/icon';
-	import { couldNotLoad } from '$lib/outage';
-	import { tracked } from '$lib/forms.svelte';
+	import { crumbsAfter } from '#lib/breadcrumb.ts';
+	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
+	import { buildEmpty, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
+	import ContentForm from '#lib/components/ContentForm.svelte';
+	import { ICON } from '#lib/icon.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -47,6 +49,19 @@
 		}
 	});
 
+	// The entry was created for a role that cannot open it, so the page stays
+	// and the form starts over for the next one. Each create hands a new form
+	// result, so a second one clears the form again.
+	let createdUnreadable = $derived(
+		form && 'createdUnreadable' in form && typeof form.createdUnreadable === 'string' ? form.createdUnreadable : '',
+	);
+	$effect(() => {
+		if (!form || !('createdUnreadable' in form)) return;
+		formValues = buildEmpty(data.schemaDef?.fields ?? []);
+		validationErrors = {};
+		errorKeys = {};
+	});
+
 	// Set once the create answered but a link did not land. The entry exists,
 	// so the form offers the entry instead of a second Create.
 	let created = $derived(form && 'created' in form && typeof form.created === 'string' ? form.created : '');
@@ -63,7 +78,9 @@
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
 
-	const back = $derived({ href: `/admin/content/${schemaName}`, label: schemaLabel });
+	// New entry carries the list's view and page, so the way back, and the
+	// create's redirect, land on the list the reader left.
+	const back = $derived({ href: `${listPath(schemaName)}${listQueryFrom(page.url)}`, label: schemaLabel });
 </script>
 
 <PageShell
@@ -95,6 +112,10 @@
 			</div>
 		{/if}
 	{/snippet}
+
+	{#if createdUnreadable}
+		<Alert tone="success" announce>{createdUnreadable}</Alert>
+	{/if}
 
 	{#if data.locales && !data.locales.ok}
 		<Alert tone="warn">

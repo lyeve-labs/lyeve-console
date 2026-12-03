@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load, ssr } from './+page.server';
-import { forbiddenText } from '$lib/api/gate';
-import { BUSY, OUTAGE } from '$lib/outage';
-import { blockedFlow, fixtureCatalog, fixtureEventTypes, fixtureFlow, fixtureRun, fixtureTemplates, joinFlow, missingTypeErrors, withLocked } from '$lib/flow/fixtures';
-import type { FlowRun, FlowVersion } from '$lib/api/flows';
-import type { FlowOption, NodeSpec } from '$lib/flow/types';
+import { forbiddenText } from '#lib/api/gate.ts';
+import { BUSY, OUTAGE } from '#lib/outage.ts';
+import { blockedFlow, fixtureCatalog, fixtureEventTypes, fixtureFlow, fixtureRun, fixtureTemplates, joinFlow, missingTypeErrors, withLocked } from '#lib/flow/fixtures.ts';
+import type { FlowRun, FlowVersion } from '#lib/api/flows.ts';
+import type { FlowOption, NodeSpec } from '#lib/flow/types.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -75,7 +75,7 @@ function loadEvent(routes: Record<string, Route> = everything) {
 	};
 }
 
-function actionEvent(form: FormData, routes: Record<string, Route> = everything) {
+function actionEvent(form: FormData, routes: Record<string, Route> = everything, address = 'http://localhost/admin/flows/f1') {
 	const { fetch, calls } = fetchFor(routes);
 	return {
 		calls,
@@ -84,7 +84,7 @@ function actionEvent(form: FormData, routes: Record<string, Route> = everything)
 			cookies: mockCookies(),
 			params: { id: 'f1' },
 			request: { formData: async () => form },
-			url: new URL('http://localhost/admin/flows/f1'),
+			url: new URL(address),
 		} as never,
 	};
 }
@@ -241,6 +241,12 @@ describe('admin/flows/[id] load', () => {
 		expect(result.catalog).toEqual([]);
 		expect(result.catalogGate).toEqual({ state: 'unavailable' });
 		expect(result.runs).toEqual({ ok: false, gate: { state: 'unavailable' } });
+	});
+
+	it('keeps a failed templates read as its gate, never an empty gallery', async () => {
+		const { event } = loadEvent({ ...everything, '/api/admin/flows/templates': () => json({ error: 'down' }, 500) });
+		const result = (await load(event)) as Loaded;
+		expect(result.templates).toEqual({ ok: false, gate: { state: 'error', message: 'Could not load templates.' } });
 	});
 
 	it('pages the runs by the address and states whether another page follows', async () => {
@@ -496,6 +502,11 @@ describe('admin/flows/[id] actions', () => {
 		const { event, calls } = actionEvent(new FormData());
 		await expect(actions.delete(event)).rejects.toMatchObject({ status: 303, location: '/admin/flows' });
 		expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(true);
+	});
+
+	it('delete returns to the list the flow was opened from, its status and search kept', async () => {
+		const { event } = actionEvent(new FormData(), everything, 'http://localhost/admin/flows/f1?status=active&q=sync&offset=20&/delete');
+		await expect(actions.delete(event)).rejects.toMatchObject({ status: 303, location: '/admin/flows?status=active&q=sync' });
 	});
 
 	it('run loads one run with its steps', async () => {

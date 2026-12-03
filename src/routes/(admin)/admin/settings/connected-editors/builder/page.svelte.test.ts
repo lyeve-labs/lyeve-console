@@ -11,7 +11,7 @@ vi.mock('$app/forms', () => ({
 		return { destroy() {} };
 	},
 }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn(async () => {}) }));
 const app = vi.hoisted(() => ({
 	page: { url: new URL('http://admin/admin/settings/connected-editors/builder') },
 	navigating: { to: null as null | { url: URL } },
@@ -25,9 +25,9 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import Page from './+page.svelte';
-import { invalidateAll } from '$app/navigation';
-import { SAID } from '$lib/api/connected-editors';
-import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '$lib/api/form-destinations';
+import { refreshAll } from '$app/navigation';
+import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, STATIC_SITES_REFUSED } from '#lib/api/connected-editors.ts';
+import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '#lib/api/form-destinations.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -56,6 +56,7 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 			formsTypeTaken: false,
 			flows: null,
 			formsPreset: null,
+			sites: null,
 			...over,
 		} as never,
 		form: form as never,
@@ -314,6 +315,13 @@ describe('where forms can send', () => {
 		expect(said()).toContain('Forms cannot send to Blog posts any more.');
 	});
 
+	it('carries the forms anchor a builder links to, on the card that offers the preset', () => {
+		render(Page, { props: props({ settings: { ok: true, value: NONE_ALLOWED }, formsPreset: PRESET }) });
+		const anchor = document.getElementById('forms');
+		expect(anchor?.textContent).toContain('Where forms can send');
+		expect(anchor?.querySelector('[data-testid="forms-preset"]')).not.toBeNull();
+	});
+
 	it('offers the forms preset while its submissions type is absent', () => {
 		render(Page, { props: props({ settings: { ok: true, value: NONE_ALLOWED }, formsPreset: PRESET }) });
 		const preset = document.querySelector('[data-testid="forms-preset"]');
@@ -368,18 +376,226 @@ describe('where forms can send', () => {
 		[{ presetCreated: true, presetError: 'created' }, 1],
 		[{ presetError: 'refused' }, 0],
 	])('reloads the page data only when setup created the types and the save after them failed', async (data, reloads) => {
-		vi.mocked(invalidateAll).mockClear();
+		vi.mocked(refreshAll).mockClear();
 		render(Page, { props: props({ settings: { ok: true, value: NONE_ALLOWED }, formsPreset: PRESET }) });
 		const submit = forms.submits.get('?/formsPreset');
 		const after = (await submit?.({ cancel: vi.fn(), formData: new FormData() })) as (opts: unknown) => Promise<void>;
 		const update = vi.fn(async () => {});
 		await after({ result: { type: 'failure', status: 422, data }, update });
 		expect(update).toHaveBeenCalledTimes(1);
-		expect(invalidateAll).toHaveBeenCalledTimes(reloads);
+		expect(refreshAll).toHaveBeenCalledTimes(reloads);
 	});
 
 	it('offers no preset once its submissions type is allowed', () => {
 		render(Page, { props: props({ settings: { ok: true, value: FORM_SETTINGS }, formSchemas: FORM_SCHEMAS, formsPreset: PRESET }) });
 		expect(document.querySelector('[data-testid="forms-preset"]')).toBeNull();
+	});
+});
+
+describe('static sites', () => {
+	const A = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const B = '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b';
+	const GONE = '11111111-2222-4333-8444-555555555555';
+	const STATIC = { ...SETTINGS, form_schemas: [], form_flows: [], form_static_sites: [A, GONE] };
+	const SITES = { ok: true, value: [{ id: A, name: 'Agency' }, { id: B, name: 'Shop' }] };
+
+	function formsCard(): HTMLFormElement {
+		return document.querySelector('form[action="?/setting"] input[name="field"][value="forms"]')?.closest('form') as HTMLFormElement;
+	}
+
+	function chosen(): string[] {
+		return [...formsCard().querySelectorAll('input[name="form_static_sites"]')].map((i) => (i as HTMLInputElement).value);
+	}
+
+	it('offers the tenant\'s sites in the forms card and saves the list it offered', () => {
+		render(Page, { props: props({ settings: { ok: true, value: STATIC }, sites: SITES }) });
+		const card = formsCard();
+		expect(card.querySelector('#form-static-sites')).not.toBeNull();
+		expect(card.textContent).toContain('Static sites');
+		expect(card.querySelector('input[name="form_static_sites_offered"]')).not.toBeNull();
+		// A site deleted since it was chosen is not offered, so the next save drops it.
+		expect(chosen()).toEqual([A]);
+	});
+
+	it('says how to get a site when the tenant has none', () => {
+		render(Page, { props: props({ settings: { ok: true, value: STATIC }, sites: { ok: true, value: [] } }) });
+		expect(formsCard().textContent).toContain('No sites yet. Create a site in the builder to choose it here.');
+		expect(formsCard().querySelector('#form-static-sites')).toBeNull();
+	});
+
+	it('draws a failed site list as a failure with a way to try again, and saves no site list', () => {
+		const message = 'Could not load sites. The static sites saved before stay as they are.';
+		render(Page, { props: props({ settings: { ok: true, value: STATIC }, sites: { ok: false, gate: { state: 'error', message } } }) });
+		expect(formsCard().textContent).toContain(message);
+		expect(said()).toContain('Try again');
+		expect(formsCard().querySelector('input[name="form_static_sites_offered"]')).toBeNull();
+		expect(chosen()).toEqual([]);
+	});
+
+	it('lands a refused site list on its field, once', () => {
+		render(Page, {
+			props: props(
+				{ settings: { ok: true, value: STATIC }, sites: SITES },
+				{ settingError: { field: 'form_static_sites', message: STATIC_SITES_REFUSED } },
+			),
+		});
+		expect(said().split(STATIC_SITES_REFUSED)).toHaveLength(2);
+		expect(formsCard().textContent).toContain(STATIC_SITES_REFUSED);
+	});
+});
+
+describe('previous form signing key', () => {
+	const A = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const SITES = { ok: true, value: [{ id: A, name: 'Agency' }] };
+	const card = () => document.querySelector('form[action="?/revokeFormKey"]') as HTMLFormElement;
+	const REVOKED = 'Previous form signing key of Agency revoked.';
+
+	/** Plays a post of the card through its submit handler, as enhance would. */
+	async function post(site: string) {
+		const formData = new FormData();
+		formData.set('site', site);
+		const cancel = vi.fn();
+		const after = await forms.submits.get('?/revokeFormKey')!({ formData, cancel, action: new URL('http://admin'), formElement: card(), controller: new AbortController(), submitter: null });
+		return { formData, cancel, after };
+	}
+
+	it('offers the sites in a Select with the specific verb on the button', () => {
+		render(Page, { props: props({ sites: SITES }) });
+		expect(card().textContent).toContain('Previous form signing key');
+		expect(card().querySelector('#form-key-site')).not.toBeNull();
+		expect(card().querySelector('select')).toBeNull();
+		const buttons = [...card().querySelectorAll('button[type="submit"]')].map((b) => b.textContent?.trim());
+		expect(buttons).toEqual([FORM_KEY_SAID.label]);
+	});
+
+	it('asks first, naming the site and what stops working, and sends nothing when the reader says no', async () => {
+		render(Page, { props: props({ sites: SITES }) });
+		const { cancel, formData } = await post(A);
+		expect(kit.confirm).toHaveBeenCalledWith(
+			'Revoke the previous form signing key of Agency?',
+			"Forms on pages opened before the site's last production build stop working. This cannot be undone.",
+			{ confirmLabel: 'Revoke previous key' },
+		);
+		expect(cancel).toHaveBeenCalled();
+		expect(formData.get('confirmed')).toBeNull();
+	});
+
+	it('sends the confirmed post when the reader agrees', async () => {
+		kit.confirm.mockResolvedValue(true);
+		render(Page, { props: props({ sites: SITES }) });
+		const { cancel, formData } = await post(A);
+		expect(cancel).not.toHaveBeenCalled();
+		expect(formData.get('confirmed')).toBe('yes');
+	});
+
+	it('asks nothing while no site is chosen, so the action says to choose one', async () => {
+		render(Page, { props: props({ sites: SITES }) });
+		const { cancel } = await post('');
+		expect(kit.confirm).not.toHaveBeenCalled();
+		expect(cancel).not.toHaveBeenCalled();
+	});
+
+	it('says the key was revoked in an alert that clears itself', async () => {
+		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'revoked' } }) });
+		await frames();
+		expect(card().textContent).toContain(REVOKED);
+	});
+
+	it('says so in a neutral alert when the site had no previous key, and claims no revoke', async () => {
+		const none = 'Agency has no previous form signing key to revoke. A previous key lasts an hour after a production build replaces it.';
+		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'none' } }) });
+		await frames();
+		expect(said()).toContain(none);
+		expect(card().textContent).not.toContain(REVOKED);
+	});
+
+	it('says how to get a site when the tenant has none', () => {
+		const words = 'No sites yet. Create a site in the builder to choose it here.';
+		render(Page, { props: props({ sites: { ok: true, value: [] } }) });
+		expect(card().textContent).toContain(words);
+		expect(card().querySelector('#form-key-site')).toBeNull();
+	});
+
+	it.each([[FORM_KEY_SAID.tooOld], [FORM_KEY_SAID.siteGone], [FORM_KEY_SAID.unconfirmed]])('shows a refusal once: %s', (words) => {
+		render(Page, { props: props({ sites: SITES }, { formKeyError: words }) });
+		expect(said().split(words)).toHaveLength(2);
+		expect(card().textContent).toContain(words);
+	});
+
+	it('draws a failed site list as a failure in its own words', () => {
+		render(Page, { props: props({ sites: { ok: false, gate: { state: 'error', message: 'Could not load sites. The static sites saved before stay as they are.' } } }) });
+		expect(card().textContent).toContain('Could not load sites.');
+		expect(card().textContent).not.toContain('static sites');
+		expect(card().querySelector('button[type="submit"]')).toBeNull();
+	});
+});
+
+describe('server keys', () => {
+	const A = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const B = '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b';
+	const SITES = {
+		ok: true,
+		value: [
+			{ id: A, name: 'Agency' },
+			{ id: B, name: 'Shop' },
+		],
+	};
+	const KEYS = { ok: true, value: [{ site: A, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }] };
+	const card = () => document.querySelector('form[action="?/createServerKey"]') as HTMLFormElement;
+
+	it('says which sites have a server key, with the specific verb on the button', () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }) });
+		const rows = [...card().querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+		expect(rows[0]).toMatch(/^Agency Created /);
+		expect(rows[1]).toBe('Shop No server key');
+		const buttons = [...card().querySelectorAll('button[type="submit"]')].map((b) => b.textContent?.trim());
+		expect(buttons).toEqual([SERVER_KEY_SAID.label]);
+	});
+
+	it('asks first, naming the site and how long its current key keeps working', async () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }) });
+		const formData = new FormData();
+		formData.set('site', A);
+		const cancel = vi.fn();
+		await forms.submits.get('?/createServerKey')!({ formData, cancel, action: new URL('http://admin'), formElement: card(), controller: new AbortController(), submitter: null });
+		expect(kit.confirm).toHaveBeenCalledWith(
+			'Create a new server key for Agency?',
+			'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+			{ confirmLabel: SERVER_KEY_SAID.label },
+		);
+		expect(cancel).toHaveBeenCalled();
+	});
+
+	it('names no current server key for a site that has none', async () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }) });
+		const formData = new FormData();
+		formData.set('site', B);
+		await forms.submits.get('?/createServerKey')!({ formData, cancel: vi.fn(), action: new URL('http://admin'), formElement: card(), controller: new AbortController(), submitter: null });
+		expect(kit.confirm).toHaveBeenCalledWith('Create a new server key for Shop?', SERVER_KEY_SAID.first, { confirmLabel: SERVER_KEY_SAID.label });
+	});
+
+	it('shows the new key once, with where to set it', () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' } }) });
+		expect(card().textContent).toContain('Server key of Agency created.');
+		expect((card().querySelector('#server-key-value') as HTMLInputElement | HTMLTextAreaElement).value).toBe('lyeve_secret');
+		expect(card().textContent).toContain('LYEVE_API_KEY');
+		expect(card().textContent).toContain("Set it as LYEVE_API_KEY on the site's server now, because it is not shown again.");
+		expect(card().textContent).not.toContain(SERVER_KEY_SAID.replaced);
+	});
+
+	it('says the previous key keeps working until it is deleted, so the new key is deployed first', () => {
+		render(Page, {
+			props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: true } }),
+		});
+		expect(card().textContent).toContain(
+			'Server key of Agency created. The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
+		);
+		expect((card().querySelector('#server-key-value') as HTMLInputElement | HTMLTextAreaElement).value).toBe('lyeve_secret');
+	});
+
+	it('says a plugin from before server keys is too old instead of offering the button', () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: { ok: false, gate: { state: 'absent' } } }) });
+		expect(card().textContent).toContain(SERVER_KEY_SAID.tooOld);
+		expect(card().querySelector('button[type="submit"]')).toBeNull();
 	});
 });

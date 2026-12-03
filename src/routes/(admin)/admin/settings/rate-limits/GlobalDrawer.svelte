@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Button, Drawer, Input, Toggle } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import { tracked } from '$lib/forms.svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import type { RateRule } from '$lib/api/rate-limit';
+	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import type { RateRule } from '#lib/api/rate-limit.ts';
 	import { closing } from './closing';
 
 	interface Props {
@@ -45,7 +45,7 @@
 					id="rl-global-burst"
 					name="burst"
 					label="Burst"
-					hint="How many requests can arrive at once."
+					hint="How many requests can arrive together in a burst."
 					bind:value={globalBurst}
 				/>
 			</div>

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entitlements } from '$lib/entitlements';
-import type { Gate } from '$lib/api/gate';
+import type { Entitlements } from '#lib/entitlements.ts';
+import type { Gate } from '#lib/api/gate.ts';
 import JobsPage from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/jobs') } }));
@@ -36,7 +36,7 @@ const job = {
 function setup(extra: Record<string, unknown> = {}, form: Record<string, unknown> | null = null) {
 	return render(JobsPage, {
 		props: {
-			data: { jobs: { ok: true, value: [job] }, limit: 50, offset: 0, hasMore: false, openNew: false, openJob: null, entitlements, ...extra },
+			data: { jobs: { ok: true, value: [job] }, limit: 50, offset: 0, q: '', status: '', hasMore: false, openNew: false, openJob: null, entitlements, ...extra },
 			form,
 		} as never,
 	});
@@ -86,22 +86,47 @@ describe('the job drawer', () => {
 		expect(container.querySelector('[role="dialog"]')?.textContent).toContain('New job');
 	});
 
+	it('keeps the page the reader had open when the drawer is put away', async () => {
+		state.page.url = new URL('http://localhost/admin/jobs?offset=50&edit=j1');
+		const { getByRole } = setup({ openJob: job, offset: 50 });
+		await fireEvent.click(getByRole('button', { name: 'Cancel' }));
+		expect(nav.goto).toHaveBeenCalledWith('/admin/jobs?offset=50', expect.objectContaining({ replace: true }));
+	});
+
+	it('posts each write with the page the reader had open, less the key that opened the drawer', () => {
+		state.page.url = new URL('http://localhost/admin/jobs?offset=50&edit=j1');
+		const { container } = setup({ openJob: job, offset: 50 });
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.querySelector('form')?.getAttribute('action')).toBe('?offset=50&/update');
+		const remove = container.querySelector('form[action$="/delete"]') as HTMLFormElement;
+		expect(remove.getAttribute('action')).toBe('?offset=50&/delete');
+	});
+
 	it('takes the query out of the address when the drawer is put away', async () => {
 		state.page.url = new URL('http://localhost/admin/jobs?edit=j1');
 		const { getByRole } = setup({ openJob: job });
 		await fireEvent.click(getByRole('button', { name: 'Cancel' }));
-		expect(nav.goto).toHaveBeenCalledWith('/admin/jobs', expect.objectContaining({ replaceState: true }));
+		expect(nav.goto).toHaveBeenCalledWith('/admin/jobs', expect.objectContaining({ replace: true }));
 	});
 });
 
 describe('the job list toolbar', () => {
-	it('narrows the page by the typed fragment', async () => {
-		const other = { ...job, id: 'j2', name: 'Weekly digest', schedule: '0 9 * * 1' };
-		const { container } = setup({ jobs: { ok: true, value: [job, other] } });
-		const box = container.querySelector('#job-search') as HTMLInputElement;
-		await fireEvent.input(box, { target: { value: 'digest' } });
-		const names = [...container.querySelectorAll('tbody td p.font-medium')].map((p) => p.textContent);
-		expect(names).toEqual(['Weekly digest']);
+	it('keeps the search and the page size on each status link, and the search on the pager', () => {
+		state.page.url = new URL('http://localhost/admin/jobs?q=digest&status=enabled&limit=100&offset=100');
+		const { container } = setup({ q: 'digest', status: 'enabled', hasMore: true });
+		const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '');
+		expect(hrefs).toContain('/admin/jobs?q=digest&limit=100&status=disabled');
+		expect(hrefs).toContain('/admin/jobs?q=digest&limit=100');
+		expect(hrefs.some((h) => h.startsWith('/admin/jobs?status=enabled&q=digest&') && h.includes('offset=50'))).toBe(true);
+	});
+
+	it('offers to clear filters that match nothing, rather than offering a first job', () => {
+		state.page.url = new URL('http://localhost/admin/jobs?q=nothing+like+it');
+		const { container } = setup({ jobs: { ok: true, value: [] }, q: 'nothing like it' });
+		expect(container.textContent).toContain('No jobs match these filters');
+		expect(container.textContent).not.toContain('No jobs yet');
+		expect(container.querySelector('#job-search')).toBeTruthy();
+		expect(container.querySelector('a[href="/admin/jobs"]')?.textContent?.trim()).toBe('Clear filters');
 	});
 });
 
@@ -167,13 +192,13 @@ describe('the job list when it could not be read', () => {
 		const answered = setup();
 		expect(answered.container.querySelector('#job-search')).not.toBeNull();
 		expect(answered.container.querySelector('table')).not.toBeNull();
-		expect(answered.container.textContent).toContain('jobs 1 to 1');
+		expect(answered.container.textContent).toContain('Jobs 1 to 1');
 		cleanup();
 
 		const { container } = failed({ state: 'unavailable' });
 		expect(container.querySelector('#job-search')).toBeNull();
 		expect(container.querySelector('table')).toBeNull();
-		expect(container.textContent).not.toContain('jobs 1 to');
+		expect(container.textContent).not.toContain('Jobs 1 to');
 	});
 
 	it('keeps the first-run state for a list that answered empty', () => {

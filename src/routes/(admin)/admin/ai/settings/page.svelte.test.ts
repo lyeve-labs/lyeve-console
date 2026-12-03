@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
-import { fixtureSettings } from '$lib/components/ai/test-support/fixtures';
+import { fixtureSettings } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
@@ -24,6 +24,12 @@ function setup(overrides: Record<string, unknown> = {}, form: unknown = null) {
 }
 
 describe('AI settings page', () => {
+	it('marks the page Beta beside its title', () => {
+		const { getByTestId } = setup();
+		expect(getByTestId('page-title').textContent?.trim()).toBe('AI settings');
+		expect(getByTestId('page-actions').textContent).toContain('Beta');
+	});
+
 	it('shows both switches with the plain words under the tenant switch', () => {
 		const { getByTestId, getByLabelText } = setup();
 		expect(getByLabelText('AI for this tenant').getAttribute('aria-checked')).toBe('true');
@@ -98,5 +104,26 @@ describe('AI settings page', () => {
 		cleanup();
 		const absent = setup({ aiSettings: null, aiLayoutGate: { state: 'absent' } });
 		expect(absent.getByText('AI is not included in this build')).toBeTruthy();
+	});
+
+	it('shows a fixed retention window with the reason the engine gives, for every reader', () => {
+		const reason = 'Transcripts are kept for 30 days. The AI license lets you choose how long.';
+		const fixed = { ...fixtureSettings, transcript_retention: { value: '720h', source: 'fixed', editable: false, reason } };
+		for (const isSuperAdmin of [true, false]) {
+			const { getByLabelText, getByTestId, queryByText } = setup({ aiSettings: fixed, isSuperAdmin });
+			const field = getByLabelText('Retention') as HTMLInputElement;
+			expect(field.value).toBe('30 days');
+			expect(field.hasAttribute('disabled')).toBe(true);
+			expect(getByTestId('retention-fixed').textContent).toContain(reason);
+			expect(queryByText(/Only a super admin can see and change the retention window/)).toBeNull();
+			cleanup();
+		}
+	});
+
+	it('keeps the configurable retention under the AI license', () => {
+		const licensed = { ...fixtureSettings, transcript_retention: { value: '720h', source: 'config', editable: true } };
+		const { getByLabelText, queryByTestId } = setup({ aiSettings: licensed });
+		expect((getByLabelText('Retention') as HTMLInputElement).value).toBe('720h');
+		expect(queryByTestId('retention-fixed')).toBeNull();
 	});
 });

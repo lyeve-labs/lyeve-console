@@ -2,6 +2,7 @@
 import { render, cleanup } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import ContentIndex from './+page.svelte';
+import { hoverSnaps } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
 
@@ -119,6 +120,49 @@ describe('content index read', () => {
 	});
 });
 
+/*
+ * The access rules decide what each row offers. A type the role cannot read
+ * shows no count and no date, since both describe entries the rules keep
+ * from the role, and a type the role cannot create in offers no New entry.
+ */
+describe('content index access rules', () => {
+	it('offers New entry only where the role may create, and hides what it may not read', () => {
+		const { container } = render(ContentIndex, {
+			props: {
+				data: data({
+					access: {
+						post: { hidden: [], actions: ['read'] },
+						tag: { hidden: [], actions: ['create'] },
+					},
+				}),
+			},
+		});
+
+		expect(container.querySelector('a[aria-label="New entry in Post"]')).toBeNull();
+		expect(container.querySelector('a[aria-label="New entry in Tag"]')).not.toBeNull();
+		const cells = (root: HTMLElement, name: string) =>
+			[...([...root.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes(name))?.querySelectorAll('td') ?? [])].map(
+				(td) => td.textContent?.trim()
+			);
+		expect(cells(container, 'Post')).toContain('12');
+		const unread = cells(container, 'Tag');
+		cleanup();
+		const { container: readable } = render(ContentIndex, {
+			props: { data: data({ access: { tag: { hidden: [], actions: ['create', 'read'] } } }) },
+		});
+		const read = cells(readable, 'Tag');
+		const changed = read.flatMap((cell, i) => (cell === unread[i] ? [] : [[cell, unread[i]]]));
+		expect(changed).toEqual([['0', '-']]);
+	});
+
+	it('names content types in the pager', () => {
+		const { container } = render(ContentIndex, { props: { data: data({ total: 60, hasMore: true }) } });
+
+		expect(container.textContent).toContain('Content types 1 to 50 of 60');
+		expect(container.textContent).not.toMatch(/collections/i);
+	});
+});
+
 describe('content index sort headers', () => {
 	it('grows the header row to the touch target height under a finger, and only there', () => {
 		const { container } = render(ContentIndex, { props: { data: data() } });
@@ -138,7 +182,15 @@ describe('content index search', () => {
 		const { container } = render(ContentIndex, { props: { data: data({ query: 'po' }) } });
 		const form = container.querySelector('input[name="q"]')?.closest('form') as HTMLFormElement;
 		expect(form.querySelector('button[type="submit"]')).toBeNull();
-		expect(form.hasAttribute('data-sveltekit-keepfocus')).toBe(true);
+		expect(form.getAttribute('data-sveltekit-reset')).toBe('false');
 		expect((form.querySelector('input[name="q"]') as HTMLInputElement).value).toBe('po');
+	});
+});
+
+describe('content index links', () => {
+	it('eases the hover color of the sort headers, the type names and the hide link', () => {
+		const { container } = render(ContentIndex, { props: { data: data() } });
+		expect(container.querySelector('a[href*="filter=with-rows"]')).not.toBeNull();
+		expect(hoverSnaps(container)).toEqual([]);
 	});
 });

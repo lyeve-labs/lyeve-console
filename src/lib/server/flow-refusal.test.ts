@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FlowRefusal } from '$lib/api/flows';
+import { FlowRefusal } from '#lib/api/flows.ts';
 import { refusalFailure } from './flow-refusal';
 
 type Failure = { status: number; data: { error: string; refusal?: unknown; locked?: boolean; errors?: unknown[] } };
@@ -30,7 +30,7 @@ describe('refusalFailure', () => {
 		];
 		const result = refusalFailure(new FlowRefusal(errors)) as unknown as Failure;
 		expect(result.data.refusal).toEqual({ nodeIds: ['trigger', 'rows'], limit: null, current: null, upgradeUrl: '' });
-		expect(result.data.error).toBe('2 elements use a feature that is not enabled on this instance: the trigger, rows.');
+		expect(result.data.error).toBe('2 elements use a feature that is not enabled on this engine: the trigger, rows.');
 		expect(result.data.errors).toEqual(errors);
 	});
 

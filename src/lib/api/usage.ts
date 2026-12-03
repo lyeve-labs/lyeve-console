@@ -18,8 +18,8 @@
 import type { StatusTone } from '@lyeve-labs/ui-kit';
 import type { HttpClient } from '@lyeve-labs/client';
 import { query, type ListEnvelope } from './list';
-import { formatBytes, formatCount } from '$lib/format';
-import { shortId } from '$lib/utils/entry-identity';
+import { formatBytes, formatCount } from '#lib/format.ts';
+import { shortId } from '#lib/utils/entry-identity.ts';
 
 const QUOTAS_URL = '/api/admin/quotas';
 const REQUESTS_URL = '/api/admin/quota-requests';
@@ -83,9 +83,10 @@ export interface TenantUsage {
 export async function listQuotas(
 	client: HttpClient,
 	limit = 50,
-	offset = 0
+	offset = 0,
+	q = ''
 ): Promise<ListEnvelope<Quota>> {
-	return client.get<ListEnvelope<Quota>>(`${QUOTAS_URL}?limit=${limit}&offset=${offset}`);
+	return client.get<ListEnvelope<Quota>>(`${QUOTAS_URL}${query({ limit, offset, q })}`);
 }
 
 /** The most requests one read asks for, the engine's page ceiling. */

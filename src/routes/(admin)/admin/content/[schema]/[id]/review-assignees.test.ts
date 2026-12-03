@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => {
-	const real = await importOriginal<typeof import('$lib/server/authz')>();
+vi.mock('#lib/server/authz.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('#lib/server/authz.ts')>();
 	return {
 		...real,
 		requireUser: vi.fn(async () => ({ id: 'u1', roles: ['admin'] }) as never),
@@ -17,7 +17,7 @@ vi.mock('@lyeve-labs/client-rest', () => ({
 }));
 
 import { actions, load } from './+page.server';
-import type { EntryReview } from '$lib/server/entry-panels';
+import type { EntryReview } from '#lib/server/entry-panels.ts';
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -53,7 +53,11 @@ async function loadReview(routes: Record<string, unknown>): Promise<EntryReview>
 function actionEvent(fields: Record<string, string>) {
 	const data = new FormData();
 	for (const [k, v] of Object.entries(fields)) data.set(k, v);
-	return { request: { formData: async () => data }, params: { schema: 'article', id: 'e1' } } as never;
+	return {
+		url: new URL('http://localhost/admin/content/article/e1?/action'),
+		request: { formData: async () => data },
+		params: { schema: 'article', id: 'e1' },
+	} as never;
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -116,7 +120,11 @@ describe('starting a review', () => {
 		data.append('other_assignees', B);
 		data.append('other_assignees', C);
 		data.append('other_assignees', A);
-		const event = { request: { formData: async () => data }, params: { schema: 'article', id: 'e1' } } as never;
+		const event = {
+			url: new URL('http://localhost/admin/content/article/e1?/reviewStart'),
+			request: { formData: async () => data },
+			params: { schema: 'article', id: 'e1' },
+		} as never;
 		await expect(actions.reviewStart(event)).rejects.toMatchObject({ status: 303 });
 		expect(engine.post.mock.calls[0][1]).toEqual({
 			entry_id: 'e1',

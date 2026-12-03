@@ -2,7 +2,7 @@
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entitlements } from '$lib/entitlements';
+import type { Entitlements } from '#lib/entitlements.ts';
 
 /** The shape `use:enhance` hands its submit function's callback. */
 type EnhanceResult = { type: 'success' | 'failure' | 'error' | 'redirect' };
@@ -35,6 +35,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 }));
 
 import PermissionsPage from './+page.svelte';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 beforeEach(() => {
 	kit.confirm.mockReset();
@@ -188,7 +189,7 @@ describe('permissions page enhance handling', () => {
 
 		// Closing on a failure hides the only place the error can be read.
 		expect(container.querySelector('form[action="?/upsert"]'), 'modal closed over a failed save').toBeTruthy();
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 
 	it('closes the edit modal and reruns load on success', async () => {
@@ -201,7 +202,7 @@ describe('permissions page enhance handling', () => {
 		const update = await runEnhance({ type: 'success' });
 
 		expect(container.querySelector('form[action="?/upsert"]')).toBeNull();
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 
 });
@@ -287,7 +288,7 @@ describe('permissions page new role', () => {
 		const update = await runEnhance({ type: 'failure' });
 
 		expect(container.querySelector('#new-role'), 'modal closed over a refused role').toBeTruthy();
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 
 	it('closes the new role drawer on success', async () => {
@@ -298,7 +299,7 @@ describe('permissions page new role', () => {
 		const update = await runEnhance({ type: 'success' });
 
 		expect(container.querySelector('#new-role')).toBeNull();
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 });
 
@@ -368,6 +369,32 @@ describe('permissions page role disclosure', () => {
 		expect(container.querySelectorAll('#rules-editor tr').length).toBe(0);
 	});
 
+	it('turns its chevron on the movement rung', async () => {
+		const { container } = setupWith([rule('editor', 'article', ['read'])], ['article']);
+		const button = container.querySelector('button[aria-controls="rules-editor"]') as HTMLButtonElement;
+		const chevron = button.querySelector('svg') as SVGElement;
+		expect(chevron.classList).toContain('transition-transform');
+		expect(chevron.classList).toContain('duration-base');
+		expect(chevron.classList).toContain('rotate-90');
+		await fireEvent.click(button);
+		expect(chevron.classList).not.toContain('rotate-90');
+	});
+
+	it('fades the rule rows in and out with the role', async () => {
+		const { container } = setupWith([rule('editor', 'article', ['read'])], ['article']);
+		const button = container.querySelector('button[aria-controls="rules-editor"]') as HTMLButtonElement;
+		const rows = [...container.querySelectorAll('#rules-editor tr')];
+		const watch = watchTransitions();
+		try {
+			await fireEvent.click(button);
+			for (const row of rows) expect(watch.left).toContain(row);
+			await fireEvent.click(button);
+			expect(watch.entered).toEqual(expect.arrayContaining([...container.querySelectorAll('#rules-editor tr')]));
+		} finally {
+			watch.stop();
+		}
+	});
+
 	it('renders no row for a role that holds no rule', () => {
 		// One row per role and schema would bury a dozen rules among hundreds
 		// of empty rows, so only a rule draws a row.
@@ -383,6 +410,8 @@ describe('permissions page role disclosure', () => {
 		);
 		const first = container.querySelector('#rules-editor tr') as HTMLElement;
 		expect(first.textContent).toContain('Every content type');
+		// The icon draws the asterisk, so the cell names the row once.
+		expect(first.querySelector('td')?.textContent?.trim()).toBe('Every content type');
 	});
 });
 
@@ -398,7 +427,33 @@ describe('permissions page collapsed summary', () => {
 
 	it('reports a role with no rule as granting nothing', () => {
 		const { container } = setupWith([], ['article', 'page']);
-		expect(roleRow(container, 'admin').textContent).toContain('admin grants read on no content type.');
+		expect(roleRow(container, 'editor').textContent).toContain('editor grants read on no content type.');
+	});
+
+	it('shows admin allowed by default on every content type and flow while no rule names it', async () => {
+		const { container } = setupWith([], ['article', 'page']);
+		const row = roleRow(container, 'admin');
+		expect(row.textContent).toContain('Allowed by default');
+		expect(row.textContent).not.toContain('No rules');
+		expect(row.textContent).toContain('admin grants read on every content type.');
+		expect(row.textContent).toContain('admin grants read on every flow.');
+
+		await fireEvent.click(row.querySelector('button[aria-controls="rules-admin"]') as HTMLElement);
+		const body = container.querySelector('#rules-admin') as HTMLElement;
+		expect(body.textContent).toContain(
+			'admin can use every content type and flow by default. Once you save a rule for admin on a content type or on Every content type, that rule decides.',
+		);
+		expect(childRow(container, 'admin', 'Every content type').querySelectorAll('[data-mark="default"]')).toHaveLength(4);
+	});
+
+	it('shows the rule, not the default, once a rule names admin on a content type', async () => {
+		const { container } = setupWith([rule('admin', 'article', ['read'])], ['article', 'page']);
+		const row = roleRow(container, 'admin');
+		expect(row.textContent).not.toContain('Allowed by default');
+		expect(row.textContent).toContain('admin grants update on some content types.');
+		await fireEvent.click(container.querySelector('#show-unruled') as HTMLElement);
+		expect(childRow(container, 'admin', 'article').querySelector('[data-mark="none"]')).toBeTruthy();
+		expect(childRow(container, 'admin', 'page').textContent).toContain('no rule, allowed by default');
 	});
 
 	it('reports a partial grant as some and a wildcard grant as every schema', () => {
@@ -785,7 +840,12 @@ describe('permissions page marks without color', () => {
 
 	it('fills a summary bar empty for none, half for some and full for all', () => {
 		const { container } = setupWith(
-			[rule('editor', 'article', ['read']), rule('reviewer', '*', ['read']), rule('reviewer', 'flows', ['read'])],
+			[
+				rule('editor', 'article', ['read']),
+				rule('reviewer', '*', ['read']),
+				rule('reviewer', 'flows', ['read']),
+				rule('viewer', 'article', []),
+			],
 			['article', 'page'],
 		);
 		const fill = (role: string, state: string) => {
@@ -797,7 +857,7 @@ describe('permissions page marks without color', () => {
 			expect(rect?.getAttribute('fill')).toBe('currentColor');
 			return rect?.getAttribute('width');
 		};
-		expect(fill('admin', 'none')).toBe('0');
+		expect(fill('viewer', 'none')).toBe('0');
 		expect(fill('editor', 'some')).toBe('16');
 		expect(fill('reviewer', 'all')).toBe('32');
 		expect(roleRow(container, 'super_admin').querySelector('[data-mark="exempt"]')).toBeTruthy();

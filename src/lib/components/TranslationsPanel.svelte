@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Card, Label, SectionHeading, Tabs, type StatusTone } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { CircleCheck } from '@lucide/svelte';
 	import {
 		completenessOf,
@@ -11,10 +11,12 @@
 		type LocalePreferences,
 		type Translation,
 		type TranslationStatus,
-	} from '$lib/api/localization';
+	} from '#lib/api/localization.ts';
 	import FieldInput from './FieldInput.svelte';
-	import { ICON } from '$lib/icon';
-	import { plural } from '$lib/format';
+	import FieldCell from './FieldCell.svelte';
+	import { ICON } from '#lib/icon.ts';
+	import { actionWithQuery } from '#lib/back.ts';
+	import { plural } from '#lib/format.ts';
 
 	let {
 		fields,
@@ -23,6 +25,8 @@
 		unavailable = false,
 		error = null,
 		errorLocale = '',
+		readOnly = false,
+		listQuery = '',
 	}: {
 		fields: SchemaField[];
 		locales: LocalePreferences;
@@ -32,6 +36,10 @@
 		/** The last action's refusal, shown under the locale it was about. */
 		error?: string | null;
 		errorLocale?: string;
+		/** The reader's rules allow no change to the entry, so the translations show without a write. */
+		readOnly?: boolean;
+		/** The query of the list the entry was opened from, which each write carries back to the entry's address. */
+		listQuery?: string;
 	} = $props();
 
 	let textFields = $derived(translatableFields(fields));
@@ -201,15 +209,17 @@
 				<div class="flex flex-col gap-4" data-testid="translation-{draft.active}" data-status={status}>
 					<div class="flex flex-wrap items-center gap-2">
 						<Badge tone={STATUS_TONE[status]} dot>{STATUS_LABEL[status]}</Badge>
-						{#if status === 'outdated'}
+						{#if status === 'outdated' && readOnly}
+							<span class="text-xs text-warn">The source changed after this was translated.</span>
+						{:else if status === 'outdated'}
 							<span class="text-xs text-warn">
 								The source changed after this was translated. Review it, then mark it translated.
 							</span>
 						{:else if status === 'missing'}
 							<span class="text-xs text-faint">Readers of {draft.active} see the source until this is saved.</span>
 						{/if}
-						{#if t && status !== 'translated'}
-							<form method="POST" action="?/markTranslated" use:enhance class="ml-auto">
+						{#if t && status !== 'translated' && !readOnly}
+							<form method="POST" action={actionWithQuery('markTranslated', listQuery)} use:enhance class="ml-auto">
 								<input type="hidden" name="locale" value={draft.active} />
 								<Button variant="secondary" size="sm" type="submit">
 									<CircleCheck size={ICON.sm} /> Mark translated
@@ -244,9 +254,21 @@
 						<Alert tone="danger">{error}</Alert>
 					{/if}
 
+					{#if readOnly}
+						<dl class="flex flex-col gap-4" data-testid="translation-read-only">
+							{#each textFields as field (field.name)}
+								<div class="flex min-w-0 flex-col gap-1">
+									<dt class="text-sm font-medium text-fg">{field.name}</dt>
+									<dd class="min-w-0 text-sm break-words text-muted">
+										<FieldCell {field} value={draft.values[draft.active][field.name]} />
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					{:else}
 					<form
 						method="POST"
-						action="?/saveTranslation"
+						action={actionWithQuery('saveTranslation', listQuery)}
 						use:enhance={() => {
 							submitting = true;
 							return async ({ update }) => {
@@ -303,6 +325,7 @@
 							<Button type="submit" size="sm" loading={submitting}>Save</Button>
 						</div>
 					</form>
+					{/if}
 				</div>
 			{/if}
 		{/if}

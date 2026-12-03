@@ -113,8 +113,8 @@ describe('reviews page', () => {
 		const second = { ...assignment, id: 'a2' };
 		render(ReviewsPage, { props: { data: data({ assignments: [assignment, second], total: 2 }) } });
 		const section = screen.getByRole('region', { name: 'Assignments' });
-		expect(section.textContent).toContain('assignments 1 to 2 of 2');
-		expect(section.textContent).not.toContain('definitions 1');
+		expect(section.textContent).toContain('Assignments 1 to 2 of 2');
+		expect(section.textContent).not.toContain('Definitions 1');
 	});
 
 	it('shows the approvals a quorum stage holds and the other assignees', () => {
@@ -158,6 +158,12 @@ describe('reviews page', () => {
 		const row = screen.getByTestId('assignment-row');
 		expect(row.textContent).toContain('e1e1e1e1');
 		expect(row.querySelector('a')).toBeNull();
+	});
+
+	it('says a filtered list matched nothing and offers to clear the filter', () => {
+		render(ReviewsPage, { props: { data: data({ assignments: [], total: 0, status: 'rejected' }) } });
+		expect(screen.getByText('No assignments match these filters')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/admin/reviews');
 	});
 
 	it('names the read that failed in its own section, never the first-run state', () => {

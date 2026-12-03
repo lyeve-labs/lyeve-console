@@ -1,11 +1,11 @@
 <script lang="ts">
-	import PageTitle from '$lib/components/PageTitle.svelte';
-	import { enhance } from '$app/forms';
+	import PageTitle from '#lib/components/PageTitle.svelte';
+	import { enhance } from '#lib/enhance.ts';
 	import { Alert, Button, Input } from '@lyeve-labs/ui-kit';
 	import { ArrowLeft } from '@lucide/svelte';
-	import AuthShell from '$lib/components/AuthShell.svelte';
-	import { submitter } from '$lib/forms.svelte';
-	import { ICON } from '$lib/icon';
+	import AuthShell from '#lib/components/AuthShell.svelte';
+	import { submitter } from '#lib/forms.svelte.ts';
+	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { form, data }: { form: ActionData; data: PageData } = $props();
@@ -44,6 +44,11 @@
 
 			<Button type="submit" variant="primary" full loading={verify.pending}>Verify</Button>
 		</form>
+	{:else if form && 'password' in form && form.password === true}
+		<div class="space-y-5">
+			<Alert tone="danger">{form.error}</Alert>
+			<Button href="/login" variant="primary" full>Sign in with password</Button>
+		</div>
 	{:else if data.token}
 		<form method="POST" action="?/verify" use:enhance={redeem.enhance} class="space-y-5">
 			{#if form?.error}

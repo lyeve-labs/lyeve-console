@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { Badge, Button, EmptyState, Input, PageShell, Pagination, Select, Table } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, Input, PageShell, Pagination, Select, Table } from '@lyeve-labs/ui-kit';
 	import { ChevronRight, MessagesSquare, Search } from '@lucide/svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import type { PageData } from './$types';
-	import AiSection from '$lib/components/ai/AiSection.svelte';
-	import { useCaseLabel } from '$lib/components/ai/use-case';
-	import { TRANSCRIPT_KINDS } from '$lib/api/ai';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
-	import { liveFilter } from '$lib/live-filter.svelte';
+	import AiSection from '#lib/components/ai/AiSection.svelte';
+	import { useCaseLabel } from '#lib/components/ai/use-case.ts';
+	import { TRANSCRIPT_KINDS } from '#lib/api/ai.ts';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { liveFilter } from '#lib/live-filter.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -28,12 +28,16 @@
 	description="Review every AI request from routes, flow nodes, the editor assistant and other plugins, with the prompt and the reply."
 	width="wide"
 >
+	{#snippet actions()}
+		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+
 	<AiSection level={2} tab="transcripts" gate={data.gate} layoutGate={data.aiLayoutGate} noun="transcripts">
 		{#if !data.aiSettings?.transcripts_enabled}
-			<p class="text-xs text-warn" role="status">
+			<Alert tone="warn">
 				Transcript storage is off for this tenant. New requests are not recorded.
 				<a href="/admin/ai/settings" class="underline">Turn it on in settings.</a>
-			</p>
+			</Alert>
 		{/if}
 
 		<!-- A GET form: the filters live in the URL so a page can be shared and the

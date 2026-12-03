@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup } from '@testing-library/svelte';
+import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -136,6 +136,36 @@ describe('the export download under a finger', () => {
 	});
 });
 
+describe('an export some plugins could not finish', () => {
+	const partial = (errors: { index: number; error: string }[]) => ({
+		data: { stepUp: null } as never,
+		form: {
+			action: 'export',
+			ok: true,
+			subject: 'jane@example.com',
+			result: { identifier: 'jane@example.com', plugins: {}, errors, summary: { total_records: 4, plugins_with_data: 1, plugins_queried: 3 } },
+		} as never,
+	});
+
+	it('warns above the download that the file is incomplete, in the console words', () => {
+		const { getByText, getByRole } = render(GdprPage, { props: partial([{ index: 1, error: 'pq: relation "orders" does not exist' }, { index: 2, error: 'dial tcp: i/o timeout' }]) });
+		const warning = getByText('This export is incomplete').closest('[role="alert"]') as HTMLElement;
+		expect(warning.textContent).toContain('2 plugins could not export this subject');
+		const download = getByRole('link', { name: /Download JSON/ });
+		expect(warning.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('keeps the exporters raw error text out of the page, except in the file itself', () => {
+		const { container } = render(GdprPage, { props: partial([{ index: 1, error: 'pq: relation "orders" does not exist' }]) });
+		const outside = [...container.querySelectorAll('section')].map((el) => {
+			const copy = el.cloneNode(true) as HTMLElement;
+			copy.querySelectorAll('pre').forEach((pre) => pre.remove());
+			return copy.textContent ?? '';
+		});
+		expect(outside.join(' ')).not.toContain('pq: relation');
+	});
+});
+
 describe('what a person proves before exporting', () => {
 	const stepUp = (factors: string[], form: unknown = null) => ({
 		data: { stepUp: { ok: true, value: { factors } } } as never,
@@ -197,5 +227,21 @@ describe('what a person proves before exporting', () => {
 		await vi.waitFor(() => expect(said(container)).toContain('Email is not set up'));
 		await twoFrames();
 		expect(said(container)).not.toContain('Export requirements saved.');
+	});
+});
+
+// Each erasure outcome that stays until dismissed offers the reader a way
+// to dismiss it.
+describe('Privacy request erasure outcome that stays', () => {
+	it.each([
+		['Erasure held', erased([], { total_rows: 0, holds: [{ id: 'h1' }] })],
+		['Erasure kept some records', erased(['not finished: rows kept under a shared address'], { total_rows: 3, complete: false })],
+		['Erasure incomplete', erased([ERASERS_FAILED])],
+	])('offers to dismiss %s', async (title, props) => {
+		const { findByText, getByRole, queryByText } = render(GdprPage, { props });
+		await findByText(title);
+		await fireEvent.click(getByRole('button', { name: 'Close' }));
+		await tick();
+		expect(queryByText(title)).toBeNull();
 	});
 });

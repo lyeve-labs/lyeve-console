@@ -17,31 +17,32 @@
 		Tooltip,
 	} from '@lyeve-labs/ui-kit';
 	import { Database, Plus, Trash2, Upload, Variable, Workflow } from '@lucide/svelte';
-	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { enhance } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { confirmed, submitter } from '$lib/forms.svelte';
-	import { liveFilter } from '$lib/live-filter.svelte';
-	import { slugify, statusTone, triggerLabel } from '$lib/flow/triggers';
-	import { blockedText } from '$lib/flow/blocked';
-	import { flowGrants } from '$lib/flow/permissions';
-	import type { RefusalNotice } from '$lib/flow/types';
-	import { useInstance } from '$lib/instance.svelte';
-	import InlineUpgradeLink from '$lib/components/InlineUpgradeLink.svelte';
-	import type { Flow, ValidationError } from '$lib/api/flows';
-	import { listQuery } from '$lib/back';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { relativeTime, formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { slugify, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
+	import { blockedText } from '#lib/flow/blocked.ts';
+	import { flowGrants } from '#lib/flow/permissions.ts';
+	import type { RefusalNotice } from '#lib/flow/types.ts';
+	import { useInstance } from '#lib/instance.svelte.ts';
+	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
+	import type { Flow, ValidationError } from '#lib/api/flows.ts';
+	import { listQuery } from '#lib/back.ts';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { relativeTime, formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const submit1 = submitter(() => (showCreate = false));
-	const submit2 = submitter(() => (showImport = false));
+	// An import that met a 5xx may have created the flow, so the list is read again.
+	const submit2 = submitter(() => (showImport = false), { reloadAfterOutage: true });
 
 	// The shell shows why the page is unavailable while the flow plugin does
 	// not run. A plugin that runs and refuses its routes is said here.
@@ -81,6 +82,9 @@
 
 	let showImport = $state(false);
 	let importMode = $state('create');
+	// Bound so the slug a create was refused on stays when the reader
+	// switches to replacing that flow.
+	let importSlug = $state('');
 
 	function openImport() {
 		cleared = form;
@@ -319,7 +323,7 @@
 					{#each data.flows as flow (flow.id)}
 						<tr>
 							<td data-cell="nowrap" class="font-medium">
-								<a class="relative hit-area text-fg hover:text-brand" href="/admin/flows/{flow.id}{rowQuery}">{flow.name}</a>
+								<a class="relative hit-area text-fg transition-colors hover:text-brand" href="/admin/flows/{flow.id}{rowQuery}">{flow.name}</a>
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs text-muted">{flow.slug}</td>
 							<td>
@@ -378,7 +382,9 @@
 	     feature is turned on when the plugin refused it, and each problem the
 	     plugin found in the definition. -->
 	{#snippet drawerFailure(f: Failure | null)}
-		<FormErrors message={f?.error} />
+		<!-- A failure that concerns one field is drawn at that field, and the top
+		     of the form counts it. -->
+		<FormErrors message={f?.field ? undefined : f?.error} fields={f?.field ? { [f.field]: f.error } : {}} />
 		{#if f?.refusal}
 			{@const link = instance.upgradeLink(f.refusal.upgradeUrl || null)}
 			{#if link}
@@ -454,7 +460,21 @@
 			/>
 			<RadioGroup name="mode" label="Mode" options={MODES} bind:value={importMode} />
 			{#if importMode === 'replace'}
-				<Input id="import-slug" name="slug" label="Slug of the flow to replace" required />
+				<Input id="import-slug" name="slug" label="Slug of the flow to replace" bind:value={importSlug} required />
+			{:else}
+				<Input
+					id="import-slug"
+					name="slug"
+					label="Slug"
+					hint="Leave empty to use the slug in the definition."
+					error={importFailure?.field === 'slug' ? importFailure.error : undefined}
+					bind:value={importSlug}
+				/>
+				{#if importFailure?.field === 'slug'}
+					<div>
+						<Button variant="secondary" size="sm" onclick={() => (importMode = 'replace')}>Replace that flow's draft</Button>
+					</div>
+				{/if}
 			{/if}
 		</form>
 		{#snippet footer()}

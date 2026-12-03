@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
-import { fixtureFlow, fixtureTemplates, joinFlow } from '$lib/flow/fixtures';
-import type { Flow } from '$lib/api/flows';
+import { fixtureFlow, fixtureTemplates, joinFlow } from '#lib/flow/fixtures.ts';
+import type { Flow } from '#lib/api/flows.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -384,6 +384,49 @@ describe('admin/flows import action', () => {
 			form
 		);
 		expect(((await actions.import(proxy.event)) as { data: { error: string } }).data.error).toBe('Could not import the flow. Try again.');
+	});
+
+	it('puts a create onto a taken slug at the slug field', async () => {
+		const form = new FormData();
+		form.set('text', '{}');
+		form.set('mode', 'create');
+		const { event } = actionEvent(
+			{
+				'/api/admin/flows/import': () =>
+					json(
+						{
+							ok: false,
+							errors: [{ path: '/slug', message: 'another flow in this tenant already uses this slug' }],
+							error: 'another flow in this tenant already uses this slug',
+							code: 'conflict',
+						},
+						409
+					),
+			},
+			form
+		);
+		expect(await actions.import(event)).toMatchObject({
+			status: 409,
+			data: { action: 'import', field: 'slug', error: "Another flow already uses this slug. Enter another, or replace that flow's draft." },
+		});
+	});
+
+	it('claims nothing about the flow after a 5xx or a dropped connection', async () => {
+		const uncertain = 'Could not import the flow. Check whether it appears in the list, then try again.';
+		const form = new FormData();
+		form.set('text', '{}');
+		const down = actionEvent({ '/api/admin/flows/import': () => json({ error: 'failed to import flow', code: 'internal' }, 500) }, form);
+		expect(await actions.import(down.event)).toMatchObject({ status: 502, data: { action: 'import', error: uncertain } });
+
+		const dropped = actionEvent(
+			{
+				'/api/admin/flows/import': () => {
+					throw new TypeError('fetch failed');
+				},
+			},
+			form
+		);
+		expect(await actions.import(dropped.event)).toMatchObject({ status: 502, data: { action: 'import', error: uncertain } });
 	});
 
 	it('refuses an empty import and a replace with no slug before calling the engine', async () => {

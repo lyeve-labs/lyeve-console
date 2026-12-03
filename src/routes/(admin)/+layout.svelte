@@ -16,25 +16,26 @@
 		activeAssistForm,
 	} from '@lyeve-labs/ui-kit';
 	import { BookOpen, LifeBuoy, LogOut, MonitorSmartphone, Settings, ShieldCheck, Sparkles } from '@lucide/svelte';
-	import AssistantPanel from '$lib/components/assistant/AssistantPanel.svelte';
-	import { AssistantSession, pageContext } from '$lib/assistant/session.svelte';
-	import { ICON } from '$lib/icon';
-	import ConfirmFallback from '$lib/components/ConfirmFallback.svelte';
-	import DbStatus from '$lib/components/DbStatus.svelte';
-	import RouteProgress from '$lib/components/RouteProgress.svelte';
-	import NotRunning from '$lib/components/NotRunning.svelte';
-	import { appName, brandOf } from '$lib/brand';
-	import { adminNav, adminSection, customizeNav, pageLabel, pagePlugin } from '$lib/nav';
-	import { accentStyle } from '$lib/api/customization';
-	import { provideShell } from '$lib/shell.svelte';
-	import { provideInstance } from '$lib/instance.svelte';
-	import { hasLicenseModule } from '$lib/entitlements';
-	import { PLUGIN } from '$lib/plugin-names';
-	import { notRunning, runs, whyNotRunning, UNNAMED } from '$lib/plugins';
-	import { rolesLabel } from '$lib/device-login';
-	import { couldNotLoad } from '$lib/outage';
+	import AssistantPanel from '#lib/components/assistant/AssistantPanel.svelte';
+	import { AssistantSession, pageContext } from '#lib/assistant/session.svelte.ts';
+	import { ICON } from '#lib/icon.ts';
+	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
+	import DbStatus from '#lib/components/DbStatus.svelte';
+	import RouteProgress from '#lib/components/RouteProgress.svelte';
+	import NotRunning from '#lib/components/NotRunning.svelte';
+	import { appName, brandOf } from '#lib/brand.ts';
+	import { adminNav, adminSection, customizeNav, pageLabel, pagePlugin } from '#lib/nav.ts';
+	import { accentStyle } from '#lib/api/customization.ts';
+	import { provideShell } from '#lib/shell.svelte.ts';
+	import { provideInstance } from '#lib/instance.svelte.ts';
+	import { hasLicenseModule } from '#lib/entitlements.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { notRunning, runs, whyNotRunning, UNNAMED } from '#lib/plugins.ts';
+	import { rolesLabel } from '#lib/device-login.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
 	import type { LayoutData } from './$types';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import { OLD_SIDEBAR_KEY, storeSidebarChoice } from '#lib/sidebar-choice.ts';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
@@ -43,7 +44,7 @@
 	const plugins = $derived(data.plugins ?? UNNAMED);
 	const operator = $derived(data.user.roles.includes('admin') || data.user.roles.includes('super_admin'));
 
-	// The tree is data in $lib/nav.ts, so the grouping and the role gate can be
+	// The tree is data in #lib/nav.ts, so the grouping and the role gate can be
 	// asserted without rendering the shell.
 	// The running plugins decide which entries exist at all: a plugin that does
 	// not run for this tenant has no menu row rather than a row that leads to a
@@ -122,32 +123,39 @@
 	const support = $derived(instance.supportLink());
 
 	// The sidebar is 240px the schema canvas and the content tables would
-	// rather have. Remembered per browser: a reader who puts it away wants it
-	// away on the next page too, and the server cannot know either way, so the
-	// first paint is always the expanded one.
-	const COLLAPSE_KEY = 'lyeve-admin-sidebar-collapsed';
-	let sidebarCollapsed = $state(false);
-	let restored = false;
+	// rather have. Remembered per browser in a cookie the layout's load reads,
+	// so the server draws the reader's choice and nothing moves at hydration.
+	let sidebarCollapsed = $state(untrack(() => data.sidebarCollapsed) ?? false);
+	let carried = false;
+
+	/**
+	 * Takes a choice stored before the cookie, once, so nobody loses it. The
+	 * sidebar can move on that one load.
+	 */
+	function takeOldChoice(): boolean {
+		try {
+			const old = localStorage.getItem(OLD_SIDEBAR_KEY);
+			localStorage.removeItem(OLD_SIDEBAR_KEY);
+			return old === '1';
+		} catch {
+			// A browser refusing storage has no old choice to carry.
+			return false;
+		}
+	}
 
 	$effect(() => {
-		// Read first and unconditionally: an effect that only writes the state
-		// on its first pass never depends on it, so it never runs again and the
-		// toggle stops being remembered.
+		// Read first and unconditionally, so the effect depends on the choice
+		// and runs again at every toggle.
 		const collapsed = sidebarCollapsed;
-		if (!restored) {
-			restored = true;
-			try {
-				sidebarCollapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
-			} catch {
-				// A browser refusing storage is not a reason to lose the sidebar.
+		if (!carried) {
+			carried = true;
+			if (untrack(() => data.sidebarCollapsed) !== null) return;
+			if (takeOldChoice()) {
+				sidebarCollapsed = true;
+				return;
 			}
-			return;
 		}
-		try {
-			localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-		} catch {
-			// Same: the toggle still works, it just does not survive a reload.
-		}
+		storeSidebarChoice(collapsed);
 	});
 
 	// A separate origin from the instance being administered, like the
@@ -186,8 +194,8 @@
 	panelStorageKey="lyeve-console-assistant"
 >
 	{#snippet brand({ rail })}
-		<!-- The rail is 56px and its row has the inline gutter: the 28px mark fits
-		     with no padding of its own, and with the wide row's 8px it clips. -->
+		<!-- On the rail the shell centers the mark in the brand row, so the link
+		     takes no padding there. The wide row's 8px would push it off center. -->
 		<!-- The mark alone is aria-hidden, so on the rail the link would have no
 		     name. One fixed name, rather than one per state, keeps it from changing
 		     under a reader as the rail opens on focus. -->

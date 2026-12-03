@@ -3,18 +3,18 @@
 </script>
 
 <script lang="ts">
-	import { Alert, Badge, Button, Checkbox, Collapsible, CopyButton, Input, NumberInput, SectionHeading, SegmentedControl, Select, Tabs, type SelectOption } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Checkbox, Collapsible, CopyButton, Input, NumberInput, SectionHeading, SegmentedControl, Select, Tabs, motion, type SelectOption } from '@lyeve-labs/ui-kit';
 	import type { FieldType, Schema, SchemaField, TransportMode, TransportName } from '@lyeve-labs/client';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import { tick } from 'svelte';
 	import type { Action } from 'svelte/action';
 	import { BookOpen, ChevronDown, GripVertical, Link2, Pencil, Plus, RefreshCw, Trash2, TriangleAlert } from '@lucide/svelte';
-	import { collectionRoutes } from '$lib/api/collection-api';
-	import { curlFor } from '$lib/api/request-preview';
-	import { RELATION_KINDS, planRelation, planSchemaRelations, tableName, type RelationType } from '$lib/relations';
-	import { decimalScale, dropUnlocalizableMark, fieldNameTarget, localizableProblem, type Problem } from '$lib/schema/editor';
-	import { ICON } from '$lib/icon';
-	import { methodTone } from '$lib/tones';
+	import { collectionRoutes } from '#lib/api/collection-api.ts';
+	import { curlFor } from '#lib/api/request-preview.ts';
+	import { RELATION_KINDS, fkColumn, inverseCandidates, isInverse, planRelation, planSchemaRelations, tableName, type RelationType } from '#lib/relations.ts';
+	import { decimalScale, dropUnlocalizableMark, fieldNameTarget, localizableProblem, type Problem } from '#lib/schema/editor.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { methodTone } from '#lib/tones.ts';
 	import SchemaHistory from './SchemaHistory.svelte';
 	import type { DdlHistory } from './ddl-history.svelte';
 	import { addField, addRelation, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
@@ -135,7 +135,7 @@
 	const TRANSPORTS: { key: TransportName; label: string; hint: string }[] = [
 		{ key: 'rest', label: 'REST', hint: 'The content API.' },
 		{ key: 'graphql', label: 'GraphQL', hint: 'Queries, mutations, subscriptions.' },
-		{ key: 'grpc', label: 'gRPC', hint: 'The content and schema services.' },
+		{ key: 'grpc', label: 'gRPC', hint: 'The content and content type services.' },
 	];
 
 	const TRANSPORT_MODE_OPTIONS: { value: TransportMode; label: string }[] = [
@@ -172,6 +172,31 @@
 				label: s.display_name || s.name,
 				keywords: [s.name, tableName(s.name)],
 			}));
+	}
+
+	/**
+	 * The fields an inverse relation may read its key from, each stored by its
+	 * key column. Offered only when the choice matters: two or more fields
+	 * point back, or a key is already named. A named key that no field points
+	 * back through stays listed, so the picker shows the value the form saves.
+	 */
+	function keyOptions(from: Schema, field: SchemaField): SelectOption[] | null {
+		if (!isInverse(field)) return null;
+		const target = schemas.find((s) => s.name === field.relation_to);
+		const options = inverseCandidates(from.name, target).map((f) => ({
+			value: fkColumn(f.name, f.relation_fk_name),
+			label: f.name,
+		}));
+		if (options.length < 2 && !field.relation_fk_name) return null;
+		if (field.relation_fk_name && !options.some((o) => o.value === field.relation_fk_name)) {
+			options.push({ value: field.relation_fk_name, label: field.relation_fk_name });
+		}
+		return options;
+	}
+
+	function targetLabel(field: SchemaField): string {
+		const target = schemas.find((s) => s.name === field.relation_to);
+		return target?.display_name || field.relation_to || 'the other content type';
 	}
 
 	/**
@@ -362,7 +387,7 @@
 	<div class="flex items-center gap-3 rounded-lg border border-dashed border-line/50 bg-surface/60 p-3">
 		<span class="w-3.5 shrink-0"></span>
 		<div class="min-w-0 flex-1">
-			<span class="text-sm font-medium text-brand/70">{name}</span>
+			<span class="text-sm font-medium text-brand">{name}</span>
 			<span class="ms-2 text-xs text-faint italic">{role}</span>
 			<p class="mt-0.5 text-xs text-faint">{note}</p>
 		</div>
@@ -415,12 +440,12 @@
 	<!-- The kit's tabs carry no ids, so each panel names itself. -->
 	<div class="flex min-w-0 flex-col gap-4" role={tabbed ? 'tabpanel' : undefined} aria-label={tabbed ? 'Definition' : undefined}>
 	<fieldset disabled={!canWrite} class="flex min-w-0 flex-col gap-4">
-	<legend class="sr-only">Definition of {schema.display_name || schema.name || 'the new schema'}</legend>
+	<legend class="sr-only">Definition of {schema.display_name || schema.name || 'the new content type'}</legend>
 	<div class="grid min-w-0 gap-3 @xl:grid-cols-2">
 		<Input
 			id="schema-display-name"
 			label="Display name"
-			placeholder="Schema display name"
+			placeholder="Content type display name"
 			bind:value={schema.display_name}
 		/>
 		{#if saved}
@@ -502,7 +527,7 @@
 				<div class="mb-3">
 					<SectionHeading level={3}>Transports</SectionHeading>
 					<span class="mt-1 block text-xs text-faint">
-						Choose where this schema is served. A new schema is read and write on all
+						Choose where this content type is served. A new content type is read and write on all
 						three until you narrow it here.
 					</span>
 				</div>
@@ -528,19 +553,25 @@
 				<Checkbox
 					id="schema-public-delivery"
 					label="Serve on public delivery"
-					description="Anyone can read the published entries of this schema without a token, and a CDN can cache them. Fields you mark Private are left out."
+					description="Anyone can read the published entries of this content type without a token, and a CDN can cache them. Fields you mark Private are left out."
 					checked={schema.public_delivery === true}
 					onchange={(checked) => (schema.public_delivery = checked || undefined)}
 				/>
 				{#if schema.public_delivery && !schema.with_draft_publish}
 					<Alert tone="warn">
-						This schema has no draft and publish, so public delivery serves every entry.
+						This content type has no draft and publish, so public delivery serves every entry.
 					</Alert>
 				{/if}
 			</div>
 		</div>
 	</Collapsible>
 
+	<!-- The warning and the field list share one block, so the warning never
+	     adds a child to the fieldset. Chromium rebuilds a fieldset's layout
+	     when a child box is added, and the rebuild leaves the rows of the size
+	     container below without boxes: every row and the column headings draw
+	     at 0x0 while their computed style still reads as shown. -->
+	<div class="flex flex-col gap-4">
 	{#if brokenRelations.length > 0}
 		<div data-testid="relation-problems">
 			<Alert tone="warn">
@@ -548,9 +579,9 @@
 					<TriangleAlert size={ICON.sm} class="mt-0.5 shrink-0" />
 					<span>
 						{brokenRelations.length}
-						{brokenRelations.length === 1 ? 'relation' : 'relations'} on this schema
+						{brokenRelations.length === 1 ? 'relation' : 'relations'} on this content type
 						will not work as configured. An inverse relation depends on a field in
-						the other schema, which this row cannot show.
+						the other content type, which this row cannot show.
 						<span class="mt-1 block space-y-0.5">
 							{#each brokenRelations as r (r.field.id ?? r.field.name)}
 								<span class="block">
@@ -605,8 +636,9 @@
 		{#each userFields as field, i (field.id ?? i)}
 		{@const rowId = field.id ?? String(i)}
 		{@const plan = planRelation(schema, field, schemas)}
+		{@const keys = keyOptions(schema, field)}
 		{@const inert = inertFlags(field)}
-		<div class="rounded-lg border border-line bg-surface-2">
+		<div class="rounded-lg border border-line bg-surface-2" data-field-row transition:motion.fade animate:motion.reorder>
 			<div class="flex items-center gap-3 p-3">
 				<GripVertical size={ICON.sm} class="shrink-0 cursor-grab text-faint" />
 				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-3" use:keysStayInRow>
@@ -714,7 +746,7 @@
 						type="button"
 						onclick={() => removeField(schema, rowId)}
 						aria-label="Remove field {fieldLabel(field)}"
-						class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors duration-base hover:bg-surface-2 hover:text-danger"
+						class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-danger"
 					>
 						<Trash2 size={ICON.sm} />
 					</button>
@@ -728,17 +760,21 @@
 			{#if helpOpen[rowId]}
 				<!-- Its own band under the row, as the relation's is: on the row's
 				     line a sentence-long input has no room to be read. -->
-				<div id="help-band-{rowId}" class="border-t border-line/60 bg-surface/60 p-3" use:keysStayInRow>
-					<Input
-						id="help-text-{rowId}"
-						name="help-text-{rowId}"
-						label="Help text"
-						hint="Shown under the field to editors and followed by the assistant, up to 500 characters."
-						maxlength={HELP_TEXT_MAX}
-						autocomplete="off"
-						value={field.help_text ?? ''}
-						oninput={(e: Event & { currentTarget: HTMLInputElement }) => (field.help_text = e.currentTarget.value || undefined)}
-					/>
+				<div class="grid" transition:motion.collapse>
+					<div class="min-h-0">
+						<div id="help-band-{rowId}" class="border-t border-line/60 bg-surface/60 p-3" use:keysStayInRow>
+							<Input
+								id="help-text-{rowId}"
+								name="help-text-{rowId}"
+								label="Help text"
+								hint="Shown under the field to editors and followed by the assistant, up to 500 characters."
+								maxlength={HELP_TEXT_MAX}
+								autocomplete="off"
+								value={field.help_text ?? ''}
+								oninput={(e: Event & { currentTarget: HTMLInputElement }) => (field.help_text = e.currentTarget.value || undefined)}
+							/>
+						</div>
+					</div>
 				</div>
 			{/if}
 
@@ -753,124 +789,139 @@
 				     inside it. On the same line as the name, the type and two
 				     checkboxes, every relation control is too narrow to read
 				     and nothing has room to say what the relation does. -->
-				<div
-					class="space-y-3 border-t border-line/60 bg-surface/60 p-3"
-					data-testid="relation-panel-{rowId}"
-					use:keysStayInRow
-				>
-					<!-- The problem list moves focus to the kind's radio group by its
-					     id, and the group names the problem as its description. -->
-					<div class="min-w-0">
-						<SegmentedControl
-							id="relation-type-{rowId}"
-							label="Relation"
-							size="sm"
-							class="max-w-full overflow-x-auto"
-							options={RELATION_OPTIONS}
-							value={field.relation_type ?? 'belongs_to'}
-							onchange={(v) => {
-								field.relation_type = v;
-								dropInertFlags(field);
-							}}
-							error={problemAt(`relation-type-${rowId}`)}
-						/>
-					</div>
-					<div class="grid gap-3 @xl:grid-cols-2">
-						<Select
-							id="relation-target-{rowId}"
-							label="Target schema"
-							error={problemAt(`relation-target-${rowId}`)}
-							searchable
-							placeholder="Pick a schema"
-							options={targetOptions(schema, field)}
-							value={field.relation_to ?? ''}
-							onvaluechange={(v) => {
-								field.relation_to = v;
-							}}
-						/>
-					</div>
-					{#if unservedTarget(field)}
-						<p class="text-xs text-muted">
-							Public delivery does not serve this relation until {unservedTarget(field)} is public too.
-						</p>
-					{/if}
-
-					{#if plan}
-						<p class="text-sm text-fg">{plan.sentence}</p>
-
-						<dl class="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
-							<dt class="text-faint">Cardinality</dt>
-							<dd class="text-muted">{plan.kind.cardinality}</dd>
-							<dt class="text-faint">Stored as</dt>
-							<dd class="font-mono text-muted">{plan.kind.type}</dd>
-							<dt class="text-faint">Key stored in</dt>
-							<dd class="text-muted">{plan.kind.storage}</dd>
-							<dt class="text-faint">Read through</dt>
-							<dd class="font-mono text-muted">{plan.reads}</dd>
-							<dt class="text-faint">Req and Idx</dt>
-							<dd class="text-muted">{plan.flags}</dd>
-						</dl>
-
-						{#if plan.creates.length > 0}
-							<div>
-								<p class="mb-1 text-xs text-faint">Saving creates</p>
-								<ul class="space-y-0.5 text-xs text-muted">
-									{#each plan.creates as line (line)}
-										<li>{line}</li>
-									{/each}
-								</ul>
+				<div class="grid" transition:motion.collapse>
+					<div class="min-h-0">
+						<div
+							class="space-y-3 border-t border-line/60 bg-surface/60 p-3"
+							data-testid="relation-panel-{rowId}"
+							use:keysStayInRow
+						>
+							<!-- The problem list moves focus to the kind's radio group by its
+							     id, and the group names the problem as its description. -->
+							<div class="min-w-0">
+								<SegmentedControl
+									id="relation-type-{rowId}"
+									label="Relation"
+									size="sm"
+									class="max-w-full overflow-x-auto"
+									options={RELATION_OPTIONS}
+									value={field.relation_type ?? 'belongs_to'}
+									onchange={(v) => {
+										field.relation_type = v;
+										dropInertFlags(field);
+									}}
+									error={problemAt(`relation-type-${rowId}`)}
+								/>
 							</div>
-						{:else}
-							<p class="text-xs text-faint">
-								Saving adds nothing to this table. This side of the relation comes
-								from the other schema.
-							</p>
-						{/if}
-
-						{#if plan.problem}
-							<Alert tone="warn">
-								{plan.problem}
-								{#if plan.requires && !plan.requires.satisfied}
-									Add a field named
-									<span class="font-mono">{plan.requires.field}</span>
-									to <span class="font-medium">{plan.requires.schema}</span>,
-									typed relation, kind "Belongs to one", pointing back here.
+							<div class="grid gap-3 @xl:grid-cols-2">
+								<Select
+									id="relation-target-{rowId}"
+									label="Target content type"
+									error={problemAt(`relation-target-${rowId}`)}
+									searchable
+									placeholder="Choose a content type"
+									options={targetOptions(schema, field)}
+									value={field.relation_to ?? ''}
+									onvaluechange={(v) => {
+										field.relation_to = v;
+									}}
+								/>
+								{#if keys}
+									<Select
+										id="relation-key-{rowId}"
+										label="Key field"
+										hint="The field on {targetLabel(field)} whose value links each entry back here."
+										placeholder="Choose a field"
+										options={keys}
+										value={field.relation_fk_name ?? ''}
+										onvaluechange={(v) => {
+											field.relation_fk_name = v || undefined;
+										}}
+									/>
 								{/if}
-							</Alert>
-						{/if}
-					{:else}
-						<p class="text-xs text-faint">
-							Pick a target schema to see which table stores this relation and
-							what saving creates.
-						</p>
-					{/if}
+							</div>
+							{#if unservedTarget(field)}
+								<p class="text-xs text-muted">
+									Public delivery does not serve this relation until {unservedTarget(field)} is public too.
+								</p>
+							{/if}
+
+							{#if plan}
+								<p class="text-sm text-fg">{plan.sentence}</p>
+
+								<dl class="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+									<dt class="text-faint">Cardinality</dt>
+									<dd class="text-muted">{plan.kind.cardinality}</dd>
+									<dt class="text-faint">Stored as</dt>
+									<dd class="font-mono text-muted">{plan.kind.type}</dd>
+									<dt class="text-faint">Key stored in</dt>
+									<dd class="text-muted">{plan.kind.storage}</dd>
+									<dt class="text-faint">Read through</dt>
+									<dd class="font-mono text-muted">{plan.reads}</dd>
+									<dt class="text-faint">Req and Idx</dt>
+									<dd class="text-muted">{plan.flags}</dd>
+								</dl>
+
+								{#if plan.creates.length > 0}
+									<div>
+										<p class="mb-1 text-xs text-faint">Saving creates</p>
+										<ul class="space-y-0.5 text-xs text-muted">
+											{#each plan.creates as line (line)}
+												<li>{line}</li>
+											{/each}
+										</ul>
+									</div>
+								{:else}
+									<p class="text-xs text-faint">
+										Saving adds nothing to this table. This side of the relation comes
+										from the other content type.
+									</p>
+								{/if}
+
+								{#if plan.problem}
+									<Alert tone="warn">
+										{plan.problem}
+									</Alert>
+								{/if}
+							{:else}
+								<p class="text-xs text-faint">
+									Choose a target content type to see which table stores this relation and
+									what saving creates.
+								</p>
+							{/if}
+						</div>
+					</div>
 				</div>
 			{:else if field.field_type === 'decimal'}
 				<!-- Precision and scale decide the column, so they sit in a band
 				     under the row, as a relation's settings do. An absent value
 				     is the engine's default, which is what each box shows. -->
-				<div
-					class="grid gap-3 border-t border-line/60 bg-surface/60 p-3 @xl:grid-cols-2"
-					data-testid="decimal-panel-{rowId}"
-					use:keysStayInRow
-				>
-					<NumberInput
-						id="decimal-precision-{rowId}"
-						label="Precision"
-						hint="The most digits a value can have, from {DECIMAL_PRECISION_MIN} to {DECIMAL_PRECISION_MAX}."
-						min={DECIMAL_PRECISION_MIN}
-						max={DECIMAL_PRECISION_MAX}
-						bind:value={() => field.precision ?? DECIMAL_PRECISION_DEFAULT, (next: number) => setPrecision(field, next, `decimal-precision-${rowId}`)}
-					/>
-					<NumberInput
-						id="decimal-scale-{rowId}"
-						label="Scale"
-						hint="How many of those digits come after the decimal point, from 0 to {maxScale(field)}."
-						min={0}
-						max={maxScale(field)}
-						bind:value={() => decimalScale(field), (next: number) => setScale(field, next, `decimal-scale-${rowId}`)}
-						error={problemAt(`decimal-scale-${rowId}`)}
-					/>
+				<div class="grid" transition:motion.collapse>
+					<div class="min-h-0">
+						<div
+							class="grid gap-3 border-t border-line/60 bg-surface/60 p-3 @xl:grid-cols-2"
+							data-testid="decimal-panel-{rowId}"
+							use:keysStayInRow
+						>
+							<NumberInput
+								id="decimal-precision-{rowId}"
+								label="Precision"
+								hint="The most digits a value can have, from {DECIMAL_PRECISION_MIN} to {DECIMAL_PRECISION_MAX}."
+								min={DECIMAL_PRECISION_MIN}
+								max={DECIMAL_PRECISION_MAX}
+								bind:value={() => field.precision ?? DECIMAL_PRECISION_DEFAULT, (next: number) => setPrecision(field, next, `decimal-precision-${rowId}`)}
+							/>
+							<NumberInput
+								id="decimal-scale-{rowId}"
+								label="Scale"
+								hint="How many of those digits come after the decimal point, from 0 to {maxScale(field)}."
+								min={0}
+								max={maxScale(field)}
+								bind:value={() => decimalScale(field), (next: number) => setScale(field, next, `decimal-scale-${rowId}`)}
+								error={problemAt(`decimal-scale-${rowId}`)}
+							/>
+						</div>
+					</div>
 				</div>
 			{/if}
 		</div>
@@ -892,6 +943,7 @@
 	{#if schema.with_localization}
 		{@render plannedField('_locale', 'text', 'Translations are stored per entry and locale. This column is not used.', 'system, not read')}
 	{/if}
+</div>
 </div>
 
 {#if canWrite}
@@ -918,7 +970,7 @@
 		<p>
 			Add one with <span class="font-medium text-fg">Add relation</span>, or
 			set any field's type to <span class="font-mono">relation</span>. The row
-			then shows a panel where you choose the kind and the target schema, and
+			then shows a panel where you choose the kind and the target content type, and
 			it shows which table stores the relation and what saving creates. The kinds:
 		</p>
 
@@ -949,22 +1001,25 @@
 		</div>
 
 		<p>
-			An inverse relation is read through a column named after
-			<em>this schema</em>, not after the field. An
+			An inverse relation is read through the
+			<span class="font-mono">belongs_to</span> field on the other content
+			type that points back here, not through the field's own name. An
 			<span class="font-mono">author</span> with a
 			<span class="font-mono">has_many</span> field called
-			<span class="font-mono">articles</span> resolves through
-			<span class="font-mono">author_id</span> on
-			<span class="font-mono">_article</span>, so the field can be called
-			anything and renaming it moves nothing in the database. It does need
-			a <span class="font-mono">belongs_to</span> field named
-			<span class="font-mono">author</span> on the other schema.
+			<span class="font-mono">articles</span> resolves through a
+			<span class="font-mono">writer</span> field on
+			<span class="font-mono">article</span> that belongs to
+			<span class="font-mono">author</span>, stored in
+			<span class="font-mono">_article.writer_id</span>. The field can be
+			called anything, and renaming it moves nothing in the database. If
+			the other content type has two fields that point back here, choose
+			which one this relation reads.
 		</p>
 
 		<p>
 			A relation is not a column you fill in. Only
 			<span class="font-mono">belongs_to</span> adds one here. The other
-			three are stored elsewhere, so a schema whose relations all point
+			three are stored elsewhere, so a content type whose relations all point
 			outward has no relation columns of its own. That is expected.
 		</p>
 

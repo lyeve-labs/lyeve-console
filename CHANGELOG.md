@@ -4,6 +4,73 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.29.0] - 2026-12-03
+
+### Added
+
+- A new MCP server page under Settings turns the server on or off for the tenant, shows the content and admin addresses an agent connects to, and lists the connected agents with their first and last use. Disconnect asks first, a disconnected agent stays listed with a Disconnected badge and an Allow button, and it no longer counts toward the agent limit. Where the engine sends them, the page also chooses which roles may connect a new agent with their own sign-in, and whether a disconnected agent is kept out. API keys and super admins can always connect. The page is listed only while the engine runs the MCP plugin, which engine 0.63.0 adds to every install.
+- The AI providers page shows the provider limit and its upgrade link when the AI plugin states one, and a provider added past the limit shows the plugin's refusal with its numbers and link. The AI settings page shows the reason the plugin gives when the transcript retention is fixed. Engine 0.63.0 runs the AI plugin on every install, with one provider and 30 days of transcripts without the AI license.
+- The API key form offers an API reference group with a Read choice, so a key can be made for an AI agent that reads the engine's API reference. The group that grants MCP access reads MCP.
+- The presets drawer on the content types page imports a JSON or YAML preset file and creates its content types once, without saving the preset. A conflict or an unreadable file shows on the file field in the engine's words. This needs engine 0.63.0.
+- The entry list of each content type takes several filter conditions, with the operators each field's type allows, a text search, sortable column headers and a choice of columns. The engine applies them to the whole content type, not only the page on screen. The view lives in the address, so a link opens the same list, and the browser remembers the last view of each content type. This needs engine 0.63.0.
+- The entry list filters on the fields of related entries, such as the posts whose author is named Ann or whose tags include one with the slug go, through up to two relations. The field choice lists the content type's own fields first, then each relation's fields under the relation's name. This needs engine 0.63.0.
+- When two belongs_to fields on the target point back at a has_one or has_many, the schema builder offers a Key field picker to choose the one the relation reads. With one field pointing back, the key stays automatic. Engine 0.63.0 reads the relation by the chosen field.
+- Every content screen follows the content access rules. The entry list leaves out the fields a role may not read from its columns, filters and sort, and offers New entry and Delete only where the rules allow them. The editor leaves hidden fields out of the form and shows an entry read-only without update, with no Save, Publish, Restore or release controls, and the translations panel does the same. The content index offers New entry only with create, and shows no count for a type the role cannot read. A role that may create entries it cannot read stays on a cleared form after a save. This needs engine 0.63.0, and an older engine keeps deciding on its own, as before.
+- The Builder settings page has a Server keys card. It lists each builder site with whether it has a server key, and Create server key makes an API key that reads the site's pages, sections, themes, stylesheet and refused form posts, binds it to the site and shows it once. A new key moves the refused form posts to itself, and the site's previous server key keeps working until you delete it on the API keys page, so a site's server can be deployed with the new key first. On the API keys page, a site's server key carries a "Server key of" badge with the site's name. This needs engine 0.63.0.
+- The forms card on the Builder settings page can be opened directly at `#forms`, so a builder can link a person straight to Set up form submissions.
+- Where forms can send, on the Builder settings page, has a Static sites field. An administrator chooses up to 50 builder sites whose forms post from their static files, without a form signing key. A site whose last production build signs its forms cannot be chosen. A content type with a unique field of its own is not offered as a place forms can send. This needs engine 0.63.0.
+- The Builder settings page has a Previous form signing key card. After a production build replaces a site's form signing key, forms on pages opened before it keep working for an hour. An administrator chooses the site and revokes that previous key at once, for a key that leaked. The page says when a site has no previous key to revoke, and an engine whose builder plugin predates this says it needs a newer version of the plugin. This needs engine 0.63.0.
+- The data export list filters its jobs by status. The status stays in the address, so a reload and the pager keep it.
+- The assistant panel, the flow editor's assistant and the five AI pages carry a Beta badge beside their name.
+
+### Changed
+
+- The search and filters on the users, the admin tokens, the event log, the slow query log, the idempotency keys, the unmasked PII reads, the experiments, the trusted devices, the SAML providers, the SCIM connections, the data exports, the tenants, the tenant quotas, the scheduled jobs, the webhooks, the incoming webhooks, the API keys and the synthetic probes find a match anywhere in the list, where they narrowed only the page on screen. A match past the first page shows on the first page with the count the engine states, and the search and filter stay in the address, so the pager, a reload and a shared link keep them. A search longer than 200 characters is cut to its first 200, and a status filter keeps the page size the reader chose. The engine applies these searches from release 0.63.0.
+- The Permissions screen shows that admin may use every content type and flow until a rule names admin there, with a mark, a badge and a warning in the rule drawer, as engine 0.63.0 decides. The screen is titled Permissions, as the menu names it.
+- A list whose filters match nothing reads "No" and the things "match these filters", with a Clear filters button. The searches that still cover only the page on screen say so in their label and placeholder.
+- The console says content type where a message meant one content type, in the schema builder, the relation editor, the presets and import drawers, the canvas, a flow node's content type picker and the flow event trigger. The Schema builder, the Schema canvas and the GraphQL schema keep the word.
+- A limit notice is headed "Limit reached for" and the feature's name, and no longer calls a limit that counts inside one tenant an engine limit. A save confirmation names the thing first, such as "Acme saved." and "Request approved.". Every choice opens with Choose, every locked notice calls the server the engine, a refused page reads No access in its heading as in its tab, and a sign-in button reads "Sign in with Google" in sentence case.
+- The sidebar's collapsed or expanded state is drawn by the server, so a page no longer loads expanded and then collapses.
+- With revision history open, the entry and the history stack one above the other on a phone, where the form had about 80 pixels left at 390 pixels wide.
+- A server failure page leads with the console's own sentence and how to try again, where it hid that sentence behind a disclosure.
+- The accent color on the customization page is a color field that draws the color it holds and refuses text that is no color. A tenant row enables and disables the tenant through a power button named for its action.
+- Rotate signing secret on a webhook asks first, names the webhook and says what its receivers must change, because the old secret stops verifying at once.
+- Rows that are added or removed in lists, the schema builder, a role's rules and a flow node's tables fade in and out while the rows beside them move. Results, details and dependent fields open and close in place, the revision history slides open beside an entry, the steps of setup and two-factor setup fade into each other, a zoom step in the image viewer eases, traffic, cost and response mix bars move to their new value, and the live log tail fades new rows in while keeping the row being read in place.
+- The console takes ui-kit 0.61.2, 0.63.1 and 0.64.0. The pager summary opens in sentence case, a disabled or loading control keeps its resting color under the pointer, a check mark and a chip grow and fade in, and alerts, form messages, the header bar and split panes open and close without making the page jump.
+- The console takes ui-kit 0.62.0. A ghost button that is switched on, such as Node palette, Inspector and Focus mode in the flow toolbar and the lock on a resizable side panel, shows it with the hover fill and a stronger border.
+- The console takes ui-kit 0.61.0. On the sidebar's icon rail each entry is a 40px square centered in the rail with a 20px icon, and the current page is the same square filled evenly. The rail draws no scroll bar, the mark is centered above the entries, and the column no longer runs under the sidebar's edge.
+- The console runs on SvelteKit 3 and its Node adapter 6, because SvelteKit 2 carries a denial of service advisory, GHSA-3r8g-jcqq-3p5j, that only SvelteKit 3 fixes. The server reads `ORIGIN`, `PORT`, `BODY_SIZE_LIMIT`, `ADDRESS_HEADER` and `XFF_DEPTH` as before.
+- The container image is 24 MB smaller unpacked and 5.6 MB smaller to download.
+
+### Fixed
+
+- A rich text field stored in the document format opens with its text in the entry editor and shows its text on the entry list, where the editor opened empty, the list showed [object Object] and a save replaced the stored document with only what was typed. A save sends the stored document back when its text was not edited. The document format needs engine 0.63.0.
+- Saving an entry keeps its many_to_many links. The editor opened each many_to_many picker empty, so the save deleted every link. A field whose links could not be read says so, and the save leaves its links as they are.
+- The entry editor shows the entries a has_one or has_many resolves to, where every one read as empty. A has_many lists the first 20 with a link to the rest, and a has_one shows the newest entry, as the API serves it. A relation whose key cannot be read asks for an administrator to fix it in the schema builder, and the entry list no longer offers to filter on one.
+- The schema builder keeps its field list visible in Chromium when a relation warning appears, so the control that fixes the relation can be reached.
+- A refused entry or new entry shows the content type as its title, in the page and in the tab, with the way back to content, where it fell through to the generic error page.
+- Saving or creating an entry returns to the entry list with its view, search and page. Changing a scheduled job, pruning the audit log, deleting a flow and canceling a confirmation also return to the list as the reader left it.
+- The audit log no longer comes back empty when the search names the action already selected.
+- The AI transcripts list offers all seven kinds of transcript the AI plugin records, where it offered four.
+- The Mention picker lists the people of the entry's tenant, where it read the first 200 accounts of the whole instance and could miss a later tenant's people.
+- An account that cannot sign in by email, such as a super admin outside every tenant, is offered the password form, where every new link said the link had expired.
+- A signed-out page shows the brand, logo and tab icon of the host it was opened on, where a session that ended in another tenant could leave that tenant's name and a broken logo on the sign-in page.
+- A flow import onto a slug another flow holds shows the conflict at a new slug field, with a button that switches the drawer to replacing that flow's draft. A flow or preset import that meets a server failure reloads the list and says to check it before trying again.
+- The live log tail keeps the entries that arrive while it is paused and adds them on resume, cuts each message at 2,000 characters, labels its keyword box and names its columns. Pause keeps one name and reports its pressed state.
+- Restore on an entry asks first when the form holds unsaved edits, shows its progress and confirms the revision it restored.
+- Rebuild index, List models, Check, Replay, Prune, Test webhook and the CPU profile download show their progress while they run. A webhook delivery's error and a retry's result show in full on the row.
+- A failed read of the comments, releases, review bar, flow templates, a custom page's content block or a dashboard widget shows as a failure with a way to try again, where it read as a note or an empty list. A dashboard tile that could not be read shows the no-value mark, and the Right now band offers one Try again.
+- A partial subject export warns that some plugins could not export the subject's data before it offers the download. A held, partial or incomplete erasure outcome can be dismissed.
+- A screen reader hears a device approval or denial, the waits in setup, data export and import, a pattern test, a config sync dry run that changes nothing and applied migrations.
+- A device approval or denial that meets an outage says to check whether the device was signed in, where it said nothing changed.
+- The account page names each role in words, as the account menu does, and offers two-factor authentication only while the MFA plugin runs.
+- A planned column's name in the schema builder and a focused resize handle take the full brand color, where they missed the contrast the text and a focus indicator need.
+- The flow editor fits the canvas once focus mode has finished moving the sidebar and header, so the flow sits centered.
+
+### Security
+
+- The builder returns a refused form post only to the server key of the site that collected it, from engine 0.63.0. Upgrading: a site whose server reads refused posts with any other API key stops getting them back, and its forms no longer show what a visitor typed after a refused post. Create a server key for the site on the Builder settings page, set it as `LYEVE_API_KEY` on the site's server and deploy.
+
 ## [0.28.0] - 2026-11-11
 
 ### Added

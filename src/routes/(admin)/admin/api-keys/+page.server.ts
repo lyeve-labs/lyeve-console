@@ -1,9 +1,9 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, error, redirect } from '@sveltejs/kit';
-import { authedClient, loadUser, requireRole } from '$lib/server/authz';
+import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
 import { revokeAPIKey, deleteAPIKey } from '@lyeve-labs/client-rest';
 import type { APIKey } from '@lyeve-labs/client';
-import { actionFailure, tagged } from '$lib/server/action-error';
+import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import {
 	createKey,
 	keyExpiryProblem,
@@ -13,14 +13,17 @@ import {
 	listKeys,
 	parseLimits,
 	setLimits,
-} from '$lib/api/api-keys';
-import { cleanScopes, fetchKeyScopeCatalog } from '$lib/api/key-access';
-import { listSchemaNames } from '$lib/api/search-settings';
-import { pageWindow, pastEndOffset, rowsOf, statedTotal, totalOf, withOffset } from '$lib/api/list';
-import { section, type Section } from '$lib/api/gate';
-import { rolesInWords } from '$lib/roles';
-import { couldNotLoad } from '$lib/outage';
-import { asked } from '$lib/server/asked';
+} from '#lib/api/api-keys.ts';
+import { cleanScopes, fetchKeyScopeCatalog } from '#lib/api/key-access.ts';
+import { listSchemaNames } from '#lib/api/search-settings.ts';
+import { chipOf, pageWindow, pastEndOffset, rowsOf, searchOf, statedTotal, totalOf, withOffset } from '#lib/api/list.ts';
+import { section, type Section } from '#lib/api/gate.ts';
+import { rolesInWords } from '#lib/roles.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { asked } from '#lib/server/asked.ts';
+import { listServerKeys, listSites } from '#lib/api/connected-editors.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { runs } from '#lib/plugins.ts';
 
 /**
  * A failed write tagged with the action that made it. Every action answers
@@ -48,8 +51,10 @@ export const load: PageServerLoad = async (event) => {
 	// The endpoint pages at fifty, so a read that names no window shows the
 	// first fifty keys as every key the instance has.
 	const { limit, offset } = pageWindow(url, 50, 500);
+	const q = searchOf(url);
+	const status = chipOf(url, 'status', ['active', 'revoked']);
 	const read = await section(
-		listKeys(client, limit, offset),
+		listKeys(client, limit, offset, { q, status }),
 		couldNotLoad('the API keys')
 	);
 	const rows = read.ok ? rowsOf(read.value) : [];
@@ -92,6 +97,18 @@ export const load: PageServerLoad = async (event) => {
 		section(fetchKeyScopeCatalog(client), couldNotLoad('the route catalog')),
 		section(listSchemaNames(client), couldNotLoad('the content types')),
 	]);
+	// A key bound to a site as its server key shows the site's name, or no
+	// name when the sites cannot be read. A failed read of the server keys
+	// leaves every key unmarked, as on an engine without the builder.
+	const serverKeySites: Record<string, string> = {};
+	const { plugins } = await event.parent();
+	if (rows.length > 0 && runs(plugins, PLUGIN.builder)) {
+		const [bound, sites] = await Promise.all([section(listServerKeys(client), ''), section(listSites(client), '')]);
+		if (bound.ok) {
+			const names = new Map(sites.ok ? sites.value.map((s) => [s.id, s.name]) : []);
+			for (const k of bound.value) serverKeySites[k.key_id] = names.get(k.site) ?? '';
+		}
+	}
 	const catalog = catalogRead.ok ? catalogRead.value : null;
 	const schemaNames = schemaRead.ok ? schemaRead.value : [];
 
@@ -99,10 +116,13 @@ export const load: PageServerLoad = async (event) => {
 		keys,
 		usageMap,
 		usageUnknown,
+		serverKeySites,
 		month,
 		total,
 		limit,
 		offset,
+		q,
+		status,
 		catalog,
 		catalogFailed: !catalogRead.ok && catalogRead.gate.state !== 'absent',
 		schemaNames,

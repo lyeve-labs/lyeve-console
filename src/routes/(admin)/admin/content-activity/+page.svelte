@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { Badge, Button, DatePicker, EmptyState, PageShell, Pagination, Select, Table, type StatusTone } from '@lyeve-labs/ui-kit';
 	import { History } from '@lucide/svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import { ACTIVITY_ACTIONS, actionLabel } from '$lib/api/content-history';
-	import { pageNumber, pageOffset } from '$lib/api/list';
-	import { listQuery } from '$lib/back';
-	import { NO_VALUE, formatCount, formatDateTime, plural } from '$lib/format';
-	import { couldNotLoad } from '$lib/outage';
-	import { ICON } from '$lib/icon';
-	import { shortId } from '$lib/utils/entry-identity';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import { ACTIVITY_ACTIONS, actionLabel } from '#lib/api/content-history.ts';
+	import { pageNumber, pageOffset } from '#lib/api/list.ts';
+	import { listQuery } from '#lib/back.ts';
+	import { NO_VALUE, formatCount, formatDateTime, plural } from '#lib/format.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { shortId } from '#lib/utils/entry-identity.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -177,13 +177,13 @@
 								{#if !row.actor_id}
 									{NO_VALUE}
 								{:else if row.actor_kind === 'api_key'}
-									<a href={narrowHref('actor', row.actor_id)} class="underline hover:text-fg" title="Show changes by this API key">
+									<a href={narrowHref('actor', row.actor_id)} class="underline transition-colors hover:text-fg" title="Show changes by this API key">
 										API key <span class="font-mono">{shortId(row.actor_id)}</span>
 									</a>
 								{:else}
 									<a
 										href={narrowHref('actor', row.actor_id)}
-										class="underline hover:text-fg {row.actor_email ? '' : 'font-mono'}"
+										class="underline transition-colors hover:text-fg {row.actor_email ? '' : 'font-mono'}"
 										title="Show changes by this person"
 									>
 										{row.actor_email || shortId(row.actor_id)}
@@ -194,7 +194,7 @@
 								{/if}
 							</td>
 							<td data-cell="nowrap" class="text-xs {row.entry_title ? '' : 'font-mono'}">
-								<a href={narrowHref('entry_id', row.entry_id)} class="underline hover:text-fg" title="Show changes to this entry">
+								<a href={narrowHref('entry_id', row.entry_id)} class="underline transition-colors hover:text-fg" title="Show changes to this entry">
 									{row.entry_title || shortId(row.entry_id)}
 								</a>
 							</td>
@@ -206,7 +206,7 @@
 								{#if typeof row.revision_num === 'number'}
 									{@const href = editorHref(row)}
 									{#if href}
-										<a {href} class="underline hover:text-fg" title="Open the entry">Version {row.revision_num}</a>
+										<a {href} class="underline transition-colors hover:text-fg" title="Open the entry">Version {row.revision_num}</a>
 									{:else}
 										<span class="text-muted">Version {row.revision_num}</span>
 									{/if}

@@ -6,7 +6,7 @@
 	 * the hover target for its day, and the hidden table carries the same
 	 * numbers for a reader who cannot see the bars.
 	 */
-	import { formatCount, formatDate } from '$lib/format';
+	import { formatCount, formatDate } from '#lib/format.ts';
 
 	let { days, label, until = new Date() }: { days: number[]; label: string; until?: Date } = $props();
 
@@ -27,7 +27,7 @@
 <div class="flex h-8 items-end gap-0.5" aria-hidden="true" data-testid="trend-bars">
 	{#each days as n, i (dates[i])}
 		<div class="flex h-full flex-1 items-end" title="{formatDate(dates[i], dates[i])}: {formatCount(n)} changed">
-			<div class="w-full rounded-t-xs {n === 0 ? 'h-px bg-line' : 'bg-brand'}" style={n === 0 ? undefined : `height: ${height(n)}%`}></div>
+			<div class="w-full rounded-t-xs transition-[height] duration-progress {n === 0 ? 'h-px bg-line' : 'bg-brand'}" style={n === 0 ? undefined : `height: ${height(n)}%`}></div>
 		</div>
 	{/each}
 </div>

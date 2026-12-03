@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SubmitFunction } from '@sveltejs/kit';
+import type { SubmitFunction } from '$app/forms';
 
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => {}) }));
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => nav);
+const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
+vi.mock('$app/state', () => appState);
 const forms = vi.hoisted(() => ({ submits: [] as SubmitFunction[] }));
 vi.mock('$app/forms', () => ({
 	enhance: (_form: HTMLFormElement, submit: SubmitFunction) => {
@@ -18,7 +21,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 }));
 
 import EventsPage from './+page.svelte';
-import type { EventRow, ReplayRun } from '$lib/api/events';
+import type { EventRow, ReplayRun } from '#lib/api/events.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -67,6 +70,8 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 		total: 1,
 		limit: 50,
 		offset: 0,
+		q: '',
+		failed: '',
 		gate: { state: 'ok' },
 		licensed: true,
 		...over,
@@ -193,7 +198,7 @@ describe('starting a replay', () => {
 		const { after } = await press();
 		const update = vi.fn(async () => {});
 		await (after as unknown as (o: { update: typeof update }) => Promise<void>)({ update });
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 });
 
@@ -249,6 +254,33 @@ describe('figures that cover one page or failed', () => {
 describe('the search box', () => {
 	it('is named for a screen reader', () => {
 		const { container } = render(EventsPage, { props: props() });
-		expect(container.querySelector('label[for="event-narrow"]')?.textContent).toBe('Search this page');
+		expect(container.querySelector('label[for="event-search"]')?.textContent).toBe('Search events');
 	});
+
+	it('offers to clear a search that matches nothing, rather than saying the log is empty', () => {
+		const { container } = render(EventsPage, { props: props({ events: [], total: 0, q: 'nothing', failed: '1' }) });
+		const text = said(container);
+		expect(text).toContain('No events match these filters');
+		expect(text).not.toContain('Events appear here');
+		expect(container.querySelector('a[href="/admin/events"]')?.textContent?.trim()).toBe('Clear filters');
+	});
+
+	it('keeps the search on the pager', () => {
+		const { container } = render(EventsPage, { props: props({ q: 'orders', failed: '1', total: 120 }) });
+		const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+		expect(hrefs.some((h) => h?.includes('failed=1') && h.includes('q=orders') && h.includes('offset=50'))).toBe(true);
+	});
+
+	it('links each error option from the first page, keeping the search and the page size', () => {
+		appState.page.url = new URL('http://localhost/admin/events?q=orders&limit=100&offset=100');
+		const { getByRole } = render(EventsPage, { props: props({ q: 'orders', total: 120 }) });
+		const group = getByRole('group', { name: 'Errors' });
+		const all = within(group).getByRole('link', { name: 'All' });
+		const withErrors = within(group).getByRole('link', { name: 'With errors' });
+		expect(all.getAttribute('aria-current')).toBe('page');
+		expect(all.getAttribute('href')).toBe('/admin/events?q=orders&limit=100');
+		expect(withErrors.getAttribute('href')).toBe('/admin/events?q=orders&limit=100&failed=1');
+		appState.page.url = new URL('http://localhost/');
+	});
+
 });

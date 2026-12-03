@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Collapsible, SearchInput, Tooltip } from '@lyeve-labs/ui-kit';
 	import { Lock, StickyNote } from '@lucide/svelte';
-	import { isLocked, type NodeSpec } from '$lib/flow/types';
-	import { CATEGORY_ORDER, categoryIcon, categoryLabel, categoryText, pluginLabel } from '$lib/flow/categories';
-	import { ICON } from '$lib/icon';
+	import { isLocked, type NodeSpec } from '#lib/flow/types.ts';
+	import { CATEGORY_ORDER, categoryIcon, categoryLabel, categoryText, pluginLabel } from '#lib/flow/categories.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	interface Props {
 		catalog: NodeSpec[];
@@ -18,7 +18,7 @@
 	// explanation than a row that will not move.
 	let { catalog, unread = false, onadd }: Props = $props();
 
-	const LOCKED = 'Not enabled on this instance';
+	const LOCKED = 'Not enabled on this engine';
 
 	let filter = $state('');
 
@@ -94,7 +94,7 @@
 							<li>
 								<Tooltip text={hint(s)} position="right" class="w-full">
 									<div
-										class="flex w-full cursor-grab items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+										class="flex w-full cursor-grab items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
 										draggable="true"
 										role="button"
 										tabindex="0"

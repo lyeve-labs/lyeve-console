@@ -1,11 +1,19 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
-import { authedClient, requireRole } from '$lib/server/authz';
-import { aiActionError, aiGate } from '$lib/server/ai-load';
-import { GATE_OK, section } from '$lib/api/gate';
-import { readProviderForm } from '$lib/server/ai-provider-form';
-import { pageWindow, pastEndOffset, withOffset } from '$lib/api/list';
-import { createProvider, getAiDashboard, listProviders, type AiDashboard, type AiProvider } from '$lib/api/ai';
+import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { aiActionError, aiGate } from '#lib/server/ai-load.ts';
+import { GATE_OK, section } from '#lib/api/gate.ts';
+import { readProviderForm } from '#lib/server/ai-provider-form.ts';
+import { pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
+import {
+	createProvider,
+	getAiDashboard,
+	listProviders,
+	type AiDashboard,
+	type AiProvider,
+	type ProviderCeiling,
+} from '#lib/api/ai.ts';
+import { refusalOf } from '#lib/api/refusal.ts';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -26,7 +34,11 @@ export const load: PageServerLoad = async (event) => {
 	// The spend row is a courtesy. A page of providers stands without it.
 	const dashboard: AiDashboard | null = gate.state === 'ok' ? await getAiDashboard(client).catch(() => null) : null;
 
-	return { gate, providers, total, limit, offset, hasMore, dashboard };
+	// The ceiling the list answers, 0 meaning none. An answer that states
+	// none shows none, and a create past a ceiling draws the engine's refusal.
+	const ceiling: ProviderCeiling = page.ok && page.value.ceiling ? page.value.ceiling : { limit: 0, upgradeUrl: '' };
+
+	return { gate, providers, total, limit, offset, hasMore, dashboard, ceiling };
 };
 
 export const actions: Actions = {
@@ -40,7 +52,12 @@ export const actions: Actions = {
 		try {
 			created = await createProvider(client, read.input);
 		} catch (err) {
-			return fail(400, { error: aiActionError(err, 'Could not create the provider. Try again.', 'super_admin') });
+			// A ceiling returns the refusal beside its sentence, so the drawer
+			// shows the engine's numbers and its link.
+			const refused = refusalOf(err);
+			const error = aiActionError(err, 'Could not create the provider. Try again.', 'super_admin');
+			if (refused?.kind === 'cap') return fail(402, { error, refused });
+			return fail(400, { error });
 		}
 		redirect(303, `/admin/ai/providers/${encodeURIComponent(created.id)}`);
 	},

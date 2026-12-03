@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 
 // The session client is left real and runs over the event's fetch, so every
 // read and write lands in one call log with the headers it would send. It
 // throws on a non-2xx: a fake that resolved whatever the engine answered would
 // turn a refused write into a passing test.
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	requireUser: vi.fn(async () => ({ id: 'u1', email: 'admin@test.invalid' }) as never),
 	stripProtectedFields: vi.fn((v: unknown) => v)
@@ -18,8 +18,8 @@ vi.mock('@lyeve-labs/client-rest', () => ({
 import { isHttpError } from '@sveltejs/kit';
 import { load, actions } from './+page.server';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { buildFromData, serialize } from '$lib/utils/content-form';
-import type { PluginSet } from '$lib/plugins';
+import { buildFromData, extractM2MRelations, serialize } from '#lib/utils/content-form.ts';
+import type { PluginSet } from '#lib/plugins.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -211,6 +211,68 @@ describe('content editor load, the entry read', () => {
 		const thrown = await entryAnswering(403);
 		expect(isHttpError(thrown) && thrown.status).toBe(403);
 	});
+
+	it('names the content type the rules refuse', async () => {
+		vi.mocked(getSchema).mockResolvedValueOnce({ name: 'article', display_name: 'Articles', fields: [] } as never);
+		const thrown = await entryAnswering(403);
+		expect(isHttpError(thrown) && thrown.body.message).toBe(
+			'Your role cannot open entries of Articles. Ask a super admin if you need it.',
+		);
+		expect(isHttpError(thrown) && thrown.body.subject).toBe('Articles');
+	});
+
+	it('leaves the fields the rules hide out of the form, and keeps the actions they allow', async () => {
+		vi.mocked(getSchema).mockResolvedValueOnce({
+			name: 'article',
+			fields: [
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'secret', field_type: 'text', required: true },
+			],
+		} as never);
+		const masked = { ...entry, body: { headline: 'Hi' }, hidden_fields: ['secret'], allowed_actions: ['read'] };
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json(masked);
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { schemaDef: { fields: { name: string }[] }; access: unknown };
+		expect(out.schemaDef.fields.map((f) => f.name)).toEqual(['headline']);
+		expect(out.access).toEqual({ hidden: ['secret'], actions: ['read'] });
+	});
+
+	it('reads the type\'s access beside the entry, and lets the entry\'s report decide the actions', async () => {
+		vi.mocked(getSchema).mockResolvedValueOnce({
+			name: 'article',
+			fields: [
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'secret', field_type: 'text' },
+			],
+		} as never);
+		const paths: string[] = [];
+		const fetchFn = vi.fn(async (path: string) => {
+			paths.push(path);
+			if (path.includes('/content/access?')) {
+				return json({ schema: 'article', hidden_fields: ['secret'], allowed_actions: ['read', 'update'] });
+			}
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json({ ...entry, allowed_actions: ['read'] });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { schemaDef: { fields: { name: string }[] }; access: unknown };
+		expect(paths.some((p) => p.endsWith('/api/admin/content/access?schema=article'))).toBe(true);
+		expect(out.schemaDef.fields.map((f) => f.name)).toEqual(['headline']);
+		expect(out.access).toEqual({ hidden: ['secret'], actions: ['read'] });
+	});
 });
 
 describe('content editor load, relation pickers', () => {
@@ -327,13 +389,18 @@ function relationFetch(held: { id: string; target_id: string }[]) {
 	return { fn, calls };
 }
 
-function saveEvent(fetchFn: typeof globalThis.fetch, m2m: Record<string, string[]>) {
+function saveEvent(
+	fetchFn: typeof globalThis.fetch,
+	m2m: Record<string, string[]>,
+	address = 'http://localhost/admin/content/article/e1?/save',
+) {
 	const fd = new FormData();
 	fd.set('data', JSON.stringify({ title: 'One' }));
 	fd.set('m2m_relations', JSON.stringify(m2m));
 	return {
 		fetch: fetchFn,
 		cookies: mockCookies(),
+		url: new URL(address),
 		params: { schema: 'article', id: 'e1' },
 		request: { formData: async () => fd }
 	} as never;
@@ -350,6 +417,199 @@ async function runSave(event: never) {
 		throw e;
 	}
 }
+
+describe('content editor load, many_to_many links', () => {
+	const linked = {
+		name: 'article',
+		fields: [
+			{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+			{ name: 'topics', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'topic' },
+		],
+	};
+
+	type Loaded = { item: { data: Record<string, unknown> }; linksFailed: string[] };
+
+	async function loadLinks(answer: (field: string) => Response): Promise<Loaded> {
+		vi.mocked(getSchema).mockResolvedValueOnce(linked as never);
+		const fetchFn = vi.fn(async (path: string) => {
+			const field = /\/relationships\?field=([^&]+)/.exec(path)?.[1];
+			if (field) return answer(field);
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json(entry);
+		}) as unknown as typeof globalThis.fetch;
+		return (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as Loaded;
+	}
+
+	it('opens each many_to_many field with the links the entry holds', async () => {
+		const result = await loadLinks((field) =>
+			field === 'tags'
+				? json({ data: [{ id: 'r1', target_id: 't2' }, { id: 'r2', target_id: 't1' }], total_count: 2 })
+				: json({ data: [], total_count: 0 }),
+		);
+
+		// The body holds no link. A picker seeded from the body alone opens
+		// empty, and the save that follows deletes every link the entry has.
+		expect(result.item.data.tags).toEqual(['t2', 't1']);
+		expect(result.item.data.topics).toEqual([]);
+		expect(result.linksFailed).toEqual([]);
+		const values = buildFromData(linked.fields as never, result.item.data);
+		expect(extractM2MRelations(linked.fields as never, values)).toEqual([
+			{ fieldName: 'tags', ids: ['t2', 't1'] },
+			{ fieldName: 'topics', ids: [] },
+		]);
+	});
+
+	it('names a field whose links could not be read and leaves its value unset', async () => {
+		const result = await loadLinks((field) =>
+			field === 'tags' ? json({ error: 'x' }, 503) : json({ data: [{ id: 'r3', target_id: 'p1' }] }),
+		);
+
+		expect(result.linksFailed).toEqual(['tags']);
+		expect(result.item.data).not.toHaveProperty('tags');
+		expect(result.item.data.topics).toEqual(['p1']);
+	});
+
+	it('names a field whose links came back in a shape it cannot read', async () => {
+		const result = await loadLinks(() => json({ id: 'e1', body: {} }));
+
+		expect(result.linksFailed).toEqual(['tags', 'topics']);
+		expect(result.item.data).not.toHaveProperty('tags');
+	});
+});
+
+describe('content editor load, has_one and has_many entries', () => {
+	const posts = {
+		name: 'posts',
+		fields: [
+			{ name: 'title', field_type: 'text' },
+			{ name: 'comments', field_type: 'relation', relation_type: 'has_many', relation_to: 'comments' },
+		],
+	};
+	const comments = {
+		name: 'comments',
+		fields: [{ name: 'post', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'posts' }],
+	};
+
+	type Inverse = Record<string, unknown>;
+
+	afterEach(() => {
+		vi.mocked(getSchema).mockImplementation(
+			async () => ({ name: 'article', with_draft_publish: true, fields: [] }) as never,
+		);
+	});
+
+	async function loadInverse(
+		target: unknown,
+		answer: (path: string) => Response,
+		source: unknown = posts,
+	): Promise<{ inverse: Inverse; paths: string[] }> {
+		vi.mocked(getSchema).mockImplementation((async (name: string) => {
+			if (name === 'posts') return source;
+			if (target instanceof Error) throw target;
+			return target;
+		}) as never);
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('schema=comments') && path.includes('filters')) return answer(path);
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json(entry);
+		});
+		const result = (await load({
+			fetch: fetchFn as unknown as typeof globalThis.fetch,
+			cookies: mockCookies(),
+			params: { schema: 'posts', id: 'p1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { inverse: Inverse };
+		return { inverse: result.inverse, paths: fetchFn.mock.calls.map((c) => decodeURIComponent(String(c[0]))) };
+	}
+
+	it('reads the first entries that point back, through the belongs_to the target declares', async () => {
+		const { inverse, paths } = await loadInverse(comments, () =>
+			json({ data: [{ id: 'c1', title: 'First' }, { id: 'c2', body: { name: 'Second' } }], total_count: 45 }),
+		);
+
+		const read = paths.find((p) => p.includes('schema=comments') && p.includes('filters'));
+		expect(read).toContain('filters[post][eq]=p1');
+		expect(read).toContain('limit=20');
+		expect(inverse.comments).toEqual({
+			state: 'read',
+			items: [
+				{ id: 'c1', label: 'First', href: '/admin/content/comments/c1' },
+				{ id: 'c2', label: 'Second', href: '/admin/content/comments/c2' },
+			],
+			total: 45,
+			listHref: '/admin/content/comments?filters%5Bpost%5D%5Beq%5D=p1',
+		});
+	});
+
+	it('reads only the newest entry of a has_one, the one populate serves', async () => {
+		const withSummary = {
+			name: 'posts',
+			fields: [{ name: 'summary', field_type: 'relation', relation_type: 'has_one', relation_to: 'comments' }],
+		};
+		const { inverse, paths } = await loadInverse(
+			comments,
+			() => json({ data: [{ id: 'c2', title: 'New summary' }], total_count: 2 }),
+			withSummary,
+		);
+
+		const read = paths.find((p) => p.includes('schema=comments') && p.includes('filters'));
+		expect(read).toContain('filters[post][eq]=p1');
+		expect(read).toContain('limit=1');
+		expect(read).toContain('sort=-created_at');
+		expect(inverse.summary).toEqual({
+			state: 'read',
+			items: [{ id: 'c2', label: 'New summary', href: '/admin/content/comments/c2' }],
+			total: 1,
+			listHref: null,
+		});
+	});
+
+	it('links to the list only when there are more entries than it shows', async () => {
+		const { inverse } = await loadInverse(comments, () => json({ data: [{ id: 'c1', title: 'First' }], total_count: 1 }));
+		expect(inverse.comments).toMatchObject({ state: 'read', total: 1, listHref: null });
+	});
+
+	it('says a read that failed failed', async () => {
+		const { inverse } = await loadInverse(comments, () => json({ error: 'x' }, 503));
+		expect(inverse.comments).toEqual({ state: 'failed' });
+	});
+
+	it('says a target type that could not be read failed', async () => {
+		const { ApiError } = await import('@lyeve-labs/client');
+		const { inverse } = await loadInverse(new ApiError(503, 'down'), () => json({ data: [] }));
+		expect(inverse.comments).toEqual({ state: 'failed' });
+	});
+
+	it('reads nothing for a relation with no key to read', async () => {
+		const bare = { name: 'comments', fields: [{ name: 'title', field_type: 'text' }] };
+		const { inverse, paths } = await loadInverse(bare, () => json({ data: [] }));
+		expect(inverse.comments).toEqual({ state: 'unresolved' });
+		expect(paths.some((p) => p.includes('schema=comments') && p.includes('filters'))).toBe(false);
+	});
+});
+
+describe('content editor save, the way back', () => {
+	it('returns to the list the entry was opened from, its view, search and page kept', async () => {
+		const { fn } = relationFetch([]);
+		const event = saveEvent(fn, {}, 'http://localhost/admin/content/article/e1?q=launch&status=draft&offset=50&/save');
+		let location = '';
+		try {
+			await actions.save(event);
+		} catch (e) {
+			const err = e as { status?: number; location?: string };
+			if (err.status !== 303) throw e;
+			location = err.location ?? '';
+		}
+		expect(location).toBe('/admin/content/article?q=launch&status=draft&offset=50');
+	});
+});
 
 describe('content editor save, many_to_many fields', () => {
 	it('adds the newly selected targets and removes the deselected ones', async () => {
@@ -419,20 +679,22 @@ describe('content editor save, many_to_many fields', () => {
 
 // restore: the rollback payload
 
-function restoreEvent(fetchFn: typeof globalThis.fetch, revNum: string) {
+/** A restore post. An enhanced one carries the header SvelteKit's enhance sends. */
+function restoreEvent(fetchFn: typeof globalThis.fetch, revNum: string, enhanced = true) {
 	const fd = new FormData();
 	fd.set('rev_num', revNum);
 	return {
 		fetch: fetchFn,
 		cookies: mockCookies(),
+		url: new URL('http://localhost/admin/content/article/e1?/restore'),
 		params: { schema: 'article', id: 'e1' },
-		request: { formData: async () => fd }
+		request: { formData: async () => fd, headers: new Headers(enhanced ? { 'x-sveltekit-action': 'true' } : {}) }
 	} as never;
 }
 
 async function runRestore(event: never) {
 	try {
-		return (await actions.restore(event)) as { data?: { error?: string } } | undefined;
+		return (await actions.restore(event)) as { data?: { error?: string }; restored?: number } | undefined;
 	} catch (e) {
 		const err = e as { status?: number };
 		if (err.status === 303) return undefined;
@@ -467,14 +729,22 @@ describe('content editor restore', () => {
 	it('names the revision by its number under the key the route reads', async () => {
 		const { fn, calls } = relationFetch([]);
 
-		const failure = await runRestore(restoreEvent(fn, '2'));
-		expect(failure, 'restoring a listed revision must not fail').toBeUndefined();
+		const outcome = await runRestore(restoreEvent(fn, '2'));
+		expect(outcome, 'restoring a listed revision must not fail').toEqual({ restored: 2 });
 
 		const rollback = calls.find((c) => c.path.endsWith('/rollback'));
 		expect(rollback?.method).toBe('POST');
 		// The route reads the sequence number under `to_revision` and no other
 		// key.
 		expect(JSON.parse(rollback?.body ?? '{}')).toEqual({ to_revision: 2 });
+	});
+
+	// Without scripts the browser shows the action's answer at the post's
+	// address, and a reload there would restore again.
+	it('redirects a post that was not enhanced back to the entry', async () => {
+		const { fn } = relationFetch([]);
+		const outcome = await runRestore(restoreEvent(fn, '2', false));
+		expect(outcome).toBeUndefined();
 	});
 
 	it('refuses a submission that names no revision instead of calling rollback', async () => {
@@ -507,6 +777,7 @@ function titleSaveEvent(fetchFn: typeof globalThis.fetch) {
 	return {
 		fetch: fetchFn,
 		cookies: mockCookies(),
+		url: new URL('http://localhost/admin/content/article/e1?/action'),
 		params: { schema: 'article', id: 'e1' },
 		request: { formData: async () => fd }
 	} as never;
@@ -549,6 +820,7 @@ function translationEvent(fetchFn: typeof globalThis.fetch, fields: Record<strin
 	return {
 		fetch: fetchFn,
 		cookies: mockCookies(),
+		url: new URL('http://localhost/admin/content/article/e1?/action'),
 		params: { schema: 'article', id: 'e1' },
 		request: { formData: async () => fd }
 	} as never;
@@ -696,6 +968,38 @@ describe('content editor load, mentions', () => {
 		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
 		expect(out.comments.people.map((p) => p.id)).toEqual(['setup', 'ana', 'bo']);
 	});
+
+	// The directory is one page of every tenant's accounts, oldest first, so a
+	// tenant created after two hundred others has none of its people on it.
+	// The tenancy plugin lists the entry's tenant alone. A member whose home is
+	// another tenant may act here, but the engine refuses to mention them.
+	it('reads the entry\'s tenant from the tenancy plugin when the directory page holds none of it', async () => {
+		const others = Array.from({ length: 200 }, (_, i) => ({ id: `o${i}`, email: `o${i}@test.invalid`, tenant_id: 't1' }));
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/api/admin/users')) return json(others);
+			if (path.includes('/api/admin/tenant-members/late')) {
+				return json({
+					members: [
+						{ id: 'ana', email: 'ana@test.invalid', disabled: false, home: true, roles: ['editor'] },
+						{ id: 'guest', email: 'guest@test.invalid', disabled: false, home: false, roles: ['editor'] },
+					],
+					total: 2,
+				});
+			}
+			if (path.includes('/comments')) return json({ data: [] });
+			if (path.includes('/revisions')) return json([]);
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json({ ...entry, tenant_id: 'late' });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: { state: 'named', running: ['multitenant'], withheld: [] } }),
+		} as never)) as { comments: { people: { id: string }[]; mentionable: { id: string }[] } };
+		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
+		expect(out.comments.people.map((p) => p.id)).toContain('ana');
+	});
 });
 
 describe('content editor, an integer past 2^53', () => {
@@ -726,6 +1030,7 @@ describe('content editor, an integer past 2^53', () => {
 		const event = {
 			fetch: fetchFn,
 			cookies: mockCookies(),
+			url: new URL('http://localhost/admin/content/article/e1'),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: none }),
 		};

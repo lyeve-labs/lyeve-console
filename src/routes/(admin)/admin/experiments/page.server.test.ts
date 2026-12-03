@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 	requireRole: vi.fn(async () => ({ id: 'u1', roles: ['admin'] })),
 }));
 
 import { ApiError } from '@lyeve-labs/client';
-import { assertRole, requireRole } from '$lib/server/authz';
+import { assertRole, requireRole } from '#lib/server/authz.ts';
 import { actions, load } from './+page.server';
 
 function event(form: Record<string, string>) {
@@ -71,6 +71,20 @@ describe('experiments list', () => {
 			status: 307,
 			location: expect.stringContaining('offset=25'),
 		});
+	});
+
+	it('sends the search to the engine and back to the page', async () => {
+		engine.get.mockResolvedValue({ data: [], total_count: 0 });
+		const out = (await load(loadEvent('http://localhost/admin/experiments?q=checkout'))) as { q: string };
+		expect(new URL(String(engine.get.mock.calls[0][0]), 'http://e').searchParams.get('q')).toBe('checkout');
+		expect(out.q).toBe('checkout');
+	});
+
+	it('cuts a search past 200 characters before sending it', async () => {
+		engine.get.mockResolvedValue({ data: [], total_count: 0 });
+		const out = (await load(loadEvent(`http://localhost/admin/experiments?q=${'a'.repeat(201)}`))) as { q: string };
+		expect(String(engine.get.mock.calls[0][0])).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(out.q).toBe('a'.repeat(200));
 	});
 });
 

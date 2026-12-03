@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FlowInspector from './FlowInspector.svelte';
-import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '$lib/flow/fixtures';
-import type { ValidationError } from '$lib/api/flows';
-import type { NodeSpec, SchemaOption, Selection } from '$lib/flow/types';
+import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '#lib/flow/fixtures.ts';
+import type { ValidationError } from '#lib/api/flows.ts';
+import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/flows/f1') } }));
 
@@ -157,7 +157,7 @@ describe('FlowInspector event trigger', () => {
 		});
 		expect(getByTestId('event-trigger-form')).toBeTruthy();
 		expect(getByRole('radio', { name: 'Content' }).getAttribute('aria-checked')).toBe('true');
-		expect(getByRole('combobox', { name: /schema/i })).toBeTruthy();
+		expect(getByRole('combobox', { name: /content type/i })).toBeTruthy();
 		expect(getByRole('combobox', { name: /event/i })).toBeTruthy();
 		expect(queryByLabelText(/^Hook/)).toBeNull();
 		expect(queryByLabelText(/^filter/)).toBeNull();
@@ -197,7 +197,7 @@ describe('FlowInspector event trigger', () => {
 		expect(queryByRole('combobox', { name: /event/i })).toBeNull();
 		expect(getByRole('combobox', { name: /hook/i })).toBeTruthy();
 		// The schema stays as an optional narrowing: a flow slug for a run hook.
-		expect((getByLabelText(/^Scope \(schema or publisher key\)/) as HTMLInputElement).required).toBe(false);
+		expect((getByLabelText(/^Scope \(content type or publisher key\)/) as HTMLInputElement).required).toBe(false);
 		expect(container.textContent).toContain('A flow run ended failed.');
 		await fireEvent.click(container.querySelector('#trigger-name') as HTMLElement);
 		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['example', 'flow']);
@@ -287,11 +287,11 @@ describe('FlowInspector locked triggers', () => {
 		const { container, getByTestId } = render(FlowInspector, {
 			props: { definition: joinFlow, catalog: withLocked(fixtureCatalog, ['trigger.http']), selected: null, onchange: vi.fn(), onselect: vi.fn() },
 		});
-		expect(getByTestId('trigger-locked').textContent).toContain('not enabled on this instance');
+		expect(getByTestId('trigger-locked').textContent).toContain('not enabled on this engine');
 		await fireEvent.click(container.querySelector('#trigger-type') as HTMLElement);
 		const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim());
 		expect(options.slice(0, 3)).toEqual(['Schedule', 'Event', 'HTTP request']);
-		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not enabled on this instance', 'Email']);
+		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not enabled on this engine', 'Email']);
 	});
 
 	it('marks nothing when the trigger is enabled', () => {

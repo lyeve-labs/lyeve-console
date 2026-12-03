@@ -4,15 +4,28 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import type { PageData } from './$types';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+// Each form's submit handler, by its action, so a case can hand the page an
+// action's result.
+const forms = vi.hoisted(() => ({ handlers: new Map<string, unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit: unknown) => {
+		forms.handlers.set(form.getAttribute('action') ?? '', submit);
+		return { destroy() {} };
+	},
+}));
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/schema') } }));
 vi.mock('$app/state', () => state);
-vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), goto: vi.fn(async () => {}), invalidateAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
+	goto: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+	refreshAll: vi.fn(async () => {}),
+}));
 
 // The builder is tested as a build without the diagram, whatever the tree
 // carries. A case that needs the page's side of the diagram sets the flag.
 const seam = vi.hoisted(() => ({ diagram: false, canvas: null as unknown }));
-vi.mock('$lib/canvas/schema', () => ({
+vi.mock('#lib/canvas/schema.ts', () => ({
 	get SchemaCanvas() {
 		return seam.canvas;
 	},
@@ -22,10 +35,13 @@ vi.mock('$lib/canvas/schema', () => ({
 }));
 
 import SchemaPage from './+page.svelte';
-import { outlineSkips } from '$lib/test-outline';
+import { outlineSkips } from '#lib/test-outline.ts';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
+import type { SubmitFunction } from '$app/forms';
 
 afterEach(() => {
 	cleanup();
+	forms.handlers.clear();
 	vi.useRealTimers();
 });
 
@@ -126,14 +142,14 @@ describe('schema builder field rows', () => {
 	it('offers the relation pickers only for a relation field', async () => {
 		await openPosts();
 
-		expect(screen.queryByRole('combobox', { name: 'Target schema' })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Target content type' })).toBeNull();
 
 		await pickType('title', 'relation');
 
 		// A relation saved with no type is a relation to nothing, so the field
 		// takes the kind its picker already reads as.
 		expect(screen.getByRole('radio', { name: 'Belongs to one' }).getAttribute('aria-checked')).toBe('true');
-		expect(screen.getByRole('combobox', { name: 'Target schema' })).toBeTruthy();
+		expect(screen.getByRole('combobox', { name: 'Target content type' })).toBeTruthy();
 	});
 });
 
@@ -141,7 +157,7 @@ describe('schema builder relation panel', () => {
 	it('says which table the relation writes and what saving it creates', async () => {
 		await openPosts();
 		await pickType('title', 'relation');
-		await pickOption(screen.getByRole('combobox', { name: 'Target schema' }), 'Authors');
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Authors');
 
 		// The engine derives the column from the field name and the table from
 		// the schema name, so the panel has to spell both or it is guidance the
@@ -152,16 +168,82 @@ describe('schema builder relation panel', () => {
 	});
 
 	it('reports an inverse relation the other schema cannot answer', async () => {
-		// has_many is read through a column named after THIS schema on the other
-		// table. Nothing in the row that declares it can show whether that column
+		// has_many is read through a belongs_to on the other table that points
+		// back here. Nothing in the row that declares it can show whether one
 		// exists, which is the whole reason the check is here.
 		await openPosts();
 		await pickType('title', 'relation');
 		await fireEvent.click(screen.getByRole('radio', { name: 'Has many' }));
-		await pickOption(screen.getByRole('combobox', { name: 'Target schema' }), 'Authors');
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Authors');
 
 		expect(screen.getByTestId('relation-problems')).toBeTruthy();
-		expect(screen.getAllByText(/_authors\.posts_id does not exist/).length).toBeGreaterThan(0);
+		expect(screen.getAllByText(/has no field that belongs to/).length).toBeGreaterThan(0);
+	});
+
+	const comments = (...pointing: string[]) => ({
+		name: 'comments',
+		display_name: 'Comments',
+		fields: pointing.map((name) => ({
+			id: `f-${name}`,
+			name,
+			field_type: 'relation',
+			relation_type: 'belongs_to',
+			relation_to: 'posts',
+			required: false,
+			unique: false,
+			indexed: true,
+		})),
+	});
+
+	async function hasManyComments(...pointing: string[]) {
+		const base = data();
+		const view = await openPosts({ schemas: [...(base.schemas as unknown[]), comments(...pointing)] });
+		await pickType('title', 'relation');
+		await fireEvent.click(screen.getByRole('radio', { name: 'Has many' }));
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Comments');
+		return view;
+	}
+
+	it('asks which field to read when two on the target point back, and saves its key column', async () => {
+		const { container } = await hasManyComments('post', 'reply_to');
+		expect(screen.getAllByText(/Choose which one this relation reads/).length).toBeGreaterThan(0);
+
+		await pickOption(screen.getByRole('combobox', { name: 'Key field' }), 'reply_to');
+
+		const posted = JSON.parse((container.querySelector('input[name="schema"]') as HTMLInputElement).value);
+		const field = posted.fields.find((f: { relation_type?: string }) => f.relation_type === 'has_many');
+		expect(field.relation_fk_name).toBe('reply_to_id');
+		expect(screen.queryByTestId('relation-problems')).toBeNull();
+	});
+
+	it('picks the key itself when one field on the target points back', async () => {
+		await hasManyComments('post');
+		expect(screen.queryByRole('combobox', { name: 'Key field' })).toBeNull();
+		expect(screen.getAllByText('_comments.post_id').length).toBeGreaterThan(0);
+	});
+
+	it('never advises removing a field, which would drop its column', async () => {
+		const { container } = await hasManyComments('post', 'reply_to');
+		expect(container.textContent).not.toMatch(/Remove all but one|until one of them is removed/);
+		expect(container.textContent).toMatch(/choose which one this relation reads/i);
+	});
+
+	it('adds no child to the form when a warning appears, so the field list keeps its boxes', async () => {
+		// Chromium rebuilds a fieldset's layout when a child box is added, and the
+		// rebuild leaves every row of a size container inside it without a box:
+		// the rows keep their computed style but draw at 0x0. The warning appears
+		// inside a block the fieldset already holds.
+		const { container } = await openPosts({
+			schemas: [...(data().schemas as unknown[]), comments('post', 'reply_to')],
+		});
+		const fieldset = container.querySelector('fieldset')!;
+		const before = [...fieldset.children];
+		await pickType('title', 'relation');
+		await fireEvent.click(screen.getByRole('radio', { name: 'Has many' }));
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Comments');
+
+		expect(screen.getByTestId('relation-problems')).toBeTruthy();
+		expect([...fieldset.children]).toEqual(before);
 	});
 
 	it('flags nothing while the schema has no relation field', async () => {
@@ -173,24 +255,39 @@ describe('schema builder relation panel', () => {
 		// The page header is where every page keeps its primary action, not
 		// beside the filter or in the canvas toolbar.
 		const { container } = render(SchemaPage, { props: { data: data(), form: null } });
-		const buttons = screen.getAllByRole('button', { name: 'New schema' });
+		const buttons = screen.getAllByRole('button', { name: 'New content type' });
 		expect(buttons).toHaveLength(1);
 		expect(container.querySelector('aside')?.contains(buttons[0])).toBe(false);
 	});
 
-	it('folds the list to its header below lg once a schema is open, and brings it back', async () => {
+	it('folds the list to its header below lg once a schema is open, moving its rows, and brings it back', async () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
 		expect(screen.queryByRole('button', { name: 'Show the list' })).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		const rail = document.getElementById('schema-rail') as HTMLElement;
-		expect(rail.className).toContain('max-lg:hidden');
+		const folded = () => ['max-lg:grid-rows-[0fr]', 'max-lg:invisible'].every((c) => rail.classList.contains(c));
+		for (const c of ['grid', 'transition-[grid-template-rows,visibility]', 'duration-base', 'ease-move']) expect(rail.classList).toContain(c);
+		expect(rail.className).not.toContain('max-lg:hidden');
+		expect(folded()).toBe(true);
 		const show = screen.getByRole('button', { name: 'Show the list' });
 		expect(show.getAttribute('aria-expanded')).toBe('false');
 		await fireEvent.click(show);
-		expect(rail.className).not.toContain('max-lg:hidden');
+		expect(folded()).toBe(false);
+		expect(rail.classList).toContain('grid-rows-[1fr]');
 		expect(screen.getByRole('button', { name: 'Hide the list' }).getAttribute('aria-expanded')).toBe('true');
 		await fireEvent.click(screen.getByRole('button', { name: 'Authors' }));
-		expect(rail.className).toContain('max-lg:hidden');
+		expect(folded()).toBe(true);
+	});
+
+	it('keeps the list rows inside the column, so a long name truncates', () => {
+		// A grid item is as wide as its longest unbroken word unless it may
+		// shrink, and a content type name has no break in it, so the rows would
+		// run under the pane beside the list. jsdom draws no layout, so the
+		// class that lets the item shrink stands in for the measurement.
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const rail = document.getElementById('schema-rail') as HTMLElement;
+		expect(rail.children).toHaveLength(1);
+		expect(rail.children[0].classList).toContain('min-w-0');
 	});
 
 	it('moves focus to the list toggle when a pick below lg folds the list away', async () => {
@@ -311,12 +408,12 @@ describe('schema builder relation panel', () => {
 		// One click has to land the operator in front of the target picker,
 		// without a trip through the type picker.
 		await openPosts();
-		expect(screen.queryByRole('combobox', { name: 'Target schema' })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Target content type' })).toBeNull();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Add relation' }));
 
 		expect(screen.getByRole('radio', { name: 'Belongs to one' }).getAttribute('aria-checked')).toBe('true');
-		expect(screen.getByRole('combobox', { name: 'Target schema' })).toBeTruthy();
+		expect(screen.getByRole('combobox', { name: 'Target content type' })).toBeTruthy();
 	});
 
 	it('says how to add one before it says what the kinds do', async () => {
@@ -376,8 +473,8 @@ describe('schema builder saving', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /2 problems/ }));
 		const list = screen.getByTestId('schema-problems');
 		expect(list.textContent).toContain('New relation field, row 2');
-		expect(list.textContent).toContain('Pick the schema this relation points at.');
-		await fireEvent.click(screen.getByRole('button', { name: /Pick the schema this relation points at/ }));
+		expect(list.textContent).toContain('Choose the content type this relation points at.');
+		await fireEvent.click(screen.getByRole('button', { name: /Choose the content type this relation points at/ }));
 		await new Promise((r) => setTimeout(r, 0));
 		expect(screen.queryByTestId('schema-problems')).toBeNull();
 		expect(document.activeElement?.id).toMatch(/^relation-target-/);
@@ -390,7 +487,7 @@ describe('schema builder saving', () => {
 		await fireEvent.click(screen.getByRole('tab', { name: 'API' }));
 		expect(screen.queryByRole('button', { name: 'Add relation' })).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: /2 problems/ }));
-		await fireEvent.click(screen.getByRole('button', { name: /Pick the schema this relation points at/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /Choose the content type this relation points at/ }));
 		await new Promise((r) => setTimeout(r, 0));
 		expect(screen.getByRole('tab', { name: 'Definition' }).getAttribute('aria-selected')).toBe('true');
 		expect(document.activeElement?.id).toMatch(/^relation-target-/);
@@ -412,6 +509,34 @@ describe('schema builder saving', () => {
 		expect(screen.getByText('Saved')).toBeTruthy();
 	});
 
+	it('keeps the field rows on screen through a save, so none fades out and back', async () => {
+		const fields = [
+			{ id: 'f-title', name: 'title', field_type: 'text', required: true, unique: false, indexed: false },
+			{ id: 'f-body', name: 'body', field_type: 'text', required: false, unique: false, indexed: false },
+		];
+		await openPosts({ schemas: [{ name: 'posts', display_name: 'Posts', fields }] });
+		await fireEvent.input(screen.getAllByRole('textbox', { name: 'Field name' })[1], { target: { value: 'summary' } });
+		const watch = watchTransitions();
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = {
+			action: new URL('http://localhost/admin/schema?/save'),
+			formData: new FormData(),
+			formElement: document.createElement('form'),
+		};
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		// The engine answers with the definition it stored, which carries no client ids.
+		const stored = { name: 'posts', display_name: 'Posts', fields: fields.map(({ id: _, ...f }, i) => (i === 1 ? { ...f, name: 'summary' } : f)) };
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: { type: 'success', status: 200, data: { scope: 'save', saved: stored } },
+		});
+		await tick();
+		watch.stop();
+		expect(screen.getAllByRole('textbox', { name: 'Field name' }).map((f) => (f as HTMLInputElement).value)).toEqual(['title', 'summary']);
+		expect(watch.left.filter((el) => el.matches('[data-field-row]'))).toEqual([]);
+	});
+
 	it('moves a saved table only through Rename', async () => {
 		await openPosts();
 		const name = screen.getByLabelText('Machine name') as HTMLInputElement;
@@ -423,7 +548,7 @@ describe('schema builder saving', () => {
 describe('schema builder for a role that cannot write', () => {
 	it('shows the definitions without a control that ends in a 403', async () => {
 		render(SchemaPage, { props: { data: data({ canWrite: false }), form: null } });
-		expect(screen.queryByRole('button', { name: /New schema/ })).toBeNull();
+		expect(screen.queryByRole('button', { name: /New content type/ })).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
@@ -440,7 +565,7 @@ describe('schema builder localization flag', () => {
 
 	it('offers none for a new schema either', async () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
-		await fireEvent.click(screen.getByRole('button', { name: /New schema/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /New content type/ }));
 		expect(screen.getByRole('checkbox', { name: 'created_at' })).toBeTruthy();
 		expect(screen.queryByRole('checkbox', { name: /localization/ })).toBeNull();
 	});
@@ -470,7 +595,7 @@ describe('schema builder rail', () => {
 	it('narrows the list to the schemas that match the filter', async () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
 
-		await fireEvent.input(screen.getByPlaceholderText('Filter schemas'), {
+		await fireEvent.input(screen.getByPlaceholderText('Filter content types'), {
 			target: { value: 'auth' },
 		});
 
@@ -481,11 +606,11 @@ describe('schema builder rail', () => {
 	it('offers a way out when the filter matches nothing', async () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
 
-		await fireEvent.input(screen.getByPlaceholderText('Filter schemas'), {
+		await fireEvent.input(screen.getByPlaceholderText('Filter content types'), {
 			target: { value: 'nothing' },
 		});
 
-		expect(screen.getByText('No schemas match this filter.')).toBeTruthy();
+		expect(screen.getByText('No content types match this filter.')).toBeTruthy();
 	});
 });
 
@@ -552,7 +677,7 @@ describe('the content type list beside the editor', () => {
 
 	it('keeps the filter on the list it narrows, and draws no view switch without a diagram', () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
-		expect(screen.getByTestId('schema-list').contains(screen.getByPlaceholderText('Filter schemas'))).toBe(true);
+		expect(screen.getByTestId('schema-list').contains(screen.getByPlaceholderText('Filter content types'))).toBe(true);
 		expect(screen.queryByRole('radio', { name: 'Canvas' })).toBeNull();
 	});
 
@@ -594,12 +719,12 @@ describe('schema builder presets', () => {
 	it('offers a preset from the empty state and lists what each one creates', async () => {
 		render(SchemaPage, { props: { data: data({ schemas: [], rowCounts: {}, presets }), form: null } });
 
-		expect(screen.getByText('No schemas yet')).toBeTruthy();
+		expect(screen.getByText('No content types yet')).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Use a preset' }));
 
 		expect(screen.getByRole('heading', { name: 'Notes' })).toBeTruthy();
 		expect(screen.getByText('Short notes on any content, with tags.')).toBeTruthy();
-		const created = screen.getByRole('list', { name: 'Schemas Notes creates' });
+		const created = screen.getByRole('list', { name: 'Content types Notes creates' });
 		expect([...created.querySelectorAll('code')].map((c) => c.textContent)).toEqual(['notes', 'note_tags']);
 		expect(screen.getAllByRole('button', { name: 'Create' })).toHaveLength(2);
 		const form = screen.getAllByRole('button', { name: 'Create' })[1].closest('form');
@@ -610,7 +735,7 @@ describe('schema builder presets', () => {
 	it('keeps the offer out of an empty state when the engine ships no presets', () => {
 		render(SchemaPage, { props: { data: data({ schemas: [], rowCounts: {} }), form: null } });
 
-		expect(screen.getByText('No schemas yet')).toBeTruthy();
+		expect(screen.getByText('No content types yet')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Use a preset' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Presets' })).toBeNull();
 	});
@@ -671,7 +796,7 @@ describe('schema builder presets', () => {
 		});
 
 		expect(await screen.findByText('Preset created')).toBeTruthy();
-		expect(screen.getByText(/Created 2 schemas: notes, note_tags/)).toBeTruthy();
+		expect(screen.getByText(/Created 2 content types: notes, note_tags/)).toBeTruthy();
 	});
 });
 
@@ -799,9 +924,9 @@ describe('schema builder read failures', () => {
 		render(SchemaPage, {
 			props: { data: data({ schemas: [], loadGate: { state: 'unavailable' } }), form: null },
 		});
-		expect(screen.getByText(/so schemas did not load/)).toBeTruthy();
-		expect(screen.queryByRole('button', { name: 'New schema' })).toBeNull();
-		expect(screen.queryByText('No schemas yet')).toBeNull();
+		expect(screen.getByText(/so content types did not load/)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'New content type' })).toBeNull();
+		expect(screen.queryByText('No content types yet')).toBeNull();
 	});
 });
 
@@ -809,7 +934,7 @@ describe('schema builder relation kind', () => {
 	it('names the cardinality the short label leaves out', async () => {
 		await openPosts();
 		await pickType('title', 'relation');
-		await pickOption(screen.getByRole('combobox', { name: 'Target schema' }), 'Authors');
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Authors');
 		const facts = screen.getByTestId(/^relation-panel-/).querySelector('dl') as HTMLElement;
 		expect(facts.textContent).toContain('Cardinality');
 		expect(facts.textContent).toContain('many to one');
@@ -819,7 +944,7 @@ describe('schema builder relation kind', () => {
 		await openPosts();
 		await pickType('title', 'relation');
 		await fireEvent.click(screen.getByRole('radio', { name: 'Has many' }));
-		await pickOption(screen.getByRole('combobox', { name: 'Target schema' }), 'Posts');
+		await pickOption(screen.getByRole('combobox', { name: 'Target content type' }), 'Posts');
 		await fireEvent.click(screen.getByRole('radio', { name: 'Belongs to one' }));
 
 		const group = screen.getByRole('radiogroup', { name: 'Relation' });
@@ -850,8 +975,8 @@ describe('schema builder over a failed list read', () => {
 		render(SchemaPage, {
 			props: { data: data({ schemas: [], canWrite: false, loadGate: { state: 'forbidden' } }), form: null },
 		});
-		expect(screen.getByText(/Your role cannot open schemas/)).toBeTruthy();
-		expect(screen.queryByText(/Your role can view schemas/)).toBeNull();
+		expect(screen.getByText(/Your role cannot open content types/)).toBeTruthy();
+		expect(screen.queryByText(/Your role can view content types/)).toBeNull();
 	});
 });
 

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entitlements } from '$lib/entitlements';
-import type { ValidationError } from '$lib/api/flows';
-import { blockedFlow, fixtureFlow } from '$lib/flow/fixtures';
-import { BLOCKED_TEXT } from '$lib/flow/blocked';
+import type { Entitlements } from '#lib/entitlements.ts';
+import type { ValidationError } from '#lib/api/flows.ts';
+import { blockedFlow, fixtureFlow } from '#lib/flow/fixtures.ts';
+import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
 
 // enhance keeps each form's submit handler, so a case can run the one a
 // delete would run and read the question it asks.
@@ -16,6 +16,13 @@ vi.mock('$app/forms', () => ({
 	},
 }));
 
+// The import reads the list again after a 5xx, which a case observes here.
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	refreshAll: nav.refreshAll,
+}));
+
 // Delete asks through the kit's confirm dialog, which renders through a
 // container the layout mounts and this test does not. The call is captured.
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => false) }));
@@ -25,8 +32,10 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 }));
 
 import FlowsPage from './+page.svelte';
+import { hoverSnaps } from '#lib/transitions.test-support.ts';
 
 beforeEach(() => {
+	nav.refreshAll.mockClear();
 	kit.confirm.mockReset();
 	kit.confirm.mockResolvedValue(false);
 });
@@ -279,6 +288,27 @@ describe('flows list page', () => {
 		expect(described.join(' ')).toContain('Another flow already uses this slug');
 	});
 
+	it('puts a taken slug at the import slug field and offers to replace that flow', async () => {
+		const taken = "Another flow already uses this slug. Enter another, or replace that flow's draft.";
+		const data = { flows: [], limit: 50, offset: 0, total: null, hasMore: false, status: '', q: '', locked: false, gate: { state: 'ok' }, user: { roles: ['admin'] }, entitlements: licensed };
+		const { container, getByText, rerender } = render(FlowsPage, { props: { data, form: null } as never });
+		await fireEvent.click(getByText('Import'));
+		await rerender({ data, form: { action: 'import', error: taken, field: 'slug' } } as never);
+		const doc = container.ownerDocument;
+		const slug = doc.querySelector('#import-slug') as HTMLInputElement;
+		expect(slug.getAttribute('aria-invalid')).toBe('true');
+		const described = (slug.getAttribute('aria-describedby') ?? '').split(' ').map((id) => doc.getElementById(id)?.textContent ?? '');
+		expect(described.join(' ')).toContain(taken);
+		// The sentence sits at the field once, and the top of the form counts it.
+		const form = doc.querySelector('#flow-import-form') as HTMLElement;
+		expect(form.textContent?.split(taken)).toHaveLength(2);
+		expect(form.textContent).toContain('1 field needs attention.');
+
+		await fireEvent.click(getByText("Replace that flow's draft"));
+		expect((form.querySelector('input[name="mode"][value="replace"]') as HTMLInputElement).checked).toBe(true);
+		expect(form.textContent).toContain('Slug of the flow to replace');
+	});
+
 	// The drawers and the row's delete share one form result.
 	it('shows a failed delete on the page and not in a drawer opened after it', async () => {
 		const { container, getAllByText, getByText } = setup({ flows: [fixtureFlow] }, licensed, { action: 'delete', error: 'Could not delete the flow. Try again.' });
@@ -294,6 +324,16 @@ describe('flows list page', () => {
 	it('keeps a failed import out of the page behind the drawer', () => {
 		const { container } = setup({}, licensed, { action: 'import', error: 'Paste a definition or choose a file.' });
 		expect(container.textContent).not.toContain('Paste a definition or choose a file.');
+	});
+
+	it('reads the list again when an import meets a 5xx, since the flow may exist', async () => {
+		const { container, getByText } = setup();
+		await fireEvent.click(getByText('Import'));
+		const form = container.ownerDocument.querySelector('#flow-import-form') as HTMLFormElement;
+		const submit = forms.submits.get(form) as (input: unknown) => Promise<(a: unknown) => Promise<void>>;
+		const after = await submit({ formData: new FormData(), formElement: form, action: new URL('http://x/?/import'), cancel: vi.fn(), submitter: null, controller: new AbortController() });
+		await after({ result: { type: 'failure', status: 502, data: {} }, update: vi.fn(async () => {}) });
+		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -405,9 +445,8 @@ describe('flow name link', () => {
 		it('loads once typing pauses, keeping focus, the history entry and the scroll', async () => {
 			const { container, getByTestId } = setup({ flows: [fixtureFlow] });
 			const form = getByTestId('flow-filters');
-			expect(form.hasAttribute('data-sveltekit-keepfocus')).toBe(true);
+			expect(form.getAttribute('data-sveltekit-reset')).toBe('false');
 			expect(form.hasAttribute('data-sveltekit-replacestate')).toBe(true);
-			expect(form.hasAttribute('data-sveltekit-noscroll')).toBe(true);
 			await type(field(container), 'o');
 			await type(field(container), 'or');
 			await vi.advanceTimersByTimeAsync(299);
@@ -457,3 +496,11 @@ describe('flow name link', () => {
 	});
 });
 
+
+describe('flows list links', () => {
+	it('eases the hover color of a flow name', () => {
+		const { container } = setup({ flows: [fixtureFlow] });
+		expect(container.querySelector(`a[href^="/admin/flows/${fixtureFlow.id}"]`)).toBeTruthy();
+		expect(hoverSnaps(container)).toEqual([]);
+	});
+});

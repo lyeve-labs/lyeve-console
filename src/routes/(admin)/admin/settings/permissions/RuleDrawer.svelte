@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { Alert, Autocomplete, Button, CheckboxGroup, Drawer, Input } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import type { Permission } from '@lyeve-labs/client';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import type { Refusal } from '$lib/api/refusal';
-	import { tracked } from '$lib/forms.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import type { Refusal } from '#lib/api/refusal.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import {
 		ACTIONS,
 		ACTION_LABEL,
@@ -117,6 +117,15 @@
 					{#snippet children()}
 						The {parentLabel(resource)} grants {role} {inherited.join(', ')}. On {schemaLabel(resource)} only this
 						rule applies, so any action you leave clear is denied there.
+					{/snippet}
+				</Alert>
+			{/if}
+
+			{#if !stored && rules.byDefault(role, resource)}
+				<Alert tone="warn" title="This rule replaces the default for {role} on {schemaLabel(resource)}">
+					{#snippet children()}
+						{role} can use {schemaLabel(resource)} by default. Once you save this rule, only the actions you choose
+						apply there.
 					{/snippet}
 				</Alert>
 			{/if}

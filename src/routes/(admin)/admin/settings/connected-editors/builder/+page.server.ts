@@ -1,14 +1,14 @@
 import type { Actions, PageServerLoad } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
-import { authedClient } from '$lib/server/authz';
-import { PLUGIN } from '$lib/plugin-names';
-import { notRunning, runs } from '$lib/plugins';
-import { forbiddenText, gateOf, GATE_OK, isOutage, section, type Gate, type Section } from '$lib/api/gate';
-import { bodyString, errorCodeOf } from '$lib/api/limits';
+import { authedClient } from '#lib/server/authz.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { notRunning, runs } from '#lib/plugins.ts';
+import { forbiddenText, gateOf, GATE_OK, isOutage, section, type Gate, type Section } from '#lib/api/gate.ts';
+import { bodyString, errorCodeOf } from '#lib/api/limits.ts';
 import type { HttpClient } from '@lyeve-labs/client';
-import { getSchemas } from '@lyeve-labs/client-rest';
-import { applySchemaPreset, readSchemaPresets } from '$lib/api/schema-preset-catalog';
+import { deleteAPIKey, getSchemas } from '@lyeve-labs/client-rest';
+import { applySchemaPreset, readSchemaPresets } from '#lib/api/schema-preset-catalog.ts';
 import {
 	FORMS_PRESET,
 	FORMS_TYPE,
@@ -22,19 +22,34 @@ import {
 	type FormSchemaOption,
 	type FormSchemaRow,
 	type SubmissionsState,
-} from '$lib/api/form-destinations';
+} from '#lib/api/form-destinations.ts';
 import {
 	LIFETIMES,
 	SAID,
 	WITHHELD,
+	STATIC_SITES_REFUSED,
+	FORM_KEY_SAID,
+	SERVER_KEY_SAID,
+	SERVER_KEY_SCOPES,
+	SITE_NOT_FOUND,
+	bindServerKey,
+	listServerKeys,
+	namedServerKeys,
+	revokePreviousFormKey,
+	serverKeyName,
 	getSettings,
+	listSites,
 	saveSettings,
 	showable,
 	type ConnectionsGate,
+	type ServerKey,
 	type Settings,
 	type SettingsPatch,
-} from '$lib/api/connected-editors';
+	type SiteOption,
+} from '#lib/api/connected-editors.ts';
+import { createKey } from '#lib/api/api-keys.ts';
 import { OWNER_ROLES, isOwner, refusalSentence } from '../shared.server';
+import { asked } from '#lib/server/asked.ts';
 
 /** Every content type with what the form settings need of it. */
 async function formSchemaRows(client: HttpClient): Promise<FormSchemaRow[]> {
@@ -45,16 +60,20 @@ async function formSchemaRows(client: HttpClient): Promise<FormSchemaRow[]> {
 			name: s.name,
 			label: s.display_name || s.name,
 			publicDelivery: (s as { public_delivery?: unknown }).public_delivery === true,
+			// Every type's id is unique, and no post writes one.
+			hasUnique: (s.fields ?? []).some((f) => f.unique && !f.system),
 		}));
 }
 
 /**
- * Whether forms may send to a type: it is not the builder's own, and the
+ * Whether forms may send to a type: it is not the builder's own, the
  * delivery API does not serve it, because anyone could read a visitor's post
- * there. The builder plugin refuses a save that names any other type.
+ * there, and no field of it is unique, because a refused repeat would tell a
+ * visitor the value is stored. The builder plugin refuses a save that names
+ * any other type.
  */
 function formsMaySendTo(row: FormSchemaRow): boolean {
-	return !row.publicDelivery && showable([row.name]).length > 0;
+	return !row.publicDelivery && !row.hasUnique && showable([row.name]).length > 0;
 }
 
 /** What a refused settings read means. A tenant the plugin is withheld from gets the area's own notice. */
@@ -81,6 +100,8 @@ export const load: PageServerLoad = async (event) => {
 			formsTypeTaken: false,
 			flows: null as Section<FlowTargets> | null,
 			formsPreset: null as Section<boolean> | null,
+			sites: null as Section<SiteOption[]> | null,
+			serverKeys: null as Section<ServerKey[]> | null,
 		};
 	}
 
@@ -95,6 +116,21 @@ export const load: PageServerLoad = async (event) => {
 				'Could not load the content type presets.',
 			)
 		: null;
+	const sites = section(listSites(client), 'Could not load sites. The static sites saved before stay as they are.');
+	// A bound key deleted or revoked on the API keys page no longer works, so
+	// the site is listed as having none. When the keys cannot be read, every
+	// bound key is listed.
+	const serverKeys = section(
+		listServerKeys(client).then(async (bound) => {
+			if (bound.length === 0) return bound;
+			const live = await namedServerKeys(client, 'active').then(
+				(keys) => new Set(keys.map((k) => k.id)),
+				() => null,
+			);
+			return live ? bound.filter((k) => live.has(k.key_id)) : bound;
+		}),
+		'Could not load server keys.',
+	);
 	const read = await section(getSettings(client), settingsGate);
 	const schemaList = await schemas;
 	// A tenant the plugin is withheld from is the page's gate, and every other
@@ -111,6 +147,8 @@ export const load: PageServerLoad = async (event) => {
 			formsTypeTaken: false,
 			flows: null,
 			formsPreset: null,
+			sites: null,
+			serverKeys: null,
 		};
 	}
 	const rows = schemaList.ok ? schemaList.value : [];
@@ -125,6 +163,8 @@ export const load: PageServerLoad = async (event) => {
 		formsTypeTaken: rows.some((r) => r.name === FORMS_TYPE),
 		flows: flows ? await flows : null,
 		formsPreset: formsPreset ? await formsPreset : null,
+		sites: await sites,
+		serverKeys: await serverKeys,
 	};
 };
 
@@ -157,6 +197,9 @@ function setting(form: FormData): { field: string; patch?: SettingsPatch; error?
 			const patch: SettingsPatch = {};
 			if (form.get('form_schemas_offered')) patch.form_schemas = form.getAll('form_schemas').map(String).filter(Boolean);
 			if (form.get('form_flows_offered')) patch.form_flows = form.getAll('form_flows').map(String).filter(Boolean);
+			if (form.get('form_static_sites_offered')) {
+				patch.form_static_sites = form.getAll('form_static_sites').map(String).filter(Boolean);
+			}
 			if (Object.keys(patch).length === 0) {
 				return { field, error: 'This form is missing its setting. Reload the page and try again.' };
 			}
@@ -211,6 +254,81 @@ export const actions: Actions = {
 		}
 	},
 
+	// Revokes the key a site's last production build replaced. A site the tenant
+	// does not hold is the plugin's own 404, and any other 404 or a 405 is
+	// the engine's answer for a route a plugin from before this one lacks.
+	revokeFormKey: asked(
+		{ question: "Revoke this site's previous form signing key?", detail: FORM_KEY_SAID.detail, label: FORM_KEY_SAID.label },
+		async (event) => {
+			const site = String((await event.request.formData()).get('site') ?? '').trim();
+			if (!site) return fail(400, { formKeyError: FORM_KEY_SAID.chooseSite });
+			try {
+				const { status } = await revokePreviousFormKey(authedClient(event), site);
+				// A plugin from before `none` answers `revoked` even when no previous key was in its hour.
+				if (status === 'revoked' || status === 'none') return { formKeyRevoked: { site, status } };
+				return fail(502, { formKeyError: FORM_KEY_SAID.failed });
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) {
+					const gone = errorCodeOf(e) === SITE_NOT_FOUND;
+					return fail(404, { formKeyError: gone ? FORM_KEY_SAID.siteGone : FORM_KEY_SAID.tooOld });
+				}
+				if (e instanceof ApiError && e.status === 405) return fail(405, { formKeyError: FORM_KEY_SAID.tooOld });
+				if (isOutage(e)) return fail(503, { formKeyError: FORM_KEY_SAID.unconfirmed });
+				return fail(e instanceof ApiError ? e.status : 400, { formKeyError: refusalSentence(e, FORM_KEY_SAID.failed) });
+			}
+		},
+		(form) => !!String(form.get('site') ?? '').trim(),
+	),
+
+	// Creates an API key that reads what a site's server needs, binds it to
+	// the site as its server key and shows it once. A key the bind refuses is
+	// deleted, so no unbound key is left behind with the refusal scope. The
+	// key the bind replaced keeps its other read scopes, so a site that reads
+	// content with it stays up until its server is deployed with the new key.
+	createServerKey: asked(
+		{ question: 'Create a new server key for this site?', detail: SERVER_KEY_SAID.detail, label: SERVER_KEY_SAID.label },
+		async (event) => {
+			const site = String((await event.request.formData()).get('site') ?? '').trim();
+			if (!site) return fail(400, { serverKeyError: SERVER_KEY_SAID.chooseSite });
+			const client = authedClient(event);
+			let created: { id: string; raw_key: string; name: string };
+			let previous: string | undefined;
+			try {
+				const name = (await listSites(client)).find((s) => s.id === site)?.name;
+				if (!name) return fail(404, { serverKeyError: FORM_KEY_SAID.siteGone });
+				const bound = await listServerKeys(client).catch((e: unknown) => {
+					if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null;
+					throw e;
+				});
+				if (!bound) return fail(404, { serverKeyError: SERVER_KEY_SAID.tooOld });
+				previous = bound.find((k) => k.site === site)?.key_id;
+				created = await createKey(client, { name: serverKeyName(name), roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null });
+			} catch (e) {
+				if (isOutage(e)) return fail(503, { serverKeyError: SERVER_KEY_SAID.unconfirmed });
+				return fail(e instanceof ApiError ? e.status : 400, { serverKeyError: refusalSentence(e, SERVER_KEY_SAID.failed) });
+			}
+			try {
+				await bindServerKey(client, site, created.id);
+			} catch (e) {
+				// After an outage the bind may have landed, and deleting the new key
+				// would leave the site bound to a key that no longer exists. An
+				// unbound key cannot read refused form posts, so it stays.
+				if (!(e instanceof ApiError) || e.status >= 500) {
+					return fail(e instanceof ApiError ? e.status : 503, { serverKeyError: SERVER_KEY_SAID.bindUnconfirmed });
+				}
+				await deleteAPIKey(created.id, client).catch(() => undefined);
+				if (e.status === 404) {
+					const gone = errorCodeOf(e) === SITE_NOT_FOUND;
+					return fail(404, { serverKeyError: gone ? FORM_KEY_SAID.siteGone : SERVER_KEY_SAID.tooOld });
+				}
+				if (e.status === 405) return fail(405, { serverKeyError: SERVER_KEY_SAID.tooOld });
+				return fail(e.status, { serverKeyError: refusalSentence(e, SERVER_KEY_SAID.failed) });
+			}
+			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous } };
+		},
+		(form) => !!String(form.get('site') ?? '').trim(),
+	),
+
 	setting: async (event) => {
 		const form = await event.request.formData();
 		const { field, patch, error } = setting(form);
@@ -219,7 +337,10 @@ export const actions: Actions = {
 			return { saved: { field, settings: await saveSettings(authedClient(event), patch) } };
 		} catch (e) {
 			if (errorCodeOf(e) === 'settings_invalid') {
-				return fail(422, { settingError: { field: bodyString(e, 'field') || field, message: (e as ApiError).message } });
+				const at = bodyString(e, 'field') || field;
+				// The engine's sentences speak of site ids and signing keys, which this list never shows.
+				const message = at === 'form_static_sites' ? STATIC_SITES_REFUSED : (e as ApiError).message;
+				return fail(422, { settingError: { field: at, message } });
 			}
 			if (isOutage(e)) return fail(503, { settingError: { field, message: SAID.settingOutage } });
 			return fail(e instanceof ApiError ? e.status : 400, {

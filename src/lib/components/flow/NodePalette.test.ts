@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NodePalette from './NodePalette.svelte';
-import { builtinCatalog, fixtureCatalog, withLocked } from '$lib/flow/fixtures';
+import { builtinCatalog, fixtureCatalog, withLocked } from '#lib/flow/fixtures.ts';
 
 afterEach(cleanup);
 
@@ -90,7 +90,7 @@ describe('NodePalette lock marker', () => {
 		const onadd = vi.fn();
 		const { container } = render(NodePalette, { props: { catalog: withLocked(fixtureCatalog, ['content.query']), onadd } });
 		const row = container.querySelector('[data-node-type="content.query"]') as HTMLElement;
-		expect(row.querySelector('[data-testid="node-locked"]')?.textContent).toContain('Not enabled on this instance');
+		expect(row.querySelector('[data-testid="node-locked"]')?.textContent).toContain('Not enabled on this engine');
 		expect(row.getAttribute('draggable')).toBe('true');
 		await fireEvent.click(row);
 		expect(onadd).toHaveBeenCalledWith('content.query');

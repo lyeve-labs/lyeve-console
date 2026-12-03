@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 	requireUser: vi.fn(async () => ({ id: 'u1', roles: ['super_admin'] })),
@@ -34,6 +34,11 @@ describe('a new key carries the scopes the form chose', () => {
 			'/api/admin/api-keys',
 			expect.objectContaining({ roles: ['viewer'], scopes: ['content:read', 'schemas:read'], schemas: ['posts', 'pages'] }),
 		);
+	});
+
+	it('sends the scope that reads the API reference as the engine spells it', async () => {
+		await actions.create(event({ name: 'agent', roles: 'viewer', scopes: ['mcp:create', 'openapi.json:read'] }));
+		expect(engine.post.mock.calls[0][1]).toMatchObject({ scopes: ['mcp:create', 'openapi.json:read'] });
 	});
 
 	it('sends no scope the picker does not offer', async () => {

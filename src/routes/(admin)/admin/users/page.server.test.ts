@@ -4,8 +4,8 @@ import type { Cookies } from '@sveltejs/kit';
 // Mock requireRole so the action tests don't ask the engine for the session.
 // The session client stays real and runs over the event's own fetch, which the
 // tests stub, so every call carries the headers it would send.
-vi.mock('$lib/server/authz', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/authz')>()),
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/authz.ts')>()),
 	requireRole: vi.fn(
 		async () => ({ id: 'u1', email: 'admin@test.invalid', roles: ['super_admin'] }) as never
 	),
@@ -13,7 +13,7 @@ vi.mock('$lib/server/authz', async (importOriginal) => ({
 
 import { ApiError } from '@lyeve-labs/client';
 import { load, actions } from './+page.server';
-import { requireRole } from '$lib/server/authz';
+import { requireRole } from '#lib/server/authz.ts';
 
 // helpers
 
@@ -117,9 +117,33 @@ describe('the accounts list', () => {
 			users: { ok: true, value: [{ id: 'u1', email: 'a@b.co' }] },
 			limit: 25,
 			offset: 0,
+			q: '',
+			role: '',
 			hasMore: false,
 			tenants: { ok: true, value: [] },
 		});
+	});
+
+	it('sends the search and the role to the engine and back to the page', async () => {
+		const { event, seen } = loadEvent([], '?q=ada&role=editor');
+
+		const result = await run(event);
+
+		const asked = new URL(seen.find((u) => u.includes('/api/admin/users?'))!, 'http://e');
+		expect(asked.searchParams.get('q')).toBe('ada');
+		expect(asked.searchParams.get('role')).toBe('editor');
+		expect(result).toMatchObject({ q: 'ada', role: 'editor' });
+	});
+
+	it('drops a role it does not offer and cuts a search past 200 characters', async () => {
+		const { event, seen } = loadEvent([], `?role=owner&q=${'a'.repeat(201)}`);
+
+		const result = await run(event);
+
+		const asked = seen.find((u) => u.includes('/api/admin/users?'))!;
+		expect(asked).not.toContain('role=');
+		expect(asked).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(result).toMatchObject({ q: 'a'.repeat(200), role: '' });
 	});
 
 	// The endpoint clamps at its own default and sends no row count, so a page

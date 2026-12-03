@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BUSY, OUTAGE } from '$lib/outage';
+import { BUSY, OUTAGE } from '#lib/outage.ts';
 
 const state = vi.hoisted(() => ({
 	page: { url: new URL('http://admin.test/admin') },
@@ -22,7 +22,7 @@ describe('ErrorPanel', () => {
 	describe('a reader the engine knows and refuses', () => {
 		it('says why, in the words the load gave', () => {
 			const { getByText } = mount(403, 'Only a super admin can open this page.');
-			expect(getByText('Access denied')).toBeTruthy();
+			expect(getByText('No access')).toBeTruthy();
 			expect(getByText('Only a super admin can open this page.')).toBeTruthy();
 		});
 
@@ -44,7 +44,7 @@ describe('ErrorPanel', () => {
 	it('reads a 402 as a refusal in the words the load gave', () => {
 		const seats = "Every admin seat is taken. You're using 5 of 5, the most this engine allows.";
 		const { getByText, getAllByRole, queryByRole } = mount(402, seats);
-		expect(getByText('Access denied')).toBeTruthy();
+		expect(getByText('No access')).toBeTruthy();
 		expect(getByText(seats)).toBeTruthy();
 		expect(queryByRole('link', { name: /sign in/i })).toBeNull();
 		expect(getAllByRole('link')[0].getAttribute('href')).toBe('/admin');
@@ -98,15 +98,17 @@ describe('ErrorPanel', () => {
 			expect(queryByRole('link', { name: /sign in/i })).toBeNull();
 		});
 
-		it('keeps the detail block for other server failures only', () => {
-			expect(mount(503, 'The experiment could not be read').queryByText('What the engine returned')).toBeNull();
-			cleanup();
-			expect(mount(500, 'boom').getByText('What the engine returned')).toBeTruthy();
+		it("leads a server failure with the console's own sentence, and claims nothing about the engine", () => {
+			const { getByText, queryByText, queryByRole } = mount(502, 'Could not load this record.');
+			expect(getByText('Could not load this record. Reload the page to try again.')).toBeTruthy();
+			expect(queryByText(/engine returned/)).toBeNull();
+			expect(queryByRole('button', { name: /engine returned/ })).toBeNull();
 		});
 
-		it('folds the detail block shut behind a disclosure button', () => {
-			const toggle = mount(500, 'boom').getByRole('button', { name: 'What the engine returned' });
-			expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		it('never shows the framework text for a failure nobody worded', () => {
+			const { getByText, queryByText } = mount(500, 'Internal Error');
+			expect(queryByText(/Internal Error/)).toBeNull();
+			expect(getByText('Reload the page to try again.')).toBeTruthy();
 		});
 
 		it('heads at the level the page asks for', () => {

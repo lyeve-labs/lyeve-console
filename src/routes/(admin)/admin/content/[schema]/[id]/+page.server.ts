@@ -1,22 +1,27 @@
 import type { PageServerLoad, Actions, RequestEvent } from './$types';
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '$lib/server/authz';
-import { actionError, actionFailure } from '$lib/server/action-error';
-import { readError } from '$lib/server/read-error';
-import { readRelationChoices } from '$lib/server/relation-choices';
-import { setEntryRelations } from '$lib/server/content-relations';
-import { fieldRefusalOf } from '$lib/server/content-validation';
-import { PLUGIN } from '$lib/plugin-names';
-import { runs } from '$lib/plugins';
-import { listMediaChoices, type MediaChoice } from '$lib/api/media';
-import { createComment, setThreadResolved } from '$lib/api/content-comments';
-import { addReleaseItem } from '$lib/api/content-releases';
-import { createTranslation, translationInput, updateTranslation, type TranslationStatus } from '$lib/api/localization';
-import { createAssignment, isTransitionAction, transitionAssignment } from '$lib/api/review';
-import { listPeople } from '$lib/server/people';
-import { loadComments, loadLocalization, loadReleases, loadReview } from '$lib/server/entry-panels';
+import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
+import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { readError } from '#lib/server/read-error.ts';
+import { readRelationChoices } from '#lib/server/relation-choices.ts';
+import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
+import { isInverse } from '#lib/relations.ts';
+import { fieldRefusalOf } from '#lib/server/content-validation.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { runs } from '#lib/plugins.ts';
+import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
+import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
+import { addReleaseItem } from '#lib/api/content-releases.ts';
+import { createTranslation, translationInput, updateTranslation, type TranslationStatus } from '#lib/api/localization.ts';
+import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
+import { listPeople } from '#lib/server/people.ts';
+import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
+import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
+import { forbiddenText } from '#lib/api/gate.ts';
+import { UNKNOWN_ACCESS, accessOf, joinAccess, withoutHidden } from '#lib/utils/content-access.ts';
+import { readContentAccess } from '#lib/api/content-access.ts';
 
 /*
  * Entries live in the admin store (sys_content_entries) and are served by the
@@ -44,7 +49,8 @@ type StoredEntry = {
  * not there from an engine that did not answer. The form holds the schema's
  * fields, which live in the body, so meta stays out of it: a meta key named
  * like a field would otherwise replace that field's value, and the next save
- * would write it into the body.
+ * would write it into the body. The access it reports says which fields the
+ * reader's rules left out and which writes they allow.
  */
 async function getEntry(client: HttpClient, id: string, fields: Promise<SchemaField[]>) {
 	const e = await client.get<StoredEntry>(`/api/admin/content/${encodeURIComponent(id)}`);
@@ -56,6 +62,7 @@ async function getEntry(client: HttpClient, id: string, fields: Promise<SchemaFi
 	);
 	return {
 		id: e.id,
+		access: accessOf(e),
 		tenant_id: e.tenant_id ?? '',
 		created_at: e.created_at,
 		updated_at: e.updated_at,
@@ -211,33 +218,69 @@ export const load: PageServerLoad = async (event) => {
 	// is an unhandled one. The entry's own failure is reported below.
 	const tenant = entry.then((e) => e.tenant_id).catch(() => '');
 
-	const [schemaDef, item, revisionList, localization, review, comments, releases] = await Promise.all([
+	const [schemaDef, item, typeAccess, entryLinks, revisionList, localization, review, comments, releases] = await Promise.all([
 		schema.catch((err: unknown): Schema => readError(err, `Content type "${params.schema}" not found`)),
-		entry.catch((err: unknown) => readError(err, 'Entry not found')),
+		entry.catch(async (err: unknown) => {
+			// The rules refuse the entry's type, so the refusal names the type.
+			if (err instanceof ApiError && err.status === 403) {
+				const def = await schema.catch(() => null);
+				const subject = def?.display_name || params.schema;
+				error(403, forbiddenText(`entries of ${subject}`), { subject });
+			}
+			return readError(err, 'Entry not found');
+		}),
+		// The entry's own report decides what this page shows. The type's is
+		// read beside it for an engine whose entries carry none, and its
+		// failure leaves the decision to the entry's.
+		readContentAccess(client, params.schema).catch(() => UNKNOWN_ACCESS),
+		fields.then((f) => readEntryLinks(client, params.id, f)),
 		listRevisions(client, params.id, fields),
 		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
 			r ? { ...r, people: await people } : null,
 		),
-		loadComments(client, params.id, people, tenant).catch(() => null),
-		loadReleases(client, params.id).catch(() => null),
+		// A read that throws is a failed read, so each panel stays on the entry
+		// and says so. Only a build without the plugin leaves a panel off.
+		loadComments(client, params.id, people, tenant, runs(plugins, PLUGIN.multitenant)).catch(() => ({
+			threads: [],
+			people: [],
+			mentionable: [],
+			unavailable: true,
+		})),
+		loadReleases(client, params.id).catch(() => ({ open: [], holding: [], failed: true })),
 	]);
 
-	const relations = await readRelationChoices(client, schemaDef.fields ?? []);
+	// A many_to_many link is a row beside the entry, never a key in its body.
+	Object.assign(item.data, entryLinks.links);
+
+	// A field the reader's rules hide is no input: the engine keeps its stored
+	// value whatever a save sends, and a required check on it could not pass.
+	const access = joinAccess(typeAccess, item.access);
+	const def = withoutHidden(schemaDef, access.hidden);
+
+	// A has_one or has_many shows the entries that point back, not a picker,
+	// so its other content type is read for those entries alone.
+	const [relations, inverse] = await Promise.all([
+		readRelationChoices(client, (def.fields ?? []).filter((f) => !isInverse(f))),
+		readInverseEntries(client, def.name || params.schema, params.id, def.fields ?? []),
+	]);
 
 	// Published library files, for a media field's picker. Read only when
 	// the schema has one. A read that fails is null, so the picker says the
 	// library could not be read instead of claiming nothing is published.
-	const mediaChoices: MediaChoice[] | null = schemaDef.fields.some((f) => f.field_type === 'media')
+	const mediaChoices: MediaChoice[] | null = (def.fields ?? []).some((f) => f.field_type === 'media')
 		? await listMediaChoices(client).catch(() => null)
 		: [];
 
 	const { revisions, hiddenOlder, windowDays, total: revisionTotal, failed: revisionsFailed, historyEnabled } =
 		revisionList;
 	return {
-		schemaDef,
+		schemaDef: def,
+		access,
 		item,
 		relations,
+		inverse,
+		linksFailed: entryLinks.failed,
 		revisions,
 		revisionTotal,
 		revisionsFailed,
@@ -253,6 +296,15 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/**
+ * The entry's own address for an action's redirect. Every write on the page
+ * posts with the query of the list the entry was opened from, and the
+ * address keeps it, so the way back still lands on that list.
+ */
+function entryAddress(event: RequestEvent): string {
+	return `/admin/content/${event.params.schema}/${event.params.id}${listQueryFrom(event.url)}`;
+}
+
 /** Moves the entry to `status`, and returns `failed` when the engine refuses. */
 async function setStatus(event: RequestEvent, status: 'published' | 'draft', failed: string) {
 	await requireUser(event);
@@ -263,7 +315,7 @@ async function setStatus(event: RequestEvent, status: 'published' | 'draft', fai
 	} catch (err) {
 		return actionFailure(err, failed);
 	}
-	redirect(303, `/admin/content/${params.schema}/${params.id}`);
+	redirect(303, entryAddress(event));
 }
 
 export const actions: Actions = {
@@ -309,7 +361,7 @@ export const actions: Actions = {
 			const failed = await setEntryRelations(event, params.id, links);
 			if (failed) return fail(400, { error: `Entry saved. ${failed}` });
 		}
-		redirect(303, `/admin/content/${params.schema}`);
+		redirect(303, `${listPath(params.schema)}${listQueryFrom(event.url)}`);
 	},
 
 	publish: (event) => setStatus(event, 'published', 'Could not publish the entry. Try again.'),
@@ -360,7 +412,7 @@ export const actions: Actions = {
 			const failed = actionFailure(err, 'Could not save the translation. Try again.');
 			return fail(failed.status, { ...failed.data, translationLocale: locale });
 		}
-		redirect(303, `/admin/content/${params.schema}/${params.id}`);
+		redirect(303, entryAddress(event));
 	},
 
 	/** Set one locale's translation to `translated` without touching its text. */
@@ -379,7 +431,7 @@ export const actions: Actions = {
 			const failed = actionFailure(err, 'Could not mark the translation as translated. Try again.');
 			return fail(failed.status, { ...failed.data, translationLocale: locale });
 		}
-		redirect(303, `/admin/content/${params.schema}/${params.id}`);
+		redirect(303, entryAddress(event));
 	},
 
 	/**
@@ -409,7 +461,7 @@ export const actions: Actions = {
 				reviewStatus: status,
 			});
 		}
-		redirect(303, `/admin/content/${params.schema}/${params.id}`);
+		redirect(303, entryAddress(event));
 	},
 
 	/**
@@ -451,7 +503,7 @@ export const actions: Actions = {
 				reviewStatus: status,
 			});
 		}
-		redirect(303, `/admin/content/${params.schema}/${params.id}`);
+		redirect(303, entryAddress(event));
 	},
 
 	/** Start a thread, or reply to one when the form names its first comment. */
@@ -533,7 +585,11 @@ export const actions: Actions = {
 			const failed = actionFailure(err, 'Could not restore the revision. Try again.');
 			return fail(failed.status, { ...failed.data, revision: true });
 		}
-		redirect(303, `/admin/content/${params.schema}/${params.id}`);
+		// An enhanced post reports the revision on the page. Without scripts the
+		// browser shows the answer at the post's address, where a reload would
+		// restore again, so that post goes back to the entry.
+		if (request.headers.get('x-sveltekit-action') !== 'true') redirect(303, entryAddress(event));
+		return { restored: toRevision };
 	},
 
 	/**

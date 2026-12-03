@@ -9,10 +9,12 @@
  * listed: anyone can start one, so only the person holding its code brings it
  * up.
  */
-import { ApiError, type HttpClient } from '@lyeve-labs/client';
+import { ApiError, type APIKey, type HttpClient } from '@lyeve-labs/client';
 import type { StatusTone } from '@lyeve-labs/ui-kit';
 import { gateOf, type Gate } from './gate';
 import { errorCodeOf } from './limits';
+import { rowsOf, totalOf, type ListEnvelope } from './list';
+import { listKeys } from './api-keys';
 import { couldNotLoad } from '../outage';
 
 const CONNECTIONS_URL = '/api/admin/builder/connections';
@@ -75,14 +77,127 @@ export interface Settings {
 	form_schemas: string[];
 	/** The slugs of the flows forms may start. Only the shape of each is checked when saved. */
 	form_flows: string[];
+	/** The ids of the sites whose forms post without a signature, from static files with no server. */
+	form_static_sites?: string[];
 	/** Set when a save shortened the lifetime. */
 	note?: string;
 }
 
 /** A settings change names only what it changes, so two owners editing different fields both keep theirs. */
 export type SettingsPatch = Partial<
-	Pick<Settings, 'allowed' | 'lifetime_days' | 'show_schemas' | 'writes_per_minute' | 'form_schemas' | 'form_flows'>
+	Pick<Settings, 'allowed' | 'lifetime_days' | 'show_schemas' | 'writes_per_minute' | 'form_schemas' | 'form_flows' | 'form_static_sites'>
 >;
+
+/** A site of the tenant, as the static sites list offers it. */
+export interface SiteOption {
+	id: string;
+	name: string;
+}
+
+/** The most sites the admin content list answers in one page. */
+const SITES_PAGE = 500;
+
+/**
+ * The tenant's sites, read from the admin content list of the type the
+ * builder keeps them in, sorted by name. A list cut short is refused rather
+ * than offered, because a save sends every site it does not tick as off.
+ */
+export async function listSites(client: HttpClient): Promise<SiteOption[]> {
+	const query = new URLSearchParams({ schema: 'lyeve_builder_sites', limit: String(SITES_PAGE), offset: '0' });
+	const res = await client.get<ListEnvelope<{ id: string; title?: string; body?: { name?: unknown } }>>(`/api/admin/content?${query}`);
+	const rows = res.data ?? [];
+	if (totalOf(res) > rows.length) throw new Error('site list cut short');
+	return rows
+		.map((r) => ({ id: r.id, name: (typeof r.body?.name === 'string' && r.body.name.trim()) || r.title || r.id }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Revokes the form signing key a site's last production build replaced,
+ * which the engine otherwise keeps for an hour so forms on pages opened
+ * before the build still post. The answer is `revoked`, or `none` when no
+ * replaced key is in its hour.
+ */
+export function revokePreviousFormKey(client: HttpClient, site: string): Promise<{ status: string }> {
+	return client.post(`/api/admin/builder/sites/${encodeURIComponent(site)}/form-key/revoke`, {});
+}
+
+/** The code the builder plugin answers for a site the tenant does not hold. Any other 404 is the engine's, for a route the plugin lacks. */
+export const SITE_NOT_FOUND = 'entry_not_found';
+
+/** What the previous form key card says. */
+export const FORM_KEY_SAID = {
+	tooOld: 'Revoking a previous form signing key needs a newer version of the builder plugin.',
+	siteGone: 'This site no longer exists.',
+	chooseSite: 'Choose a site first.',
+	unconfirmed: 'Could not confirm the previous key was revoked. Try again.',
+	failed: 'Could not revoke the previous form signing key. Try again.',
+	detail: "Forms on pages opened before the site's last production build stop working. This cannot be undone.",
+	label: 'Revoke previous key',
+} as const;
+
+/** A site's server key: the API key its server reads refused form posts back with. */
+export interface ServerKey {
+	site: string;
+	key_id: string;
+	bound_at: string;
+}
+
+/**
+ * The scopes of a site's server key: what a server that draws pages on
+ * request reads, and the refused form posts of its own site. A refused post
+ * answers only the key bound to the site that collected it.
+ */
+export const SERVER_KEY_SCOPES = [
+	'content.lyeve_builder_sites:read',
+	'content.lyeve_builder_pages:read',
+	'content.lyeve_builder_sections:read',
+	'content.lyeve_builder_themes:read',
+	'builder.form_refusals:read',
+	'builder.sheet:read',
+] as const;
+
+const SERVER_KEY_PREFIX = 'Server key: ';
+
+/** The name a site's server key carries in the API keys list. */
+export const serverKeyName = (site: string): string => `${SERVER_KEY_PREFIX}${site}`;
+
+/**
+ * The API keys named as server keys, `active` ones only when asked. One page
+ * of 500, the most the list returns, holds the server keys of 500 sites.
+ */
+export async function namedServerKeys(client: HttpClient, status?: 'active'): Promise<APIKey[]> {
+	const res = await listKeys(client, 500, 0, { q: SERVER_KEY_PREFIX.trim(), status });
+	return rowsOf(res).filter((k) => k.name.startsWith(SERVER_KEY_PREFIX));
+}
+
+/** Every site's server key in the tenant. */
+export async function listServerKeys(client: HttpClient): Promise<ServerKey[]> {
+	const res = await client.get<{ server_keys?: ServerKey[] }>('/api/admin/builder/server-keys');
+	return res.server_keys ?? [];
+}
+
+/** Binds the API key `keyId` to `site` as its server key, in place of the site's earlier one. */
+export function bindServerKey(client: HttpClient, site: string, keyId: string): Promise<ServerKey> {
+	return client.put<ServerKey>(`/api/admin/builder/sites/${encodeURIComponent(site)}/server-key`, { key_id: keyId });
+}
+
+/** What the server key card says. */
+export const SERVER_KEY_SAID = {
+	tooOld: 'Server keys need a newer version of the builder plugin.',
+	chooseSite: 'Choose a site first.',
+	failed: 'Could not create the server key. Try again.',
+	unconfirmed: 'Check whether the server key was created, then try again.',
+	bindUnconfirmed: 'Could not confirm the site uses the new server key. Create the key again, then delete any unused server key on the API keys page.',
+	detail: "If the site has a server key, it keeps working until you delete it on the API keys page, so you can deploy the new key first.",
+	replaces: 'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+	replaced: 'The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
+	first: "Set the new key on the site's server and deploy it.",
+	label: 'Create server key',
+} as const;
+
+/** What the static sites field says when the engine refuses the list. */
+export const STATIC_SITES_REFUSED = 'Choose up to 50 sites whose last production build does not sign its forms.';
 
 const code = (c: string) => `${CONNECTIONS_URL}/requests/${encodeURIComponent(c)}`;
 

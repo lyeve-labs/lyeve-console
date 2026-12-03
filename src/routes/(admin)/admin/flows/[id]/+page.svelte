@@ -2,34 +2,36 @@
 	import { Alert, Badge, Button, EmptyState, PageShell, Pagination, Table, confirm, toast } from '@lyeve-labs/ui-kit';
 	import { BookOpen, Download, Keyboard, LayoutGrid, LayoutTemplate, PanelLeft, Play, Upload, Workflow } from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { listBack } from '$lib/back';
-	import { enhance } from '$app/forms';
+	import { actionWithQuery, listBack, queryWithout } from '#lib/back.ts';
+	import { FLOW_LIST_KEYS } from '../list-keys';
+	import { enhance } from '#lib/enhance.ts';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { createClient } from '@lyeve-labs/client';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import { FlowCanvas, hasFlowCanvas } from '$lib/canvas/flow';
-	import type { FlowCanvasApi } from '$lib/canvas/contract';
-	import NodePalette from '$lib/components/flow/NodePalette.svelte';
-	import FlowInspector from '$lib/components/flow/FlowInspector.svelte';
-	import EditorDrawer from '$lib/components/flow/EditorDrawer.svelte';
-	import SidePanel from '$lib/components/flow/SidePanel.svelte';
-	import FlowToolbar from '$lib/components/flow/FlowToolbar.svelte';
-	import FlowVersions from '$lib/components/flow/FlowVersions.svelte';
-	import TestPanel from '$lib/components/flow/TestPanel.svelte';
-	import FlowGuide from '$lib/components/flow/FlowGuide.svelte';
-	import AssistantPanel from '$lib/components/flow/AssistantPanel.svelte';
-	import FlowExportModal from '$lib/components/flow/FlowExportModal.svelte';
-	import FlowTemplateGallery from '$lib/components/flow/FlowTemplateGallery.svelte';
-	import FlowImportDrawer, { type ImportFailure } from '$lib/components/flow/FlowImportDrawer.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { useInstance } from '$lib/instance.svelte';
-	import InlineUpgradeLink from '$lib/components/InlineUpgradeLink.svelte';
-	import { csrfHeaders } from '$lib/api/csrf';
-	import { submitter } from '$lib/forms.svelte';
-	import type { TablesState } from '$lib/components/flow/TablesPanel.svelte';
+	import { FlowCanvas, hasFlowCanvas } from '#lib/canvas/flow.ts';
+	import type { FlowCanvasApi } from '#lib/canvas/contract.ts';
+	import NodePalette from '#lib/components/flow/NodePalette.svelte';
+	import FlowInspector from '#lib/components/flow/FlowInspector.svelte';
+	import EditorDrawer from '#lib/components/flow/EditorDrawer.svelte';
+	import SidePanel from '#lib/components/flow/SidePanel.svelte';
+	import FlowToolbar from '#lib/components/flow/FlowToolbar.svelte';
+	import FlowVersions from '#lib/components/flow/FlowVersions.svelte';
+	import TestPanel from '#lib/components/flow/TestPanel.svelte';
+	import FlowGuide from '#lib/components/flow/FlowGuide.svelte';
+	import AssistantPanel from '#lib/components/flow/AssistantPanel.svelte';
+	import FlowExportModal from '#lib/components/flow/FlowExportModal.svelte';
+	import FlowTemplateGallery from '#lib/components/flow/FlowTemplateGallery.svelte';
+	import FlowImportDrawer, { type ImportFailure } from '#lib/components/flow/FlowImportDrawer.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { GATE_OK } from '#lib/api/gate.ts';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { useInstance } from '#lib/instance.svelte.ts';
+	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
+	import { csrfHeaders } from '#lib/api/csrf.ts';
+	import { submitter } from '#lib/forms.svelte.ts';
+	import type { TablesState } from '#lib/components/flow/TablesPanel.svelte';
 	import {
 		exportFlow,
 		introspectDatasource,
@@ -38,31 +40,31 @@
 		type FlowRun,
 		type FlowTemplate,
 		type ValidationResult,
-	} from '$lib/api/flows';
-	import { cleanJSON, cloneDefinition, nodeById, normalizeDefinition, specFor } from '$lib/flow/graph';
-	import { AssistantState } from '$lib/flow/assistant.svelte';
-	import type { AssistProblem } from '$lib/api/assist';
-	import { emptyDefinition, type FlowDefinition, type FlowStatus, type RefusalNotice, type Selection } from '$lib/flow/types';
+	} from '#lib/api/flows.ts';
+	import { cleanJSON, cloneDefinition, nodeById, normalizeDefinition, specFor } from '#lib/flow/graph.ts';
+	import { AssistantState } from '#lib/flow/assistant.svelte.ts';
+	import type { AssistProblem } from '#lib/api/assist.ts';
+	import { emptyDefinition, type FlowDefinition, type FlowStatus, type RefusalNotice, type Selection } from '#lib/flow/types.ts';
 	import { tick, untrack } from 'svelte';
-	import { formatDuration } from '$lib/flow/time';
-	import { defaultTriggerJSON, statusTone, triggerLabel } from '$lib/flow/triggers';
-	import { blockedText, missingPluginOf } from '$lib/flow/blocked';
-	import { flowGrants } from '$lib/flow/permissions';
-	import { draftIsLive, writeButtons } from '$lib/flow/publish';
-	import { describeError } from '$lib/flow/problems';
-	import type { ProblemItem } from '$lib/components/ProblemsMenu.svelte';
-	import { FlowRefusal, refusalAware, type ValidationError } from '$lib/api/flows';
-	import { formatDateTime, relativeTime } from '$lib/format';
-	import { focusMode } from '$lib/flow/focus.svelte';
-	import { parseTrigger, sampleKey, testFailure, untilOptions } from '$lib/flow/test-run';
-	import { renewingOnce } from '$lib/renew';
-	import { ICON } from '$lib/icon';
+	import { formatDuration } from '#lib/flow/time.ts';
+	import { defaultTriggerJSON, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
+	import { blockedText, missingPluginOf } from '#lib/flow/blocked.ts';
+	import { flowGrants } from '#lib/flow/permissions.ts';
+	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
+	import { describeError } from '#lib/flow/problems.ts';
+	import type { ProblemItem } from '#lib/components/ProblemsMenu.svelte';
+	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
+	import { formatDateTime, relativeTime } from '#lib/format.ts';
+	import { focusMode } from '#lib/flow/focus.svelte.ts';
+	import { parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
+	import { renewingOnce } from '#lib/renew.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	// The list's filter rides on the row link, so the way back lands on the
 	// same slice of Flows the reader opened this one from.
-	const back = $derived(listBack('/admin/flows', 'Flows', page.url, ['status', 'q']));
+	const back = $derived(listBack('/admin/flows', 'Flows', page.url, FLOW_LIST_KEYS));
 
 	// The shell shows why the page is unavailable while the flow plugin does
 	// not run. A plugin that runs and refuses its routes is said here.
@@ -364,12 +366,13 @@
 	// runs tab.
 	let tab = $state(page.url.searchParams.has('offset') ? 'runs' : 'test');
 	const runs = $derived(data.runs.ok ? data.runs.value : null);
+	const templates = $derived(data.templates.ok ? data.templates.value : []);
 	// The list's filter rides along, so the way back still lands on it.
 	const runsHref = $derived(
 		pageHref(
 			page.url.pathname,
 			runs?.limit ?? 20,
-			Object.fromEntries(['status', 'q'].flatMap((k) => (page.url.searchParams.get(k) ? [[k, page.url.searchParams.get(k) ?? '']] : []))),
+			Object.fromEntries(FLOW_LIST_KEYS.flatMap((k) => (page.url.searchParams.get(k) ? [[k, page.url.searchParams.get(k) ?? '']] : []))),
 		),
 	);
 	// The Assistant tab exists only when the engine offers the assistant's
@@ -683,7 +686,7 @@
 				     are in the problems list and on the canvas, and this says
 				     what they have in common and where the feature is turned on. -->
 				<div class="shrink-0 px-3 pt-2" data-testid="flow-refusal">
-					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : 'Not enabled on this instance'} dismissible>
+					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : 'Not enabled on this engine'} dismissible>
 						{#snippet children()}
 							{form && 'error' in form ? form.error : ''}
 							{#if enableLink}
@@ -877,7 +880,7 @@
 					/>
 				{:else}
 					<div class="h-full overflow-y-auto">
-						<FlowGuide templates={data.templates} />
+						<FlowGuide templates={templates} />
 					</div>
 				{/if}
 			</EditorDrawer>
@@ -888,7 +891,8 @@
 
 	<FlowTemplateGallery
 		bind:open={showGallery}
-		templates={data.templates}
+		{templates}
+		gate={data.templates.ok ? GATE_OK : data.templates.gate}
 		flowDocument={JSON.stringify({ ...definition, name: data.flow.name, slug: data.flow.slug })}
 		canUpdate={can.update}
 		canDelete={can.delete}
@@ -897,13 +901,19 @@
 
 	<FlowImportDrawer bind:open={showImport} slug={data.flow.slug} failure={importFailure} {enableLink} />
 
-	<form method="POST" action="?/delete" use:enhance={deleteFlow.enhance} bind:this={deleteFlowForm} class="hidden"></form>
+	<form
+		method="POST"
+		action={actionWithQuery('delete', queryWithout(page.url))}
+		use:enhance={deleteFlow.enhance}
+		bind:this={deleteFlowForm}
+		class="hidden"
+	></form>
 {:else}
 	<PageShell title="Flows" documentTitle={`${data.flow?.name ?? 'Flow'} - Flows`} width="wide">
 		<NotEnabled
 			level={2}
 			title="Flows"
-			description="Flows are not enabled on this instance."
+			description="Flows are not enabled on this engine."
 		/>
 	</PageShell>
 {/if}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 	requireUser: vi.fn(async () => ({ id: 'u1', roles: ['super_admin'] })),
@@ -14,7 +14,7 @@ import { actions } from './+page.server';
 function event(fields: Record<string, string | string[]>, params: Record<string, string> = {}) {
 	const data = new FormData();
 	for (const [k, v] of Object.entries(fields)) for (const one of Array.isArray(v) ? v : [v]) data.append(k, one);
-	return { params, request: { formData: async () => data } } as never;
+	return { params, url: new URL('http://localhost/admin/jobs?/save'), request: { formData: async () => data } } as never;
 }
 
 type Failure = { status: number; data: Record<string, unknown> };

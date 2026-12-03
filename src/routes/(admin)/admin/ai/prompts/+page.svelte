@@ -2,10 +2,10 @@
 	import { Badge, Button, EmptyState, PageShell, Table } from '@lyeve-labs/ui-kit';
 	import { ChevronRight, MessageSquareText } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import AiSection from '$lib/components/ai/AiSection.svelte';
-	import { useCaseLabel } from '$lib/components/ai/use-case';
-	import { formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import AiSection from '#lib/components/ai/AiSection.svelte';
+	import { useCaseLabel } from '#lib/components/ai/use-case.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data }: { data: PageData } = $props();
 </script>
@@ -15,6 +15,10 @@
 	description="Edit the system prompt for each use case. The shipped text is version 0. Each save creates a new version, and each transcript shows the version it used."
 	width="wide"
 >
+	{#snippet actions()}
+		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+
 	<AiSection level={2} tab="prompts" gate={data.gate} layoutGate={data.aiLayoutGate} noun="prompts">
 		{#if data.prompts.length === 0}
 			<EmptyState level={2} title="No use cases yet">

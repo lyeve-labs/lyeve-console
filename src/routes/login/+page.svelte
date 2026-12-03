@@ -1,17 +1,17 @@
 <script lang="ts">
-	import PageTitle from '$lib/components/PageTitle.svelte';
-	import { submitter } from '$lib/forms.svelte';
-	import { enhance } from '$app/forms';
+	import PageTitle from '#lib/components/PageTitle.svelte';
+	import { submitter } from '#lib/forms.svelte.ts';
+	import { enhance } from '#lib/enhance.ts';
 	import { Alert, Button, Divider, Input, PasswordInput } from '@lyeve-labs/ui-kit';
 	import { ArrowLeft } from '@lucide/svelte';
-	import AuthShell from '$lib/components/AuthShell.svelte';
-	import CaptchaWidget from '$lib/components/CaptchaWidget.svelte';
-	import type { CaptchaChallenge } from '$lib/captcha';
+	import AuthShell from '#lib/components/AuthShell.svelte';
+	import CaptchaWidget from '#lib/components/CaptchaWidget.svelte';
+	import type { CaptchaChallenge } from '#lib/captcha.ts';
 	import type { ActionData, PageData } from './$types';
-	import { ICON } from '$lib/icon';
-	import OrganizationField from '$lib/components/OrganizationField.svelte';
-	import { withOrganization } from '$lib/organization';
-	import { SESSION_ENDED } from '$lib/session';
+	import { ICON } from '#lib/icon.ts';
+	import OrganizationField from '#lib/components/OrganizationField.svelte';
+	import { withOrganization } from '#lib/organization.ts';
+	import { SESSION_ENDED } from '#lib/session.ts';
 
 	let { form, data }: { form: ActionData; data: PageData } = $props();
 
@@ -26,6 +26,24 @@
 	);
 	const email = $derived(form && 'email' in form && typeof form.email === 'string' ? form.email : '');
 	const typedOrganization = $derived(form && 'tenant' in form && typeof form.tenant === 'string' ? form.tenant : null);
+
+	// An OAuth provider is a lowercase key such as google or azure_ad. A
+	// provider whose owner spells it another way is named as its owner does.
+	// Any other name is capitalized word by word, and the sentence around it
+	// stays in sentence case.
+	const PROVIDER_NAMES: Record<string, string> = {
+		github: 'GitHub',
+		gitlab: 'GitLab',
+		azure_ad: 'Azure AD',
+		auth0: 'Auth0',
+		oidc: 'OpenID Connect',
+	};
+	const providerName = (key: string) =>
+		PROVIDER_NAMES[key] ??
+		key
+			.split('_')
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(' ');
 </script>
 
 <PageTitle title="Sign in" />
@@ -127,9 +145,8 @@
 						href="/api/admin/auth/oauth/{encodeURIComponent(provider)}"
 						variant="secondary"
 						full
-						class="capitalize"
 					>
-						Sign in with {provider.replace(/_/g, ' ')}
+						Sign in with {providerName(provider)}
 					</Button>
 				{/each}
 				<!-- A SAML provider is named by whoever configured it, so the label

@@ -2,12 +2,11 @@
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SubmitFunction } from '@sveltejs/kit';
-import type { Entitlements } from '$lib/entitlements';
+import type { SubmitFunction } from '$app/forms';
+import type { Entitlements } from '#lib/entitlements.ts';
 
-vi.mock('$app/state', () => ({
-	page: { url: new URL('http://localhost/admin/audit-log') },
-}));
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/audit-log') } }));
+vi.mock('$app/state', () => state);
 
 /*
  * The submit function is the unit under test for the prune gate: enhance awaits
@@ -38,6 +37,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 import AuditLogPage from './+page.svelte';
 
 beforeEach(() => {
+	state.page.url = new URL('http://localhost/admin/audit-log');
 	forms.submits = [];
 	kit.openDialog.mockReset();
 	kit.openDialog.mockResolvedValue(false);
@@ -153,6 +153,25 @@ describe('Audit log prune', () => {
 		expect([...document.querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual(['Entries']);
 	});
 
+	it('posts with the filters and the page the reader has open, so the list comes back as it was', () => {
+		state.page.url = new URL('http://localhost/admin/audit-log?q=alice&action=user.login&offset=50&pruned=3');
+		setup();
+		const form = document.querySelector('form.hidden[method="POST"]') as HTMLFormElement;
+		expect(form.getAttribute('action')).toBe('?q=alice&action=user.login&offset=50&/prune');
+	});
+
+	it('shows Prune pending from the moment the delete is sent until it returns', async () => {
+		const { getByRole } = setup();
+		const prune = getByRole('button', { name: /prune/i });
+		const submit = forms.submits[forms.submits.length - 1] as unknown as () => Promise<(o: unknown) => Promise<void>>;
+		const after = await submit();
+		await tick();
+		expect(prune.getAttribute('aria-busy')).toBe('true');
+		await after({ result: { type: 'success' }, update: async () => {} });
+		await tick();
+		expect(prune.getAttribute('aria-busy')).toBeNull();
+	});
+
 	it('is withheld from an admin who cannot prune', () => {
 		const { queryByRole } = setup({ isSuperAdmin: false });
 		expect(queryByRole('button', { name: /prune/i })).toBeNull();
@@ -168,7 +187,7 @@ describe('Audit log prune', () => {
 
 		expect(kit.openDialog).toHaveBeenCalledTimes(1);
 		const options = (kit.openDialog.mock.calls[0] as unknown[])[0] as { title: string; body: unknown; footer: unknown };
-		expect(options.title).toContain('Prune');
+		expect(options.title).toBe('Delete older audit entries?');
 		expect(options.body, 'the dialog carries no body for the date picker').toBeTypeOf('function');
 		expect(options.footer).toBeTypeOf('function');
 		expect(submit).not.toHaveBeenCalled();

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { couldNotLoad } from '$lib/outage';
-	import { Button, Drawer, Input, RadioGroup, Select, toast } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { couldNotLoad } from '#lib/outage.ts';
+	import { Button, Drawer, Input, RadioGroup, Select, motion, toast } from '@lyeve-labs/ui-kit';
+	import { enhance } from '#lib/enhance.ts';
 	import { Plus, Trash2 } from '@lucide/svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import TransformField from '$lib/components/imports/TransformField.svelte';
-	import type { Refusal } from '$lib/api/refusal';
-	import { tracked } from '$lib/forms.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import TransformField from '#lib/components/imports/TransformField.svelte';
+	import type { Refusal } from '#lib/api/refusal.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import {
 		emptyTransform,
 		mappingTargets,
@@ -17,8 +17,8 @@
 		type ImportSchema,
 		type MappingTemplate,
 		type TransformDraft,
-	} from '$lib/api/bulk-import';
-	import { ICON } from '$lib/icon';
+	} from '#lib/api/bulk-import.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	/**
 	 * The drawer that creates or edits a mapping template: a saved mapping an
@@ -96,11 +96,11 @@
 
 	const saveTemplate = tracked(() => {
 		const subject = templateName;
-		const verb = editingTemplate ? 'Saved' : 'Created';
+		const verb = editingTemplate ? 'saved' : 'created';
 		return async ({ result, update }) => {
 			if (result.type !== 'failure') open = false;
 			await update();
-			if (result.type === 'success') toast.success(`${verb} ${subject}`);
+			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
 	});
 </script>
@@ -155,7 +155,7 @@
 			{/if}
 			<div class="flex flex-col gap-3">
 				{#each rows as r, i (r.id)}
-					<div class="flex flex-col gap-2 rounded border border-line p-3">
+					<div class="flex flex-col gap-2 rounded border border-line p-3" transition:motion.fade|global animate:motion.reorder>
 						<div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
 							<Input id="template-source-{r.id}" label="Column in the file" bind:value={r.source} />
 							<Select

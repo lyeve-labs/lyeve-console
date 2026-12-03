@@ -2,12 +2,13 @@
 	import { untrack } from 'svelte';
 	import { FormAssist } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { fieldKey } from '$lib/utils/content-form';
-	import { humanizeFieldName } from '$lib/utils/entry-identity';
+	import { fieldKey } from '#lib/utils/content-form.ts';
+	import { humanizeFieldName } from '#lib/utils/entry-identity.ts';
 	import FieldInput from './FieldInput.svelte';
 	import FormErrors from './FormErrors.svelte';
-	import type { MediaChoice } from '$lib/api/media';
+	import type { MediaChoice } from '#lib/api/media.ts';
 	import type { RelationChoices } from './content/relation-choices';
+	import type { InverseEntries } from './content/inverse-entries';
 
 	let {
 		fields,
@@ -15,6 +16,8 @@
 		validationErrors = {},
 		errorKeys = {},
 		relations = {},
+		linksFailed = [],
+		inverse,
 		mediaChoices = [],
 		error,
 		label = 'Entry',
@@ -27,6 +30,10 @@
 		errorKeys?: Record<string, string>;
 		/** What each related collection's read gave, by collection name. */
 		relations?: Record<string, RelationChoices>;
+		/** The many_to_many fields whose links could not be read, by name. */
+		linksFailed?: readonly string[];
+		/** What each has_one and has_many field resolves to, by name. Absent while the entry is not created. */
+		inverse?: Record<string, InverseEntries>;
 		/** Published library files a media field may point at. Null when the library could not be read. */
 		mediaChoices?: MediaChoice[] | null;
 		error?: string | null;
@@ -143,6 +150,8 @@
 						relationItems={relationOf(field)?.items ?? []}
 						relationTotal={relationOf(field)?.total}
 						relationFailed={relationOf(field)?.failed ?? false}
+						linksFailed={linksFailed.includes(field.name)}
+						inverse={inverse?.[field.name]}
 						relationAssistantLabels={relationOf(field)?.assistantLabels}
 						{mediaChoices}
 						error={validationErrors[field.name]}
@@ -164,6 +173,8 @@
 					relationItems={relationOf(field)?.items ?? []}
 					relationTotal={relationOf(field)?.total}
 					relationFailed={relationOf(field)?.failed ?? false}
+					linksFailed={linksFailed.includes(field.name)}
+					inverse={inverse?.[field.name]}
 					relationAssistantLabels={relationOf(field)?.assistantLabels}
 					{mediaChoices}
 					error={validationErrors[field.name]}

@@ -14,15 +14,16 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { Trash2 } from '@lucide/svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { tick } from 'svelte';
-	import { enhance } from '$app/forms';
-	import type { Gate } from '$lib/api/gate';
-	import type { SchemaPreset } from '$lib/api/schema-preset-catalog';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import { ICON } from '$lib/icon';
+	import { enhance } from '#lib/enhance.ts';
+	import { refreshAll } from '$app/navigation';
+	import type { Gate } from '#lib/api/gate.ts';
+	import type { SchemaPreset } from '#lib/api/schema-preset-catalog.ts';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import { ICON } from '#lib/icon.ts';
 
 	/**
 	 * The presets are offered from the empty state and from the toolbar, the
@@ -78,8 +79,39 @@
 		};
 	};
 
+	// A preset file applied once and not kept: its content types are created
+	// and the list behind the drawer reloads. The outcome stays in the drawer
+	// beside the file it was about.
+	let importError = $state('');
+	let importField = $state('');
+	let importing = $state(false);
+	let imported = $state(false);
+
+	const presetImport: SubmitFunction = () => {
+		importing = true;
+		importError = '';
+		importField = '';
+		imported = false;
+		return async ({ result, update, formElement }) => {
+			importing = false;
+			if (result.type === 'failure') {
+				const data = result.data as { importError?: string; importField?: string } | undefined;
+				importError = String(data?.importError ?? 'Could not import the preset. Try again.');
+				importField = String(data?.importField ?? '');
+				// A 5xx may follow a write that landed. SvelteKit reloads the page
+				// data only on a success, so the list is read again here.
+				if (result.status >= 500) await refreshAll();
+				return;
+			} else if (result.type === 'success') {
+				formElement.reset();
+				imported = true;
+			}
+			await update({ reset: false });
+		};
+	};
+
 	async function deletePreset(id: string, name: string) {
-		const ok = await confirm(`Delete the preset ${name}?`, 'Schemas it already created are kept. Only the saved preset is deleted.', { confirmLabel: 'Delete' });
+		const ok = await confirm(`Delete the preset ${name}?`, 'Content types it already created are kept. Only the saved preset is deleted.', { confirmLabel: 'Delete' });
 		if (!ok) return;
 		presetDeleteId = id;
 		await tick();
@@ -104,13 +136,30 @@
      is shown under the card it belongs to, with the drawer still open. -->
 <Drawer bind:open title="Use a preset" size="lg">
 	<div class="flex flex-col gap-4">
-		<p class="text-sm text-muted">A preset creates a set of content types with their fields and relations. After that, each one is an ordinary schema.</p>
+		<p class="text-sm text-muted">A preset creates a set of content types with their fields and relations. After that, each one is an ordinary content type.</p>
 		{#if canWrite}
+			<form method="POST" action="?/importPreset" enctype="multipart/form-data" use:enhance={presetImport} class="flex flex-col gap-3" data-testid="preset-import">
+				{#if imported}
+					<Alert tone="success" autoDismiss>Content types created.</Alert>
+				{/if}
+				<FormErrors message={importError && importField !== 'file' ? importError : undefined} />
+				<FileInput
+					id="preset-import-file"
+					name="file"
+					label="Preset file"
+					accept=".json,.yaml,.yml,application/json,application/yaml"
+					hint="A JSON or YAML file up to 1 MB, applied once without saving the preset."
+					error={importField === 'file' ? importError : undefined}
+				/>
+				<div class="flex justify-end">
+					<Button variant="secondary" type="submit" loading={importing}>Import file</Button>
+				</div>
+			</form>
 			{#if canSavePresets}
 				<Collapsible label="Save a preset from a URL or a file">
 					<form method="POST" action="?/savePreset" enctype="multipart/form-data" use:enhance={presetSave} class="flex flex-col gap-4 pt-2">
 						<FormErrors message={presetSaveError || undefined} />
-						<p class="text-sm text-muted">A preset document is JSON or YAML with an id, a name, a description and its schemas, each in the same shape as a new schema. Once saved, it appears here next to the built-in presets. Saving the same id again replaces it, so you can save the URL again to refresh it.</p>
+						<p class="text-sm text-muted">A preset document is JSON or YAML with an id, a name, a description and its content types, each in the same shape as a new content type. Once saved, it appears here next to the built-in presets. Saving the same id again replaces it, so you can save the URL again to refresh it.</p>
 						<Input id="preset-url" name="url" type="url" label="URL" placeholder="https://example.com/presets/blog.json" hint="An http or https address. Private and loopback addresses are refused." />
 						<FileInput id="preset-file" name="file" label="Or a file" accept=".json,.yaml,.yml,application/json,application/yaml" />
 						<Textarea id="preset-document" name="document" label="Or paste the document" rows={6} class="[&_textarea]:text-xs" mono />
@@ -130,9 +179,9 @@
 			<Alert tone="danger">{deleteFailure}</Alert>
 		{/if}
 		{#if presetsGate}
-			<GateNotice gate={presetsGate} title="Presets" absent="Presets are not included in this build. Start from New schema instead." />
+			<GateNotice gate={presetsGate} title="Presets" absent="Presets are not included in this build. Start from New content type instead." />
 		{:else if (presets ?? []).length === 0}
-			<EmptyState title="No presets" description="Start from New schema instead." />
+			<EmptyState title="No presets" description="Start from New content type instead." />
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2" data-testid="preset-gallery">
 				{#each presets ?? [] as preset (preset.id)}
@@ -150,7 +199,7 @@
 								{/if}
 							</div>
 						{/if}
-						<ul class="flex flex-wrap gap-1.5" aria-label="Schemas {preset.name} creates">
+						<ul class="flex flex-wrap gap-1.5" aria-label="Content types {preset.name} creates">
 							{#each preset.schemas as schema (schema.name)}
 								<li>
 									<code class="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted">{schema.name}</code>

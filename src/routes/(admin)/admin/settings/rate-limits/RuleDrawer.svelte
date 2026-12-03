@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { Autocomplete, Button, Drawer, Input, RadioGroup, Toggle, toast } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import { tracked } from '$lib/forms.svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
-	import { duplicateRow } from '$lib/duplicate';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import type { KeyBy, RateRule } from '$lib/api/rate-limit';
-	import type { RouteOption } from '$lib/api/route-options';
+	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
+	import type { SubmitFunction } from '$app/forms';
+	import { duplicateRow } from '#lib/duplicate.ts';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import type { KeyBy, RateRule } from '#lib/api/rate-limit.ts';
+	import type { RouteOption } from '#lib/api/route-options.ts';
 
 	interface Props {
 		/** A failure of this drawer's own save that came back after it opened. */
@@ -100,11 +100,11 @@
 
 	const saveRule: SubmitFunction = () => {
 		const subject = endpoint;
-		const verb = editing ? 'Saved' : 'Created';
+		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
 			if (result.type !== 'failure') open = false;
 			await update();
-			if (result.type === 'success') toast.success(`${verb} ${subject}`);
+			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
 	};
 
@@ -178,7 +178,7 @@
 					id="rl-burst"
 					name="burst"
 					label="Burst"
-					hint="How many requests can arrive at once. At least one."
+					hint="How many requests can arrive together in a burst. At least one."
 					bind:value={burst}
 				/>
 			</div>

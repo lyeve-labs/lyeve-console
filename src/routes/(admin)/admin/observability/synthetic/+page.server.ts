@@ -1,9 +1,9 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
-import { authedClient, requireRole } from '$lib/server/authz';
-import { actionFailure } from '$lib/server/action-error';
-import { PLUGIN } from '$lib/plugin-names';
-import { notRunning } from '$lib/plugins';
+import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { notRunning } from '#lib/plugins.ts';
 import {
 	SECRET_MASK,
 	acknowledgeAlert,
@@ -14,6 +14,7 @@ import {
 	listOpenAlerts,
 	listProbes,
 	probeHealth,
+	probeTarget,
 	probeType,
 	putProbeChannels,
 	readProbeLimits,
@@ -27,9 +28,9 @@ import {
 	type ProbeChannels,
 	type ProbeConfig,
 	type ProbeLimits,
-} from '$lib/api/synthetic';
-import { type Gate, GATE_OK, section, type Section } from '$lib/api/gate';
-import { channelsFrom, hasChannels } from '$lib/api/alert-channels';
+} from '#lib/api/synthetic.ts';
+import { type Gate, GATE_OK, section, type Section } from '#lib/api/gate.ts';
+import { channelsFrom, hasChannels } from '#lib/api/alert-channels.ts';
 
 /** What the notice channels drawer posts its fields under. */
 const CHANNEL_PREFIX = 'channel_';
@@ -39,9 +40,9 @@ const CHANNEL_PREFIX = 'channel_';
  * A refused or failed read is said in the drawer rather than as no channels.
  */
 type ChannelsFor = { probe: Probe; read: ProbeChannels | null; gate: Gate } | null;
-import { pageOf, pageWindow, pastEndOffset, rowsOf, withOffset } from '$lib/api/list';
-import { couldNotLoad } from '$lib/outage';
-import { asked } from '$lib/server/asked';
+import { chipOf, pageOf, pageWindow, pastEndOffset, rowsOf, searchOf, withOffset } from '#lib/api/list.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { asked } from '#lib/server/asked.ts';
 
 const NO_ALERTS: Section<ProbeAlert[]> = { ok: true, value: [] };
 
@@ -127,6 +128,13 @@ const REQUIRED_TARGET: Readonly<Record<string, { field: keyof ProbeConfig; says:
 export const load: PageServerLoad = async (event) => {
 	const { plugins } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
+	const q = searchOf(event.url);
+	const show = chipOf(event.url, 'show', ['failing', 'paused']);
+	// The plugin takes no search, so the probes are matched here, before the
+	// page is cut, by name, target and state.
+	const needle = q.toLowerCase();
+	const matches = (p: Probe) =>
+		(!show || probeHealth(p) === show) && (!needle || `${p.name} ${probeTarget(p)}`.toLowerCase().includes(needle));
 
 	const unread = {
 		probes: [] as Probe[],
@@ -134,6 +142,8 @@ export const load: PageServerLoad = async (event) => {
 		total: null as number | null,
 		limit,
 		offset,
+		q,
+		show,
 		hasMore: false,
 		channelsFor: null as ChannelsFor,
 		limits: null as ProbeLimits | null,
@@ -156,8 +166,9 @@ export const load: PageServerLoad = async (event) => {
 		// window it was asked for, so the page is cut here, and every count
 		// covers every probe rather than the rows on this page.
 		every = read.value;
-		total = read.value.length;
-		probes = read.value.slice(offset, offset + limit);
+		const kept = read.value.filter(matches);
+		total = kept.length;
+		probes = kept.slice(offset, offset + limit);
 		hasMore = offset + probes.length < total;
 		counts = {
 			failing: read.value.filter((p) => probeHealth(p) === 'failing').length,
@@ -196,7 +207,7 @@ export const load: PageServerLoad = async (event) => {
 		readProbeLimits(client).catch(() => null),
 	]);
 
-	return { probes, alerts, total, limit, offset, hasMore, gate: GATE_OK, channelsFor, limits, counts };
+	return { probes, alerts, total, limit, offset, q, show, hasMore, gate: GATE_OK, channelsFor, limits, counts };
 };
 
 async function save(event: Parameters<Actions[string]>[0], id: string | null) {

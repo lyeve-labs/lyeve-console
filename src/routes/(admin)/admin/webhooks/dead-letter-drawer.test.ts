@@ -26,6 +26,7 @@ vi.mock('$app/navigation', () => nav);
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/webhooks?offset=50&dead=1') } }));
 
 import DeadLetterDrawer from './DeadLetterDrawer.svelte';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(() => {
 	cleanup();
@@ -73,7 +74,7 @@ describe('the dead letter drawer', () => {
 	it('opens on the queue the load read and states the total when it is larger than the page', () => {
 		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending'), entry('b', 'replayed')], 9, 0, 2)) });
 		expect(dialog()?.textContent).toContain('Dead letter queue');
-		expect(dialog()?.textContent).toContain('entries 1 to 2 of 9');
+		expect(dialog()?.textContent).toContain('Entries 1 to 2 of 9');
 	});
 
 	it('leaves the total out when the queue did not state one', () => {
@@ -98,6 +99,21 @@ describe('the dead letter drawer', () => {
 		await after({ result: { type: 'success' }, update: async () => {} });
 		flushSync();
 		expect(dialog()?.querySelectorAll('tbody tr')).toHaveLength(1);
+	});
+
+	it('fades a deleted entry out where it stood, still laid out as a table row', async () => {
+		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending'), entry('c', 'pending')])) });
+		const deleted = dialog()!.querySelectorAll('tbody tr')[0] as HTMLTableRowElement;
+		const watch = watchTransitions();
+		try {
+			const after = (await deleteSubmit()({ cancel: vi.fn(), formData: new FormData() })) as After;
+			await after({ result: { type: 'success' }, update: async () => {} });
+			flushSync();
+			expect(watch.left).toContain(deleted);
+			expect(deleted.style.position).toBe('');
+		} finally {
+			watch.stop();
+		}
 	});
 
 	it('keeps an entry whose delete failed', async () => {
@@ -198,6 +214,6 @@ describe('the queue and its own failures', () => {
 	it('takes the queue out of the address on close', () => {
 		render(DeadLetterDrawer, { props: props(queue([])) });
 		[...(dialog()?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === 'Close')?.click();
-		expect(nav.goto).toHaveBeenCalledWith('/admin/webhooks?offset=50', { noScroll: true, keepFocus: true });
+		expect(nav.goto).toHaveBeenCalledWith('/admin/webhooks?offset=50', { reset: false });
 	});
 });

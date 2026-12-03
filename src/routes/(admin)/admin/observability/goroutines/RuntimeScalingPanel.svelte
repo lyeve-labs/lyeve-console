@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Alert, Button, Card, NumberInput, SectionHeading, SegmentedControl, Stat } from '@lyeve-labs/ui-kit';
+	import { Alert, Button, Card, NumberInput, SectionHeading, SegmentedControl, Stat, motion } from '@lyeve-labs/ui-kit';
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
-	import { formRefusal } from '$lib/api/refusal';
+	import { enhance } from '#lib/enhance.ts';
+	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		FACTS,
 		MEMORY_MB_MIN,
@@ -24,12 +24,12 @@
 		type Recommended,
 		type RuntimeSetting,
 		type RuntimeSettingsMap,
-	} from '$lib/api/runtime-settings';
-	import { factText, recommendationText, warningText } from '$lib/api/runtime-words';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { formatCount } from '$lib/format';
-	import { fieldErrors } from '$lib/forms.svelte';
+	} from '#lib/api/runtime-settings.ts';
+	import { factText, recommendationText, warningText } from '#lib/api/runtime-words.ts';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { formatCount } from '#lib/format.ts';
+	import { fieldErrors } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 
 	interface Props {
@@ -248,7 +248,7 @@
 					{#if !read.replicas?.known || (coresFact && !coresFact.known)}
 						<!-- The typed values are query parameters, so the recommendations
 						     reload through the page load and survive a refresh. -->
-						<form method="GET" class="flex flex-col gap-4" data-sveltekit-noscroll data-sveltekit-keepfocus aria-label="Refine the recommendations">
+						<form method="GET" class="flex flex-col gap-4" data-sveltekit-reset="false" aria-label="Refine the recommendations">
 							{#if !read.replicas?.known}
 								<p class="text-sm text-muted" data-testid="runtime-replicas-unknown">
 									Recommendations assume one replica. Enter the number of replicas you run if you run more.
@@ -304,16 +304,20 @@
 								hint="Automatic follows the CPU limit of the container or machine."
 							/>
 							{#if f.cpuMode === 'fixed'}
-								<NumberInput
-									id="rt-cpu-threads"
-									name={cpuDirty ? 'cpu_threads' : undefined}
-									label="Threads"
-									min={1}
-									max={hostCores}
-									hint={hostCores ? `1 to ${formatCount(hostCores)}.` : undefined}
-									error={errors.cpu_threads}
-									bind:value={draft.fields.cpuThreads}
-								/>
+								<div class="grid" transition:motion.collapse|global>
+									<div class="min-h-0">
+										<NumberInput
+											id="rt-cpu-threads"
+											name={cpuDirty ? 'cpu_threads' : undefined}
+											label="Threads"
+											min={1}
+											max={hostCores}
+											hint={hostCores ? `1 to ${formatCount(hostCores)}.` : undefined}
+											error={errors.cpu_threads}
+											bind:value={draft.fields.cpuThreads}
+										/>
+									</div>
+								</div>
 							{/if}
 						</fieldset>
 						{@render advice('cpu', read.settings.cpu)}
@@ -336,27 +340,34 @@
 								bind:value={draft.fields.memoryMode}
 								hint="Automatic uses 85% of the memory limit and follows it when it changes."
 							/>
-							{#if f.memoryMode === 'ratio'}
-								<NumberInput
-									id="rt-memory-percent"
-									name={memoryDirty ? 'memory_percent' : undefined}
-									label="Share of limit (%)"
-									min={MEMORY_PERCENT.min}
-									max={MEMORY_PERCENT.max}
-									hint="{MEMORY_PERCENT.min} to {MEMORY_PERCENT.max} percent of the memory limit."
-									error={errors.memory_percent}
-									bind:value={draft.fields.memoryPercent}
-								/>
-							{:else if f.memoryMode === 'bytes'}
-								<NumberInput
-									id="rt-memory-mb"
-									name={memoryDirty ? 'memory_mb' : undefined}
-									label="Size (MB)"
-									min={MEMORY_MB_MIN}
-									hint="At least {MEMORY_MB_MIN} MB."
-									error={errors.memory_mb}
-									bind:value={draft.fields.memoryMb}
-								/>
+							<!-- A share and a size swap in place. Only Automatic opens or shuts the row. -->
+							{#if f.memoryMode === 'ratio' || f.memoryMode === 'bytes'}
+								<div class="grid" transition:motion.collapse|global>
+									<div class="min-h-0">
+										{#if f.memoryMode === 'ratio'}
+											<NumberInput
+												id="rt-memory-percent"
+												name={memoryDirty ? 'memory_percent' : undefined}
+												label="Share of limit (%)"
+												min={MEMORY_PERCENT.min}
+												max={MEMORY_PERCENT.max}
+												hint="{MEMORY_PERCENT.min} to {MEMORY_PERCENT.max} percent of the memory limit."
+												error={errors.memory_percent}
+												bind:value={draft.fields.memoryPercent}
+											/>
+										{:else if f.memoryMode === 'bytes'}
+											<NumberInput
+												id="rt-memory-mb"
+												name={memoryDirty ? 'memory_mb' : undefined}
+												label="Size (MB)"
+												min={MEMORY_MB_MIN}
+												hint="At least {MEMORY_MB_MIN} MB."
+												error={errors.memory_mb}
+												bind:value={draft.fields.memoryMb}
+											/>
+										{/if}
+									</div>
+								</div>
 							{/if}
 						</fieldset>
 						{@render advice('memory', read.settings.memory)}

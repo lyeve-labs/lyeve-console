@@ -1,26 +1,31 @@
 <script lang="ts">
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import OlderHidden from '$lib/components/OlderHidden.svelte';
-	import { Badge, Breadcrumb, Button, Card, NumberInput, PageShell, SectionHeading } from '@lyeve-labs/ui-kit';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import OlderHidden from '#lib/components/OlderHidden.svelte';
+	import { Alert, Badge, Breadcrumb, Button, Card, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import { Clock, Eye, EyeOff, History, RotateCcw } from '@lucide/svelte';
-	import { crumbsAfter } from '$lib/breadcrumb';
-	import { listBack } from '$lib/back';
-	import { buildFromData, validate, serialize, extractM2MRelations } from '$lib/utils/content-form';
-	import { entryTitle, shortId } from '$lib/utils/entry-identity';
-	import { formatDateTime } from '$lib/format';
-	import ContentForm from '$lib/components/ContentForm.svelte';
-	import TranslationsPanel from '$lib/components/TranslationsPanel.svelte';
-	import ReviewBar from '$lib/components/ReviewBar.svelte';
-	import CommentsPanel from '$lib/components/content/CommentsPanel.svelte';
-	import AddToRelease from '$lib/components/content/AddToRelease.svelte';
-	import { formRefusal } from '$lib/api/refusal';
-	import { ICON } from '$lib/icon';
-	import { tracked } from '$lib/forms.svelte';
-	import { couldNotLoad } from '$lib/outage';
+	import { crumbsAfter } from '#lib/breadcrumb.ts';
+	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
+	import { actionWithQuery } from '#lib/back.ts';
+	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey } from '#lib/utils/content-form.ts';
+	import { isInverse } from '#lib/relations.ts';
+	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import ContentForm from '#lib/components/ContentForm.svelte';
+	import FieldCell from '#lib/components/FieldCell.svelte';
+	import { humanizeFieldName } from '#lib/utils/entry-identity.ts';
+	import { may } from '#lib/utils/content-access.ts';
+	import TranslationsPanel from '#lib/components/TranslationsPanel.svelte';
+	import ReviewBar from '#lib/components/ReviewBar.svelte';
+	import CommentsPanel from '#lib/components/content/CommentsPanel.svelte';
+	import AddToRelease from '#lib/components/content/AddToRelease.svelte';
+	import { formRefusal } from '#lib/api/refusal.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -32,9 +37,10 @@
 		buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}),
 	);
 
-	// Every action on this page redirects back to this same route, which swaps
-	// `data` without remounting, so a one-time initializer would go on showing
-	// the pre-action values and restore would appear to do nothing. Plain
+	// Every action on this page ends back on this same route, by a redirect
+	// or by the data reload after an enhanced post, which swaps `data` without
+	// remounting, so a one-time initializer would go on showing the
+	// pre-action values and restore would appear to do nothing. Plain
 	// variable, not $state, so the effect does not depend on what it writes.
 	// svelte-ignore state_referenced_locally
 	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
@@ -48,11 +54,27 @@
 	let errorKeys = $state<Record<string, string>>({});
 	const save = tracked(() => {});
 
-	let serialized = $derived(serialize(userFields, formValues));
+	// What the form held when the entry was read, so a restore can tell
+	// whether it would throw away edits nobody saved.
+	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
+	const restore = tracked(async ({ cancel, formData }) => {
+		if (serialized === pristine) return;
+		const revision = String(formData.get('rev_num') ?? '');
+		if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
+			cancel();
+		}
+	});
+	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
+
+	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
+	// A field whose links could not be read opened empty, and posting it would
+	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(
 		JSON.stringify(
 			Object.fromEntries(
-				extractM2MRelations(userFields, formValues).map((r) => [r.fieldName, r.ids]),
+				extractM2MRelations(userFields, formValues)
+					.filter((r) => !(data.linksFailed ?? []).includes(r.fieldName))
+					.map((r) => [r.fieldName, r.ids]),
 			),
 		),
 	);
@@ -77,9 +99,14 @@
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
-	// The list forwards its page on the row link, so the way back lands on
-	// the page the reader left rather than on the first.
-	let back = $derived(listBack(`/admin/content/${schemaName}`, schemaLabel, page.url, ['limit', 'offset']));
+	// Without update the reader's rules let them read the entry and change
+	// nothing, so the page shows its values and offers no write.
+	let canUpdate = $derived(may(data.access, 'update'));
+	// The list forwards its view and page on the row link, so the way back
+	// lands on the list the reader left rather than on its first page. Every
+	// write posts with it, so the address an action returns to keeps it too.
+	let listQuery = $derived(listQueryFrom(page.url));
+	let back = $derived({ href: `${listPath(schemaName)}${listQuery}`, label: schemaLabel });
 	let entryId = $derived(data.item?.id ?? '');
 
 	// The heading names the entry the author named, not the first eight
@@ -89,6 +116,24 @@
 		data.item ? entryTitle(data.item, userFields) : { label: '', source: 'none' as const },
 	);
 	let heading = $derived(resolved.source === 'none' ? 'Untitled entry' : resolved.label);
+
+	// The read-only view draws each field as the entry list does. A belongs_to
+	// is stored under its key column and shown by the related entry's title. A
+	// has_one or has_many is a key on the other content type, so its value is
+	// the entries that point back. The panel reads only their first page, so the
+	// value is as long as the count the listing gave.
+	function shownValue(field: SchemaField): unknown {
+		const stored = data.item?.data ?? {};
+		if (field.field_type !== 'relation' || field.relation_type === 'many_to_many') return stored[field.name];
+		if (isInverse(field)) {
+			const back = data.inverse?.[field.name];
+			return back?.state === 'read' ? Array.from({ length: back.total }, (_, i) => back.items[i]?.id) : undefined;
+		}
+		const key = stored[fieldKey(field)];
+		const id = key === undefined || key === null || key === '' ? stored[field.name] : key;
+		const title = data.relations?.[field.relation_to ?? '']?.items.find((e) => e.id === id)?.data.title;
+		return title ? { id, title } : id;
+	}
 
 	let itemStatus = $derived((data.item?.data?._status as string) ?? 'published');
 	let isPublished = $derived(itemStatus === 'published');
@@ -188,14 +233,14 @@
 			{#if data.schemaDef?.with_draft_publish}
 				<div class="flex items-center gap-2">
 					<Badge tone={isPublished ? 'success' : 'warn'}>{itemStatus}</Badge>
-					{#if isPublished}
-						<form method="POST" action="?/unpublish" use:enhance>
+					{#if canUpdate && isPublished}
+						<form method="POST" action={actionWithQuery('unpublish', listQuery)} use:enhance>
 							<Button variant="secondary" size="sm" type="submit">
 								<EyeOff size={ICON.sm} /> Unpublish
 							</Button>
 						</form>
-					{:else}
-						<form method="POST" action="?/publish" use:enhance>
+					{:else if canUpdate}
+						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance>
 							<Button variant="primary" size="sm" type="submit">
 								<Eye size={ICON.sm} /> Publish
 							</Button>
@@ -210,6 +255,8 @@
 						size="sm"
 						type="button"
 						onclick={() => (showHistory = !showHistory)}
+						aria-expanded={showHistory}
+						aria-controls="revision-history"
 					>
 						<History size={ICON.sm} /> History ({revisionTotal})
 					</Button>
@@ -221,7 +268,7 @@
 					<span class="text-xs text-muted" data-testid="history-off">
 						History is off for this type.
 						{#if data.canManageHistory}
-							<a href="/admin/settings/content-history" class="underline hover:text-fg">Turn it on in settings</a>
+							<a href="/admin/settings/content-history" class="underline transition-colors hover:text-fg">Turn it on in settings</a>
 						{/if}
 					</span>
 				{/if}
@@ -239,8 +286,17 @@
 		</div>
 	{/snippet}
 
-	<div class="flex items-start gap-5">
+	<!-- The history stays mounted and travels open: its rows below the large
+	     breakpoint, where it stacks under the form, and its width beside it.
+	     The space between the two is the history's own padding, so it closes
+	     with it. -->
+	<div class="flex flex-col lg:flex-row lg:items-start">
 		<div class="min-w-0 flex-1">
+			{#if restored !== null}
+				<div class="mb-5">
+					<Alert tone="success" autoDismiss>Revision {restored} restored.</Alert>
+				</div>
+			{/if}
 			{#if data.review}
 				<div class="mb-5">
 					<ReviewBar
@@ -256,13 +312,40 @@
 						definitionsFailed={data.review.definitionsFailed}
 						error={reviewError?.message}
 						errorStatus={reviewError?.status}
+						{listQuery}
 					/>
 				</div>
 			{/if}
 
+			{#if !canUpdate}
+				<div class="flex flex-col gap-5" data-testid="entry-read-only">
+					<Alert tone="neutral">Your role can view entries of {schemaLabel} but cannot change them.</Alert>
+					<Card>
+						<dl class="flex flex-col gap-4">
+							{#each userFields as field (field.name)}
+								{@const back = isInverse(field) ? data.inverse?.[field.name] : undefined}
+								<div class="flex min-w-0 flex-col gap-1">
+									<dt class="text-sm font-medium text-fg">{humanizeFieldName(field.name)}</dt>
+									<dd class="min-w-0 text-sm break-words text-muted">
+										{#if back?.state === 'failed'}
+											<span class="text-danger">Could not load the linked entries. Reload the page to try again.</span>
+										{:else if back?.state === 'unresolved'}
+											<span class="text-danger">
+												This relation is incomplete, so its linked entries cannot be shown. Ask an administrator to fix it in the schema builder.
+											</span>
+										{:else}
+											<FieldCell {field} value={shownValue(field)} />
+										{/if}
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					</Card>
+				</div>
+			{:else}
 			<form
 				method="POST"
-				action="?/save"
+				action={actionWithQuery('save', listQuery)}
 				use:enhance={save.enhance}
 				onsubmit={handleSubmit}
 				class="flex flex-col gap-5"
@@ -278,6 +361,8 @@
 							{validationErrors}
 							{errorKeys}
 							relations={data.relations}
+							linksFailed={data.linksFailed}
+							inverse={data.inverse}
 							mediaChoices={data.mediaChoices}
 							error={translationError || reviewError || commentError || releaseError || revisionError ? null : form?.error}
 							label="{schemaLabel} entry"
@@ -289,8 +374,9 @@
 					<Button type="submit" loading={save.pending}>Save</Button>
 				</div>
 			</form>
+			{/if}
 
-			{#if data.releases}
+			{#if data.releases && canUpdate}
 				<div class="mt-5">
 					<AddToRelease
 						releases={data.releases.open}
@@ -325,78 +411,98 @@
 						unavailable={data.localization.unavailable}
 						error={translationError?.message}
 						errorLocale={translationError?.locale}
+						readOnly={!canUpdate}
+						{listQuery}
 					/>
 				</div>
 			{/if}
 		</div>
 
-		{#if showHistory}
-			<aside data-testid="revision-history" class="w-64 shrink-0">
-				<Card pad="none">
-					{#snippet header()}
-						<SectionHeading level={3}>Revision history</SectionHeading>
-					{/snippet}
-					<ul class="max-h-96 divide-y divide-line overflow-y-auto">
-						{#each revisions as rev (rev.id)}
-							<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
-								<button
-									type="button"
-									class="w-full rounded text-left outline-none focus-visible:ring-2
-										focus-visible:ring-focus"
-									onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
-								>
-									<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
-									<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
-								</button>
-								{#if selectedRev === rev.id}
-									<form method="POST" action="?/restore" use:enhance class="mt-2">
-										<input type="hidden" name="rev_num" value={rev.revision_num} />
-										<Button variant="secondary" size="sm" type="submit">
-											<RotateCcw size={ICON.sm} /> Restore
-										</Button>
-									</form>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					{#if openedRevision}
-						<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
-							<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
-							<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
-							<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
-							<form method="POST" action="?/restore" use:enhance class="mt-2">
-								<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
-								<Button variant="secondary" size="sm" type="submit">
-									<RotateCcw size={ICON.sm} /> Restore
-								</Button>
-							</form>
-						</div>
-					{/if}
-					{#if olderHidden || olderUnlisted > 0 || revisionError}
-						<div class="flex flex-col gap-3 border-t border-line p-3">
-							{#if olderUnlisted > 0 && !olderHidden}
-								<p class="text-xs text-muted">
-									Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
-								</p>
-								{#if nextOlder > 0}
-									{@render revisionOpener()}
-								{/if}
-							{/if}
-							{#if olderHidden}
-								<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+		<aside
+			id="revision-history"
+			data-testid="revision-history"
+			inert={!showHistory}
+			class="grid overflow-hidden transition-[grid-template-rows,width] duration-base ease-move lg:shrink-0 lg:grid-rows-[1fr]
+				{showHistory ? 'grid-rows-[1fr] lg:w-69' : 'grid-rows-[0fr] lg:w-0'}"
+		>
+			<div class="min-h-0 lg:w-69">
+				<div class="pt-5 lg:pt-0 lg:pl-5">
+					<Card pad="none">
+						{#snippet header()}
+							<SectionHeading level={3}>Revision history</SectionHeading>
+						{/snippet}
+						<ul class="max-h-96 divide-y divide-line overflow-y-auto">
+							{#each revisions as rev (rev.id)}
+								<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
+									<button
+										type="button"
+										class="w-full rounded text-left outline-none focus-visible:ring-2
+											focus-visible:ring-focus"
+										onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
+									>
+										<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
+										<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
+									</button>
+									{#if selectedRev === rev.id && canUpdate}
+										<div class="mt-2 grid" transition:motion.collapse>
+											<div class="min-h-0">
+												<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
+													<input type="hidden" name="rev_num" value={rev.revision_num} />
+													<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+														<RotateCcw size={ICON.sm} /> Restore
+													</Button>
+												</form>
+											</div>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{#if openedRevision}
+							<div class="grid" transition:motion.collapse>
+								<div class="min-h-0">
+									<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
+										<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
+										<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
+										<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
+										{#if canUpdate}
+											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
+												<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
+												<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+													<RotateCcw size={ICON.sm} /> Restore
+												</Button>
+											</form>
+										{/if}
+									</div>
+								</div>
+							</div>
+						{/if}
+						{#if olderHidden || olderUnlisted > 0 || revisionError}
+							<div class="flex flex-col gap-3 border-t border-line p-3">
+								{#if olderUnlisted > 0 && !olderHidden}
+									<p class="text-xs text-muted">
+										Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
+									</p>
 									{#if nextOlder > 0}
 										{@render revisionOpener()}
 									{/if}
-								</OlderHidden>
-							{/if}
-							{#if revisionError}
-								<FormErrors message={revisionError} refused={revisionRefusal} />
-							{/if}
-						</div>
-					{/if}
-				</Card>
-			</aside>
-		{/if}
+								{/if}
+								{#if olderHidden}
+									<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+										{#if nextOlder > 0}
+											{@render revisionOpener()}
+										{/if}
+									</OlderHidden>
+								{/if}
+								{#if revisionError}
+									<FormErrors message={revisionError} refused={revisionRefusal} />
+								{/if}
+							</div>
+						{/if}
+					</Card>
+				</div>
+			</div>
+		</aside>
 	</div>
 </PageShell>
 

@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import RunViewer from './RunViewer.svelte';
-import { fixtureRun } from '$lib/flow/fixtures';
-import type { FlowRun, RunStep } from '$lib/api/flows';
+import { fixtureRun } from '#lib/flow/fixtures.ts';
+import type { FlowRun, RunStep } from '#lib/api/flows.ts';
 
 afterEach(cleanup);
 
@@ -44,6 +44,13 @@ describe('RunViewer', () => {
 		expect(container.textContent).toContain('Withheld from you.');
 		expect(container.textContent).not.toContain('null');
 		expect(screen.queryByRole('button', { name: /^Copy (step|input|output)$/ })).toBeNull();
+	});
+
+	it('eases the hover color of a step rather than switching it in a frame', () => {
+		const { getByRole } = render(RunViewer, { props: { run: fixtureRun } });
+		const steps = getByRole('list', { name: 'Steps' }).querySelectorAll('button');
+		expect(steps.length).toBeGreaterThan(0);
+		for (const step of steps) expect(step.classList).toContain('transition-colors');
 	});
 
 	it('offers to copy a step and its values when they are not withheld', () => {

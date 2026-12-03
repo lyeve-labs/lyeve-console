@@ -11,16 +11,17 @@
 		Table,
 		Textarea,
 		confirm as confirmDialog,
+		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import { CONFIRM_FIELD, CONFIRMED } from '$lib/confirmation';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { enhance } from '#lib/enhance.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import { Play, Terminal } from '@lucide/svelte';
-	import { RISK_LABELS, pathParams, riskOf, riskTone, type LabEndpoint, type LabResult } from '$lib/api/labs';
-	import { httpStatusTone } from '$lib/tones';
+	import { RISK_LABELS, pathParams, riskOf, riskTone, type LabEndpoint, type LabResult } from '#lib/api/labs.ts';
+	import { httpStatusTone } from '#lib/tones.ts';
 	import type { ActionData, PageData } from './$types';
-	import { ICON } from '$lib/icon';
-	import ApiLabsTabs from '$lib/components/ApiLabsTabs.svelte';
+	import { ICON } from '#lib/icon.ts';
+	import ApiLabsTabs from '#lib/components/ApiLabsTabs.svelte';
 	import LabAnswer from './LabAnswer.svelte';
 	import NoSandbox from './NoSandbox.svelte';
 
@@ -236,6 +237,10 @@
 	{/if}
 
 	{#if restResult}
-		<LabAnswer result={restResult} expected={expectedFor} />
+		<div class="grid" transition:motion.collapse|global>
+			<div class="min-h-0">
+				<LabAnswer result={restResult} expected={expectedFor} />
+			</div>
+		</div>
 	{/if}
 </PageShell>

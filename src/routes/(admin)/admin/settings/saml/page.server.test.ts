@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const authz = vi.hoisted(() => ({ requireRole: vi.fn() }));
-vi.mock('$lib/server/authz', async () => {
+vi.mock('#lib/server/authz.ts', async () => {
 	const { createClient } = await vi.importActual<typeof import('@lyeve-labs/client')>('@lyeve-labs/client');
 	return {
 		requireRole: authz.requireRole,
@@ -46,6 +46,21 @@ describe('SAML load', () => {
 			status: 307,
 			location: '/admin/settings/saml?offset=25&limit=25',
 		});
+	});
+
+	it('sends the search to the engine and back to the page', async () => {
+		const ev = event({ data: [], total_count: 0 }, '?q=okta');
+		const out = (await load(ev)) as { q: string };
+		const asked = new URL(String((ev as { fetch: { mock: { calls: unknown[][] } } }).fetch.mock.calls[0][0]), 'http://e');
+		expect(asked.searchParams.get('q')).toBe('okta');
+		expect(out.q).toBe('okta');
+	});
+
+	it('cuts a search past 200 characters before sending it', async () => {
+		const ev = event({ data: [], total_count: 0 }, `?q=${'a'.repeat(201)}`);
+		const out = (await load(ev)) as { q: string };
+		expect(String((ev as { fetch: { mock: { calls: unknown[][] } } }).fetch.mock.calls[0][0])).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(out.q).toBe('a'.repeat(200));
 	});
 });
 

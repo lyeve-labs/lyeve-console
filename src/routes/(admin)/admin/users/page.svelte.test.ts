@@ -4,9 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(async () => {}),
-	invalidateAll: vi.fn(async () => {}),
+	refreshAll: vi.fn(async () => {}),
 }));
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
+vi.mock('$app/state', () => appState);
 
 import UsersPage from './+page.svelte';
 
@@ -26,7 +28,7 @@ function accounts(count: number, from = 0) {
 /** Load data as the load returns it. A bare array stands for a read that answered. */
 function data(overrides: Record<string, unknown> = {}) {
 	const answered = (value: unknown) => (Array.isArray(value) ? { ok: true, value } : value);
-	const merged: Record<string, unknown> = { users: accounts(25), limit: 25, offset: 0, hasMore: false, tenants: [], ...overrides };
+	const merged: Record<string, unknown> = { users: accounts(25), limit: 25, offset: 0, q: '', role: '', hasMore: false, tenants: [], ...overrides };
 	return { ...merged, users: answered(merged.users), tenants: answered(merged.tenants) };
 }
 
@@ -44,7 +46,7 @@ function pager(container: HTMLElement, label: string): HTMLElement | undefined {
 /*
  * `toLocale*` with no locale reads the same row differently in two browsers,
  * and differently again between the server render and the hydrated one. So
- * the Created column formats its date through $lib/format.
+ * the Created column formats its date through #lib/format.
  */
 describe('Users dates', () => {
 	it('renders the created day as an ISO day, whatever zone the reader is in', () => {
@@ -161,7 +163,7 @@ describe('Users pagination', () => {
 			props: props({ offset: 25, users: accounts(25, 25), hasMore: true }),
 		});
 
-		expect(container.textContent).toContain('accounts 26 to 50');
+		expect(container.textContent).toContain('Accounts 26 to 50');
 	});
 
 	it('renders no pager at all when one page holds everything', () => {
@@ -395,11 +397,25 @@ describe('Users read failures', () => {
 });
 
 describe('Users role filter', () => {
-	it('offers the roles as chips', () => {
-		const { getByRole } = render(UsersPage, { props: props() });
+	it('offers the roles as links that keep the search and the page size', () => {
+		appState.page.url = new URL('http://localhost/admin/users?q=ada&limit=100&offset=100');
+		const { getByRole } = render(UsersPage, { props: props({ q: 'ada' }) });
+		appState.page.url = new URL('http://localhost/');
 
-		expect(getByRole('group', { name: 'Role' })).toBeTruthy();
-		expect(getByRole('button', { name: 'super_admin' })).toBeTruthy();
+		expect(getByRole('link', { name: 'super_admin' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100&role=super_admin');
+		expect(getByRole('link', { name: 'All' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100');
+	});
+
+	it('keeps the search and the role on the pager', () => {
+		const { container } = render(UsersPage, { props: props({ q: 'ada', role: 'editor', hasMore: true }) });
+		expect(container.querySelector('a[href="/admin/users?role=editor&q=ada&limit=25&offset=25"]')).toBeTruthy();
+	});
+
+	it('offers to clear filters that match nothing, rather than offering a first account', () => {
+		const { container } = render(UsersPage, { props: props({ users: [], q: 'nobody' }) });
+		expect(container.textContent).toContain('No users match these filters');
+		expect(container.textContent).not.toContain('No users yet');
+		expect(container.querySelector('a[href="/admin/users"]')?.textContent?.trim()).toBe('Clear filters');
 	});
 });
 

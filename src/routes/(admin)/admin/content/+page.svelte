@@ -13,20 +13,21 @@
 		Table,
 	} from '@lyeve-labs/ui-kit';
 	import { ArrowDown, ArrowUp, CalendarClock, Database, History, Inbox, LayoutGrid, Plus } from '@lucide/svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { planSchemaRelations } from '$lib/relations';
-	import { pageHref, pageNumber } from '$lib/api/list';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { planSchemaRelations } from '#lib/relations.ts';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import {
 		COLLECTION_FILTERS,
 		COLLECTION_SORTS,
 		filterCountsRows,
 		type CollectionFilter,
 		type CollectionSort,
-	} from '$lib/api/collections';
-	import { NO_VALUE, formatCount, formatDateTime, plural } from '$lib/format';
-	import { ICON } from '$lib/icon';
-	import { liveFilter } from '$lib/live-filter.svelte';
+	} from '#lib/api/collections.ts';
+	import { NO_VALUE, formatCount, formatDateTime, plural } from '#lib/format.ts';
+	import { may } from '#lib/utils/content-access.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { liveFilter } from '#lib/live-filter.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -67,14 +68,20 @@
 		updated: string | null;
 		fields: number;
 		relations: number;
+		/** The access rules let the reader read its entries, so a count and a date are theirs to see. */
+		readable: boolean;
+		creatable: boolean;
 	} {
 		const fields = (schema.fields ?? []).filter((f) => !f.system);
 		const st = data.stats?.[schema.name];
+		const access = data.access?.[schema.name];
 		return {
 			rows: st?.rows ?? null,
 			updated: st?.last_updated ?? null,
 			fields: fields.length,
 			relations: planSchemaRelations(schema, rows).length,
+			readable: may(access, 'read'),
+			creatable: may(access, 'create'),
 		};
 	}
 
@@ -148,7 +155,7 @@
 		     margin, so the row grows to 44px and holds the whole area. -->
 		<a
 			href={sortHref(key)}
-			class="relative -my-1 coarse:-my-0.5 py-1 inline-flex items-center gap-1 hit-area outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+			class="relative -my-1 coarse:-my-0.5 py-1 inline-flex items-center gap-1 hit-area outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
 		>
 			{label}
 			{#if data.sort === key}
@@ -262,7 +269,7 @@
 				{#if empties > 0 && !filterCountsRows(data.filter)}
 					<p class="text-xs text-faint">
 						{empties} of {filtered.length} on this page {plural(empties, 'has', 'have')} no entries.
-						<a href={filterHref('with-rows')} class="underline hover:text-fg">Hide them</a>.
+						<a href={filterHref('with-rows')} class="underline transition-colors hover:text-fg">Hide them</a>.
 					</p>
 				{/if}
 
@@ -289,7 +296,7 @@
 									     grows under a finger is clipped by an overflow the link carries. -->
 									<a
 										href="/admin/content/{schema.name}"
-										class="relative -my-1 py-1 hit-area block font-medium outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-focus {f.rows ===
+										class="relative -my-1 py-1 hit-area block font-medium outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-focus {f.rows ===
 										0
 											? 'text-muted'
 											: 'text-fg'}"
@@ -298,11 +305,13 @@
 									</a>
 									<span class="block truncate font-mono text-xs text-faint">{schema.name}</span>
 								</td>
-								<td data-cell="nowrap" class="text-right tabular-nums">{f.rows === null ? 'unknown' : formatCount(f.rows)}</td>
+								<td data-cell="nowrap" class="text-right tabular-nums">
+									{!f.readable ? NO_VALUE : f.rows === null ? 'unknown' : formatCount(f.rows)}
+								</td>
 								<td data-cell="nowrap" class="text-right tabular-nums">{f.fields}</td>
 								<td data-cell="nowrap" class="text-right tabular-nums">{f.relations}</td>
 								<td class="whitespace-nowrap text-xs">
-									{f.updated ? formatDateTime(f.updated, f.updated) : NO_VALUE}
+									{f.readable && f.updated ? formatDateTime(f.updated, f.updated) : NO_VALUE}
 								</td>
 								<td>
 									<div class="flex flex-wrap gap-1">
@@ -312,14 +321,16 @@
 									</div>
 								</td>
 								<td class="text-right">
-									<Button
-										variant="ghost"
-										size="sm"
-										href="/admin/content/{schema.name}/new"
-										aria-label="New entry in {schema.display_name || schema.name}"
-									>
-										<Plus size={ICON.sm} />
-									</Button>
+									{#if f.creatable}
+										<Button
+											variant="ghost"
+											size="sm"
+											href="/admin/content/{schema.name}/new"
+											aria-label="New entry in {schema.display_name || schema.name}"
+										>
+											<Plus size={ICON.sm} />
+										</Button>
+									{/if}
 								</td>
 							</tr>
 						{/each}
@@ -335,7 +346,7 @@
 					count={rows.length}
 					total={data.total ?? undefined}
 					hasNext={data.hasMore}
-					noun="collections"
+					noun="content types"
 					href={pageHref('/admin/content', data.limit, {
 						...(data.query ? { q: data.query } : {}),
 						...(data.filter !== 'all' ? { filter: data.filter } : {}),

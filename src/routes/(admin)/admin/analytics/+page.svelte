@@ -1,5 +1,5 @@
 <script lang="ts">
-	import GateNotice from '$lib/components/GateNotice.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
 		Badge,
 		Card,
@@ -12,10 +12,10 @@
 		type StatusTone,
 	} from '@lyeve-labs/ui-kit';
 	import { TrendingUp, Gauge, Globe, Server } from '@lucide/svelte';
-	import { NO_VALUE, formatBytes, formatCount, formatDateTime, formatMillis, formatPercent } from '$lib/format';
+	import { NO_VALUE, formatBytes, formatCount, formatDateTime, formatMillis, formatPercent } from '#lib/format.ts';
 	import type { PageData } from './$types';
 	import type { BreakdownItem, Summary } from '@lyeve-labs/client-rest';
-	import { ICON } from '$lib/icon';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -166,9 +166,9 @@
 							role="img"
 							aria-label={`${formatCount(summary.total_2xx)} successful, ${formatCount(summary.total_4xx)} client errors, ${formatCount(summary.total_5xx)} server errors`}
 						>
-							<div class="bg-success" style:width={`${(summary.total_2xx / summary.total_requests) * 100}%`}></div>
-							<div class="bg-warn" style:width={`${(summary.total_4xx / summary.total_requests) * 100}%`}></div>
-							<div class="bg-danger" style:width={`${(summary.total_5xx / summary.total_requests) * 100}%`}></div>
+							<div class="bg-success transition-[width] duration-progress" style:width={`${(summary.total_2xx / summary.total_requests) * 100}%`}></div>
+							<div class="bg-warn transition-[width] duration-progress" style:width={`${(summary.total_4xx / summary.total_requests) * 100}%`}></div>
+							<div class="bg-danger transition-[width] duration-progress" style:width={`${(summary.total_5xx / summary.total_requests) * 100}%`}></div>
 						</div>
 					{/if}
 					<div class="flex flex-wrap gap-x-6 gap-y-1 text-xs">

@@ -2,16 +2,18 @@ import type { Actions, PageServerLoad } from './$types';
 import { error, fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
-import { authedClient, authedHeaders, requireUser } from '$lib/server/authz';
-import { actionError } from '$lib/server/action-error';
-import { readImportForm } from '$lib/server/flow-import';
-import { flowClient } from '$lib/server/flow-client';
-import { forbiddenFailure } from '$lib/server/flow-forbidden';
-import { refusalFailure } from '$lib/server/flow-refusal';
-import { assistRefusal, catalogFor, refusalStatus } from '$lib/server/flow-assist';
-import { CatalogError, assistFlow, explainFlow, getLLMCatalog, type AssistProblem } from '$lib/api/assist';
-import { clearSessionCookie } from '$lib/server/session-cookie';
-import { readError } from '$lib/server/read-error';
+import { listBack } from '#lib/back.ts';
+import { FLOW_LIST_KEYS } from '../list-keys';
+import { authedClient, authedHeaders, requireUser } from '#lib/server/authz.ts';
+import { actionError } from '#lib/server/action-error.ts';
+import { readImportForm } from '#lib/server/flow-import.ts';
+import { flowClient } from '#lib/server/flow-client.ts';
+import { forbiddenFailure } from '#lib/server/flow-forbidden.ts';
+import { refusalFailure } from '#lib/server/flow-refusal.ts';
+import { assistRefusal, catalogFor, refusalStatus } from '#lib/server/flow-assist.ts';
+import { CatalogError, assistFlow, explainFlow, getLLMCatalog, type AssistProblem } from '#lib/api/assist.ts';
+import { clearSessionCookie } from '#lib/server/session-cookie.ts';
+import { readError } from '#lib/server/read-error.ts';
 import {
 	ImportError,
 	FlowRefusal,
@@ -35,17 +37,18 @@ import {
 	type ValidationError,
 	type Flow,
 	type FlowRun,
+	type FlowTemplate,
 	type FlowVersion,
 	deleteTemplate,
 	saveTemplate,
-} from '$lib/api/flows';
-import { unfillableFields } from '$lib/flow/fill';
-import { emptyDefinition, type FlowDefinition, type SchemaOption } from '$lib/flow/types';
-import { normalizeDefinition } from '$lib/flow/graph';
+} from '#lib/api/flows.ts';
+import { unfillableFields } from '#lib/flow/fill.ts';
+import { emptyDefinition, type FlowDefinition, type SchemaOption } from '#lib/flow/types.ts';
+import { normalizeDefinition } from '#lib/flow/graph.ts';
 import type { HttpClient } from '@lyeve-labs/client';
-import { pageWindow, pastEndOffset, rowsOf, withOffset, type PagedList } from '$lib/api/list';
-import { GATE_OK, gateOf, section, type Gate, type Section } from '$lib/api/gate';
-import type { NodeSpec } from '$lib/flow/types';
+import { pageWindow, pastEndOffset, rowsOf, withOffset, type PagedList } from '#lib/api/list.ts';
+import { GATE_OK, gateOf, section, type Gate, type Section } from '#lib/api/gate.ts';
+import type { NodeSpec } from '#lib/flow/types.ts';
 
 /**
  * The page renders in the browser only. Its flow editor then never
@@ -70,7 +73,7 @@ const LOCKED = {
 	eventTypes: null,
 	runs: { ok: true, value: { rows: [], limit: RUNS_PER_PAGE, offset: 0, total: 0, hasMore: false } } as Section<PagedList<FlowRun>>,
 	versions: { ok: true, value: [] } as Section<FlowVersion[]>,
-	templates: [],
+	templates: { ok: true, value: [] } as Section<FlowTemplate[]>,
 	assistant: 'hidden' as const,
 };
 
@@ -137,7 +140,7 @@ export const load: PageServerLoad = async (event) => {
 				'Could not load runs.',
 			),
 			section(listVersions(client, flow.id), 'Could not load versions.'),
-			getTemplates(client).catch(() => []),
+			section(getTemplates(client), 'Could not load templates.'),
 			// The assistant's catalog decides whether the tab exists at all: a
 			// 402 there means the assistant is not enabled, and a tab that could
 			// only say so is better left out. Any other refusal is reported when
@@ -221,7 +224,7 @@ function refused(err: unknown, fallback: string) {
 	}
 	if (err instanceof FlowRefusal) return refusalFailure(err);
 	if (err instanceof ApiError && err.status === 402) {
-		return fail(402, { error: 'Flows are not enabled on this instance.', locked: true });
+		return fail(402, { error: 'Flows are not enabled on this engine.', locked: true });
 	}
 	if (err instanceof ApiError && err.status === 403) return forbiddenFailure(err);
 	return fail(400, { error: actionError(err, fallback) });
@@ -365,7 +368,7 @@ export const actions: Actions = {
 			}
 			if (err instanceof FlowRefusal) return importFailed(refusalFailure(err));
 			if (err instanceof ImportError && err.status === 402) {
-				return fail(402, { action: 'import', error: 'Flows are not enabled on this instance.', locked: true });
+				return fail(402, { action: 'import', error: 'Flows are not enabled on this engine.', locked: true });
 			}
 			if (err instanceof ImportError) {
 				return fail(400, { action: 'import', error: err.status < 500 && err.message ? err.message : 'Could not import the flow. Try again.' });
@@ -420,7 +423,8 @@ export const actions: Actions = {
 		} catch (err) {
 			return refused(err, 'Could not delete the flow. Try again.');
 		}
-		redirect(303, '/admin/flows');
+		// Back to the list the flow was opened from, as the page's way back is.
+		redirect(303, listBack('/admin/flows', 'Flows', event.url, FLOW_LIST_KEYS).href);
 	},
 
 	/**

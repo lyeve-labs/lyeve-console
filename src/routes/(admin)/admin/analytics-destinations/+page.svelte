@@ -18,15 +18,15 @@
 		Toggle,
 		toast,
 	} from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { enhance } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import { Inbox, Pencil, Plus, RotateCw, Share2, Trash2 } from '@lucide/svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import { confirmed, submitter } from '$lib/forms.svelte';
-	import { formRefusal } from '$lib/api/refusal';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		CONFIG_FIELDS,
 		MAX_ATTEMPTS,
@@ -37,11 +37,11 @@
 		retryText,
 		type Provider,
 		type ProviderType,
-	} from '$lib/api/analytics-destinations';
-	import { formatDateTime, NO_VALUE } from '$lib/format';
-	import { shortId } from '$lib/utils/entry-identity';
-	import { ICON } from '$lib/icon';
-	import { couldNotLoad } from '$lib/outage';
+	} from '#lib/api/analytics-destinations.ts';
+	import { formatDateTime, NO_VALUE } from '#lib/format.ts';
+	import { shortId } from '#lib/utils/entry-identity.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -224,13 +224,13 @@
 					title="the deliveries"
 					absent="The delivery queue needs a newer version of the analytics plugin."
 				/>
+			{:else if data.deliveries.data.length === 0 && data.status}
+				<EmptyState title="No deliveries match these filters" description="Choose another status to see the rest.">
+					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
+					{#snippet action()}<Button variant="secondary" href={base}>Clear filters</Button>{/snippet}
+				</EmptyState>
 			{:else if data.deliveries.data.length === 0}
-				<EmptyState
-					title="No deliveries owed"
-					description={data.status
-						? 'No deliveries have this status. Choose All to see the rest.'
-						: 'Every destination has accepted every event sent to it.'}
-				>
+				<EmptyState title="No deliveries owed" description="Every destination has accepted every event sent to it.">
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}

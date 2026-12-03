@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { tracked } from '$lib/forms.svelte';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import { Alert, Badge, Breadcrumb, Button, Card, DescriptionList, Input, PageShell, SectionHeading, Tag, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { ListTree, ScanSearch, Trash2 } from '@lucide/svelte';
-	import { crumbsAfter } from '$lib/breadcrumb';
+	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import type { ActionData, PageData } from './$types';
-	import AiSection from '$lib/components/ai/AiSection.svelte';
-	import ProviderForm from '$lib/components/ai/ProviderForm.svelte';
-	import { providerKindLabel, type ModelCapabilities } from '$lib/api/ai';
-	import { formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import AiSection from '#lib/components/ai/AiSection.svelte';
+	import ProviderForm from '#lib/components/ai/ProviderForm.svelte';
+	import { providerKindLabel, type ModelCapabilities } from '#lib/api/ai.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	const back = { href: '/admin/ai/providers', label: 'Providers' };
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -53,6 +53,7 @@
 	);
 
 	const saveCaps = tracked(() => async ({ update }) => update({ reset: false }));
+	const listModels = tracked(() => {});
 	const saveConfig = tracked(() => async ({ update }) => update({ reset: false }));
 </script>
 
@@ -109,9 +110,9 @@
 
 			<section class="grid gap-4 md:grid-cols-2">
 				<Card heading="Models" headingLevel={2} description="See which models this provider offers. The list is not saved.">
-					<form method="POST" action="?/models" use:enhance class="flex flex-col gap-3">
+					<form method="POST" action="?/models" use:enhance={listModels.enhance} class="flex flex-col gap-3">
 						<div>
-							<Button variant="secondary" size="sm" type="submit">
+							<Button variant="secondary" size="sm" type="submit" loading={listModels.pending}>
 								<ListTree size={ICON.sm} aria-hidden="true" /> List models
 							</Button>
 						</div>
@@ -133,7 +134,7 @@
 					<form method="POST" action="?/capabilities" use:enhance={saveCaps.enhance} class="flex flex-col gap-3">
 						<Input id="cap-model" name="model" label="Model" bind:value={capModel} placeholder={p.default_model || 'the default model'} />
 						<div>
-							<Button variant="secondary" size="sm" type="submit">
+							<Button variant="secondary" size="sm" type="submit" loading={saveCaps.pending}>
 								<ScanSearch size={ICON.sm} aria-hidden="true" /> Check
 							</Button>
 						</div>

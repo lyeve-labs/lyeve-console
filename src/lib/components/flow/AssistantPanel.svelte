@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { Alert, Button, Spinner, Textarea } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Spinner, Textarea } from '@lyeve-labs/ui-kit';
 	import { Check, WandSparkles, X } from '@lucide/svelte';
-	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import { enhance } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import CodeEditor from './CodeEditor.svelte';
-	import Markdown from '$lib/components/Markdown.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import { parseCost, type AssistProblem, type AssistUsage } from '$lib/api/assist';
-	import { AI_OFF_HREF, type AssistantAnswer, type AssistantDraft, type AssistantStatus } from '$lib/flow/assistant';
-	import { formatCount } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import Markdown from '#lib/components/Markdown.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import { parseCost, type AssistProblem, type AssistUsage } from '#lib/api/assist.ts';
+	import { AI_OFF_HREF, type AssistantAnswer, type AssistantDraft, type AssistantStatus } from '#lib/flow/assistant.ts';
+	import { formatCount } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	/**
 	 * The Assistant tab of the editor drawer. The prompt on the left posts to
@@ -102,6 +102,12 @@
 		data-testid="assist-form"
 		onkeydown={sendOnEnter}
 	>
+		<h3 class="text-sm font-semibold text-fg">
+			<span class="flex items-center gap-2">
+				Assistant
+				<Badge tone="violet" size="sm">Beta</Badge>
+			</span>
+		</h3>
 		<input type="hidden" name="definition" value={definitionJSON} />
 		<input type="hidden" name="conversation_id" value={conversationId} />
 		<Textarea
@@ -181,7 +187,7 @@
 						<ul class="flex flex-col gap-1 text-xs" aria-label="Draft problems" data-testid="assist-problems">
 							{#each problems as p (p.path + p.message)}
 								<li>
-									<button type="button" class="flex w-full items-baseline gap-2 text-left hover:text-fg" onclick={() => focusProblem(p)}>
+									<button type="button" class="flex w-full items-baseline gap-2 text-left transition-colors hover:text-fg" onclick={() => focusProblem(p)}>
 										<span class="shrink-0 font-mono text-danger">{p.node_id ?? 'flow'}{p.path}</span>
 										<span class="min-w-0 text-muted">{p.message}</span>
 									</button>

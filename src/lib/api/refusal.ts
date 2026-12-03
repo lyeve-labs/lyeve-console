@@ -82,13 +82,24 @@ export function refusalOf(err: unknown): Refusal | null {
 }
 
 /**
+ * The caps whose last segment alone would not name the thing the reader
+ * manages on the screen that meets them.
+ */
+const CAP_NOUNS: Readonly<Record<string, string>> = {
+	[ADMIN_SEATS_CAP]: 'admin seats',
+	'ai.providers': 'AI providers',
+	'mcp.agents': 'connected agents',
+};
+
+/**
  * What a cap counts, in the words of a sentence. The engine names a cap as
  * dotted segments ending in what it counts, so the last segment is the noun
  * and any cap renders without the admin knowing it in advance. A cap with no
  * usable segment reads as "items".
  */
 export function capNoun(cap: string): string {
-	if (cap === ADMIN_SEATS_CAP) return 'admin seats';
+	const named = CAP_NOUNS[cap];
+	if (named) return named;
 	const last = cap.split('.').pop() ?? '';
 	const noun = last.replace(/[_-]+/g, ' ').trim().replace(/\s+/g, ' ');
 	return noun || 'items';
@@ -98,7 +109,7 @@ export function capNoun(cap: string): string {
 export function refusalTitle(r: Refusal): string {
 	if (r.kind === 'cap') {
 		const noun = capNoun(r.cap);
-		return `No more ${noun} on this engine`;
+		return `No more ${noun}`;
 	}
 	return NOT_ENABLED;
 }
@@ -113,18 +124,28 @@ export function refusalTitle(r: Refusal): string {
 export function refusalText(r: Refusal): string {
 	if (r.kind === 'cap') {
 		const noun = capNoun(r.cap);
+		if (r.cap === ADMIN_SEATS_CAP) {
+			// Admin seats are counted across the engine, so this line names it.
+			// The heading already names the seats, so the count stands alone.
+			let held: string;
+			if (r.limit !== null && r.current !== null) {
+				held = `You're using ${r.current} of ${r.limit}, the most this engine allows.`;
+			} else if (r.limit !== null) {
+				held = `This engine allows at most ${r.limit} ${noun}.`;
+			} else {
+				held = `This engine is at its limit for ${noun}.`;
+			}
+			return `Every admin seat is taken. ${held} ${LIFTS} Removing the admin role from an account also frees a seat. Editors and viewers take no seat.`;
+		}
+		// Most limits count inside one tenant and some across the engine, and
+		// the refusal does not say which, so the sentence names neither.
 		let line: string;
 		if (r.limit !== null && r.current !== null) {
-			line = `You're using ${r.current} of ${r.limit} ${noun}, the most this engine allows.`;
+			line = `You're using ${r.current} of ${r.limit} ${noun}.`;
 		} else if (r.limit !== null) {
-			line = `This engine allows at most ${r.limit} ${noun}.`;
+			line = `You can have up to ${r.limit} ${noun}.`;
 		} else {
-			line = `This engine is at its limit for ${noun}.`;
-		}
-		if (r.cap === ADMIN_SEATS_CAP) {
-			// The heading already names the seats, so the count stands alone.
-			const held = line.replace(` ${noun},`, ',');
-			return `Every admin seat is taken. ${held} ${LIFTS} Removing the admin role from an account also frees a seat. Editors and viewers take no seat.`;
+			line = `You've reached the limit for ${noun}.`;
 		}
 		return `${line} ${LIFTS} Removing one also makes room.`;
 	}

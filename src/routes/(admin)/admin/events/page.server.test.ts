@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 	requireRole: vi.fn(async () => ({ id: 'u1', roles: ['admin'] })),
 }));
 
-import { requireRole } from '$lib/server/authz';
+import { requireRole } from '#lib/server/authz.ts';
 import { actions, load } from './+page.server';
 
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, void>;
@@ -53,6 +53,24 @@ describe('the events load', () => {
 			status: 307,
 			location: expect.stringContaining('offset=50'),
 		});
+	});
+
+	it('sends the search and the error filter to the engine and back to the page', async () => {
+		route({ '/events/replay': { data: [], total_count: 0 }, '/events?': { data: [], total_count: 0 } });
+		const out = (await load(loadEvent('?q=orders&failed=1'))) as Loaded;
+		const asked = new URL(engine.get.mock.calls.map((c) => String(c[0])).find((u) => u.includes('/events?'))!, 'http://e');
+		expect(asked.searchParams.get('q')).toBe('orders');
+		expect(asked.searchParams.get('failed')).toBe('1');
+		expect(out).toMatchObject({ q: 'orders', failed: '1' });
+	});
+
+	it('drops an error filter value it does not offer and cuts a search past 200 characters', async () => {
+		route({ '/events/replay': { data: [], total_count: 0 }, '/events?': { data: [], total_count: 0 } });
+		const out = (await load(loadEvent(`?failed=yes&q=${'a'.repeat(201)}`))) as Loaded;
+		const asked = engine.get.mock.calls.map((c) => String(c[0])).find((u) => u.includes('/events?'))!;
+		expect(asked).not.toContain('failed=');
+		expect(asked).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(out).toMatchObject({ q: 'a'.repeat(200), failed: '' });
 	});
 });
 

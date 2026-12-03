@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { Alert, Badge, Card, DescriptionList, PageShell, Panel, SectionHeading, Toggle } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { Alert, Badge, Card, DescriptionList, Input, PageShell, Panel, SectionHeading, Toggle } from '@lyeve-labs/ui-kit';
+	import { enhance } from '#lib/enhance.ts';
 	import type { ActionData, PageData } from './$types';
-	import AiSection from '$lib/components/ai/AiSection.svelte';
-	import SettingRow from '$lib/components/SettingRow.svelte';
-	import { GATE_OK } from '$lib/api/gate';
-	import { formatDateTime } from '$lib/format';
-	import { couldNotLoad } from '$lib/outage';
+	import AiSection from '#lib/components/ai/AiSection.svelte';
+	import SettingRow from '#lib/components/SettingRow.svelte';
+	import { GATE_OK } from '#lib/api/gate.ts';
+	import { retentionDays } from '#lib/api/ai.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -22,10 +23,19 @@
 	const assistantOn = $derived(settings?.assistant_enabled !== false);
 
 	const retention = $derived(data.instance.find((s) => s.key === 'ai_transcript_retention'));
+	// The window the plugin applies now. Without the AI license it is fixed,
+	// whatever the configuration says, so the configuration is not offered.
+	const fixedRetention = $derived(
+		settings?.transcript_retention && !settings.transcript_retention.editable ? settings.transcript_retention : null,
+	);
 	const instanceTranscripts = $derived(data.instance.find((s) => s.key === 'ai_transcripts_enabled'));
 </script>
 
 <PageShell title="AI settings" description="Turn AI on or off for this tenant, and choose whether and how long transcripts are kept." width="wide">
+	{#snippet actions()}
+		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+
 	<AiSection level={2} tab="settings" gate={GATE_OK} layoutGate={data.aiLayoutGate} noun="settings">
 		{#if settings}
 			<section class="flex flex-col gap-4">
@@ -100,40 +110,53 @@
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Retention</SectionHeading>
 				<Card>
-					<div class="flex flex-col gap-4">
-						<p class="text-sm text-muted">
-							Retention applies to the whole engine, not one tenant. Every hour, transcripts older than the retention
-							window are deleted on every tenant. The minimum is 1h and the default is 720h (30 days).
-						</p>
-						{#if data.instanceReadable && retention && instanceTranscripts}
-							<DescriptionList
-								items={[
-									{ term: 'Retention', value: `${retention.value} (${retention.source})` },
-									{ term: 'Engine transcript switch', value: `${instanceTranscripts.value} (${instanceTranscripts.source})` },
-								]}
-							/>
-						{/if}
-						{#if data.isSuperAdmin && retention?.editable}
-							<SettingRow
-								id="retention"
-								name="ai_transcript_retention"
+					{#if fixedRetention}
+						<div data-testid="retention-fixed">
+							<Input
+								id="retention-fixed"
 								label="Retention"
-								value={retention.value}
-								action="?/config"
-								saved="Retention saved. It applies from the next hourly cleanup."
-								result={configResult}
+								value={retentionDays(fixedRetention.value)}
+								hint={fixedRetention.reason}
+								disabled
+								class="sm:max-w-xs"
 							/>
-						{:else if data.isSuperAdmin && data.instanceReadable}
-							<p class="text-xs text-faint">
-								<Badge tone="neutral" size="sm">{retention?.source ?? 'default'}</Badge>
-								This setting comes from the engine's configuration and cannot be changed here.
+						</div>
+					{:else}
+						<div class="flex flex-col gap-4">
+							<p class="text-sm text-muted">
+								Retention applies to the whole engine, not one tenant. Every hour, transcripts older than the retention
+								window are deleted on every tenant. The minimum is 1h and the default is 720h (30 days).
 							</p>
-						{:else if !data.isSuperAdmin}
-							<p class="text-xs text-faint">Only a super admin can see and change the retention window.</p>
-						{:else}
-							<p class="text-xs text-faint">{couldNotLoad('the retention window', { reload: true })}</p>
-						{/if}
-					</div>
+							{#if data.instanceReadable && retention && instanceTranscripts}
+								<DescriptionList
+									items={[
+										{ term: 'Retention', value: `${retention.value} (${retention.source})` },
+										{ term: 'Engine transcript switch', value: `${instanceTranscripts.value} (${instanceTranscripts.source})` },
+									]}
+								/>
+							{/if}
+							{#if data.isSuperAdmin && retention?.editable}
+								<SettingRow
+									id="retention"
+									name="ai_transcript_retention"
+									label="Retention"
+									value={retention.value}
+									action="?/config"
+									saved="Retention saved. It applies from the next hourly cleanup."
+									result={configResult}
+								/>
+							{:else if data.isSuperAdmin && data.instanceReadable}
+								<p class="text-xs text-faint">
+									<Badge tone="neutral" size="sm">{retention?.source ?? 'default'}</Badge>
+									This setting comes from the engine's configuration and cannot be changed here.
+								</p>
+							{:else if !data.isSuperAdmin}
+								<p class="text-xs text-faint">Only a super admin can see and change the retention window.</p>
+							{:else}
+								<p class="text-xs text-faint">{couldNotLoad('the retention window', { reload: true })}</p>
+							{/if}
+						</div>
+					{/if}
 				</Card>
 			</section>
 		{/if}

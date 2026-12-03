@@ -3,8 +3,8 @@ import type { Cookies } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => {
-	const real = await importOriginal<typeof import('$lib/server/authz')>();
+vi.mock('#lib/server/authz.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('#lib/server/authz.ts')>();
 	return {
 		...real,
 		requireUser: vi.fn(async () => ({ id: 'u1', roles: ['admin'] }) as never),
@@ -61,7 +61,11 @@ async function loadWith(revisions: unknown): Promise<Loaded> {
 function actionEvent(fields: Record<string, string>) {
 	const data = new FormData();
 	for (const [k, v] of Object.entries(fields)) data.set(k, v);
-	return { request: { formData: async () => data }, params: { schema: 'article', id: 'e1' } } as never;
+	return {
+		url: new URL('http://localhost/admin/content/article/e1?/action'),
+		request: { formData: async () => data },
+		params: { schema: 'article', id: 'e1' },
+	} as never;
 }
 
 beforeEach(() => vi.clearAllMocks());

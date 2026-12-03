@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { getCapabilities, listProviders, listTranscripts, providerKindLabel, savePromptVersion, transcriptExportPath, transcriptTotals } from './ai';
-import { fixtureProvider, fixtureTranscript } from '$lib/components/ai/test-support/fixtures';
+import { getCapabilities, listProviders, retentionDays, listTranscripts, providerKindLabel, savePromptVersion, transcriptExportPath, transcriptTotals } from './ai';
+import { fixtureProvider, fixtureTranscript } from '#lib/components/ai/test-support/fixtures.ts';
 
 function client(answer: unknown) {
 	const get = vi.fn(async () => answer);
@@ -12,11 +12,23 @@ function client(answer: unknown) {
 describe('ai api paths', () => {
 	it('reads an envelope or a bare array as one page', async () => {
 		const enveloped = client({ data: [fixtureProvider], total: 7 });
-		expect(await listProviders(enveloped.client, { limit: 10, offset: 20 })).toEqual({ rows: [fixtureProvider], total: 7 });
+		expect(await listProviders(enveloped.client, { limit: 10, offset: 20 })).toEqual({ rows: [fixtureProvider], total: 7, ceiling: null });
 		expect(enveloped.get).toHaveBeenCalledWith('/api/admin/ai/providers?limit=10&offset=20');
 		const bare = client([fixtureTranscript]);
 		expect(await listTranscripts(bare.client, { kind: 'node', subject_id: '' })).toEqual({ rows: [fixtureTranscript], total: null });
 		expect(bare.get).toHaveBeenCalledWith('/api/admin/ai/transcripts?kind=node');
+	});
+
+	it('reads the provider ceiling the list states, and none from an older plugin', async () => {
+		const url = 'https://shop.example.com/pricing?skus=example-pro';
+		const capped = client({ data: [], total_count: 0, limit: 10, offset: 0, provider_limit: 1, upgrade_url: url });
+		expect((await listProviders(capped.client)).ceiling).toEqual({ limit: 1, upgradeUrl: url });
+		const lifted = client({ data: [], total_count: 0, limit: 10, offset: 0, provider_limit: 0 });
+		expect((await listProviders(lifted.client)).ceiling).toEqual({ limit: 0, upgradeUrl: '' });
+		const older = client({ data: [], total_count: 0, limit: 10, offset: 0 });
+		expect((await listProviders(older.client)).ceiling).toBeNull();
+		const odd = client({ data: [], provider_limit: 'one' });
+		expect((await listProviders(odd.client)).ceiling).toBeNull();
 	});
 
 	it('encodes the id and the model in a path', async () => {
@@ -36,5 +48,14 @@ describe('ai api paths', () => {
 
 	it('names the four kinds', () => {
 		expect(['openai', 'anthropic', 'openai_compatible', 'anthropic_compatible', 'other'].map(providerKindLabel)).toEqual(['OpenAI', 'Anthropic', 'OpenAI-compatible', 'Anthropic-compatible', 'other']);
+	});
+});
+
+describe('the transcript window', () => {
+	it('writes a window of whole days in days', () => {
+		expect(retentionDays('720h')).toBe('30 days');
+		expect(retentionDays('24h')).toBe('1 day');
+		expect(retentionDays('36h')).toBe('36h');
+		expect(retentionDays('1h30m0s')).toBe('1h30m0s');
 	});
 });

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/authz', async () => {
+vi.mock('#lib/server/authz.ts', async () => {
 	const { createClient } = await vi.importActual<typeof import('@lyeve-labs/client')>('@lyeve-labs/client');
 	return { authedClient: (event: { fetch: typeof fetch }) => createClient(event.fetch) };
 });
 
 import { actions, load } from './+page.server';
-import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '$lib/api/form-destinations';
+import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '#lib/api/form-destinations.ts';
+import { FORM_KEY_SAID, SERVER_KEY_SAID, SERVER_KEY_SCOPES, STATIC_SITES_REFUSED } from '#lib/api/connected-editors.ts';
 
 const BASE = '/api/admin/builder';
 const RUNNING = { state: 'named', running: ['builder'], withheld: [] };
@@ -319,9 +320,262 @@ describe('where forms can send', () => {
 		expect(calls.some((c) => c.method !== 'GET')).toBe(false);
 	});
 
+	it('never offers a type with a unique field, which the engine refuses, and reads past the id every type has', async () => {
+		const unique = { name: 'email', field_type: 'text', required: true, unique: true, indexed: true };
+		const id = { name: 'id', field_type: 'uid', required: true, unique: true, indexed: true, system: true };
+		const { event } = loadEvent(
+			{
+				...FORMS_ROUTES,
+				'GET /api/admin/schemas': json([
+					{ name: 'contact_messages', display_name: 'Contact messages', fields: [id] },
+					{ name: 'subscribers', display_name: 'Subscribers', fields: [unique] },
+				]),
+			},
+			{ plugins: FULL },
+		);
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.formSchemas).toEqual([{ name: 'contact_messages', label: 'Contact messages' }]);
+	});
+
+	it('drops an allowed type that gained a unique field when it applies the forms preset', async () => {
+		const unique = { name: 'email', field_type: 'text', required: true, unique: true, indexed: true };
+		const { event, calls } = act(
+			{},
+			{
+				'GET /api/admin/schemas': json([{ name: 'contact_messages' }, { name: 'subscribers', fields: [unique] }, { name: 'form_submissions' }]),
+				[`GET ${BASE}/settings`]: json({ ...SETTINGS, form_schemas: ['contact_messages', 'subscribers'] }),
+				[`PUT ${BASE}/settings`]: json({ ...SETTINGS, form_schemas: ['contact_messages', 'form_submissions'] }),
+			},
+		);
+		expect(await actions.formsPreset(event)).toMatchObject({ presetApplied: { created: false } });
+		expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ form_schemas: ['contact_messages', 'form_submissions'] });
+	});
+
 	it('says the preset is missing on a 404 and saves nothing', async () => {
 		const { event, calls } = act({}, { 'GET /api/admin/schemas': json([]), [`GET ${BASE}/settings`]: json({ ...SETTINGS, form_schemas: [] }) });
 		expect(await actions.formsPreset(event)).toMatchObject({ status: 404, data: { presetMissing: true } });
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+	});
+});
+
+describe('static sites', () => {
+	const SITES = 'GET /api/admin/content';
+	const A = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const B = '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b';
+	const siteRows = (rows: unknown[], total = rows.length) => json({ data: rows, total_count: total });
+
+	it('lists the tenant\'s sites by name from the admin content list', async () => {
+		const { event, calls } = loadEvent({
+			...LISTED,
+			[SITES]: siteRows([
+				{ id: B, title: '', body: { name: 'Shop' } },
+				{ id: A, title: '', body: { name: 'Agency' } },
+			]),
+		});
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.sites).toEqual({
+			ok: true,
+			value: [
+				{ id: A, name: 'Agency' },
+				{ id: B, name: 'Shop' },
+			],
+		});
+		const read = calls.find((c) => c.path.startsWith('/api/admin/content'));
+		expect(new URL(read?.path ?? '', 'http://x').searchParams.get('schema')).toBe('lyeve_builder_sites');
+	});
+
+	it('says the site list failed rather than offering no sites', async () => {
+		const { event } = loadEvent({ ...LISTED, [SITES]: refusal(500, 'internal') });
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.sites).toEqual({ ok: false, gate: { state: 'error', message: 'Could not load sites. The static sites saved before stay as they are.' } });
+	});
+
+	it('treats a list cut short as not loaded, so a save cannot clear the sites it left out', async () => {
+		const { event } = loadEvent({ ...LISTED, [SITES]: siteRows([{ id: A, body: { name: 'Agency' } }], 501) });
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.sites).toEqual({ ok: false, gate: { state: 'error', message: 'Could not load sites. The static sites saved before stay as they are.' } });
+	});
+
+	it.each([
+		[{ field: 'forms', form_schemas_offered: '1', form_static_sites_offered: '1', form_static_sites: [A, B] }, { form_schemas: [], form_static_sites: [A, B] }],
+		[{ field: 'forms', form_schemas_offered: '1', form_static_sites_offered: '1' }, { form_schemas: [], form_static_sites: [] }],
+		// A site list that failed to load leaves the static sites as they are.
+		[{ field: 'forms', form_schemas_offered: '1' }, { form_schemas: [] }],
+	])('sends the static sites only when the list loaded', async (fields, body) => {
+		const { event, calls } = act(fields, { [`PUT ${BASE}/settings`]: json(SETTINGS) });
+		expect(await actions.setting(event)).toMatchObject({ saved: { field: 'forms' } });
+		expect(calls).toEqual([{ method: 'PUT', path: `${BASE}/settings`, body }]);
+	});
+
+	it('lands a refused site list on its field in the console\'s own words', async () => {
+		const { event } = act(
+			{ field: 'forms', form_static_sites_offered: '1', form_static_sites: [A] },
+			{
+				[`PUT ${BASE}/settings`]: refusal(422, 'settings_invalid', 'Forms on Agency cannot post from static files, because its last production build signs them with a key.', {
+					field: 'form_static_sites',
+				}),
+			},
+		);
+		const out = (await actions.setting(event)) as Failure;
+		expect(out.status).toBe(422);
+		expect(out.data.settingError).toEqual({ field: 'form_static_sites', message: STATIC_SITES_REFUSED });
+	});
+});
+
+describe('previous form signing key', () => {
+	const SITE = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const REVOKE = `POST ${BASE}/sites/${SITE}/form-key/revoke`;
+	const revoked = (status: number, body: unknown) => ({ [REVOKE]: json(body, status) });
+
+	it('revokes the key once the reader confirmed, and says which site', async () => {
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, revoked(200, { status: 'revoked' }));
+		expect(await actions.revokeFormKey(event)).toEqual({ formKeyRevoked: { site: SITE, status: 'revoked' } });
+		expect(calls).toEqual([{ method: 'POST', path: `${BASE}/sites/${SITE}/form-key/revoke`, body: {} }]);
+	});
+
+	it('asks instead of revoking the key when the post skipped the question', async () => {
+		const { event, calls } = act({ site: SITE }, revoked(200, { status: 'revoked' }));
+		expect(await actions.revokeFormKey(event)).toMatchObject({ unconfirmed: { label: FORM_KEY_SAID.label, fields: [['site', SITE]] } });
+		expect(calls).toEqual([]);
+	});
+
+	it('says when the site had no previous key in its hour', async () => {
+		const { event } = act({ site: SITE, confirmed: 'yes' }, revoked(200, { status: 'none' }));
+		expect(await actions.revokeFormKey(event)).toEqual({ formKeyRevoked: { site: SITE, status: 'none' } });
+	});
+
+	it('words an answer it does not know as a failure', async () => {
+		const { event } = act({ site: SITE, confirmed: 'yes' }, revoked(200, { status: 'later' }));
+		expect(await actions.revokeFormKey(event)).toMatchObject({ status: 502, data: { formKeyError: FORM_KEY_SAID.failed } });
+	});
+
+	it('asks for a site before it asks the engine', async () => {
+		const { event, calls } = act({ site: '' }, {});
+		expect(await actions.revokeFormKey(event)).toMatchObject({ status: 400, data: { formKeyError: FORM_KEY_SAID.chooseSite } });
+		expect(calls).toEqual([]);
+	});
+
+	it.each([
+		[403, { error: "Only an admin or a super admin can revoke a site's form keys.", code: 'permission_denied' }, "Only an admin or a super admin can revoke a site's form keys."],
+		[404, { error: 'The site was not found.', code: 'entry_not_found' }, FORM_KEY_SAID.siteGone],
+		[503, { error: 'pq: connection refused', code: 'store_unavailable' }, FORM_KEY_SAID.unconfirmed],
+		[500, { error: 'boom' }, FORM_KEY_SAID.failed],
+	])('words a refusal (%i) in the console\'s own sentence or the plugin\'s', async (status, body, words) => {
+		const { event } = act({ site: SITE, confirmed: 'yes' }, revoked(status, body));
+		expect(await actions.revokeFormKey(event)).toMatchObject({ status, data: { formKeyError: words } });
+	});
+
+	it.each([
+		[404, { error: 'The requested endpoint does not exist.', code: 'not_found' }],
+		[405, { error: 'That method is not allowed on this endpoint.', code: 'method_not_allowed' }],
+	])('tells a plugin from before the route apart from a missing site (%i)', async (status, body) => {
+		const { event } = act({ site: SITE, confirmed: 'yes' }, revoked(status, body));
+		expect(await actions.revokeFormKey(event)).toMatchObject({ status, data: { formKeyError: FORM_KEY_SAID.tooOld } });
+	});
+});
+
+describe('server keys', () => {
+	const SITE = '0a9e2c4e-1d4b-4c9a-9f3e-5b1c2d3e4f50';
+	const BIND = `PUT ${BASE}/sites/${SITE}/server-key`;
+	const BOUND = json({ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' });
+	const sites: Routes = {
+		'GET /api/admin/content': json({ data: [{ id: SITE, title: '', body: { name: 'Agency' } }], total_count: 1 }),
+		[`GET ${BASE}/server-keys`]: json({ server_keys: [] }),
+		'POST /api/admin/api-keys': json({ id: 'k9', name: 'Server key: Agency', raw_key: 'lyeve_secret', roles: [], scopes: [] }, 201),
+	};
+	const replacing: Routes = {
+		...sites,
+		[`GET ${BASE}/server-keys`]: json({ server_keys: [{ site: SITE, key_id: 'k1', bound_at: '2026-11-01T09:00:00Z' }] }),
+		'GET /api/admin/api-keys': json({ data: [{ id: 'k1', name: 'Server key: Agency' }, { id: 'k9', name: 'Server key: Agency' }], total_count: 2 }),
+		[BIND]: BOUND,
+	};
+
+	it('creates a key with the server scopes, binds it to the site and shows it once', async () => {
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...sites, [BIND]: BOUND });
+		expect(await actions.createServerKey(event)).toEqual({
+			serverKeyCreated: { site: SITE, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: false },
+		});
+		const created = calls.find((c) => c.method === 'POST');
+		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null });
+		expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: `${BASE}/sites/${SITE}/server-key`, body: { key_id: 'k9' } });
+	});
+
+	it('asks before it creates a key', async () => {
+		const { event, calls } = act({ site: SITE }, sites);
+		expect(await actions.createServerKey(event)).toMatchObject({ unconfirmed: { label: SERVER_KEY_SAID.label, fields: [['site', SITE]] } });
+		expect(calls).toEqual([]);
+	});
+
+	it('deletes the new key when the bind is refused', async () => {
+		const { event, calls } = act(
+			{ site: SITE, confirmed: 'yes' },
+			{ ...sites, [BIND]: refusal(409, 'server_key_taken'), 'DELETE /api/admin/api-keys/k9': new Response(null, { status: 204 }) },
+		);
+		expect(await actions.createServerKey(event)).toMatchObject({ status: 409 });
+		expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/admin/api-keys/k9')).toBe(true);
+	});
+
+	it('says a plugin from before server keys is too old, and creates no key', async () => {
+		const { [`GET ${BASE}/server-keys`]: _, ...old } = sites;
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, old);
+		expect(await actions.createServerKey(event)).toMatchObject({ status: 404, data: { serverKeyError: SERVER_KEY_SAID.tooOld } });
+		expect(calls.some((c) => c.method === 'POST')).toBe(false);
+	});
+
+	it('keeps the server key the new one replaces, so the site reads content until it is deployed with the new key', async () => {
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...replacing, 'DELETE /api/admin/api-keys/k1': new Response(null, { status: 204 }) });
+		expect(await actions.createServerKey(event)).toEqual({
+			serverKeyCreated: { site: SITE, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: true },
+		});
+		expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: `${BASE}/sites/${SITE}/server-key`, body: { key_id: 'k9' } });
+		expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+	});
+
+	it.each([
+		['a 503', () => json({ error: 'down' }, 503)],
+		['a dropped connection', () => {
+			throw new TypeError('fetch failed');
+		}],
+	])('keeps the new key after %s on the bind, which may have landed', async (_, answer) => {
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...sites, [BIND]: answer });
+		expect(await actions.createServerKey(event)).toMatchObject({ status: 503, data: { serverKeyError: SERVER_KEY_SAID.bindUnconfirmed } });
+		expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+	});
+
+	it('creates nothing for a site the tenant does not hold', async () => {
+		const { event, calls } = act({ site: '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b', confirmed: 'yes' }, sites);
+		expect(await actions.createServerKey(event)).toMatchObject({ status: 404, data: { serverKeyError: FORM_KEY_SAID.siteGone } });
+		expect(calls.some((c) => c.method === 'POST')).toBe(false);
+	});
+
+	it('loads each site\'s server key', async () => {
+		const keys = [{ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }];
+		const { event } = loadEvent({
+			...LISTED,
+			[`GET ${BASE}/server-keys`]: json({ server_keys: keys }),
+			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency' }], total_count: 1 }),
+		});
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.serverKeys).toEqual({ ok: true, value: keys });
+	});
+
+	it('lists no server key for a site whose bound key was deleted', async () => {
+		const keys = [{ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }];
+		const { event, calls } = loadEvent({
+			...LISTED,
+			[`GET ${BASE}/server-keys`]: json({ server_keys: keys }),
+			'GET /api/admin/api-keys': json({ data: [], total_count: 0 }),
+		});
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.serverKeys).toEqual({ ok: true, value: [] });
+		const read = new URL(calls.find((c) => c.path.startsWith('/api/admin/api-keys'))!.path, 'http://x').searchParams;
+		expect(read.get('status')).toBe('active');
+	});
+
+	it('lists every bound key when the API keys cannot be read', async () => {
+		const keys = [{ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }];
+		const { event } = loadEvent({ ...LISTED, [`GET ${BASE}/server-keys`]: json({ server_keys: keys }), 'GET /api/admin/api-keys': json({ error: 'down' }, 503) });
+		const out = (await load(event)) as Record<string, unknown>;
+		expect(out.serverKeys).toEqual({ ok: true, value: keys });
 	});
 });

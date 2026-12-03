@@ -2,12 +2,13 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ProblemsMenu from './ProblemsMenu.svelte';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
 
 const problems = [
 	{ key: 'a', where: 'New relation field, row 3', what: 'Name the field.' },
-	{ key: 'b', where: 'New relation field, row 3', what: 'Pick the schema this relation points at.' },
+	{ key: 'b', where: 'New relation field, row 3', what: 'Choose the content type this relation points at.' },
 ];
 
 function setup(list = problems) {
@@ -32,13 +33,13 @@ describe('ProblemsMenu', () => {
 		const list = getByTestId('p-list');
 		expect(list.getAttribute('aria-label')).toBe('Fix these before saving');
 		expect(list.textContent).toContain('New relation field, row 3');
-		expect(list.textContent).toContain('Pick the schema this relation points at.');
+		expect(list.textContent).toContain('Choose the content type this relation points at.');
 	});
 
 	it('jumps to the problem picked and closes', async () => {
 		const { getByRole, queryByTestId, onjump } = setup();
 		await fireEvent.click(getByRole('button', { name: '2 problems' }));
-		await fireEvent.click(getByRole('button', { name: /Pick the schema/ }));
+		await fireEvent.click(getByRole('button', { name: /Choose the content type/ }));
 		expect(onjump).toHaveBeenCalledWith(problems[1]);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(queryByTestId('p-list')).toBeNull();
@@ -59,5 +60,18 @@ describe('ProblemsMenu', () => {
 		await fireEvent.click(trigger);
 		await fireEvent.pointerDown(document.body);
 		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	it('plays the panel out when the last problem is fixed with the list open', async () => {
+		const { getByRole, getByTestId, rerender } = setup();
+		await fireEvent.click(getByRole('button', { name: '2 problems' }));
+		const panel = getByTestId('p-list');
+		const watch = watchTransitions();
+		try {
+			await rerender({ problems: [] });
+			expect(watch.left).toContain(panel);
+		} finally {
+			watch.stop();
+		}
 	});
 });

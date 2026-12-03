@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Alert, Badge, Button, EmptyState, Input, SectionHeading, SegmentedControl, Table } from '@lyeve-labs/ui-kit';
-	import { onMount } from 'svelte';
+	import { Alert, Badge, Button, EmptyState, Input, SectionHeading, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
+	import { onMount, tick } from 'svelte';
 	import { Activity, RefreshCw, Trash2 } from '@lucide/svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import { LOG_LEVELS, formatTime, logLevelLabel, logLevelTone } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import { LOG_LEVELS, formatTime, logLevelLabel, logLevelTone } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	interface Props {
 		/** Whether the logging plugin runs, so there is a tail to follow. */
@@ -48,6 +48,11 @@
 
 	const MAX_LOG_ENTRIES = 200;
 
+	// A message is whatever a plugin logged, so one line can be a whole
+	// request body. Two hundred of those held in the table would take the
+	// tab's memory, so each is cut when it arrives.
+	const MAX_MESSAGE_LENGTH = 2000;
+
 	// The stream reads the level and the keyword to build its URL, so it is
 	// reopened by the effect below whenever either changes. The keyword is
 	// applied after a pause, because a stream reopened on every keystroke would
@@ -84,10 +89,15 @@
 		});
 
 		es.addEventListener('log', (e: MessageEvent) => {
-			if (logPaused) return;
 			try {
 				const entry: LogEntry = JSON.parse(e.data as string);
-				logEntries = [entry, ...logEntries].slice(0, MAX_LOG_ENTRIES);
+				if (typeof entry.message === 'string' && entry.message.length > MAX_MESSAGE_LENGTH) {
+					entry.message = `${entry.message.slice(0, MAX_MESSAGE_LENGTH)}\u2026`;
+				}
+				// A pause holds the table still for reading, so what arrives
+				// meanwhile waits and joins the table on resume.
+				if (logPaused) held = [entry, ...held].slice(0, MAX_LOG_ENTRIES);
+				else void addOnTop([entry]);
 			} catch { /* ignore malformed */ }
 		});
 
@@ -102,6 +112,34 @@
 				logState = 'connecting';
 			}
 		});
+	}
+
+	let held: LogEntry[] = [];
+	let scroller: HTMLDivElement | undefined = $state();
+
+	// A reader scrolled into the table is reading a row, so the rows that
+	// arrive above it scroll the box by their own height and that row stays
+	// where it was. At the top the newest row arrives in view, which is the
+	// tail. The browser's own scroll anchoring is off on the box, so this is
+	// the one rule in every browser.
+	async function addOnTop(next: LogEntry[]) {
+		const box = scroller;
+		const anchor = box && box.scrollTop > 0 ? box.querySelector<HTMLElement>('tbody tr') : null;
+		const before = anchor?.offsetTop ?? 0;
+		logEntries = [...next, ...logEntries].slice(0, MAX_LOG_ENTRIES);
+		if (!box || !anchor) return;
+		await tick();
+		// A row the new ones pushed out of the table is still connected while
+		// it fades, and inert. It marks no place, so the box stays put.
+		if (anchor.isConnected && !anchor.inert) box.scrollTop += anchor.offsetTop - before;
+	}
+
+	function togglePause() {
+		if (logPaused) {
+			void addOnTop(held);
+			held = [];
+		}
+		logPaused = !logPaused;
 	}
 
 	function retryLogStream() {
@@ -178,7 +216,7 @@
 	{:else}
 		{#if logState === 'refused'}
 			<Alert tone="warn" title="Could not connect to the live log tail">
-				<p>The connection was refused, and it does not reconnect on its own. Choose Try again.</p>
+				<p>The connection was refused. Choose Try again to reconnect.</p>
 				<div class="mt-3">
 					<Button variant="secondary" size="sm" onclick={retryLogStream}>
 						<RefreshCw size={ICON.sm} aria-hidden="true" /> Try again
@@ -189,8 +227,7 @@
 
 		<ListToolbar label="Filter the log tail">
 			{#snippet search()}
-				<label for="tail-keyword" class="sr-only">Filter</label>
-				<Input id="tail-keyword" bind:value={logKeyword} placeholder="Keyword, then Enter" onkeydown={applyKeyword} />
+				<Input id="tail-keyword" label="Keyword" hint="Press Enter to apply." bind:value={logKeyword} onkeydown={applyKeyword} />
 			{/snippet}
 			{#snippet filters()}
 				<div id="tail-level">
@@ -203,10 +240,12 @@
 						onchange={setMinLevel}
 					/>
 				</div>
-				<Button variant={logPaused ? 'primary' : 'secondary'} onclick={() => { logPaused = !logPaused; }}>
-					{logPaused ? 'Resume' : 'Pause'}
+				<!-- One label with a pressed state, so a screen reader hears a toggle
+				     rather than a button whose name changes under it. -->
+				<Button variant={logPaused ? 'primary' : 'secondary'} aria-pressed={logPaused} onclick={togglePause}>
+					Pause
 				</Button>
-				<Button variant="secondary" onclick={() => { logEntries = []; }}>
+				<Button variant="secondary" onclick={() => { logEntries = []; held = []; }}>
 					<Trash2 size={ICON.sm} /> Clear
 				</Button>
 			{/snippet}
@@ -221,11 +260,19 @@
 				/>
 			{/if}
 		{:else}
-			<div class="max-h-96 overflow-y-auto overscroll-contain rounded-xl">
+			<div bind:this={scroller} class="max-h-96 overflow-y-auto overscroll-contain rounded-xl [overflow-anchor:none]">
 				<Table hoverable label="Live log tail">
+					<thead>
+						<tr>
+							<th scope="col">Time</th>
+							<th scope="col">Level</th>
+							<th scope="col">Message</th>
+							<th scope="col">Source</th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each logEntries as entry (entry.sequence)}
-							<tr class="align-top">
+							<tr class="align-top" transition:motion.fade>
 								<td class="whitespace-nowrap font-mono text-xs">
 									<!-- A timestamp that will not parse shows as it arrived, never as "Invalid Date". -->
 									<span class="text-faint">{formatTime(entry.timestamp, entry.timestamp)}</span>

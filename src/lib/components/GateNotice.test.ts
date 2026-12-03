@@ -2,8 +2,8 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GateNotice from './GateNotice.svelte';
-import type { Gate } from '$lib/api/gate';
-import { BUSY } from '$lib/outage';
+import type { Gate } from '#lib/api/gate.ts';
+import { BUSY } from '#lib/outage.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/cache?tab=rules&offset=50#top') } }));
 vi.mock('$app/state', () => state);
@@ -33,8 +33,15 @@ describe('GateNotice', () => {
 
 	it('states a ceiling with the numbers the refusal carried', () => {
 		const { container } = mount({ state: 'full', limit: 7, current: 7, upgradeUrl: '' });
-		expect(container.textContent).toContain('Cache is at its limit');
+		expect(container.textContent).toContain('Limit reached for cache');
 		expect(container.textContent).toContain("You're using 7 of 7");
+	});
+
+	it('reads the limit heading the same for a plural title', () => {
+		const { container } = render(GateNotice, {
+			props: { gate: { state: 'full', limit: 3, current: 3, upgradeUrl: '' }, title: 'Content types', absent: ABSENT },
+		});
+		expect(container.textContent).toContain('Limit reached for content types');
 	});
 
 	it('reports a failed read as a failure', () => {
@@ -96,9 +103,9 @@ describe('GateNotice with a heading-only title', () => {
 		expect(container.textContent).toContain('The engine is unavailable, so the schema list did not load.');
 	});
 
-	it('keeps the title as the heading', () => {
+	it('names the subject in lower case inside the limit heading', () => {
 		const { container } = named({ state: 'full', limit: 3, current: 3, upgradeUrl: '' });
-		expect(container.textContent).toContain('The schema list is at its limit');
+		expect(container.textContent).toContain('Limit reached for the schema list');
 	});
 });
 
@@ -166,5 +173,19 @@ describe('Try again', () => {
 			expect(retry(gate), gate.state).toBeNull();
 			cleanup();
 		}
+	});
+});
+
+// The console's notice is the kit's, with the console's words, so the two
+// can never draw a refusal differently.
+describe('GateNotice drawing', () => {
+	it.each<Gate>([
+		{ state: 'absent' },
+		{ state: 'unavailable' },
+		{ state: 'error', message: 'Could not load the cache.' },
+		{ state: 'locked', upgradeUrl: '' },
+	])('draws the %o state through the kit notice, which marks its state', (gate) => {
+		const { container } = mount(gate);
+		expect(container.querySelector(`[data-state="${gate.state}"]`)).not.toBeNull();
 	});
 });

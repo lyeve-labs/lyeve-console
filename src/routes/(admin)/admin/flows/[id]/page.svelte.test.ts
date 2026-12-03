@@ -3,28 +3,30 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import EditorPage from './+page.svelte';
-import type { Entitlements } from '$lib/entitlements';
-import { blockedFlow, blockedRunError, fixtureCatalog, fixtureFlow, fixtureRun, fixtureTemplates, missingTypeErrors, respondingFlow, withLocked } from '$lib/flow/fixtures';
-import { BLOCKED_TEXT } from '$lib/flow/blocked';
-import { FOCUS_KEY } from '$lib/flow/prefs';
-import { SHELL_KEY, type Shell } from '$lib/shell.svelte';
-import { outlineSkips } from '$lib/test-outline';
+import type { Entitlements } from '#lib/entitlements.ts';
+import { blockedFlow, blockedRunError, fixtureCatalog, fixtureFlow, fixtureRun, fixtureTemplates, missingTypeErrors, respondingFlow, withLocked } from '#lib/flow/fixtures.ts';
+import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
+import { FOCUS_KEY } from '#lib/flow/prefs.ts';
+import { SHELL_KEY, type Shell } from '#lib/shell.svelte.ts';
+import { outlineSkips } from '#lib/test-outline.ts';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/flows/f1') } }));
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/flows/f1') } }));
+vi.mock('$app/state', () => state);
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
-const nav = vi.hoisted(() => ({ guard: null as null | ((n: unknown) => void), invalidateAll: vi.fn(async () => {}) }));
+const nav = vi.hoisted(() => ({ guard: null as null | ((n: unknown) => void), refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: vi.fn((fn: (n: unknown) => void) => {
 		nav.guard = fn;
 	}),
 	goto: vi.fn(async () => {}),
-	invalidateAll: nav.invalidateAll,
+	refreshAll: nav.refreshAll,
 }));
 
 // The instance the layout provides, so a refusal has a way to enable to name.
-vi.mock('$lib/instance.svelte', async (importOriginal) => {
-	const real = await importOriginal<typeof import('$lib/instance.svelte')>();
-	const { licensingOf } = await import('$lib/api/license');
+vi.mock('#lib/instance.svelte.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('#lib/instance.svelte.ts')>();
+	const { licensingOf } = await import('#lib/api/license.ts');
 	const licensing = licensingOf({ links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }], renew: true });
 	return { ...real, useInstance: () => real.instanceFrom(() => ({ licensing })) };
 });
@@ -41,8 +43,8 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 // suite reads the same with the visual editor mounted and without it. A case
 // that needs the page's side of the visual editor sets the flag.
 const seam = vi.hoisted(() => ({ visual: false }));
-vi.mock('$lib/canvas/flow', async () => {
-	const { default: FlowOutline } = await import('$lib/canvas/FlowOutline.svelte');
+vi.mock('#lib/canvas/flow.ts', async () => {
+	const { default: FlowOutline } = await import('#lib/canvas/FlowOutline.svelte');
 	return {
 		FlowCanvas: FlowOutline,
 		get hasFlowCanvas() {
@@ -73,6 +75,7 @@ function refusingTestFetch(body: unknown) {
 }
 let fetchMock: ReturnType<typeof validFetch> | ReturnType<typeof refusingTestFetch> = validFetch();
 beforeEach(() => {
+	state.page.url = new URL('http://localhost/admin/flows/f1');
 	kit.confirm.mockReset();
 	kit.confirm.mockResolvedValue(false);
 	fetchMock = validFetch();
@@ -100,7 +103,7 @@ function setup(form: unknown = null, overrides: Record<string, unknown> = {}, co
 				schemas: [],
 				runs: { ok: true, value: { rows: [fixtureRun], limit: 20, offset: 0, total: 1, hasMore: false } },
 				versions: { ok: true, value: [] },
-				templates: fixtureTemplates,
+				templates: { ok: true, value: fixtureTemplates },
 				entitlements: licensed,
 				assistant: 'ready',
 				user: { roles: ['admin'] },
@@ -264,13 +267,14 @@ describe('flow editor page', () => {
 	});
 
 	it('collapses the drawer from a kit button', async () => {
-		const { getByLabelText, getByTestId } = setup();
+		const { getByLabelText, queryByTestId } = setup();
 		const toggle = getByLabelText('Collapse drawer');
 		// Every kit control carries the kit's touch class, and the raw-button rule
 		// refuses a hand-styled copy of a kit button.
 		expect(toggle.className).toContain('coarse:min-h-control');
+		expect(queryByTestId('editor-drawer-body')).not.toBeNull();
 		await fireEvent.click(toggle);
-		expect(getByTestId('editor-drawer').style.height).toBe('');
+		expect(queryByTestId('editor-drawer-body')).toBeNull();
 	});
 
 	it('collapses a palette category and reopens it for a search', async () => {
@@ -288,6 +292,21 @@ describe('flow editor page', () => {
 		expect(queryByTestId('keyboard-hints')).toBeNull();
 		await pickOverflow(getByRole, 'Shortcuts');
 		expect(queryByTestId('keyboard-hints')?.textContent).toContain('remove the selection');
+	});
+
+	it('opens and closes the keyboard hints on their row under the toolbar', async () => {
+		const { queryByTestId, getByRole } = setup();
+		const watch = watchTransitions();
+		try {
+			await pickOverflow(getByRole, 'Shortcuts');
+			const row = queryByTestId('keyboard-hints')!.parentElement!.parentElement!;
+			expect(row.classList).toContain('grid');
+			expect(watch.entered).toContain(row);
+			await pickOverflow(getByRole, 'Shortcuts');
+			expect(watch.left).toContain(row);
+		} finally {
+			watch.stop();
+		}
 	});
 
 	it('keeps the toolbar to the way back, the shortcuts, a menu, the name, the status, focus, delete and three actions', () => {
@@ -464,7 +483,7 @@ describe('flow editor page', () => {
 		});
 
 		it('says so when the engine offered no templates, and leaves the other two doors open', async () => {
-			const { getByRole, container } = setup(null, { flow: blank, templates: [] });
+			const { getByRole, container } = setup(null, { flow: blank, templates: { ok: true, value: [] } });
 			await fireEvent.click(getByRole('button', { name: 'Use a template' }));
 			const dialog = container.ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
 			expect(dialog.textContent).toContain('No templates');
@@ -476,6 +495,14 @@ describe('flow editor page', () => {
 			const form = container.querySelector('form[action="?/import"]') as HTMLFormElement;
 			expect(form).toBeTruthy();
 			expect(new FormData(form).get('slug')).toBe(fixtureFlow.slug);
+		});
+	});
+
+	describe('deleting the flow', () => {
+		it('posts with the page query, so the delete returns to the list the flow was opened from', () => {
+			state.page.url = new URL('http://localhost/admin/flows/f1?status=active&q=sync');
+			const { container } = setup();
+			expect(container.querySelector('form[action$="/delete"]')?.getAttribute('action')).toBe('?status=active&q=sync&/delete');
 		});
 	});
 
@@ -578,7 +605,7 @@ describe('flow editor page', () => {
 		});
 		const header = container.querySelector('[data-node-id="orders"] button') as HTMLElement;
 		await fireEvent.click(header);
-		expect(getByRole('combobox', { name: /schema/i })).toBeTruthy();
+		expect(getByRole('combobox', { name: /content type/i })).toBeTruthy();
 	});
 
 	it('lists recent runs in the Runs tab', async () => {
@@ -768,7 +795,7 @@ describe('flow editor page', () => {
 		const { getByRole, getByTestId, container, queryByText } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 1 } });
 		await fireEvent.click(getByRole('button', { name: 'Test' }));
 		await vi.waitFor(() => expect(getByTestId('flow-problems')).toBeTruthy());
-		expect(container.textContent).toContain('One element uses a feature that is not enabled on this instance: orders.');
+		expect(container.textContent).toContain('One element uses a feature that is not enabled on this engine: orders.');
 		expect(container.querySelector('[data-node-id="orders"]')?.className).toContain('border-danger');
 		expect(queryByText('payment_required')).toBeNull();
 	});
@@ -789,13 +816,13 @@ describe('flow editor page', () => {
 		}
 
 		it('renews the session and runs the test again, keeping the draft in place', async () => {
-			nav.invalidateAll.mockClear();
+			nav.refreshAll.mockClear();
 			fetchMock = answeringTest([401]);
 			vi.stubGlobal('fetch', fetchMock);
 			const { getByRole, queryByText } = setup();
 			await fireEvent.click(getByRole('button', { name: 'Test' }));
 			await vi.waitFor(() => expect(fetchMock.mock.calls.filter((c) => String(c[0]).endsWith('/test'))).toHaveLength(2));
-			expect(nav.invalidateAll).toHaveBeenCalledTimes(1);
+			expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 			await vi.waitFor(() => expect(queryByText('unauthorized')).toBeNull());
 			vi.unstubAllGlobals();
 		});
@@ -1003,7 +1030,7 @@ describe('flow editor refusal', () => {
 		};
 		const { getByTestId, getByRole, container } = setup(form);
 		const alert = getByTestId('flow-refusal');
-		expect(alert.textContent).toContain('Not enabled on this instance');
+		expect(alert.textContent).toContain('Not enabled on this engine');
 		expect(alert.textContent).toContain('the trigger, orders');
 		expect(getByRole('button', { name: /2 problems/ })).toBeTruthy();
 		// One notice, not the warn alert and the danger one both saying it.
@@ -1022,7 +1049,7 @@ describe('flow editor locked types', () => {
 	it('marks a template the plugin says is not enabled, and still offers it', async () => {
 		const templates = [{ ...fixtureTemplates[0], enabled: false }, { ...fixtureTemplates[1], enabled: true }];
 		const blank = { ...fixtureFlow, draft: { ...fixtureFlow.draft!, nodes: [], edges: [], notes: [] } };
-		const { getByRole, getByTestId, getAllByTestId } = setup(null, { flow: blank, templates });
+		const { getByRole, getByTestId, getAllByTestId } = setup(null, { flow: blank, templates: { ok: true, value: templates } });
 		await fireEvent.click(getByRole('button', { name: 'Use a template' }));
 		expect(getAllByTestId('template-locked')).toHaveLength(1);
 		const uses = [...getByTestId('template-gallery').querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Use');

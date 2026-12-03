@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 }));
@@ -48,5 +48,20 @@ describe('the slow queries load', () => {
 			status: 307,
 			location: expect.stringContaining('offset=50'),
 		});
+	});
+
+	it('sends the search to the engine and back to the page', async () => {
+		engine.get.mockResolvedValue({ data: [], total_count: 0 });
+		const out = (await load(loadEvent('?q=sys_content'))) as Loaded;
+		const asked = new URL(String(engine.get.mock.calls[0][0]), 'http://e');
+		expect(asked.searchParams.get('q')).toBe('sys_content');
+		expect(out.q).toBe('sys_content');
+	});
+
+	it('cuts a search past 200 characters before sending it', async () => {
+		engine.get.mockResolvedValue({ data: [], total_count: 0 });
+		const out = (await load(loadEvent(`?q=${'a'.repeat(201)}`))) as Loaded;
+		expect(String(engine.get.mock.calls[0][0])).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(out.q).toBe('a'.repeat(200));
 	});
 });

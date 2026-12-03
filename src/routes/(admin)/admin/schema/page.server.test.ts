@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load, ssr } from './+page.server';
-import { signedIn } from '$lib/server/test-support/signed-in';
+import { signedIn } from '#lib/server/test-support/signed-in.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -336,7 +336,7 @@ describe('admin/schema save action', () => {
 		expect(out.status).toBe(412);
 		expect(out.data.stale).toBe(true);
 		expect(out.data.error).toBe(
-			'Someone changed this schema after you opened it. Reload it to see the latest version, then make your change again. These fields were renamed: title to headline.',
+			'Someone changed this content type after you opened it. Reload it to see the latest version, then make your change again. These fields were renamed: title to headline.',
 		);
 		expect(out.data.version).toBe('v2');
 		expect(out.data.renamed).toEqual([{ from: 'title', to: 'headline' }]);
@@ -353,7 +353,7 @@ describe('admin/schema save action', () => {
 		const out = (await actions.save(event)) as { status: number; data: { error: string; stale: boolean } };
 		expect(out.status).toBe(412);
 		expect(out.data.stale).toBe(true);
-		expect(out.data.error).toBe('Someone changed this schema after you opened it. Reload it to see the latest version, then make your change again.');
+		expect(out.data.error).toBe('Someone changed this content type after you opened it. Reload it to see the latest version, then make your change again.');
 		expect(calls.filter((c) => c.init?.method === 'POST')).toEqual([]);
 	});
 
@@ -373,7 +373,7 @@ describe('admin/schema save action', () => {
 		);
 		const out = (await actions.save(event)) as { status: number; data: { error: string; stale: boolean } };
 		expect(out.status).toBe(412);
-		expect(out.data.error).toBe('A schema named posts already exists. Open it from the list, or give this one another machine name.');
+		expect(out.data.error).toBe('A content type named posts already exists. Open it from the list, or give this one another machine name.');
 		expect(out.data.stale).toBe(false);
 	});
 
@@ -425,7 +425,7 @@ describe('admin/schema preview, delete and rename actions', () => {
 	it('hides a server failure behind a sentence', async () => {
 		const { event } = formEvent({ '/api/admin/schemas/posts': () => json({ error: 'pq: relation missing' }, 500) }, { name: 'posts' });
 		const out = (await actions.delete(event)) as { data: { error: string } };
-		expect(out.data.error).toBe('Could not delete the schema. Try again.');
+		expect(out.data.error).toBe('Could not delete the content type. Try again.');
 	});
 
 	it('moves the table through the rename route', async () => {
@@ -459,7 +459,7 @@ describe('admin/schema history and queued changes', () => {
 		const { event } = formEvent({ '/posts/history': () => json({ error: 'not found' }, 404) }, { name: 'posts' });
 		const out = (await actions.history(event)) as { status: number; data: { error: string } };
 		expect(out.status).toBe(404);
-		expect(out.data.error).toBe('There is no saved schema named posts, so it has no history.');
+		expect(out.data.error).toBe('There is no saved content type named posts, so it has no history.');
 	});
 
 	it('applies the queue for that schema only', async () => {
@@ -575,5 +575,70 @@ describe('admin/schema saved presets', () => {
 		const { event, calls } = formEvent({ '/api/admin/schemas/presets/blog': () => new Response(null, { status: 204 }) }, { id: 'blog' });
 		expect(await actions.deletePreset(event)).toEqual({ deletedPreset: 'blog' });
 		expect(calls.find((c) => c.url.includes('/presets/blog'))?.init?.method).toBe('DELETE');
+	});
+});
+
+function fileEvent(routes: Record<string, Route>, file?: File) {
+	const { fetch, calls } = fetchFor(routes);
+	const form = new FormData();
+	if (file) form.set('file', file);
+	return {
+		calls,
+		event: {
+			fetch,
+			cookies: mockCookies(),
+			request: { formData: async () => form },
+			url: new URL('http://localhost/admin/schema'),
+			params: {},
+		} as never,
+	};
+}
+
+describe('admin/schema preset import', () => {
+	const IMPORT = '/api/admin/schemas/presets/import';
+	const yaml = new File(['id: notes\nschemas:\n  - name: notes\n'], 'notes.yaml', { type: 'application/yaml' });
+
+	it('sends the file text as the document and answers with what was created', async () => {
+		const { event, calls } = fileEvent({ [IMPORT]: () => json({ created: ['notes', 'note_tags'] }, 201) }, yaml);
+		expect(await actions.importPreset(event)).toEqual({ importedPreset: ['notes', 'note_tags'] });
+		const post = calls.find((c) => c.url.endsWith(IMPORT));
+		expect(post?.init?.method).toBe('POST');
+		expect(JSON.parse(String(post?.init?.body))).toEqual({ document: 'id: notes\nschemas:\n  - name: notes\n' });
+	});
+
+	it('puts a 409 and a 422 on the file field in the API words', async () => {
+		const clash = fileEvent({ [IMPORT]: () => json({ error: 'content type "notes" already exists', code: 'conflict' }, 409) }, yaml);
+		expect(await actions.importPreset(clash.event)).toMatchObject({
+			status: 409,
+			data: { importError: 'content type "notes" already exists', importField: 'file' },
+		});
+		const invalid = fileEvent({ [IMPORT]: () => json({ error: 'a preset creates at most 20 content types', code: 'validation_failed' }, 422) }, yaml);
+		expect(await actions.importPreset(invalid.event)).toMatchObject({
+			status: 422,
+			data: { importError: 'a preset creates at most 20 content types', importField: 'file' },
+		});
+	});
+
+	it('keeps a 5xx and a dropped connection in its own words and claims nothing', async () => {
+		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		const down = fileEvent({ [IMPORT]: () => new Response('<html>Bad Gateway</html>', { status: 502 }) }, yaml);
+		expect(await actions.importPreset(down.event)).toMatchObject({ status: 502, data: { importError: uncertain, importField: '' } });
+		const dropped = fileEvent(
+			{
+				[IMPORT]: () => {
+					throw new TypeError('fetch failed');
+				},
+			},
+			yaml,
+		);
+		expect(await actions.importPreset(dropped.event)).toMatchObject({ status: 502, data: { importError: uncertain } });
+	});
+
+	it('refuses no file and a file over 1 MB before asking the engine', async () => {
+		const none = fileEvent({});
+		expect(await actions.importPreset(none.event)).toMatchObject({ status: 400, data: { importError: 'Choose a file.', importField: 'file' } });
+		const big = fileEvent({}, new File([new Uint8Array(1024 * 1024 + 1)], 'big.json'));
+		expect(await actions.importPreset(big.event)).toMatchObject({ status: 413, data: { importField: 'file' } });
+		expect([...none.calls, ...big.calls].filter((c) => c.url.includes('/presets'))).toEqual([]);
 	});
 });

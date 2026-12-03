@@ -3,7 +3,7 @@ import { ApiError } from '@lyeve-labs/client';
 
 const engine = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
 const authz = vi.hoisted(() => ({ roles: ['admin'] as string[] }));
-vi.mock('$lib/server/authz', async (importOriginal) => ({
+vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
 	...((await importOriginal()) as object),
 	authedClient: vi.fn(() => engine),
 	requireRole: vi.fn(async (_event: unknown, allowed: string[]) => {
@@ -239,6 +239,29 @@ describe('a plugin that answers every probe', () => {
 		expect(out.total).toBe(30);
 		expect(out.hasMore).toBe(false);
 		expect(out.counts?.paused).toBe(3);
+	});
+
+	it('finds a probe past the first page by name and state, and keeps counting every probe', async () => {
+		engine.get.mockImplementation(async (url: string) => {
+			if (url.includes('/probes')) return many;
+			if (url.includes('/alerts')) return [];
+			throw new ApiError(404, 'not found', {});
+		});
+		const out = (await load(loadEvent('?limit=25&q=PROBE%202&show=paused'))) as Loaded;
+		expect(out.probes.map((p: { id: string }) => p.id)).toEqual(['p20']);
+		expect(out.total).toBe(1);
+		expect(out).toMatchObject({ q: 'PROBE 2', show: 'paused' });
+		expect(out.counts?.paused).toBe(3);
+	});
+
+	it('drops a show value it does not offer and cuts a search past 200 characters', async () => {
+		engine.get.mockImplementation(async (url: string) => {
+			if (url.includes('/probes')) return many;
+			if (url.includes('/alerts')) return [];
+			throw new ApiError(404, 'not found', {});
+		});
+		const out = (await load(loadEvent(`?limit=25&show=passing&q=${'a'.repeat(201)}`))) as Loaded;
+		expect(out).toMatchObject({ q: 'a'.repeat(200), show: '', total: 0 });
 	});
 
 	it('sends an offset past every probe back to the last page', async () => {

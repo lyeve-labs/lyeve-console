@@ -9,31 +9,32 @@
 		Input,
 		PageShell,
 		PasswordInput,
-		SectionHeading,
 		RadioGroup,
+		SectionHeading,
 		Select,
 		Table,
 		Textarea,
 		Toggle,
+		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { Database, MessageSquare, Pencil, PlugZap, Plus, Trash2 } from '@lucide/svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
-	import { flowBack } from '$lib/flow/back';
+	import { flowBack } from '#lib/flow/back.ts';
 	import { untrack } from 'svelte';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import type { Datasource, DatasourceKind } from '$lib/api/flows';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import { useInstance } from '$lib/instance.svelte';
-	import InlineUpgradeLink from '$lib/components/InlineUpgradeLink.svelte';
-	import { confirmed, submitter } from '$lib/forms.svelte';
-	import { formatDuration } from '$lib/flow/time';
-	import { AUTH_TYPES, EMPTY_AUTH, SSL_MODES, authFieldsOf, isAuthType, isSqlKind, secretKept, sslModeFor, type AuthFields } from '$lib/flow/datasources';
-	import { relativeTime, formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
+	import type { Datasource, DatasourceKind } from '#lib/api/flows.ts';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import { useInstance } from '#lib/instance.svelte.ts';
+	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
+	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { formatDuration } from '#lib/flow/time.ts';
+	import { AUTH_TYPES, EMPTY_AUTH, SSL_MODES, authFieldsOf, isAuthType, isSqlKind, secretKept, sslModeFor, type AuthFields } from '#lib/flow/datasources.ts';
+	import { relativeTime, formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -524,7 +525,7 @@
 				<fieldset class="flex flex-col gap-2">
 					<legend class="text-xs font-semibold uppercase tracking-wide text-faint">Headers</legend>
 					{#each headers as h, i (h.id)}
-						<div class="flex items-end gap-2">
+						<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
 							<Input id="ds-header-key-{h.id}" name="header_key" label="Header" bind:value={h.key} class="min-w-0 flex-1" />
 							{#if h.secret}
 								<PasswordInput id="ds-header-value-{h.id}" name="header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />

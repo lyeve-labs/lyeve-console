@@ -6,27 +6,30 @@
 		Drawer,
 		Input,
 		PageShell,
+		SegmentedControl,
 		Pagination,
 		SearchInput,
-		SegmentedControl,
 		Table,
 		toast,
 	} from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
-	import { Building2, Coins, Pencil, Plus, Trash2, ToggleLeft, ToggleRight } from '@lucide/svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import { confirmed, drawerFailure, fieldErrors, tracked } from '$lib/forms.svelte';
-	import { narrows } from '$lib/narrow';
+	import { enhance } from '#lib/enhance.ts';
+	import { Building2, Coins, Pencil, Plus, Power, PowerOff, Trash2 } from '@lucide/svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import type { PageData, ActionData } from './$types';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { Tenant } from '@lyeve-labs/client-rest';
-	import { formatDate, NO_VALUE, plural } from '$lib/format';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { ICON } from '$lib/icon';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { formRefusal } from '$lib/api/refusal';
+	import { formatDate, NO_VALUE, plural } from '#lib/format.ts';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { ICON } from '#lib/icon.ts';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { filterHref, listQuery } from '#lib/back.ts';
+	import { page } from '$app/state';
+	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { TENANT_LIST_KEYS } from './list-keys';
+	import { formRefusal } from '#lib/api/refusal.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -58,15 +61,24 @@
 		);
 	}
 
+	/** The tenant whose enable or disable is on its way, so only its button waits. */
+	let toggling = $state<string | null>(null);
+
 	/** Enabling and disabling both leave the row in place, so the toast says it worked. */
-	function toggleTenant(name: string, enabled: boolean): SubmitFunction {
-		return async () =>
-			async ({ result, update }) => {
-				await update();
+	function toggleTenant(id: string, name: string, enabled: boolean): SubmitFunction {
+		return () => {
+			toggling = id;
+			return async ({ result, update }) => {
+				try {
+					await update();
+				} finally {
+					toggling = null;
+				}
 				if (result.type === 'success') {
-					toast.success(`${enabled ? 'Disabled' : 'Enabled'} ${name}`);
+					toast.success(`${name} ${enabled ? 'disabled' : 'enabled'}.`);
 				}
 			};
+		};
 	}
 
 	// The plan is a label stored with the tenant, typed rather than picked:
@@ -95,30 +107,30 @@
 	/** Closes the drawer once the write lands. A failure keeps it open beside the message. */
 	const saveTenant: SubmitFunction = () => {
 		const subject = name;
-		const verb = editing ? 'Updated' : 'Created';
+		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
 			if (result.type !== 'failure') open = false;
 			await update();
-			if (result.type === 'success') toast.success(`${verb} ${subject}`);
+			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
 	};
 
-	// The endpoint takes no search, so the box narrows the page on screen and
-	// the pager below still walks the whole collection.
-	let query = $state('');
-	let status = $state('');
-	const STATUSES = [
-		{ value: '', label: 'All' },
-		{ value: 'enabled', label: 'Enabled' },
-		{ value: 'disabled', label: 'Disabled' },
-	];
-	const visible = $derived(
-		(data.tenants.ok ? data.tenants.value : []).filter(
-			(t: Tenant) =>
-				narrows(query, t.slug, t.name, t.plan) &&
-				(status === '' || (status === 'enabled') === t.enabled)
-		)
+	// The plugin searches and filters every tenant, so a match past the first
+	// page shows on the first. Both live in the URL, and a row link carries
+	// them so the tenant's back link returns to the same slice.
+	const live = liveFilter(() => data.q);
+	const filtered = $derived(data.q !== '' || data.status !== '');
+	const statusOptions = $derived(
+		[
+			{ value: '', label: 'All' },
+			{ value: 'enabled', label: 'Enabled' },
+			{ value: 'disabled', label: 'Disabled' },
+		].map((o) => ({ ...o, href: filterHref(page.url, 'status', o.value) })),
 	);
+	const listParams = $derived(
+		Object.fromEntries(TENANT_LIST_KEYS.flatMap((k) => (data[k] ? [[k, data[k]]] : []))) as Record<string, string>,
+	);
+	const rowQuery = $derived(listQuery(listParams));
 
 	const saveTenantSubmit = tracked(saveTenant);
 
@@ -128,6 +140,27 @@
 		data.tenants.ok && data.tenants.value.length > 0 ? ' You can still edit, disable and delete the tenants below.' : '',
 	);
 </script>
+
+{#snippet toolbar()}
+	<form method="GET" {@attach live.form}>
+		{#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
+		<ListToolbar label="Filter tenants">
+			{#snippet search()}
+				<label for="tenant-search" class="sr-only">Search tenants</label>
+				<SearchInput
+					id="tenant-search"
+					name="q"
+					bind:value={live.value}
+					oninput={live.input}
+					placeholder="Slug, name or plan"
+				/>
+			{/snippet}
+			{#snippet filters()}
+				<SegmentedControl label="Status" labelHidden value={data.status} options={statusOptions} />
+			{/snippet}
+		</ListToolbar>
+	</form>
+{/snippet}
 
 <PageShell
 	title="Tenants"
@@ -172,6 +205,13 @@
 			title="Tenants"
 			absent="Multitenancy is not included in this build. This engine has one tenant."
 		/>
+	{:else if data.tenants.value.length === 0 && filtered}
+		{@render toolbar()}
+		<EmptyState level={2} title="No tenants match these filters" description="Clear the search or choose another status.">
+			{#snippet action()}
+				<Button variant="secondary" href="/admin/tenants">Clear filters</Button>
+			{/snippet}
+		</EmptyState>
 	{:else if data.tenants.value.length === 0}
 		<EmptyState
 			level={2}
@@ -190,23 +230,8 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<ListToolbar label="Filter tenants">
-			{#snippet search()}
-				<label for="tenant-search" class="sr-only">Search this page</label>
-				<SearchInput id="tenant-search" bind:value={query} placeholder="Slug, name or plan on this page" />
-			{/snippet}
-			{#snippet filters()}
-				<SegmentedControl label="Status" labelHidden bind:value={status} options={STATUSES} />
-			{/snippet}
-		</ListToolbar>
+		{@render toolbar()}
 
-		{#if visible.length === 0}
-			<EmptyState
-				level={2}
-				title="No tenants match this search"
-				description="The search covers this page only. Clear it or go to another page."
-			/>
-		{:else}
 		<Table label="Tenants">
 			<thead>
 				<tr>
@@ -219,11 +244,11 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each visible as tenant (tenant.id)}
+				{#each data.tenants.value as tenant (tenant.id)}
 					<tr>
 						<td data-cell="nowrap" class="font-mono text-xs">{tenant.slug}</td>
 						<td data-cell="nowrap">
-							<a href="/admin/tenants/{tenant.id}" class="relative hit-area text-fg transition-colors hover:text-brand">{tenant.name}</a>
+							<a href="/admin/tenants/{tenant.id}{rowQuery}" class="relative hit-area text-fg transition-colors hover:text-brand">{tenant.name}</a>
 						</td>
 						<td>
 							{#if tenant.plan}
@@ -251,7 +276,7 @@
 								<form
 									method="post"
 									action="?/toggle"
-									use:enhance={toggleTenant(tenant.name, tenant.enabled)}
+									use:enhance={toggleTenant(tenant.id, tenant.name, tenant.enabled)}
 								>
 									<input type="hidden" name="id" value={tenant.id} />
 									<input type="hidden" name="enabled" value={String(tenant.enabled)} />
@@ -259,12 +284,16 @@
 										variant="ghost"
 										size="sm"
 										type="submit"
+										loading={toggling === tenant.id}
 										aria-label="{tenant.enabled ? 'Disable' : 'Enable'} {tenant.name}"
 									>
+										<!-- A power glyph names the action. A switch glyph drew a
+										     setting the button does not hold, beside the Status badge
+										     that already shows it. -->
 										{#if tenant.enabled}
-											<ToggleRight size={ICON.sm} class="text-brand" />
+											<PowerOff size={ICON.sm} aria-hidden="true" />
 										{:else}
-											<ToggleLeft size={ICON.sm} />
+											<Power size={ICON.sm} aria-hidden="true" />
 										{/if}
 									</Button>
 								</form>
@@ -289,7 +318,6 @@
 				{/each}
 			</tbody>
 		</Table>
-		{/if}
 
 		<!-- Links rather than a callback, so a page turns before hydration. -->
 		<Pagination
@@ -298,7 +326,7 @@
 			count={data.tenants.value.length}
 			total={data.total}
 			noun="tenants"
-			href={pageHref('/admin/tenants', data.limit)}
+			href={pageHref('/admin/tenants', data.limit, listParams)}
 		/>
 	{/if}
 </PageShell>

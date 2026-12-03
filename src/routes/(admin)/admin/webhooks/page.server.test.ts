@@ -76,6 +76,27 @@ describe('admin/webhooks/+page.server.ts load', () => {
 		expect(webhookCall(seen)).toContain('offset=0');
 	});
 
+	it('sends the search and the status to the engine and back to the page', async () => {
+		const { seen, event } = loadEvent({ data: hooks(1), total_count: 1 }, '?q=ship&status=disabled');
+
+		const result = (await load(event)) as Loaded;
+
+		const asked = new URL(webhookCall(seen), 'http://e');
+		expect(asked.searchParams.get('q')).toBe('ship');
+		expect(asked.searchParams.get('status')).toBe('disabled');
+		expect(result).toMatchObject({ q: 'ship', status: 'disabled' });
+	});
+
+	it('drops a status it does not offer and cuts a search past 200 characters', async () => {
+		const { seen, event } = loadEvent({ data: hooks(1), total_count: 1 }, `?status=failing&q=${'a'.repeat(201)}`);
+
+		const result = (await load(event)) as Loaded;
+
+		expect(webhookCall(seen)).not.toContain('status=');
+		expect(webhookCall(seen)).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(result).toMatchObject({ q: 'a'.repeat(200), status: '' });
+	});
+
 	it('carries the window the request named', async () => {
 		const { seen, event } = loadEvent(hooks(5), '?limit=10&offset=30');
 
@@ -304,6 +325,18 @@ function postEvent(fields: Record<string, string>, answer: (url: string) => Resp
 }
 
 describe('rotating a webhook signing secret', () => {
+	it('rotates nothing on a post that skipped the question, and asks it on the page', async () => {
+		const fetch = vi.fn();
+		const body = new FormData();
+		body.set('id', 'w1');
+		const url = new URL('http://localhost/admin/webhooks?/rotate-secret');
+		const out = (await actions['rotate-secret']({ fetch, cookies: mockCookies(), url, request: new Request(url, { method: 'POST', body }) } as never)) as {
+			unconfirmed: { question: string; label: string };
+		};
+		expect(fetch).not.toHaveBeenCalled();
+		expect(out.unconfirmed).toMatchObject({ question: "Rotate this webhook's signing secret?", label: 'Rotate' });
+	});
+
 	// The plugin answers the webhook and the secret it generated, and shows
 	// the secret this once.
 	it('hands the page the new secret and the webhook it signs for', async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReviewAssignment, StageSLA } from '$lib/api/review';
+import type { ReviewAssignment, StageSLA } from '#lib/api/review.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
@@ -115,6 +115,17 @@ describe('ReviewBar', () => {
 		expect((screen.getByRole('textbox', { name: /Assignee/ }) as HTMLInputElement).value).toBe(USER);
 	});
 
+	it('posts each write with the list query the entry page carries', () => {
+		const definitions = [
+			{ id: 'd1', name: 'Editorial', slug: 'editorial', content_schema: 'article', publish_on_approve: true, created_at: '', updated_at: '' },
+		];
+		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], definitions, listQuery: '?q=launch' } });
+		expect(screen.getByRole('form', { name: 'Start a review' }).getAttribute('action')).toBe('?q=launch&/reviewStart');
+		cleanup();
+		render(ReviewBar, { props: { entryId: 'e1', assignment: assignment(), stages, userId: USER, listQuery: '?q=launch' } });
+		expect(document.querySelector('form[action$="/reviewTransition"]')?.getAttribute('action')).toBe('?q=launch&/reviewTransition');
+	});
+
 	it('shows no start form to a caller with no definitions', () => {
 		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [] } });
 		expect(screen.getByTestId('review-none')).toBeTruthy();
@@ -214,7 +225,7 @@ describe('ReviewBar, picking the assignees', () => {
 describe('ReviewBar with no definitions to offer', () => {
 	it('says the definitions could not be read instead of hiding the start form', () => {
 		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], definitionsFailed: true } });
-		expect(screen.getByText(/Could not load the review definitions/)).toBeTruthy();
+		expect(screen.getByText(/Could not load the review definitions/).closest('[role="alert"]')).not.toBeNull();
 	});
 
 	it('says nothing more for a reader who may not start a review', () => {

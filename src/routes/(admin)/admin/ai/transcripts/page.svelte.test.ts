@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
-import { fixtureSettings, fixtureTranscript } from '$lib/components/ai/test-support/fixtures';
+import { fixtureSettings, fixtureTranscript } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
@@ -33,6 +33,12 @@ function setup(overrides: Record<string, unknown> = {}) {
 }
 
 describe('AI transcripts page', () => {
+	it('marks the page Beta beside its title', () => {
+		const { getByTestId } = setup();
+		expect(getByTestId('page-title').textContent?.trim()).toBe('AI transcripts');
+		expect(getByTestId('page-actions').textContent).toContain('Beta');
+	});
+
 	it('lists use case, kind, caller, model, message count and time per row', () => {
 		const { container } = setup({ transcripts: [fixtureTranscript], total: 1 });
 		const row = container.querySelector('tbody tr') as HTMLElement;
@@ -59,9 +65,11 @@ describe('AI transcripts page', () => {
 		expect(row?.querySelector('a')).toBeNull();
 	});
 
+	// A standing condition, drawn as the kit's warning rather than a status line.
 	it('warns when transcript storage is off for the tenant', () => {
-		const { getByRole } = setup({ aiSettings: { ...fixtureSettings, transcripts_enabled: false } });
-		expect(getByRole('status').textContent).toContain('Transcript storage is off');
+		const { getByText, container } = setup({ aiSettings: { ...fixtureSettings, transcripts_enabled: false } });
+		expect(container.querySelector('[role="status"]')).toBeNull();
+		expect(getByText(/Transcript storage is off/).closest('[role="alert"]')).not.toBeNull();
 	});
 
 	it('paints the forbidden state and no table', () => {

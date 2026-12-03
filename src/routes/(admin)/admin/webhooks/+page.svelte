@@ -1,7 +1,7 @@
 <script lang="ts">
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import { filtersText, keptJSON, type WebhookRecord } from '$lib/api/webhook-options';
-	import { formRefusal, type Refusal } from '$lib/api/refusal';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import { ROTATE_DETAIL, filtersText, keptJSON, type WebhookRecord } from '#lib/api/webhook-options.ts';
+	import { formRefusal, type Refusal } from '#lib/api/refusal.ts';
 	import {
 		Alert,
 		Badge,
@@ -14,21 +14,24 @@
 		Modal,
 		MultiSelect,
 		PageShell,
+		SegmentedControl,
 		Pagination,
 		PasswordInput,
 		SearchInput,
-		SegmentedControl,
 		Table,
 		Textarea,
 		Toggle,
-		type ChoiceOption
+		confirm,
+		type ChoiceOption,
+		motion,
 	} from '@lyeve-labs/ui-kit';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { PageData, ActionData } from './$types';
 	import type { Webhook } from '@lyeve-labs/client';
-	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '@sveltejs/kit';
-	import { confirmed, drawerFailure, fieldErrors, submitter } from '$lib/forms.svelte';
+	import { tick, untrack } from 'svelte';
+	import { enhance } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
+	import { confirmed, drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
 	import {
 		Plus,
 		Copy,
@@ -42,13 +45,14 @@
 		KeyRound,
 		Skull
 	} from '@lucide/svelte';
-	import { duplicateRow } from '$lib/duplicate';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { narrows } from '$lib/narrow';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { ICON } from '$lib/icon';
-	import { eventTone } from '$lib/tones';
+	import { duplicateRow } from '#lib/duplicate.ts';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { filterHref } from '#lib/back.ts';
+	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { eventTone } from '#lib/tones.ts';
 	import { page } from '$app/state';
 	import DeliveriesDrawer from './DeliveriesDrawer.svelte';
 	import DeadLetterDrawer from './DeadLetterDrawer.svelte';
@@ -189,26 +193,26 @@
 		open = true;
 	}
 
-	// The endpoint takes no search, so the box narrows the page on screen and
-	// the pager below still walks the whole collection.
-	let query = $state('');
-	let status = $state('');
-	const STATUSES = [
-		{ value: '', label: 'All' },
-		{ value: 'enabled', label: 'Enabled' },
-		{ value: 'disabled', label: 'Disabled' },
-	];
-	const visible = $derived(
-		rows.filter(
-			(wh) =>
-				narrows(query, wh.name, wh.url, wh.events.join(' '), wh.schemas.join(' ')) &&
-				(status === '' || (status === 'enabled') === wh.enabled)
-		)
+	// The plugin searches and filters every webhook, so a match past the first
+	// page shows on the first. Both live in the URL, so the pager and a reload
+	// keep them.
+	const live = liveFilter(() => data.q);
+	const filtered = $derived(Boolean(data.q || data.status));
+	const statusOptions = $derived(
+		[
+			{ value: '', label: 'All' },
+			{ value: 'enabled', label: 'Enabled' },
+			{ value: 'disabled', label: 'Disabled' },
+		].map((o) => ({ ...o, href: filterHref(page.url, 'status', o.value) })),
 	);
 
 	let testResults = $state<
 		Record<string, { success: boolean; status_code: number; message: string }>
 	>({});
+
+	// The result line mounts under its row, and a region created holding its
+	// text is not announced, so the result is spoken from one drawn empty.
+	let testSpoken = $state('');
 
 	// The map is read untracked: an effect that tracks the map it rewrites
 	// reruns on its own write until Svelte stops it.
@@ -221,13 +225,34 @@
 				message: string;
 			};
 			testResults = { ...untrack(() => testResults), [tr.id]: tr };
+			const name = untrack(() => rows.find((w) => w.id === tr.id)?.name) ?? 'the webhook';
+			const said = `Test of ${name} ${tr.success ? 'succeeded' : 'failed'}. HTTP ${tr.status_code}: ${tr.message}`;
+			// Emptied first, so a second test with the same result changes the
+			// region and is read out again.
+			testSpoken = '';
+			void tick().then(() => (testSpoken = said));
 		}
 	});
+
+	/** The webhook whose test is calling its receiver, so only its button waits. */
+	let testing = $state<string | null>(null);
+	function runTest(id: string): SubmitFunction {
+		return () => {
+			testing = id;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					testing = null;
+				}
+			};
+		};
+	}
 
 	// A row's history and the queue open from the address, so a link or a
 	// reload opens them too, and the list keeps its page under them.
 	function drawerHref(param: string, value: string): string {
-		const next = new URL(page.url);
+		const next = new URL(page.url.href);
 		next.searchParams.set(param, value);
 		return `${next.pathname}${next.search}`;
 	}
@@ -241,15 +266,26 @@
 	let reveal = $state<{ name: string; secret: string } | null>(null);
 	// The secret is taken straight from the result and never applied to the
 	// page's form, so closing the panel leaves no copy of it behind.
-	const takeSecret: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'success' && result.data && 'rotated' in result.data) {
-			const r = result.data.rotated as { name: string; secret: string };
-			reveal = { name: r.name, secret: r.secret };
-			settled = form;
-			return;
-		}
-		await update();
-	};
+	// It asks first, because the old secret stops verifying the moment a new
+	// one is made.
+	function rotateSecret(name: string): SubmitFunction {
+		return async ({ cancel, formData }) => {
+			if (!(await confirm(`Rotate the signing secret for ${name}?`, ROTATE_DETAIL, { confirmLabel: 'Rotate' }))) {
+				cancel();
+				return;
+			}
+			formData.set(CONFIRM_FIELD, CONFIRMED);
+			return async ({ result, update }) => {
+				if (result.type === 'success' && result.data && 'rotated' in result.data) {
+					const r = result.data.rotated as { name: string; secret: string };
+					reveal = { name: r.name, secret: r.secret };
+					settled = form;
+					return;
+				}
+				await update();
+			};
+		};
+	}
 
 	function truncate(url: string, max = 48): string {
 		return url.length > max ? url.slice(0, max) + '...' : url;
@@ -284,6 +320,7 @@
 	{/snippet}
 
 	<FormErrors message={pageError} refused={pageRefusal} />
+	<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="webhook-test-live">{testSpoken}</div>
 
 	{#if data.webhooks.ok && !isSuperAdmin}
 		<Alert tone="brand">You can view and test webhooks. Only a super admin can create, change or delete them.</Alert>
@@ -296,7 +333,35 @@
 			title="Webhooks"
 			absent="Webhooks are not included in this build."
 		/>
-	{:else if data.webhooks.value.length === 0}
+	{:else}
+		{#if data.webhooks.value.length > 0 || filtered}
+			<form method="GET" {@attach live.form}>
+				{#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
+				<ListToolbar label="Filter webhooks">
+					{#snippet search()}
+						<label for="webhook-search" class="sr-only">Search webhooks</label>
+						<SearchInput
+							id="webhook-search"
+							name="q"
+							bind:value={live.value}
+							oninput={live.input}
+							placeholder="Name, URL, event or content type"
+						/>
+					{/snippet}
+					{#snippet filters()}
+						<SegmentedControl label="Status" labelHidden value={data.status} options={statusOptions} />
+					{/snippet}
+				</ListToolbar>
+			</form>
+		{/if}
+
+		{#if data.webhooks.value.length === 0 && filtered}
+			<EmptyState level={2} title="No webhooks match these filters" description="Clear the search or choose another status.">
+				{#snippet action()}
+					<Button variant="secondary" href="/admin/webhooks">Clear filters</Button>
+				{/snippet}
+			</EmptyState>
+		{:else if data.webhooks.value.length === 0}
 		<EmptyState
 			level={2}
 			title="No webhooks yet"
@@ -312,19 +377,6 @@
 				{/if}
 			{/snippet}
 		</EmptyState>
-	{:else}
-		<ListToolbar label="Filter webhooks">
-			{#snippet search()}
-				<label for="webhook-search" class="sr-only">Search this page</label>
-				<SearchInput id="webhook-search" bind:value={query} placeholder="Name, URL, event or content type on this page" />
-			{/snippet}
-			{#snippet filters()}
-				<SegmentedControl label="Status" labelHidden bind:value={status} options={STATUSES} />
-			{/snippet}
-		</ListToolbar>
-
-		{#if visible.length === 0}
-			<EmptyState level={2} title="No webhooks on this page match" description="Clear the search and the status filter, or go to another page." />
 		{:else}
 		<Table label="Webhooks">
 			<thead>
@@ -338,7 +390,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each visible as wh (wh.id)}
+				{#each rows as wh (wh.id)}
 					<tr>
 						<td data-cell="nowrap" class="font-medium text-fg">{wh.name}</td>
 						<td data-cell="nowrap" class="font-mono text-xs text-muted">{truncate(wh.url)}</td>
@@ -371,12 +423,13 @@
 						</td>
 						<td>
 							<div class="flex items-center gap-2">
-								<form method="POST" action="?/test" use:enhance>
+								<form method="POST" action="?/test" use:enhance={runTest(wh.id)}>
 									<input type="hidden" name="id" value={wh.id} />
 									<Button
 										variant="ghost"
 										size="sm"
 										type="submit"
+										loading={testing === wh.id}
 										title="Test webhook"
 										aria-label="Test {wh.name}"
 									>
@@ -393,7 +446,7 @@
 									<History size={ICON.sm} />
 								</Button>
 								{#if isSuperAdmin}
-									<form method="POST" action="?/rotate-secret" use:enhance={takeSecret}>
+									<form method="POST" action="?/rotate-secret" use:enhance={rotateSecret(wh.name)}>
 										<input type="hidden" name="id" value={wh.id} />
 										<Button
 											variant="ghost"
@@ -439,14 +492,18 @@
 
 							{#if testResults[wh.id]}
 								{@const tr = testResults[wh.id]}
-								<div class="mt-1 flex items-center gap-1 text-xs">
-									{#if tr.success}
-										<CheckCircle size={ICON.xs} class="text-success" />
-										<span class="text-success">HTTP {tr.status_code}: {tr.message}</span>
-									{:else}
-										<XCircle size={ICON.xs} class="text-danger" />
-										<span class="text-danger">HTTP {tr.status_code}: {tr.message}</span>
-									{/if}
+								<div class="mt-1 grid" transition:motion.collapse>
+									<div class="min-h-0">
+										<div class="flex items-center gap-1 text-xs">
+											{#if tr.success}
+												<CheckCircle size={ICON.xs} class="text-success" />
+												<span class="text-success">HTTP {tr.status_code}: {tr.message}</span>
+											{:else}
+												<XCircle size={ICON.xs} class="text-danger" />
+												<span class="text-danger">HTTP {tr.status_code}: {tr.message}</span>
+											{/if}
+										</div>
+									</div>
 								</div>
 							{/if}
 
@@ -455,7 +512,6 @@
 				{/each}
 			</tbody>
 		</Table>
-		{/if}
 
 		<!-- The total is stated only when the envelope carried one. Absent is
 		     not zero here, so it is left out rather than sent as a number
@@ -467,8 +523,12 @@
 			total={data.total ?? undefined}
 			hasNext={data.hasMore}
 			noun="webhooks"
-			href={pageHref('/admin/webhooks', data.limit)}
+			href={pageHref('/admin/webhooks', data.limit, {
+				...(data.status ? { status: data.status } : {}),
+				...(data.q ? { q: data.q } : {}),
+			})}
 		/>
+		{/if}
 	{/if}
 </PageShell>
 

@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
+import { tick } from 'svelte';
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const nav = vi.hoisted(() => ({ invalidateAll: vi.fn(async () => {}) }));
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import SetupPage from './+page.svelte';
-import type { SetupModeStatus } from '$lib/api/setup';
+import type { SetupModeStatus } from '#lib/api/setup.ts';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
+
+// A live region reads its text only after it has been in the page for two
+// frames, the way the kit's notices do.
+async function twoFrames(): Promise<void> {
+	await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+	await tick();
+}
 
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
-	nav.invalidateAll.mockClear();
+	nav.refreshAll.mockClear();
 });
 
 type State = 'unreachable' | 'setup_mode' | 'needs_admin';
@@ -46,7 +55,25 @@ describe('Setup page: engine unreachable', () => {
 		expect(container.querySelector('form')).toBeNull();
 
 		await vi.advanceTimersByTimeAsync(3000);
-		expect(nav.invalidateAll).toHaveBeenCalled();
+		expect(nav.refreshAll).toHaveBeenCalled();
+	});
+});
+
+// Orca reads nothing from a status role, and a region created holding its
+// text is not announced, so the wait is spoken from a polite region that
+// fills once it has been in the page for two frames.
+describe('Setup page: the wait is announced', () => {
+	it.each([
+		['unreachable', null, 'Checking again every few seconds.'],
+		['setup_mode', { status: fullStatus }, 'Waiting for the engine to restart with its settings.'],
+	] as const)('speaks the %s wait from a polite region and draws no status role', async (state, form, said) => {
+		const { container, getByTestId } = render(SetupPage, { props: { data: data(state), form: form as never } });
+		expect(container.querySelector('[role="status"]')).toBeNull();
+		const live = getByTestId('setup-live');
+		expect(live.getAttribute('aria-live')).toBe('polite');
+		expect(live.textContent).toBe('');
+		await twoFrames();
+		expect(live.textContent).toBe(said);
 	});
 });
 
@@ -65,7 +92,7 @@ describe('Setup page: setup mode', () => {
 		vi.useFakeTimers();
 		render(SetupPage, { props: { data: data('setup_mode'), form: null } });
 		await vi.advanceTimersByTimeAsync(6000);
-		expect(nav.invalidateAll).not.toHaveBeenCalled();
+		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
 	it('shows a missing database with the env lines, the YAML and the restart commands', () => {
@@ -110,7 +137,7 @@ describe('Setup page: setup mode', () => {
 		});
 		expect(container.querySelector('[data-state="waiting"]')).toBeTruthy();
 		await vi.advanceTimersByTimeAsync(3000);
-		expect(nav.invalidateAll).toHaveBeenCalled();
+		expect(nav.refreshAll).toHaveBeenCalled();
 	});
 
 	it('warns when the engine holds no token at all', () => {
@@ -133,7 +160,7 @@ describe('Setup page: create the first admin', () => {
 		expect(container.textContent).toContain('database is reachable');
 		expect(container.querySelector('form')?.getAttribute('action')).toBe('?/create');
 		await vi.advanceTimersByTimeAsync(6000);
-		expect(nav.invalidateAll).not.toHaveBeenCalled();
+		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
 	// ui-kit marks a required field twice over: an aria-hidden asterisk and
@@ -288,5 +315,22 @@ describe('the restart commands', () => {
 		expect(compose.readOnly).toBe(true);
 		expect(compose.value).toBe('docker compose up -d');
 		expect((getByLabelText('Kubernetes') as HTMLTextAreaElement).value).toBe('kubectl rollout restart deployment/<engine deployment>');
+	});
+});
+
+describe('Setup page: moving between steps', () => {
+	it('fades the step it leaves out and the next in, in the same place', async () => {
+		const { container, rerender } = render(SetupPage, { props: { data: data('setup_mode'), form: null } });
+		const before = container.querySelector('[data-state]')!.closest('.row-start-1') as HTMLElement;
+		expect(before.parentElement?.classList).toContain('grid');
+		const watch = watchTransitions();
+		try {
+			await rerender({ data: data('setup_mode'), form: { status: fullStatus } as never });
+			const cells = [...container.querySelectorAll('.row-start-1.col-start-1')];
+			expect(watch.left).toContain(before);
+			expect(watch.entered.some((el) => cells.includes(el) && el !== before)).toBe(true);
+		} finally {
+			watch.stop();
+		}
 	});
 });

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { render, cleanup } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SubmitFunction } from '@sveltejs/kit';
+import type { SubmitFunction } from '$app/forms';
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(async () => {}),
-	invalidateAll: vi.fn(async () => {}),
+	refreshAll: vi.fn(async () => {}),
 }));
 
 /*
@@ -61,6 +61,8 @@ const props = () => ({
 		users: { ok: true, value: accounts(2) },
 		limit: 25,
 		offset: 0,
+		q: '',
+		role: '',
 		hasMore: false,
 		tenants: { ok: true, value: [] },
 	} as never,

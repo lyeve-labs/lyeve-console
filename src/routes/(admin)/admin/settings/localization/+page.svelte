@@ -1,6 +1,6 @@
 <script lang="ts">
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import { formRefusal } from '$lib/api/refusal';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		Alert,
 		Badge,
@@ -12,12 +12,13 @@
 		SectionHeading,
 		Select,
 		Tag,
+		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { ArrowDown, ArrowUp, Plus, X } from '@lucide/svelte';
 	import type { ActionData, PageData } from './$types';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import { ICON } from '$lib/icon';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const pageRefusal = $derived(formRefusal(form));
@@ -186,7 +187,7 @@
 					</p>
 					<ol class="flex flex-col gap-2" aria-label="Fallback chain">
 						{#each draft.chain as code, i (code)}
-							<li>
+							<li animate:motion.reorder>
 								<Panel pad="none">
 									<div class="flex items-center gap-2 px-3 py-2">
 										<span class="w-6 text-xs text-faint">{i + 1}.</span>

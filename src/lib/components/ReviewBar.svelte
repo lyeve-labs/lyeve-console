@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Card, Input, MultiSelect, SectionHeading, Select, Textarea, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { Check, Eye, EyeOff, RotateCcw, X } from '@lucide/svelte';
 	import {
 		actionsFor,
@@ -9,11 +9,12 @@
 		type ReviewStatus,
 		type StageSLA,
 		type TransitionAction,
-	} from '$lib/api/review';
-	import { formatDateTime } from '$lib/format';
-	import { shortId } from '$lib/utils/entry-identity';
-	import { ICON } from '$lib/icon';
-	import { couldNotLoad } from '$lib/outage';
+	} from '#lib/api/review.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { shortId } from '#lib/utils/entry-identity.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { actionWithQuery } from '#lib/back.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
 
 	let {
 		entryId,
@@ -28,6 +29,7 @@
 		definitionsFailed = false,
 		error = null,
 		errorStatus = 0,
+		listQuery = '',
 	}: {
 		entryId: string;
 		/** The entry's latest assignment, null when it is under no review. */
@@ -55,6 +57,8 @@
 		error?: string | null;
 		/** The status the refusal came with. A 403 is named as a permission. */
 		errorStatus?: number;
+		/** The query of the list the entry was opened from, which each write carries back to the entry's address. */
+		listQuery?: string;
 	} = $props();
 
 	const STATUS_LABEL: Record<ReviewStatus, string> = {
@@ -166,7 +170,7 @@
 			{#if definitions.length > 0}
 				<form
 					method="POST"
-					action="?/reviewStart"
+					action={actionWithQuery('reviewStart', listQuery)}
 					use:enhance={() => {
 						submitting = 'start';
 						return async ({ update }) => {
@@ -246,7 +250,7 @@
 					</div>
 				</form>
 			{:else if definitionsFailed}
-				<p class="text-sm text-muted">{couldNotLoad('the review definitions', { reload: true })}</p>
+				<Alert tone="danger">{couldNotLoad('the review definitions', { reload: true })}</Alert>
 			{:else if error}
 				<Alert tone="danger">{error}</Alert>
 			{/if}
@@ -304,7 +308,7 @@
 			{#if actions.length > 0}
 				<form
 					method="POST"
-					action="?/reviewTransition"
+					action={actionWithQuery('reviewTransition', listQuery)}
 					use:enhance={({ submitter }) => {
 						const value = (submitter as HTMLButtonElement | null)?.value;
 						submitting = actions.find((a) => a === value) ?? null;

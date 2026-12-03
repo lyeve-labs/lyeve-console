@@ -1,16 +1,16 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
-import { authedClient, authedHeaders, requireUser } from '$lib/server/authz';
-import { actionFailure, tagged } from '$lib/server/action-error';
-import { readImportForm } from '$lib/server/flow-import';
-import { flowClient } from '$lib/server/flow-client';
-import { forbiddenFailure } from '$lib/server/flow-forbidden';
-import { refusalFailure } from '$lib/server/flow-refusal';
-import { flowLoadOutcome } from '$lib/server/flow-load';
-import { couldNotLoad } from '$lib/outage';
-import { GATE_OK, gateOf, type Gate } from '$lib/api/gate';
-import { pageWindow, pastEndOffset, withOffset } from '$lib/api/list';
+import { authedClient, authedHeaders, requireUser } from '#lib/server/authz.ts';
+import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { readImportForm } from '#lib/server/flow-import.ts';
+import { flowClient } from '#lib/server/flow-client.ts';
+import { forbiddenFailure } from '#lib/server/flow-forbidden.ts';
+import { refusalFailure } from '#lib/server/flow-refusal.ts';
+import { flowLoadOutcome } from '#lib/server/flow-load.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { GATE_OK, gateOf, type Gate } from '#lib/api/gate.ts';
+import { pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
 import {
 	ImportError,
 	FlowRefusal,
@@ -21,11 +21,14 @@ import {
 	validationErrors,
 	type Flow,
 	type ImportResult,
-} from '$lib/api/flows';
-import { asked } from '$lib/server/asked';
+} from '#lib/api/flows.ts';
+import { asked } from '#lib/server/asked.ts';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 199;
+
+/** The outcome of an import that met a 5xx or a dropped connection, which claims nothing about the flow. */
+const UNCERTAIN_IMPORT = 'Could not import the flow. Check whether it appears in the list, then try again.';
 
 /** The statuses the list filters by. Anything else in the address is no filter. */
 const STATUSES: readonly string[] = ['draft', 'active', 'disabled', 'blocked'];
@@ -162,11 +165,17 @@ export const actions: Actions = {
 			if (err instanceof ImportError && err.status === 402) {
 				return fail(402, { action: 'import', error: 'Flows are not enabled on this engine.', locked: true });
 			}
-			if (err instanceof ImportError) {
+			if (err instanceof ImportError && err.status < 500) {
 				if (err.status === 422) return tagged('import', validationFailure(err, 'Could not import the flow. Try again.'));
-				return fail(400, { action: 'import', error: err.status < 500 && err.code && err.message ? err.message : 'Could not import the flow. Try again.' });
+				// A create onto a slug another flow holds names /slug in the
+				// validation shape, and the drawer offers to replace that flow.
+				if (err.status === 409 && err.code === 'conflict' && validationErrors(err.body).some((e) => e.path === '/slug')) {
+					return fail(409, { action: 'import', error: "Another flow already uses this slug. Enter another, or replace that flow's draft.", field: 'slug' });
+				}
+				return fail(400, { action: 'import', error: err.code && err.message ? err.message : 'Could not import the flow. Try again.' });
 			}
-			return fail(400, { action: 'import', error: 'Could not import the flow. Try again.' });
+			// A 5xx or a dropped connection may follow a create that landed.
+			return fail(502, { action: 'import', error: UNCERTAIN_IMPORT });
 		}
 		const unresolved = result.unresolved_datasources ?? [];
 		if (unresolved.length > 0) {

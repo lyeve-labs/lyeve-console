@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { load } from './+page.server';
-import { signedIn } from '$lib/server/test-support/signed-in';
+import { signedIn } from '#lib/server/test-support/signed-in.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -10,11 +10,12 @@ function json(body: unknown, status = 200): Response {
 const cookies = { get: () => 'tok', set: vi.fn(), delete: vi.fn(), getAll: () => [], serialize: () => '' } as unknown as Cookies;
 
 /** A load event whose fetch answers each path with what `answer` returns. */
-function event(answer: (path: string) => Response, search = '') {
+function event(answer: (path: string) => Response, search = '', plugins: unknown = { state: 'named', running: [], withheld: [] }) {
 	return {
 		fetch: signedIn(vi.fn(async (url: string) => answer(String(url))) as unknown as typeof fetch, { roles: ['super_admin'] }),
 		cookies,
 		url: new URL(`http://localhost/admin/api-keys${search}`),
+		parent: async () => ({ plugins }),
 	} as never;
 }
 
@@ -35,6 +36,26 @@ describe('API keys load', () => {
 			status: 307,
 			location: '/admin/api-keys?offset=50&limit=50',
 		});
+	});
+
+	it('sends the search and the status to the engine and back to the page', async () => {
+		const asked: string[] = [];
+		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));
+		const out = (await load(event(answer, '?q=deploy&status=revoked'))) as Loaded;
+		const url = new URL(asked.find((p) => p.startsWith('/api/admin/api-keys'))!, 'http://e');
+		expect(url.searchParams.get('q')).toBe('deploy');
+		expect(url.searchParams.get('status')).toBe('revoked');
+		expect(out).toMatchObject({ q: 'deploy', status: 'revoked' });
+	});
+
+	it('drops a status it does not offer and cuts a search past 200 characters', async () => {
+		const asked: string[] = [];
+		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));
+		const out = (await load(event(answer, `?status=expired&q=${'a'.repeat(201)}`))) as Loaded;
+		const url = asked.find((p) => p.startsWith('/api/admin/api-keys'))!;
+		expect(url).not.toContain('status=');
+		expect(url).toMatch(/[?&]q=a{200}(&|$)/);
+		expect(out).toMatchObject({ q: 'a'.repeat(200), status: '' });
 	});
 
 	it('marks the usage unknown when its read failed, and absent when the route is missing', async () => {
@@ -191,5 +212,41 @@ describe('API keys create', () => {
 		const out = await actions.create({ fetch, cookies, url, request: new Request(url, { method: 'POST', body: form }) } as never);
 		expect(out).toMatchObject({ status: 400, data: { action: 'create', fields: { roles: expect.stringContaining('editor') } } });
 		expect(calls).toEqual([]);
+	});
+});
+
+describe('API keys of sites', () => {
+	it('marks a key bound to a site as its server key, by the site\'s name', async () => {
+		const answer = (path: string) => {
+			if (path.startsWith('/api/admin/api-keys?')) return json({ data: [key, { ...key, id: 'k2', name: 'other' }], total_count: 2 });
+			if (path.startsWith('/api/admin/builder/server-keys')) return json({ server_keys: [{ site: 's1', key_id: 'k1', bound_at: '2026-11-18T09:00:00Z' }] });
+			if (path.startsWith('/api/admin/content?')) return json({ data: [{ id: 's1', title: '', body: { name: 'Agency' } }], total_count: 1 });
+			return json([]);
+		};
+		const out = (await load(event(answer, '', { state: 'named', running: ['builder'], withheld: [] }))) as Loaded;
+		expect(out.serverKeySites).toEqual({ k1: 'Agency' });
+	});
+
+	it('marks a server key with no site name when the sites cannot be read', async () => {
+		const answer = (path: string) => {
+			if (path.startsWith('/api/admin/api-keys?')) return json({ data: [key], total_count: 1 });
+			if (path.startsWith('/api/admin/builder/server-keys')) return json({ server_keys: [{ site: 's1', key_id: 'k1', bound_at: '2026-11-18T09:00:00Z' }] });
+			if (path.startsWith('/api/admin/content?')) return json({ error: 'down' }, 503);
+			return json([]);
+		};
+		const out = (await load(event(answer, '', { state: 'named', running: ['builder'], withheld: [] }))) as Loaded;
+		expect(out.serverKeySites).toEqual({ k1: '' });
+	});
+
+	it('marks no key when the builder does not run', async () => {
+		const calls: string[] = [];
+		const answer = (path: string) => {
+			calls.push(path);
+			if (path.startsWith('/api/admin/api-keys?')) return json({ data: [key], total_count: 1 });
+			return json([]);
+		};
+		const out = (await load(event(answer))) as Loaded;
+		expect(out.serverKeySites).toEqual({});
+		expect(calls.some((p) => p.startsWith('/api/admin/builder'))).toBe(false);
 	});
 });

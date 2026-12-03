@@ -9,8 +9,8 @@
  */
 
 import type { HttpClient } from '@lyeve-labs/client';
-import { query, rowsOf, statedTotal, type ListEnvelope } from '$lib/api/list';
-import type { Gate } from '$lib/api/gate';
+import { query, rowsOf, statedTotal, type ListEnvelope } from '#lib/api/list.ts';
+import type { Gate } from '#lib/api/gate.ts';
 
 export const PROVIDER_KINDS = ['openai', 'anthropic', 'openai_compatible', 'anthropic_compatible'] as const;
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
@@ -77,8 +77,45 @@ export interface AiSettings {
 	transcripts_enabled: boolean;
 	/** Whether signed-in people may ask the assistant. Absent from a plugin older than the switch, and on by default. */
 	assistant_enabled?: boolean;
+	/** The transcript window the hourly cleanup applies. Absent from a plugin older than that answer. */
+	transcript_retention?: TranscriptRetention;
 	updated_by?: string;
 	updated_at: string;
+}
+
+/** The transcript window as the settings answer reports it. */
+export interface TranscriptRetention {
+	/** A duration such as 720h. */
+	value: string;
+	/** What sets the window, as the engine names it. */
+	source: string;
+	editable: boolean;
+	/** Why the window cannot be changed, in the engine's words. */
+	reason?: string;
+}
+
+/** The cap a provider create past the ceiling is refused under. */
+export const PROVIDERS_CAP = 'ai.providers';
+
+/** The provider ceiling as the list answers it. */
+export interface ProviderCeiling {
+	/** How many providers the tenant may hold, 0 meaning no limit. */
+	limit: number;
+	/** The link that lifts the ceiling, empty when the answer carries none. */
+	upgradeUrl: string;
+}
+
+/**
+ * A retention window in days, such as "30 days" for 720h, or the duration as
+ * written when it is not a whole number of days.
+ */
+export function retentionDays(value: string): string {
+	const m = /^(\d+)h$/.exec(value.trim());
+	if (!m) return value;
+	const hours = Number(m[1]);
+	if (hours % 24 !== 0) return value;
+	const days = hours / 24;
+	return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
 export interface AiProvider {
@@ -158,8 +195,24 @@ export interface ModelPrice {
 	updated_at: string;
 }
 
-export type TranscriptKind = 'assistant' | 'flow_assistant' | 'node' | 'route';
-export const TRANSCRIPT_KINDS: TranscriptKind[] = ['assistant', 'flow_assistant', 'node', 'route'];
+/** Every kind the AI plugin writes a transcript under: who asked. */
+export type TranscriptKind =
+	| 'assistant'
+	| 'flow_assistant'
+	| 'engine_assistant'
+	| 'plugin_assistant'
+	| 'node'
+	| 'route'
+	| 'support';
+export const TRANSCRIPT_KINDS: TranscriptKind[] = [
+	'assistant',
+	'flow_assistant',
+	'engine_assistant',
+	'plugin_assistant',
+	'node',
+	'route',
+	'support',
+];
 
 export interface TranscriptMessage {
 	id: string;
@@ -245,12 +298,25 @@ export function putAiSettings(
 	return client.put<AiSettings>(`${BASE}/settings`, body);
 }
 
+/** A page of providers, with the ceiling when the plugin states one. */
+export interface ProviderPage extends Page<AiProvider> {
+	/** Null from a plugin older than the ceiling in the list answer. */
+	ceiling: ProviderCeiling | null;
+}
+
 export async function listProviders(
 	client: HttpClient,
 	params: { limit?: number; offset?: number } = {}
-): Promise<Page<AiProvider>> {
-	const res = await client.get<ListEnvelope<AiProvider> | AiProvider[]>(`${BASE}/providers${query(params)}`);
-	return { rows: rowsOf(res), total: statedTotal(res) };
+): Promise<ProviderPage> {
+	const res = await client.get<(ListEnvelope<AiProvider> & { provider_limit?: unknown; upgrade_url?: unknown }) | AiProvider[]>(
+		`${BASE}/providers${query(params)}`,
+	);
+	const stated = Array.isArray(res) ? undefined : res?.provider_limit;
+	const ceiling =
+		typeof stated === 'number' && Number.isInteger(stated) && stated >= 0
+			? { limit: stated, upgradeUrl: !Array.isArray(res) && typeof res?.upgrade_url === 'string' ? res.upgrade_url : '' }
+			: null;
+	return { rows: rowsOf(res), total: statedTotal(res), ceiling };
 }
 
 export function getProvider(client: HttpClient, id: string): Promise<AiProvider> {

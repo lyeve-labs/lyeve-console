@@ -2,9 +2,9 @@
 	import { SegmentedControl } from '@lyeve-labs/ui-kit';
 	import { Database, Webhook } from '@lucide/svelte';
 	import NodeConfigForm from './NodeConfigForm.svelte';
-	import type { JsonSchema, SchemaOption, SystemEvent } from '$lib/flow/types';
-	import type { ValidationError } from '$lib/api/flows';
-	import { eventKindOf, kindSchema, switchKind, type EventKind } from '$lib/flow/events';
+	import type { JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
+	import type { ValidationError } from '#lib/api/flows.ts';
+	import { eventKindOf, kindSchema, switchKind, type EventKind } from '#lib/flow/events.ts';
 
 	/**
 	 * The event trigger: a choice between a content event, which names a
@@ -32,9 +32,9 @@
 	];
 
 	const KIND_HINTS: Record<EventKind, string> = {
-		content: 'A record of a content schema was created, updated or deleted.',
+		content: 'A record of a content type was created, updated or deleted.',
 		system:
-			'A hook a plugin publishes, such as a flow run that failed. The schema narrows it to one publisher, such as a flow slug, and the filter must be true for the run to start.',
+			'A hook a plugin publishes, such as a flow run that failed. The scope narrows it to one publisher, such as a flow slug, and the filter must be true for the run to start.',
 	};
 
 	const kind = $derived(eventKindOf(value));

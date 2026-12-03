@@ -2,6 +2,7 @@
 	import {
 		Alert,
 		Badge,
+		Button,
 		EmptyState,
 		FilterChips,
 		PageShell,
@@ -10,17 +11,17 @@
 		Table,
 		type StatusTone,
 	} from '@lyeve-labs/ui-kit';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import ReviewTabs from '$lib/components/ReviewTabs.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import ReviewTabs from '#lib/components/ReviewTabs.svelte';
 	import { ClipboardCheck } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import ListToolbar from '$lib/components/ListToolbar.svelte';
-	import { REVIEW_STATUSES, type ReviewStatus } from '$lib/api/review';
-	import { formatDateTime, NO_VALUE } from '$lib/format';
-	import { couldNotLoad } from '$lib/outage';
-	import { shortId } from '$lib/utils/entry-identity';
-	import { pageNumber, pageOffset } from '$lib/api/list';
-	import { ICON } from '$lib/icon';
+	import ListToolbar from '#lib/components/ListToolbar.svelte';
+	import { REVIEW_STATUSES, type ReviewStatus } from '#lib/api/review.ts';
+	import { formatDateTime, NO_VALUE } from '#lib/format.ts';
+	import { couldNotLoad } from '#lib/outage.ts';
+	import { shortId } from '#lib/utils/entry-identity.ts';
+	import { pageNumber, pageOffset } from '#lib/api/list.ts';
+	import { ICON } from '#lib/icon.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -124,13 +125,13 @@
 				title="Review assignments"
 				absent="Review assignments are not included in this build."
 			/>
+		{:else if assignmentRows.length === 0 && data.status}
+			<EmptyState title="No assignments match these filters" description="Choose another status to see the rest.">
+				{#snippet iconSnippet()}<ClipboardCheck size={ICON.lg} />{/snippet}
+				{#snippet action()}<Button variant="secondary" href="/admin/reviews">Clear filters</Button>{/snippet}
+			</EmptyState>
 		{:else if assignmentRows.length === 0}
-			<EmptyState
-				title="Nothing under review"
-				description={data.status
-					? 'No assignments have this status. Choose another status to see the rest.'
-					: 'Entries appear here when you start a review from the entry editor.'}
-			>
+			<EmptyState title="Nothing under review" description="Entries appear here when you start a review from the entry editor.">
 				{#snippet iconSnippet()}<ClipboardCheck size={ICON.lg} />{/snippet}
 			</EmptyState>
 		{:else}

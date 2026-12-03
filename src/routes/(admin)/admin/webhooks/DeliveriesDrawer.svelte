@@ -1,18 +1,18 @@
 <script lang="ts">
-	import { Badge, Button, Drawer, EmptyState, Table } from '@lyeve-labs/ui-kit';
+	import { Badge, Button, Drawer, EmptyState, Table, motion } from '@lyeve-labs/ui-kit';
 	import type { WebhookDelivery } from '@lyeve-labs/client';
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { CheckCircle, XCircle, History, RotateCcw } from '@lucide/svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import type { Section } from '$lib/api/gate';
-	import { formRefusal, refusalText, type Refusal } from '$lib/api/refusal';
-	import { formatDateTime } from '$lib/format';
-	import { ICON } from '$lib/icon';
-	import { eventTone } from '$lib/tones';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import type { Section } from '#lib/api/gate.ts';
+	import { formRefusal, refusalText, type Refusal } from '#lib/api/refusal.ts';
+	import { formatDateTime } from '#lib/format.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { eventTone } from '#lib/tones.ts';
 
 	interface Props {
 		/** The page's one action result, which carries each retry. */
@@ -33,9 +33,9 @@
 	// Closing takes the webhook out of the address, or the next load would
 	// open its history again.
 	function close() {
-		const next = new URL(page.url);
+		const next = new URL(page.url.href);
 		next.searchParams.delete('deliveries');
-		void goto(`${next.pathname}${next.search}`, { noScroll: true, keepFocus: true });
+		void goto(`${next.pathname}${next.search}`, { reset: false });
 	}
 
 	let retryResults = $state<Record<string, { success: boolean; message: string }>>({});
@@ -103,15 +103,15 @@
 								<td data-cell="nowrap" class="text-xs text-muted">
 									{d.duration_ms != null ? `${d.duration_ms}ms` : 'Not recorded'}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									{#if d.success}
 										<span class="flex items-center gap-1 text-xs text-success">
 											<CheckCircle size={ICON.xs} /> OK
 										</span>
 									{:else if d.error}
-										<span class="flex items-center gap-1 text-xs text-danger" title={d.error}>
-											<XCircle size={ICON.xs} />
-											{d.error.slice(0, 40)}
+										<span class="flex items-start gap-1 text-xs break-words text-danger">
+											<XCircle size={ICON.xs} class="mt-0.5 shrink-0" />
+											<span class="min-w-0">{d.error}</span>
 										</span>
 									{:else}
 										<span class="flex items-center gap-1 text-xs text-danger">
@@ -143,9 +143,13 @@
 									     another try. -->
 									{#if retryResults[d.id]}
 										{@const rr = retryResults[d.id]}
-										<span class="text-xs {rr.success ? 'text-success' : 'text-danger'}">
-											{rr.message.slice(0, 30)}
-										</span>
+										<div class="grid" transition:motion.collapse>
+											<div class="min-h-0">
+												<span class="text-xs break-words {rr.success ? 'text-success' : 'text-danger'}">
+													{rr.message}
+												</span>
+											</div>
+										</div>
 									{/if}
 								</td>
 							</tr>

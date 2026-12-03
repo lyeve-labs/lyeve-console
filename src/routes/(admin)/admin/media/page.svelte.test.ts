@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SubmitFunction } from '@sveltejs/kit';
+import type { SubmitFunction } from '$app/forms';
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 /*
  * The submit function is what the delete goes through. enhance awaits it
@@ -17,7 +17,7 @@ vi.mock('$app/forms', () => ({
 		return { destroy() {} };
 	},
 }));
-const nav = vi.hoisted(() => ({ goto: vi.fn(async () => {}), invalidateAll: vi.fn(async () => {}) }));
+const nav = vi.hoisted(() => ({ goto: vi.fn(async () => {}), refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/media') } }));
 vi.mock('$app/state', () => state);
@@ -34,10 +34,10 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 
 import MediaPage from './+page.svelte';
 import type { PageData } from './$types';
-import type { MediaItem } from '$lib/api/media';
-import type { Gate } from '$lib/api/gate';
-import { MEDIA_VIEW_KEY } from '$lib/components/media/view-preference';
-import { IMAGE, ONE_OF_EACH, PDF } from '$lib/components/media/test-support/fixtures';
+import type { MediaItem } from '#lib/api/media.ts';
+import type { Gate } from '#lib/api/gate.ts';
+import { MEDIA_VIEW_KEY } from '#lib/components/media/view-preference.ts';
+import { IMAGE, ONE_OF_EACH, PDF } from '#lib/components/media/test-support/fixtures.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -114,14 +114,15 @@ describe('media library views', () => {
 		setup([], { q: 'nothing' });
 		expect(screen.queryByRole('link', { name: 'Clear' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy();
-		expect(screen.getByText('No files match')).toBeTruthy();
+		expect(screen.getByText('No files match these filters')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/admin/media');
 	});
 
 	it('searches as you type, with no Search button', () => {
 		setup([], { q: '' });
 		const form = screen.getByLabelText('Search files').closest('form') as HTMLFormElement;
 		expect(form.querySelector('button[type="submit"]')).toBeNull();
-		expect(form.hasAttribute('data-sveltekit-keepfocus')).toBe(true);
+		expect(form.getAttribute('data-sveltekit-reset')).toBe('false');
 	});
 });
 
@@ -205,7 +206,7 @@ describe('media library upload', () => {
 		Object.defineProperty(picker, 'files', { value: [file], configurable: true });
 		await fireEvent.change(picker);
 
-		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { invalidateAll: true }));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true }));
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect((fetch.mock.calls[0] as unknown[])[0]).toBe('/api/admin/media');
 		expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file');
@@ -231,9 +232,9 @@ describe('an upload whose session ended', () => {
 		await pick();
 		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
 		expect(fetch).toHaveBeenCalledTimes(2);
-		expect(nav.invalidateAll).toHaveBeenCalledTimes(1);
+		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 		expect(nav.goto).toHaveBeenCalledTimes(1);
-		expect(nav.goto).toHaveBeenCalledWith('/admin/media', { invalidateAll: true });
+		expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true });
 		vi.unstubAllGlobals();
 	});
 
@@ -404,6 +405,13 @@ describe('media library failures stay with their file and form', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Import from URL/ }));
 		const importForm = document.querySelector('form#import-form') as HTMLFormElement;
 		expect(importForm.textContent).not.toContain('Failed to delete media');
+	});
+
+	it('states the address rule in the words the imports page uses', async () => {
+		withForm({});
+		await fireEvent.click(screen.getByRole('button', { name: /Import from URL/ }));
+		const drawer = document.querySelector('[role="dialog"]') as HTMLElement;
+		expect(drawer.textContent).toContain('Private and internal addresses are not allowed.');
 	});
 });
 

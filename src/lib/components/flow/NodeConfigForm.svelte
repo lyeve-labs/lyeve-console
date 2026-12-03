@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { Button, Input, MultiSelect, NumberInput, SectionHeading, Select, Tag, Textarea, Toggle } from '@lyeve-labs/ui-kit';
+	import { Button, Input, MultiSelect, NumberInput, SectionHeading, Select, Tag, Textarea, Toggle, motion } from '@lyeve-labs/ui-kit';
 	import { Lock, Plus, Trash2 } from '@lucide/svelte';
 	import NodeConfigForm from './NodeConfigForm.svelte';
 	import SourcePicker from './SourcePicker.svelte';
 	import CodeEditor from './CodeEditor.svelte';
 	import GridEditor from './GridEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
-	import type { DatasourceOption, FlowOption, JsonSchema, SchemaOption, SystemEvent } from '$lib/flow/types';
-	import { GATE_OK, type Gate } from '$lib/api/gate';
-	import type { ValidationError } from '$lib/api/flows';
+	import type { DatasourceOption, FlowOption, JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
+	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
+	import type { ValidationError } from '#lib/api/flows.ts';
 	import {
 		datasourceOptions,
 		errorsForField,
@@ -27,9 +27,10 @@
 		schemaOptions,
 		toJSONText,
 		widgetFor,
-	} from '$lib/flow/schema';
-	import { fillableFieldsOf, fillProblem } from '$lib/flow/fill';
-	import { ICON } from '$lib/icon';
+	} from '#lib/flow/schema.ts';
+	import { fillableFieldsOf, fillProblem } from '#lib/flow/fill.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { rowKeys, withRow, withoutRow } from '#lib/row-keys.ts';
 
 	interface Props {
 		schema: JsonSchema;
@@ -109,8 +110,8 @@
 
 	const fieldsEmptyHint = $derived(
 		typeof value[SCHEMA_KEY] === 'string' && value[SCHEMA_KEY] && !schemaKnown
-			? 'This schema is not in the list, so its fields cannot be shown.'
-			: 'Choose a schema first to pick from its fields.'
+			? 'This content type is not in the list, so its fields cannot be shown.'
+			: 'Choose a content type first to pick from its fields.'
 	);
 
 	const datasourceId = $derived.by(() => {
@@ -236,8 +237,20 @@
 		writeMap(key, rows, s);
 	}
 
+	// A map is stored as an object, so each entry is keyed beside it, and a
+	// removed entry leaves from where it stood while a renamed one stays put.
+	let mapKeys = $state<Record<string, number[]>>({});
+
+	function keyedEntries(key: string, v: unknown): { id: number; k: string; v: string }[] {
+		const rows = entries(v);
+		const ids = rowKeys(mapKeys[key], rows.length);
+		return rows.map(([k, val], i) => ({ id: ids[i], k, v: val }));
+	}
+
 	function mapRemove(key: string, s: JsonSchema, index: number) {
-		writeMap(key, entries(value[key]).filter((_, i) => i !== index), s);
+		const rows = entries(value[key]);
+		mapKeys = { ...mapKeys, [key]: withoutRow(rowKeys(mapKeys[key], rows.length), index) };
+		writeMap(key, rows.filter((_, i) => i !== index), s);
 	}
 
 	let draftKeys = $state<Record<string, string>>({});
@@ -245,7 +258,9 @@
 	function mapAdd(key: string, s: JsonSchema) {
 		const k = (draftKeys[key] ?? '').trim();
 		if (!k) return;
-		writeMap(key, [...entries(value[key]), [k, '']], s);
+		const rows = entries(value[key]);
+		mapKeys = { ...mapKeys, [key]: withRow(rowKeys(mapKeys[key], rows.length)) };
+		writeMap(key, [...rows, [k, '']], s);
 		draftKeys = { ...draftKeys, [key]: '' };
 	}
 
@@ -270,7 +285,7 @@
 				return 'Your role cannot list datasources. Type the name.';
 			case 'locked':
 			case 'full':
-				return 'Datasources are not enabled on this instance. Type the name.';
+				return 'Datasources are not enabled on this engine. Type the name.';
 			case 'absent':
 				return 'Datasources are not included in this build. Type the name.';
 			default:
@@ -290,7 +305,7 @@
 		{#if isLockedOption(field.schema)}
 			<p class="-mb-2 flex items-center gap-2 text-xs text-muted" data-testid="option-locked-{field.key}">
 				<Lock size={ICON.xs} aria-hidden="true" class="shrink-0" />
-				<span>{label}: only the default is enabled on this instance.</span>
+				<span>{label}: only the default is enabled on this engine.</span>
 			</p>
 		{/if}
 		{#if gridKeys && field.key === gridKeys.columns && widget !== 'grid'}
@@ -381,7 +396,7 @@
 				value={str(current)}
 				{hint}
 				{error}
-				emptyHint="No content schemas to choose from. Type the name."
+				emptyHint="No content types to choose from. Type the name."
 				onchange={(v) => set(field.key, v)}
 			/>
 		{:else if widget === 'field'}
@@ -473,7 +488,7 @@
 						hint={hint ??
 							(fillsFields(field.key) && fieldRows(field.key).length === 0
 								? 'No field of this content type can be filled with AI.'
-								: 'Pick a field, or type a custom one below and press Enter.')}
+								: 'Choose a field, or type a custom one below and press Enter.')}
 						{error}
 						describedBy={fillProblems(field.key).map((_, i) => `${id}-problem-${i}`).join(' ') || undefined}
 						onvaluechange={(v) => {
@@ -539,8 +554,8 @@
 				<SectionHeading level={3} variant="eyebrow">{label}</SectionHeading>
 				{#if hint}<span class="text-xs text-muted">{hint}</span>{/if}
 				{#if error}<span class="text-xs text-danger">{error}</span>{/if}
-				{#each entries(current) as [k, v], i (i)}
-					<div class="flex items-end gap-2">
+				{#each keyedEntries(field.key, current) as { id: entry, k, v }, i (entry)}
+					<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
 						<Input
 							id="{id}-k{i}"
 							label="Key"
@@ -574,7 +589,7 @@
 							searchable
 							options={fieldRows(field.key).filter((o) => !entries(current).some(([k]) => k === o.value))}
 							value={draftKeys[field.key] ?? null}
-							placeholder="Pick a field"
+							placeholder="Choose a field"
 							class="min-w-0 flex-1"
 							onvaluechange={(v) => (draftKeys = { ...draftKeys, [field.key]: v })}
 						/>

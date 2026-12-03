@@ -1,14 +1,36 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageData } from './$types';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
 
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/content/article/e1') } }));
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/content/article/e1') } }));
+vi.mock('$app/state', () => state);
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>(), confirm: vi.fn(async () => false) }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit?: unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	confirm: forms.confirm,
+}));
+
+// TipTap builds its editor after mount, which jsdom cannot drive, so the
+// kit's Textarea stands in for it and shows the value the form hands over.
+vi.mock('#lib/components/RichTextEditor.svelte', async () => ({
+	default: (await import('@lyeve-labs/ui-kit')).Textarea,
+}));
 
 import EntryPage from './+page.svelte';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	state.page.url = new URL('http://localhost/admin/content/article/e1');
+});
 
 function data(overrides: Record<string, unknown> = {}): PageData {
 	return {
@@ -156,6 +178,55 @@ describe('content entry editor, revision history', () => {
 		expect(screen.getAllByTestId('refusal-notice')).toHaveLength(1);
 	});
 
+	it('stacks the history under the entry below the large breakpoint, so a phone keeps the form its width', () => {
+		render(EntryPage, {
+			props: { data: data({ revisions: [revision(2)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: { openedRevision: revision(1) } as never },
+		});
+		const aside = screen.getByTestId('revision-history');
+		const row = aside.parentElement as HTMLElement;
+		expect(row.classList).toContain('flex-col');
+		expect(row.classList).toContain('lg:flex-row');
+		expect(aside.classList).not.toContain('w-69');
+		expect(aside.classList).toContain('lg:w-69');
+	});
+
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const restoreForm = () => screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+	const opened = () => ({ data: data({ revisions: [revision(9)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: { openedRevision: revision(4) } as never });
+
+	it('restores without asking when nothing is unsaved, and shows Restore pending while it runs', async () => {
+		forms.confirm.mockClear();
+		render(EntryPage, { props: opened() });
+		const form = restoreForm();
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await tick();
+		expect(forms.confirm).not.toHaveBeenCalled();
+		const button = form.querySelector('button') as HTMLButtonElement;
+		expect(button.getAttribute('aria-busy')).toBe('true');
+		await after({ result: { type: 'success' }, update: async () => {} });
+		await tick();
+		expect(button.getAttribute('aria-busy')).toBeNull();
+	});
+
+	it('asks before a restore throws away unsaved edits', async () => {
+		forms.confirm.mockClear();
+		forms.confirm.mockResolvedValue(false);
+		render(EntryPage, { props: opened() });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Changed' } });
+		const form = restoreForm();
+		const cancel = vi.fn();
+		await (forms.submits.get(form) as Submit)({ cancel, formData: new FormData(form), formElement: form });
+		expect(forms.confirm).toHaveBeenCalledWith('Restore revision 4?', 'Your unsaved changes to this entry are lost.', expect.objectContaining({ confirmLabel: 'Restore' }));
+		expect(cancel).toHaveBeenCalled();
+	});
+
+	it('reports a restore that landed', async () => {
+		render(EntryPage, { props: { data: data(), form: { restored: 4 } as never } });
+		// The kit fills an outcome's live region a tick after it mounts, so it is read out.
+		expect(await screen.findByText('Revision 4 restored.')).toBeTruthy();
+	});
+
 	it('shows a revision the plugin opened, with a way to restore it', () => {
 		render(EntryPage, {
 			props: {
@@ -253,5 +324,338 @@ describe('content entry editor, history off', () => {
 		});
 		expect(screen.queryByTestId('history-off')).toBeNull();
 		expect(screen.getByText('Could not load the revision history. Reload the page to try again.')).toBeTruthy();
+	});
+});
+
+describe('content entry editor, many_to_many links', () => {
+	const fields = [
+		{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+		{ name: 'topics', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'topic' },
+	];
+	const relations = {
+		tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false },
+		topic: { items: [{ id: 'p1', title: 'Gamma' }], total: 1, failed: false },
+	};
+
+	function linkedData(linksFailed: string[]) {
+		return data({
+			schemaDef: { name: 'article', display_name: 'Articles', fields },
+			item: { id: 'e1', created_at: '', updated_at: '', data: { tags: ['t1'] } },
+			relations,
+			linksFailed,
+		});
+	}
+
+	it('posts the links it loaded, and leaves out a field whose links could not be read', () => {
+		const { container } = render(EntryPage, { props: { data: linkedData(['topics']), form: null } });
+
+		const posted = container.querySelector('input[name="m2m_relations"]') as HTMLInputElement;
+		expect(JSON.parse(posted.value)).toEqual({ tags: ['t1'] });
+		expect(
+			screen.getByText('Could not load the linked entries. Reload the page to try again. Saving leaves the links as they are.'),
+		).toBeTruthy();
+	});
+
+	it('posts every many_to_many field when each one loaded', () => {
+		const { container } = render(EntryPage, { props: { data: linkedData([]), form: null } });
+
+		const posted = container.querySelector('input[name="m2m_relations"]') as HTMLInputElement;
+		expect(JSON.parse(posted.value)).toEqual({ tags: ['t1'], topics: [] });
+		expect(screen.queryByText(/Could not load the linked entries/)).toBeNull();
+	});
+});
+
+describe('content entry editor under the reader\'s access rules', () => {
+	const article = {
+		name: 'article',
+		display_name: 'Articles',
+		with_draft_publish: true,
+		fields: [
+			{ name: 'title', field_type: 'text' },
+			{ name: 'summary', field_type: 'text' },
+		],
+	};
+	const revisions = [{ id: 'r1', revision_num: 1, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } }];
+
+	it('shows the entry read-only, with no write, when the rules do not allow an update', async () => {
+		const { container } = render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { title: 'One', summary: 'Short', _status: 'draft' } },
+					revisions,
+					releases: { open: [], holding: [], failed: false },
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.getByText('Your role can view entries of Articles but cannot change them.')).toBeTruthy();
+		expect(screen.getByTestId('entry-read-only').textContent).toContain('Short');
+		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+		expect(screen.queryByRole('button', { name: /publish/i })).toBeNull();
+		expect(container.querySelector('form[action="?/save"]')).toBeNull();
+		expect(container.querySelector('input[id="field-summary"]')).toBeNull();
+
+		await fireEvent.click(screen.getByRole('button', { name: /History/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /summary|title/ }));
+		expect(screen.queryByRole('button', { name: /Restore/ })).toBeNull();
+	});
+
+	it('shows the translations without their writes when the rules do not allow an update', () => {
+		const { container } = render(EntryPage, {
+			props: { data: data({ localization, access: { hidden: [], actions: ['read'] } }), form: null },
+		});
+
+		expect(screen.getByTestId('translations-panel')).toBeTruthy();
+		expect(container.querySelector('form[action="?/saveTranslation"]')).toBeNull();
+		expect(container.querySelector('form[action="?/markTranslated"]')).toBeNull();
+	});
+
+	it('keeps the form, Save and Publish when the rules allow an update', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'draft' } },
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.queryByText('Your role can view entries of Articles but cannot change them.')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
+	});
+
+	it('posts every write that returns here with the list the entry was opened from', async () => {
+		state.page.url = new URL('http://localhost/admin/content/article/e1?q=launch&status=draft&offset=50');
+		const { container } = render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', summary: 'Short', _status: 'draft' } },
+					revisions,
+					releases: { open: [], holding: [], failed: false },
+				}),
+				form: null,
+			},
+		});
+
+		const kept = '?q=launch&status=draft&offset=50';
+		expect(screen.getByRole('link', { name: 'Articles' }).getAttribute('href')).toBe(`/admin/content/article${kept}`);
+		expect(container.querySelector(`form[action="${kept}&/save"]`)).toBeTruthy();
+		expect(container.querySelector(`form[action="${kept}&/publish"]`)).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: /History/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /summary|title/ }));
+		expect(container.querySelector(`form[action="${kept}&/restore"]`)).toBeTruthy();
+	});
+
+	it('draws no input for a field the rules hide', () => {
+		const shown = { ...article, fields: [article.fields[0]] };
+		const { container } = render(EntryPage, {
+			props: {
+				data: data({ schemaDef: shown, access: { hidden: ['summary'], actions: ['read', 'update'] } }),
+				form: null,
+			},
+		});
+
+		expect(screen.queryByText('Summary')).toBeNull();
+		expect(container.querySelector('#field-summary')).toBeNull();
+		const posted = JSON.parse((container.querySelector('input[name="data"]') as HTMLInputElement).value);
+		expect(posted).not.toHaveProperty('summary');
+	});
+
+	/** What the read-only view shows for a field, by the label above it. */
+	function shown(label: string): string {
+		const term = within(screen.getByTestId('entry-read-only')).getByText(label, { selector: 'dt' });
+		return (term.nextElementSibling?.textContent ?? '').trim();
+	}
+
+	it('names the related entry of a belongs_to stored under its key column', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'post',
+						display_name: 'Posts',
+						fields: [
+							{ name: 'title', field_type: 'text' },
+							{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { title: 'Go', author_id: 'a1', _status: 'published' } },
+					relations: {
+						author: {
+							items: [{ id: 'a1', schema_name: 'author', created_at: '', updated_at: '', data: { title: 'Ann' } }],
+							total: 1,
+							failed: false,
+						},
+					},
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Author')).toBe('Ann');
+	});
+
+	it('counts the entries that point back at a has_one or has_many, as the list does', () => {
+		const back = { id: 'p1', label: 'Go', href: '/admin/content/post/p1' };
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'author',
+						display_name: 'Authors',
+						fields: [
+							{ name: 'name', field_type: 'text' },
+							{ name: 'posts', field_type: 'relation', relation_type: 'has_many', relation_to: 'post' },
+							{ name: 'latest', field_type: 'relation', relation_type: 'has_one', relation_to: 'post' },
+							{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { name: 'Ann', tags: ['t1'], _status: 'published' } },
+					// The panel reads a first page, and the count is the listing's.
+					inverse: {
+						posts: { state: 'read', items: [back], total: 25, listHref: '/admin/content/post?filters' },
+						latest: { state: 'read', items: [back], total: 1, listHref: null },
+					},
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Posts')).toBe('25 items');
+		expect(shown('Latest')).toBe('1 item');
+		expect(shown('Tags')).toBe('1 item');
+	});
+
+	it('says the linked entries could not be loaded, never "Not set", when that read failed', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'author',
+						display_name: 'Authors',
+						fields: [
+							{ name: 'name', field_type: 'text' },
+							{ name: 'posts', field_type: 'relation', relation_type: 'has_many', relation_to: 'post' },
+							{ name: 'latest', field_type: 'relation', relation_type: 'has_one', relation_to: 'post' },
+						],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { name: 'Ann', _status: 'published' } },
+					inverse: { posts: { state: 'failed' }, latest: { state: 'unresolved' } },
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Posts')).toBe('Could not load the linked entries. Reload the page to try again.');
+		expect(shown('Latest')).toBe(
+			'This relation is incomplete, so its linked entries cannot be shown. Ask an administrator to fix it in the schema builder.',
+		);
+	});
+});
+
+describe('content entry editor, history travel', () => {
+	const two = () => ({ data: data({ revisions: [revision(2), revision(1)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: null });
+
+	it('keeps the history shut and out of reach until it is opened, then travels it open', async () => {
+		render(EntryPage, { props: two() });
+		const toggle = screen.getByRole('button', { name: /history/i });
+		const aside = screen.getByTestId('revision-history');
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		expect(toggle.getAttribute('aria-controls')).toBe(aside.id);
+		expect(aside.inert).toBe(true);
+		for (const c of ['transition-[grid-template-rows,width]', 'duration-base', 'ease-move', 'grid-rows-[0fr]', 'lg:w-0']) expect(aside.classList).toContain(c);
+		await fireEvent.click(toggle);
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(aside.inert).toBe(false);
+		expect(aside.classList).toContain('grid-rows-[1fr]');
+		expect(aside.classList).toContain('lg:w-69');
+	});
+
+	it('pads the history inside the shrinking row, so a shut history leaves no band below lg', () => {
+		render(EntryPage, { props: two() });
+		const row = screen.getByTestId('revision-history').firstElementChild!;
+		expect(row.classList).toContain('min-h-0');
+		// Padding on the grid child itself is height a 0fr row cannot take back.
+		expect([...row.classList].filter((c) => /^(lg:)?p[tlbrxy]?-/.test(c))).toEqual([]);
+	});
+
+	it('opens the Restore control under a revision on its row', async () => {
+		render(EntryPage, { props: two() });
+		await fireEvent.click(screen.getByRole('button', { name: /history/i }));
+		const [pick] = within(screen.getByTestId('revision-history')).getAllByRole('button');
+		const watch = watchTransitions();
+		try {
+			await fireEvent.click(pick);
+			const restore = screen.getByRole('button', { name: /Restore/ });
+			const row = watch.entered.find((el) => el.classList.contains('grid') && el.contains(restore));
+			expect(row).toBeTruthy();
+			await fireEvent.click(pick);
+			expect(watch.left).toContain(row);
+		} finally {
+			watch.stop();
+		}
+	});
+
+	it('opens a revision opened by number on its row', async () => {
+		const { rerender } = render(EntryPage, { props: two() });
+		const watch = watchTransitions();
+		try {
+			await rerender({ ...two(), form: { openedRevision: revision(1) } as never });
+			const opened = screen.getByTestId('opened-revision');
+			expect(watch.entered.some((el) => el.classList.contains('grid') && el.contains(opened))).toBe(true);
+		} finally {
+			watch.stop();
+		}
+	});
+});
+
+describe('content entry editor, a rich text field stored as a document', () => {
+	const schemaDef = {
+		name: 'article',
+		display_name: 'Articles',
+		fields: [
+			{ name: 'title', field_type: 'text' },
+			{ name: 'doc', field_type: 'rich_text' },
+		],
+	};
+	const stored = {
+		document: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Pasted heading' }] }] },
+		html: '<h2>Pasted heading</h2>',
+	};
+	const page = () =>
+		render(EntryPage, {
+			props: { data: data({ schemaDef, item: { ...data().item, data: { title: 'One', doc: stored } } }), form: null },
+		});
+	const posted = (container: HTMLElement) =>
+		JSON.parse((container.querySelector('input[name="data"]') as HTMLInputElement).value);
+
+	it('opens the field on its stored content', () => {
+		const { container } = page();
+		const editor = container.querySelector('#field-doc') as HTMLTextAreaElement;
+		expect(editor.value).toBe('<h2>Pasted heading</h2>');
+	});
+
+	it('keeps the stored document when the field is not edited', async () => {
+		const { container } = page();
+		await fireEvent.input(screen.getByLabelText('Title'), { target: { value: 'Two' } });
+		expect(posted(container)).toMatchObject({ title: 'Two', doc: stored });
+	});
+
+	it('saves an edit as the whole HTML, the stored content included', async () => {
+		const { container } = page();
+		const editor = container.querySelector('#field-doc') as HTMLTextAreaElement;
+		await fireEvent.input(editor, { target: { value: `${editor.value}<p>added</p>` } });
+		expect(posted(container).doc).toBe('<h2>Pasted heading</h2><p>added</p>');
 	});
 });

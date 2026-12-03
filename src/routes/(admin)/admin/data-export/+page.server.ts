@@ -2,11 +2,12 @@ import type { PageServerLoad, Actions } from './$types';
 import { fail, isRedirect, redirect } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
-import { authedClient, requireRole } from '$lib/server/authz';
-import { actionError, actionFailure, tagged } from '$lib/server/action-error';
-import { PLUGIN } from '$lib/plugin-names';
-import { notRunning } from '$lib/plugins';
+import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { notRunning } from '#lib/plugins.ts';
 import {
+	JOB_STATUSES,
 	cancelJob,
 	createSchedule,
 	deleteSchedule,
@@ -16,12 +17,13 @@ import {
 	startExport,
 	type ExportJob,
 	type ExportSchedule,
-} from '$lib/api/data-export';
-import { type Gate, GATE_OK, gateOf, section, type Section } from '$lib/api/gate';
-import { couldNotLoad } from '$lib/outage';
-import { exportConfigFrom } from '$lib/data-export-form';
-import { pageWindow, pastEndOffset, withOffset } from '$lib/api/list';
-import { asked } from '$lib/server/asked';
+	type JobStatus,
+} from '#lib/api/data-export.ts';
+import { type Gate, GATE_OK, gateOf, section, type Section } from '#lib/api/gate.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { exportConfigFrom } from '#lib/data-export-form.ts';
+import { pageWindow, pastEndOffset, searchOf, withOffset } from '#lib/api/list.ts';
+import { asked } from '#lib/server/asked.ts';
 
 /** The plugin's own 503 when every export slot is taken. */
 const EXPORTS_BUSY = 'too many concurrent exports running, try again later';
@@ -48,13 +50,18 @@ export const load: PageServerLoad = async (event) => {
 	event.depends('app:data-export');
 	const { plugins } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
+	// The plugin narrows the jobs by status. A status it never stores would
+	// list nothing, so the page lists every job instead.
+	const named = event.url.searchParams.get('status') ?? '';
+	const status: JobStatus | '' = JOB_STATUSES.find((s) => s === named) ?? '';
+	const q = searchOf(event.url);
 
 	// The shell says why the page is unavailable while its plugin does not run.
 	if (notRunning(plugins, PLUGIN.dataExport)) {
 		const gate: Gate = { state: 'absent' };
 		const schedules: Section<ExportSchedule[]> = { ok: false, gate };
 		const schemas: Section<string[]> = { ok: false, gate };
-		return { jobs: [] as ExportJob[], schedules, schemas, total: 0, limit, offset, gate };
+		return { jobs: [] as ExportJob[], schedules, schemas, total: 0, limit, offset, status, q, gate };
 	}
 
 	const client = authedClient(event);
@@ -62,7 +69,7 @@ export const load: PageServerLoad = async (event) => {
 	let total = 0;
 	let gate: Gate = GATE_OK;
 	try {
-		const page = await listJobs(client, limit, offset);
+		const page = await listJobs(client, limit, offset, status, q);
 		jobs = page.data;
 		total = Math.max(page.total_count, offset + jobs.length);
 		const back = pastEndOffset(jobs.length, limit, offset, page.total_count);
@@ -90,7 +97,7 @@ export const load: PageServerLoad = async (event) => {
 				])
 			: [unread(), unread()];
 
-	return { jobs, schedules, schemas, total, limit, offset, gate };
+	return { jobs, schedules, schemas, total, limit, offset, status, q, gate };
 };
 
 export const actions: Actions = {

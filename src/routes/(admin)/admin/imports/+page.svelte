@@ -13,18 +13,18 @@
 		Table,
 		toast,
 	} from '@lyeve-labs/ui-kit';
-	import RefreshButton from '$lib/components/RefreshButton.svelte';
-	import { enhance } from '$app/forms';
+	import RefreshButton from '#lib/components/RefreshButton.svelte';
+	import { enhance } from '#lib/enhance.ts';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { Ban, Download, FileText, Link, ListChecks, Plus, Undo2, Upload } from '@lucide/svelte';
-	import ImportWizard from '$lib/components/ImportWizard.svelte';
-	import ImportTabs from '$lib/components/ImportTabs.svelte';
-	import FormErrors from '$lib/components/FormErrors.svelte';
-	import { formRefusal } from '$lib/api/refusal';
-	import { confirmed } from '$lib/forms.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
+	import ImportWizard from '#lib/components/ImportWizard.svelte';
+	import ImportTabs from '#lib/components/ImportTabs.svelte';
+	import FormErrors from '#lib/components/FormErrors.svelte';
+	import { formRefusal } from '#lib/api/refusal.ts';
+	import { confirmed } from '#lib/forms.svelte.ts';
+	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
 		OUTCOME_LABELS,
 		cancelable,
@@ -35,11 +35,12 @@
 		rejectionRate,
 		rollbackable,
 		type ImportJob,
-	} from '$lib/api/bulk-import';
-	import { NO_VALUE, formatCount, formatDateTime, plural } from '$lib/format';
+	} from '#lib/api/bulk-import.ts';
+	import { NO_VALUE, formatCount, formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
-	import { pageHref, pageNumber } from '$lib/api/list';
-	import { ICON } from '$lib/icon';
+	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { ICON } from '#lib/icon.ts';
+	import { liveText } from '#lib/live-text.svelte.ts';
 	import ImportRowsDrawer from './ImportRowsDrawer.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -54,6 +55,8 @@
 	// says why it offers none.
 	const schemaList = $derived(data.schemas.ok ? data.schemas.value : null);
 	const running = $derived(data.jobs.filter(cancelable));
+	const runningText = $derived(running.length === 1 ? 'One import is running.' : `${running.length} imports are running.`);
+	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const rejecting = $derived(data.jobs.filter((j) => outcome(j) === 'partial' || outcome(j) === 'nothing'));
 
 	// An import runs on the server. The history re-reads until none is left
@@ -71,7 +74,7 @@
 	}
 
 	function detailHref(id: string): string {
-		const q = new URLSearchParams(page.url.searchParams);
+		const q = new URLSearchParams(page.url.search);
 		q.set('job', id);
 		return `?${q}`;
 	}
@@ -80,9 +83,9 @@
 		detailOpen = data.detail !== null;
 	});
 	function closeDetail() {
-		const q = new URLSearchParams(page.url.searchParams);
+		const q = new URLSearchParams(page.url.search);
 		q.delete('job');
-		void goto(`?${q}`, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(`?${q}`, { replace: true, reset: false });
 	}
 
 	function cancel(j: ImportJob): SubmitFunction {
@@ -203,10 +206,14 @@
 		<section class="flex flex-col gap-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<SectionHeading level={2}>History</SectionHeading>
+				<!-- Orca reads nothing from a status role, and a region created
+				     holding its text is not announced, so the count is spoken from
+				     a polite region drawn empty. -->
+				<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="running-live">{spokenRunning.text}</div>
 				{#if running.length > 0}
-					<p class="flex items-center gap-2 text-xs text-muted" role="status">
+					<p class="flex items-center gap-2 text-xs text-muted">
 						<Spinner size={ICON.xs} />
-						{running.length === 1 ? 'One import is running.' : `${running.length} imports are running.`}
+						{runningText}
 						The history updates until every import finishes.
 					</p>
 				{/if}

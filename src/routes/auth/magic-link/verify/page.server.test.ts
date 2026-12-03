@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
-import { resetRateLimitStore } from '$lib/server/rate-limit';
+import { resetRateLimitStore } from '#lib/server/rate-limit.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -74,6 +74,25 @@ describe('auth/magic-link/verify actions', () => {
 		const fetch = vi.fn(async () => json({ error: 'invalid or expired magic link' }, 400)) as unknown as typeof globalThis.fetch;
 		const result = (await actions.verify(event({ token: 'spent' }, fetch))) as { status: number; data: { error: string } };
 		expect(result.status).toBe(400);
+		expect(result.data.error).toMatch(/no longer works/);
+	});
+
+	// The engine spends the link and answers 403 for an account the link can
+	// never sign in, such as a super admin outside every tenant. A new link
+	// ends the same way, so the reader is sent to the password form.
+	it('sends an account the link cannot sign in to the password form', async () => {
+		const fetch = vi.fn(async () => json({ error: 'authentication failed', code: 'forbidden' }, 403)) as unknown as typeof globalThis.fetch;
+		const result = (await actions.verify(event({ token: 'abc' }, fetch))) as { status: number; data: Record<string, unknown> };
+		expect(result.status).toBe(403);
+		expect(result.data).toEqual({
+			error: 'You cannot sign in to this account with an emailed link. Sign in with your password instead.',
+			password: true,
+		});
+	});
+
+	it('reads a 403 without the API error code as an expired link', async () => {
+		const fetch = vi.fn(async () => new Response('<html>Forbidden</html>', { status: 403 })) as unknown as typeof globalThis.fetch;
+		const result = (await actions.verify(event({ token: 'abc' }, fetch))) as { status: number; data: { error: string } };
 		expect(result.data.error).toMatch(/no longer works/);
 	});
 

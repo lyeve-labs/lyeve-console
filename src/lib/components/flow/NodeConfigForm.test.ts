@@ -2,8 +2,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NodeConfigForm from './NodeConfigForm.svelte';
-import { fixtureCatalog, fixtureEventTypes, fixtureFlowOptions, fixtureGroupedEventTypes } from '$lib/flow/fixtures';
-import type { JsonSchema, SchemaOption } from '$lib/flow/types';
+import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { fixtureCatalog, fixtureEventTypes, fixtureFlowOptions, fixtureGroupedEventTypes } from '#lib/flow/fixtures.ts';
+import type { JsonSchema, SchemaOption } from '#lib/flow/types.ts';
 
 afterEach(cleanup);
 
@@ -18,12 +19,12 @@ describe('NodeConfigForm', () => {
 		const { container, getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders', limit: 100 }, onchange: vi.fn() },
 		});
-		expect((getByLabelText(/^Schema/) as HTMLInputElement).value).toBe('orders');
+		expect((getByLabelText(/^content type/) as HTMLInputElement).value).toBe('orders');
 		expect((getByLabelText('limit') as HTMLInputElement).value).toBe('100');
 		// A picker with nothing loaded is a plain field that says why.
 		const sort = getByLabelText('sort') as HTMLInputElement;
 		expect(sort.tagName).toBe('INPUT');
-		expect(container.textContent).toContain('This schema is not in the list');
+		expect(container.textContent).toContain('This content type is not in the list');
 		// A free map renders as a key and value editor.
 		expect(getByLabelText('New key')).toBeTruthy();
 	});
@@ -33,7 +34,7 @@ describe('NodeConfigForm', () => {
 		const { getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders' }, onchange },
 		});
-		await fireEvent.input(getByLabelText(/^Schema/), { target: { value: 'customers' } });
+		await fireEvent.input(getByLabelText(/^content type/), { target: { value: 'customers' } });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'customers' });
 	});
 
@@ -84,6 +85,24 @@ describe('NodeConfigForm', () => {
 		expect(onchange).toHaveBeenLastCalledWith({ headers: { 'x-a': '1', 'x-b': '' } });
 	});
 
+	it('keeps each map entry with its row when one above it is removed, and plays the removed row out', async () => {
+		const onchange = vi.fn();
+		const { getByRole, getAllByLabelText, rerender } = render(NodeConfigForm, {
+			props: { schema: respond.config_schema, value: { headers: { 'x-a': '1', 'x-b': '2' } }, onchange },
+		});
+		const [first, second] = getAllByLabelText('Value') as HTMLInputElement[];
+		const removedRow = first.parentElement!.closest('.flex.items-end')!;
+		const watch = watchTransitions();
+		try {
+			await fireEvent.click(getByRole('button', { name: 'Remove x-a' }));
+			await rerender({ value: onchange.mock.lastCall![0] });
+			expect(watch.left).toContain(removedRow);
+			expect(getAllByLabelText('Value')).toEqual([second]);
+		} finally {
+			watch.stop();
+		}
+	});
+
 	it('shows an error on a path below a field under that field, with the rest of the path', () => {
 		const { container } = render(NodeConfigForm, {
 			props: {
@@ -109,7 +128,7 @@ describe('NodeConfigForm', () => {
 	});
 });
 
-import { fixtureDatasources, fixtureIntrospection, fixtureSchemas } from '$lib/flow/fixtures';
+import { fixtureDatasources, fixtureIntrospection, fixtureSchemas } from '#lib/flow/fixtures.ts';
 
 const sql = fixtureCatalog.find((s) => s.type === 'db.query')!;
 
@@ -127,7 +146,7 @@ describe('NodeConfigForm pickers', () => {
 		const { container, getByRole } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders' }, schemas: fixtureSchemas, onchange },
 		});
-		expect(getByRole('combobox', { name: /schema/i })).toBeTruthy();
+		expect(getByRole('combobox', { name: /content type/i })).toBeTruthy();
 		await pick(container, 'cfg-schema', 'Shipments');
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'shipments' });
 	});
@@ -137,13 +156,13 @@ describe('NodeConfigForm pickers', () => {
 		const { container, getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: '{{ trigger.query.schema }}' }, schemas: fixtureSchemas, onchange },
 		});
-		const custom = getByLabelText('Schema value') as HTMLInputElement;
+		const custom = getByLabelText('content type value') as HTMLInputElement;
 		expect(custom.value).toBe('{{ trigger.query.schema }}');
 		await fireEvent.input(custom, { target: { value: '{{ vars.schema }}' } });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: '{{ vars.schema }}' });
 		// The escape row is there for a value the list does know, too.
 		await pick(container, 'cfg-schema', 'Custom value');
-		expect(getByLabelText('Schema value')).toBeTruthy();
+		expect(getByLabelText('content type value')).toBeTruthy();
 	});
 
 	it('offers the fields of the sibling schema, with the system columns and both sort directions', async () => {
@@ -320,7 +339,7 @@ describe('NodeConfigForm locked options and choice lists', () => {
 		const { getByTestId, queryByTestId } = render(NodeConfigForm, {
 			props: { schema: trigger, value: {}, onchange: vi.fn() },
 		});
-		expect(getByTestId('option-locked-path').textContent).toContain('path: only the default is enabled on this instance.');
+		expect(getByTestId('option-locked-path').textContent).toContain('path: only the default is enabled on this engine.');
 		expect(queryByTestId('option-locked-protocols')).toBeNull();
 		expect(queryByTestId('option-locked-auth')).toBeNull();
 	});
@@ -413,7 +432,14 @@ describe('the fields list of the Fill fields with AI node', () => {
 			props: { schema: fillSchema, value: { schema: 'notes' }, schemas: locked, fillNode: true, onchange: vi.fn() },
 		});
 		expect(getByText('No field of this content type can be filled with AI.')).toBeTruthy();
-		expect(queryByText(/^Pick a field/)).toBeNull();
+		expect(queryByText(/^Choose a field/)).toBeNull();
+	});
+
+	it('asks to choose a field when the content type has one the node can fill', () => {
+		const { getByText } = render(NodeConfigForm, {
+			props: { schema: fillSchema, value: { schema: 'posts' }, schemas: posts, fillNode: true, onchange: vi.fn() },
+		});
+		expect(getByText(/^Choose a field, or type a custom one below and press Enter\./)).toBeTruthy();
 	});
 
 	it('leaves the same list on another node as it was', async () => {

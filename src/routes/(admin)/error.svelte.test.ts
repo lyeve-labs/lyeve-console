@@ -12,7 +12,7 @@ vi.mock('$app/paths', () => ({ asset: (path: string) => path }));
 
 import AdminError from './+error.svelte';
 import UnderRootLayout from '../root-layout-page.test.svelte';
-import { OUTAGE } from '$lib/outage';
+import { OUTAGE } from '#lib/outage.ts';
 
 afterEach(cleanup);
 
@@ -45,17 +45,17 @@ describe('Admin error page', () => {
 	// load's own words say which role the page needs.
 	it('renders the access-denied face for 403 with the reason and the dashboard', () => {
 		const { getByText, getByRole, queryByRole } = renderAt(403, 'Only a super admin can open this page.');
-		expect(getByText('Access denied')).toBeTruthy();
+		expect(getByText('No access')).toBeTruthy();
 		expect(getByText('Only a super admin can open this page.')).toBeTruthy();
 		expect(getByRole('link', { name: /dashboard/i }).getAttribute('href')).toBe('/admin');
 		expect(queryByRole('link', { name: /sign in/i })).toBeNull();
 	});
 
-	it('keeps the server face and the detail block for 500', () => {
-		const { getByText } = renderAt(500, 'boom');
+	it("keeps the server face for 500, with the console's sentence as its description", () => {
+		const { getByText, queryByText } = renderAt(500, 'Could not load this record.');
 		expect(getByText('Could not complete the request')).toBeTruthy();
-		expect(getByText('What the engine returned')).toBeTruthy();
-		expect(getByText('boom')).toBeTruthy();
+		expect(getByText('Could not load this record. Reload the page to try again.')).toBeTruthy();
+		expect(queryByText('What the engine returned')).toBeNull();
 	});
 
 	it('renders the outage face for 503, with a retry of the same address', () => {

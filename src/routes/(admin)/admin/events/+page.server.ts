@@ -1,21 +1,21 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
-import { authedClient, requireRole } from '$lib/server/authz';
-import { actionFailure } from '$lib/server/action-error';
-import { PLUGIN } from '$lib/plugin-names';
-import { notRunning } from '$lib/plugins';
+import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { notRunning } from '#lib/plugins.ts';
 import {
 	listEvents,
 	listReplays,
 	startReplay,
 	type EventRow,
 	type ReplayRun,
-} from '$lib/api/events';
-import { type Gate, GATE_OK, section, type Section } from '$lib/api/gate';
-import { pageWindow, pastEndOffset, withOffset } from '$lib/api/list';
-import { instantFromWallClock } from '$lib/utils/wall-clock';
-import { couldNotLoad } from '$lib/outage';
-import { asked } from '$lib/server/asked';
+} from '#lib/api/events.ts';
+import { type Gate, GATE_OK, section, type Section } from '#lib/api/gate.ts';
+import { chipOf, pageWindow, pastEndOffset, searchOf, withOffset } from '#lib/api/list.ts';
+import { instantFromWallClock } from '#lib/utils/wall-clock.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { asked } from '#lib/server/asked.ts';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 199;
@@ -34,6 +34,8 @@ const NO_RUNS: Section<Runs> = { ok: true, value: { rows: [], total: 0 } };
 export const load: PageServerLoad = async (event) => {
 	const { plugins } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
+	const q = searchOf(event.url);
+	const failed = chipOf(event.url, 'failed', ['1']);
 
 	// The shell says why the page is unavailable while its plugin does not run.
 	if (notRunning(plugins, PLUGIN.events)) {
@@ -43,13 +45,15 @@ export const load: PageServerLoad = async (event) => {
 			total: 0,
 			limit,
 			offset,
+			q,
+			failed,
 			gate: { state: 'absent' } as Gate,
 		};
 	}
 
 	const client = authedClient(event);
-	const read = await section(listEvents(client, limit, offset), couldNotLoad('the event log'));
-	if (!read.ok) return { events: [] as EventRow[], runs: NO_RUNS, total: 0, limit, offset, gate: read.gate };
+	const read = await section(listEvents(client, limit, offset, { q, failed }), couldNotLoad('the event log'));
+	if (!read.ok) return { events: [] as EventRow[], runs: NO_RUNS, total: 0, limit, offset, q, failed, gate: read.gate };
 
 	const events = read.value.data ?? [];
 	const back = pastEndOffset(events.length, limit, offset, read.value.total_count ?? null);
@@ -66,7 +70,7 @@ export const load: PageServerLoad = async (event) => {
 		couldNotLoad('replay runs')
 	);
 
-	return { events, runs, total, limit, offset, gate: GATE_OK };
+	return { events, runs, total, limit, offset, q, failed, gate: GATE_OK };
 };
 
 export const actions: Actions = {

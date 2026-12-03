@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SubmitFunction } from '@sveltejs/kit';
+import type { SubmitFunction } from '$app/forms';
 
 const forms = vi.hoisted(() => ({ handlers: new Map<string, SubmitFunction>() }));
 vi.mock('$app/forms', () => ({
@@ -14,6 +14,8 @@ vi.mock('$app/forms', () => ({
 		return { destroy() {} };
 	},
 }));
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ refreshAll: nav.refreshAll }));
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async (_title: string, _body: string, _opts?: unknown) => true) }));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 	const actual = await importOriginal<Record<string, unknown>>();
@@ -25,6 +27,7 @@ import PresetsDrawer from './PresetsDrawer.svelte';
 afterEach(cleanup);
 beforeEach(() => {
 	forms.handlers.clear();
+	nav.refreshAll.mockClear();
 	kit.confirm.mockClear();
 	HTMLFormElement.prototype.requestSubmit = vi.fn();
 });
@@ -49,7 +52,7 @@ async function answer(action: string, result: unknown) {
 describe('PresetsDrawer', () => {
 	it('lists what each preset creates and posts its id from its own card', () => {
 		setup();
-		const created = screen.getByRole('list', { name: 'Schemas Notes creates' });
+		const created = screen.getByRole('list', { name: 'Content types Notes creates' });
 		expect([...created.querySelectorAll('code')].map((c) => c.textContent)).toEqual(['notes', 'note_tags']);
 		const form = screen.getAllByRole('button', { name: 'Create' })[0].closest('form') as HTMLFormElement;
 		expect(form.getAttribute('action')).toBe('?/preset');
@@ -116,5 +119,58 @@ describe('PresetsDrawer', () => {
 		setup({ presets: [], presetsGate: { state: 'unavailable' } });
 		expect(screen.getByText(/so presets did not load/)).toBeTruthy();
 		expect(screen.queryByText('No presets')).toBeNull();
+	});
+});
+
+describe('PresetsDrawer import file', () => {
+	async function importAnswer(result: unknown, update = vi.fn(async () => {})) {
+		const submit = forms.handlers.get('?/importPreset') as SubmitFunction;
+		const after = (await submit({} as never)) as (a: unknown) => Promise<void>;
+		await after({ result, update, formElement: document.createElement('form') });
+		return update;
+	}
+
+	it('offers a file field and the Import file button to a writer only', () => {
+		setup();
+		const form = screen.getByTestId('preset-import');
+		expect(form.getAttribute('action')).toBe('?/importPreset');
+		expect(form.getAttribute('enctype')).toBe('multipart/form-data');
+		const input = form.querySelector('input[type="file"]') as HTMLInputElement;
+		expect(input.name).toBe('file');
+		expect(input.accept).toContain('.yaml');
+		expect(screen.getByRole('button', { name: 'Import file' })).toBeTruthy();
+		cleanup();
+		setup({ canWrite: false });
+		expect(screen.queryByTestId('preset-import')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Import file' })).toBeNull();
+	});
+
+	it('says the content types were created and reloads them', async () => {
+		setup();
+		const update = await importAnswer({ type: 'success', status: 200, data: { importedPreset: ['notes'] } });
+		expect(await screen.findByText('Content types created.')).toBeTruthy();
+		expect(update).toHaveBeenCalled();
+	});
+
+	it('puts a refusal on the file field and reads nothing again', async () => {
+		setup();
+		const update = await importAnswer({
+			type: 'failure',
+			status: 409,
+			data: { importError: 'content type "notes" already exists', importField: 'file' },
+		});
+		const message = await screen.findByText('content type "notes" already exists');
+		expect(screen.getByTestId('preset-import').contains(message)).toBe(true);
+		expect(screen.queryByText('Content types created.')).toBeNull();
+		expect(update).not.toHaveBeenCalled();
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+	});
+
+	it('shows the uncertain sentence after a 5xx and reloads in case the write landed', async () => {
+		setup();
+		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		await importAnswer({ type: 'failure', status: 502, data: { importError: uncertain, importField: '' } });
+		expect(await screen.findByText(uncertain)).toBeTruthy();
+		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 	});
 });

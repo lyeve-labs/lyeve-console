@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance } from '#lib/enhance.ts';
 	import { navigating } from '$app/state';
 	import {
 		Alert,
@@ -8,22 +8,25 @@
 		Button,
 		Card,
 		CheckboxGroup,
+		CopyField,
 		MultiSelect,
 		NumberInput,
 		PageShell,
 		SectionHeading,
 		SegmentedControl,
+		Select,
 		Skeleton,
 		Toggle,
 		confirm,
 	} from '@lyeve-labs/ui-kit';
-	import BuilderConnectionTabs from '$lib/components/BuilderConnectionTabs.svelte';
-	import GateNotice from '$lib/components/GateNotice.svelte';
-	import NotEnabled from '$lib/components/NotEnabled.svelte';
-	import { tracked } from '$lib/forms.svelte';
-	import { SAID, type Settings } from '$lib/api/connected-editors';
-	import { invalidateAll } from '$app/navigation';
-	import { FORMS_TYPE_TAKEN, FORM_SUBMISSIONS, SUBMISSIONS_PUBLIC, flowNotes, flowOptions } from '$lib/api/form-destinations';
+	import BuilderConnectionTabs from '#lib/components/BuilderConnectionTabs.svelte';
+	import GateNotice from '#lib/components/GateNotice.svelte';
+	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, type Settings } from '#lib/api/connected-editors.ts';
+	import { formatDate } from '#lib/format.ts';
+	import { refreshAll } from '$app/navigation';
+	import { FORMS_TYPE_TAKEN, FORM_SUBMISSIONS, SUBMISSIONS_PUBLIC, flowNotes, flowOptions } from '#lib/api/form-destinations.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -38,6 +41,10 @@
 		presetMissing?: boolean;
 		presetError?: string;
 		presetCreated?: boolean;
+		formKeyRevoked?: { site: string; status: 'revoked' | 'none' };
+		formKeyError?: string;
+		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean };
+		serverKeyError?: string;
 	}
 
 	const answer = $derived((form ?? {}) as Answer);
@@ -117,11 +124,45 @@
 			? { state: 'error' as const, message: 'Could not load content types. Forms keep sending to the content types saved before.' }
 			: data.schemasGate,
 	);
+	// A site chosen earlier and deleted since is not offered, so the next save drops it.
+	const siteOptions = $derived(data.sites?.ok ? data.sites.value.map((s) => ({ value: s.id, label: s.name })) : []);
+	let staticSites = $derived((settings?.form_static_sites ?? []).filter((id) => siteOptions.some((o) => o.value === id)));
 	const saveForms = tracked(() => {});
+
+	// The previous form signing key of one site, revoked after the reader confirms.
+	const sitesGate = $derived(
+		data.sites && !data.sites.ok && data.sites.gate.state === 'error'
+			? { state: 'error' as const, message: 'Could not load sites.' }
+			: data.sites && !data.sites.ok
+				? data.sites.gate
+				: null,
+	);
+	let keySite = $state<string | null>(null);
+	const siteName = (id: string | null | undefined) => siteOptions.find((o) => o.value === id)?.label ?? 'the site';
+	const revokeFormKey = tracked((input) => {
+		// With no site chosen the action answers what to do, so nothing is asked.
+		const site = String(input.formData.get('site') ?? '');
+		if (!site) return;
+		return confirmed(`Revoke the previous form signing key of ${siteName(site)}?`, FORM_KEY_SAID.detail, {
+			confirmLabel: FORM_KEY_SAID.label,
+		})(input);
+	});
+	// A site's server key, created and bound after the reader confirms.
+	const serverKeys = $derived(data.serverKeys?.ok ? data.serverKeys.value : []);
+	const serverKeyOf = (site: string) => serverKeys.find((k) => k.site === site);
+	let serverKeySite = $state<string | null>(null);
+	const createServerKey = tracked((input) => {
+		const site = String(input.formData.get('site') ?? '');
+		if (!site) return;
+		const detail = serverKeyOf(site) ? SERVER_KEY_SAID.replaces : SERVER_KEY_SAID.first;
+		return confirmed(`Create a new server key for ${siteName(site)}?`, detail, {
+			confirmLabel: SERVER_KEY_SAID.label,
+		})(input);
+	});
 	// When the preset created its types but the save after it failed, the page reloads its data so it offers to allow them.
 	const applyPreset = tracked(() => async ({ result, update }) => {
 		await update();
-		if (result.type === 'failure' && result.data?.presetCreated) await invalidateAll();
+		if (result.type === 'failure' && result.data?.presetCreated) await refreshAll();
 	});
 </script>
 
@@ -248,7 +289,7 @@
 					error={errorOn('writes_per_minute')}
 				/>
 
-				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'forms', 'form_schemas', 'form_flows'].includes(settingError.field)}
+				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'forms', 'form_schemas', 'form_flows', 'form_static_sites'].includes(settingError.field)}
 					<Alert tone="danger">{settingError.message}</Alert>
 				{/if}
 
@@ -256,7 +297,7 @@
 			</form>
 		</Card>
 		<Card>
-			<div class="flex flex-col items-start gap-6">
+			<div id="forms" class="flex flex-col items-start gap-6">
 				<SectionHeading level={3}>Where forms can send</SectionHeading>
 				{#if answer.presetApplied}
 					<Alert tone="success" autoDismiss>
@@ -387,6 +428,28 @@
 						{/if}
 					{/if}
 
+					{#if data.sites && !data.sites.ok}
+						<GateNotice gate={data.sites.gate} title="Sites" absent="Sites are not included in this build." />
+					{:else if data.sites}
+						<input type="hidden" name="form_static_sites_offered" value="1" />
+						{#if siteOptions.length === 0}
+							<p class="text-sm text-muted">No sites yet. Create a site in the builder to choose it here.</p>
+						{:else}
+							<MultiSelect
+								id="form-static-sites"
+								label="Static sites"
+								bind:value={staticSites}
+								options={siteOptions}
+								searchable
+								hint="Forms on the sites you choose post without a signature, for sites published as static files with no server."
+								error={errorOn('form_static_sites')}
+							/>
+							{#each staticSites as id (id)}
+								<input type="hidden" name="form_static_sites" value={id} />
+							{/each}
+						{/if}
+					{/if}
+
 					{#if settingError?.field === 'forms'}
 						<Alert tone="danger">{settingError.message}</Alert>
 					{/if}
@@ -395,5 +458,113 @@
 				</form>
 			</div>
 		</Card>
+		{#if data.sites}
+			<Card>
+				<form
+					id="form-key"
+					method="POST"
+					action="?/revokeFormKey"
+					use:enhance={revokeFormKey.enhance}
+					class="flex flex-col items-start gap-6"
+				>
+					<SectionHeading level={3}>Previous form signing key</SectionHeading>
+					<p class="text-sm text-muted">
+						After a production build replaces a site's form signing key, forms on pages opened before it keep working for an hour. If
+						the previous key leaked, revoke it now.
+					</p>
+					{#if answer.formKeyRevoked?.status === 'none'}
+						<Alert tone="neutral" autoDismiss>
+							{siteName(answer.formKeyRevoked.site)} has no previous form signing key to revoke. A previous key lasts an hour after a production
+							build replaces it.
+						</Alert>
+					{:else if answer.formKeyRevoked}
+						<Alert tone="success" autoDismiss>Previous form signing key of {siteName(answer.formKeyRevoked.site)} revoked.</Alert>
+					{/if}
+					{#if sitesGate}
+						<GateNotice gate={sitesGate} title="Sites" absent="Sites are not included in this build." />
+					{:else if siteOptions.length === 0}
+						<p class="text-sm text-muted">No sites yet. Create a site in the builder to choose it here.</p>
+					{:else}
+						<Select
+							id="form-key-site"
+							name="site"
+							label="Site"
+							placeholder="Choose a site"
+							bind:value={keySite}
+							options={siteOptions}
+							searchable={siteOptions.length > 10}
+							class="w-full max-w-sm"
+							error={answer.formKeyError === FORM_KEY_SAID.chooseSite ? answer.formKeyError : undefined}
+						/>
+						{#if answer.formKeyError && answer.formKeyError !== FORM_KEY_SAID.chooseSite}
+							<Alert tone="danger">{answer.formKeyError}</Alert>
+						{/if}
+						<Button variant="danger" type="submit" loading={revokeFormKey.pending} disabled={!online}>{FORM_KEY_SAID.label}</Button>
+					{/if}
+				</form>
+			</Card>
+			<Card>
+				<form
+					id="server-key"
+					method="POST"
+					action="?/createServerKey"
+					use:enhance={createServerKey.enhance}
+					class="flex flex-col items-start gap-6"
+				>
+					<SectionHeading level={3}>Server keys</SectionHeading>
+					<p class="text-sm text-muted">
+						A site's server uses its server key to show visitors what they typed after a form post is refused. Only the key of the site that
+						received the post can read it, so each site needs its own.
+					</p>
+					{#if answer.serverKeyCreated}
+						<Alert tone="success">
+							Server key of {siteName(answer.serverKeyCreated.site)} created.{answer.serverKeyCreated.replaced ? ` ${SERVER_KEY_SAID.replaced}` : ''}
+						</Alert>
+						<CopyField
+							id="server-key-value"
+							label="Server key"
+							value={answer.serverKeyCreated.raw_key}
+							mono
+							wrap
+							copyLabel="Copy key"
+							hint="Set it as LYEVE_API_KEY on the site's server now, because it is not shown again."
+							class="w-full max-w-xl"
+						/>
+					{/if}
+					{#if sitesGate}
+						<GateNotice gate={sitesGate} title="Sites" absent="Sites are not included in this build." />
+					{:else if data.serverKeys && !data.serverKeys.ok}
+						<GateNotice gate={data.serverKeys.gate} title="Server keys" absent={SERVER_KEY_SAID.tooOld} />
+					{:else if siteOptions.length === 0}
+						<p class="text-sm text-muted">No sites yet. Create a site in the builder to choose it here.</p>
+					{:else}
+						<ul class="flex w-full max-w-xl flex-col gap-2 text-sm">
+							{#each siteOptions as site (site.value)}
+								{@const key = serverKeyOf(site.value)}
+								<li class="flex justify-between gap-4">
+									<span class="text-fg">{site.label}</span>
+									<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
+								</li>
+							{/each}
+						</ul>
+						<Select
+							id="server-key-site"
+							name="site"
+							label="Site"
+							placeholder="Choose a site"
+							bind:value={serverKeySite}
+							options={siteOptions}
+							searchable={siteOptions.length > 10}
+							class="w-full max-w-sm"
+							error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
+						/>
+						{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
+							<Alert tone="danger">{answer.serverKeyError}</Alert>
+						{/if}
+						<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online}>{SERVER_KEY_SAID.label}</Button>
+					{/if}
+				</form>
+			</Card>
+		{/if}
 	{/if}
 </PageShell>

@@ -2,20 +2,24 @@ import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Schema } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { authedClient, requireUser, stripProtectedFields } from '$lib/server/authz';
-import { actionFailure } from '$lib/server/action-error';
-import { readError } from '$lib/server/read-error';
-import { setEntryRelations } from '$lib/server/content-relations';
-import { fieldRefusalOf } from '$lib/server/content-validation';
-import { entryIdentity } from '$lib/utils/new-entry';
-import { listMediaChoices, type MediaChoice } from '$lib/api/media';
-import { getLocales } from '$lib/api/localization';
-import { section, type Section } from '$lib/api/gate';
-import { couldNotLoad } from '$lib/outage';
-import { rolesInWords } from '$lib/roles';
-import { PLUGIN } from '$lib/plugin-names';
-import { runs } from '$lib/plugins';
-import { readRelationChoices } from '$lib/server/relation-choices';
+import { authedClient, requireUser, stripProtectedFields } from '#lib/server/authz.ts';
+import { actionFailure } from '#lib/server/action-error.ts';
+import { readError } from '#lib/server/read-error.ts';
+import { setEntryRelations } from '#lib/server/content-relations.ts';
+import { fieldRefusalOf } from '#lib/server/content-validation.ts';
+import { entryIdentity } from '#lib/utils/new-entry.ts';
+import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
+import { getLocales } from '#lib/api/localization.ts';
+import { section, type Section } from '#lib/api/gate.ts';
+import { readContentAccess } from '#lib/api/content-access.ts';
+import { couldNotLoad } from '#lib/outage.ts';
+import { may, withoutHidden, type TypeAccess } from '#lib/utils/content-access.ts';
+import { rolesInWords } from '#lib/roles.ts';
+import { PLUGIN } from '#lib/plugin-names.ts';
+import { runs } from '#lib/plugins.ts';
+import { readRelationChoices } from '#lib/server/relation-choices.ts';
+import { isInverse } from '#lib/relations.ts';
+import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 
 /** One locale the new entry can be written in. */
 type LocaleChoice = { code: string; name: string; is_default: boolean };
@@ -36,12 +40,22 @@ export const load: PageServerLoad = async (event) => {
 		error(403, `Only ${rolesInWords(CREATORS)} can open this page.`);
 	}
 
-	let schemaDef: Schema;
+	let fullDef: Schema;
+	let access: TypeAccess;
 	try {
-		schemaDef = await getSchema(params.schema, client);
+		[fullDef, access] = await Promise.all([getSchema(params.schema, client), readContentAccess(client, params.schema)]);
 	} catch (err) {
 		readError(err, `Content type "${params.schema}" not found`);
 	}
+	// Create is decided apart from read, so a role that may create entries
+	// it cannot read still gets the form.
+	const label = fullDef.display_name || params.schema;
+	if (!may(access, 'create')) {
+		error(403, `Your role cannot create entries of ${label}. Ask a super admin if you need it.`, { subject: label });
+	}
+	// A field the reader's rules hide is no input, because the engine ignores
+	// what a create sends for it.
+	const schemaDef = withoutHidden(fullDef, access.hidden);
 
 	// The locale routes belong to the localization plugin. Without it there is
 	// no locale to pick, and a read of them would only be refused. A read that
@@ -63,7 +77,8 @@ export const load: PageServerLoad = async (event) => {
 	// The pickers read the admin store, the one this form writes to. The
 	// public content routes read a different store, so an entry made here
 	// would not be in a picker fed from them.
-	const relations = await readRelationChoices(client, schemaDef.fields ?? []);
+	// A has_one or has_many has no entries to show before this one exists.
+	const relations = await readRelationChoices(client, (schemaDef.fields ?? []).filter((f) => !isInverse(f)));
 
 	// Published library files, for a media field's picker. Read only when
 	// the schema has one. A read that fails is null, so the picker says the
@@ -137,6 +152,16 @@ export const actions: Actions = {
 				return fail(400, { error: `Entry created. ${failed}`, created });
 			}
 		}
-		redirect(303, `/admin/content/${params.schema}`);
+		// A role that may create entries it cannot read would land on the
+		// list's refusal, which reads as a failed save. It stays here, on a
+		// form cleared for the next entry, and is told the entry was created.
+		const access = await readContentAccess(client, params.schema).catch(() => null);
+		if (access && !may(access, 'read')) {
+			const label = schemaDef?.display_name || params.schema;
+			return { createdUnreadable: `Entry created. Your role cannot open entries of ${label}.` };
+		}
+		// The form posts to its own address, which carries the list's query
+		// from the New entry link, so the reader returns to that view.
+		redirect(303, `${listPath(params.schema)}${listQueryFrom(event.url)}`);
 	},
 };
