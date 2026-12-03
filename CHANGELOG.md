@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Fixed
+
+- At phone width the header no longer makes a page scroll sideways when its section name and actions together are wider than the screen, as on Tenants at 390 pixels. The section name truncates again. This comes with ui-kit 0.65.1.
+
 ## [0.29.0] - 2026-12-03
 
 ### Added

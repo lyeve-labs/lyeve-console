@@ -48,7 +48,7 @@
 		"@lucide/svelte": "^1.75.0",
 		"@lyeve-labs/client": "0.8.0",
 		"@lyeve-labs/client-rest": "^0.3.2",
-		"@lyeve-labs/ui-kit": "0.64.0",
+		"@lyeve-labs/ui-kit": "0.65.1",
 		"@tiptap/core": "^3.34.0",
 		"@tiptap/extension-link": "^3.34.0",
 		"@tiptap/extension-underline": "^3.34.0",
