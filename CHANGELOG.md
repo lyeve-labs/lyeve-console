@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Fixed
+
+- At phone width the header no longer makes a page scroll sideways when its section name and actions together are wider than the screen, as on Tenants at 390 pixels. The section name truncates again. This comes with ui-kit 0.65.1.
+
 ## [0.29.0] - 2026-12-03
 
 ### Added
@@ -38,7 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Rows that are added or removed in lists, the schema builder, a role's rules and a flow node's tables fade in and out while the rows beside them move. Results, details and dependent fields open and close in place, the revision history slides open beside an entry, the steps of setup and two-factor setup fade into each other, a zoom step in the image viewer eases, traffic, cost and response mix bars move to their new value, and the live log tail fades new rows in while keeping the row being read in place.
 - The console takes ui-kit 0.61.2, 0.63.1 and 0.64.0. The pager summary opens in sentence case, a disabled or loading control keeps its resting color under the pointer, a check mark and a chip grow and fade in, and alerts, form messages, the header bar and split panes open and close without making the page jump.
 - The console takes ui-kit 0.62.0. A ghost button that is switched on, such as Node palette, Inspector and Focus mode in the flow toolbar and the lock on a resizable side panel, shows it with the hover fill and a stronger border.
-- The console takes ui-kit 0.61.0. On the sidebar's icon rail each entry is a 40px square centered in the rail with a 20px icon, and the current page is the same square filled evenly. The rail draws no scroll bar, the mark is centered above the entries, and the column no longer runs under the sidebar's edge.
+- The console takes ui-kit 0.61.0. On the sidebar's icon rail each entry is a 40px square centered in the rail with a 16px icon, the size it has beside a label, and the current page is the same square filled evenly. The rail draws no scroll bar, the mark is centered above the entries, and the column no longer runs under the sidebar's edge.
 - The console runs on SvelteKit 3 and its Node adapter 6, because SvelteKit 2 carries a denial of service advisory, GHSA-3r8g-jcqq-3p5j, that only SvelteKit 3 fixes. The server reads `ORIGIN`, `PORT`, `BODY_SIZE_LIMIT`, `ADDRESS_HEADER` and `XFF_DEPTH` as before.
 - The container image is 24 MB smaller unpacked and 5.6 MB smaller to download.
 
