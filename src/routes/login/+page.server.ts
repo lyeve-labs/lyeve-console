@@ -13,6 +13,7 @@ import { challengeFrom } from '#lib/captcha.ts';
 import { organizationFromUrl } from '#lib/organization.ts';
 import { askedOrganization, asksOrganization } from '#lib/server/sign-in-organization.ts';
 import { outageFor } from '#lib/outage.ts';
+import { retryAfterMinutes } from '#lib/sign-in-refusal.ts';
 
 const SIGN_IN_UNAVAILABLE = outageFor('you cannot sign in yet');
 
@@ -136,8 +137,17 @@ export const actions: Actions = {
 		const ip = clientAddressOf(event);
 		const limit = checkRateLimit(ip);
 		if (!limit.allowed) {
-			return fail(429, { error: 'Too many attempts. Try again later.', retryAfterSec: limit.retryAfterSec });
+			return fail(429, { retryAfterMinutes: retryAfterMinutes(limit.retryAfterSec) });
 		}
+
+		// A refusal for too many attempts states its wait in Retry-After, and
+		// the client's error keeps only the body, so the header is kept here.
+		const answer: { retryAfter: string | null } = { retryAfter: null };
+		const engineFetch: typeof fetch = async (input, init) => {
+			const res = await fetch(input, init);
+			answer.retryAfter = res.headers.get('retry-after');
+			return res;
+		};
 
 		const form = await request.formData();
 		const challengeToken = form.get('challenge_token') as string | null;
@@ -147,11 +157,11 @@ export const actions: Actions = {
 			const code = form.get('code') as string;
 			if (!code) return { error: 'Enter the verification code.', mfa_required: true, challenge_token: challengeToken };
 			try {
-				const res: { token: string; refresh_token?: string } = await mfaVerify(challengeToken, code, createClient(fetch));
+				const res: { token: string; refresh_token?: string } = await mfaVerify(challengeToken, code, createClient(engineFetch));
 				setSessionCookie(event, res.token);
 				setRefreshCookie(event, res.refresh_token);
 			} catch (e) {
-				const failed = secondFactorFailure(e);
+				const failed = secondFactorFailure(e, undefined, answer.retryAfter);
 				if (failed.restart) return fail(failed.status, { error: failed.error });
 				return fail(failed.status, { error: failed.error, mfa_required: true, challenge_token: challengeToken });
 			}
@@ -179,7 +189,7 @@ export const actions: Actions = {
 		if (captchaToken) body.captcha_token = captchaToken;
 		if (organization.value) body.tenant = organization.value;
 
-		const client = createClient(fetch);
+		const client = createClient(engineFetch);
 		try {
 			const res = await client.post<LoginResponse & { refresh_token?: string }>('/api/admin/auth/login', body);
 			if (isMFAChallenge(res)) {
@@ -212,8 +222,10 @@ export const actions: Actions = {
 						tenant: typed,
 					});
 				}
+				// The page names the wait, or says the lock has no stated end
+				// when the refusal sent none, as the device lock does.
 				if (e.status === 429) {
-					return fail(429, { error: 'Too many attempts. Try again in a moment.' });
+					return fail(429, { retryAfterMinutes: retryAfterMinutes(answer.retryAfter), email, tenant: typed });
 				}
 				if (e.status >= 500) {
 					return fail(e.status, { error: SIGN_IN_UNAVAILABLE });
