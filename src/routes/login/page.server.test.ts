@@ -401,7 +401,7 @@ describe('signing in', () => {
 		}) as never) as { status: number; data: { error: string } };
 
 		expect(result.status).toBe(429);
-		expect(result.data.error).toMatch(/too many attempts/i);
+		expect(result.data).toMatchObject({ retryAfterMinutes: null });
 	});
 
 	it('reports an engine outage as unavailable, not a bad password', async () => {
@@ -561,7 +561,7 @@ describe('signing in', () => {
 			)
 		);
 		expect(result.status).toBe(429);
-		expect(result.data).toEqual({ error: 'Too many verification attempts. Wait, then sign in again.' });
+		expect(result.data).toEqual({ error: 'Too many verification attempts. Wait 15 minutes, then sign in again.' });
 	});
 
 	// A code the engine never checked may be right. Calling it wrong sends the
@@ -749,5 +749,109 @@ describe('naming the organization at sign-in', () => {
 		const fetch = vi.fn(async () => json([])) as unknown as typeof globalThis.fetch;
 		const result = await load({ fetch, cookies: mockCookies(), url: new URL('http://admin.test/login?tenant=acme') } as never);
 		expect(result).toMatchObject({ organization: false, carried: '' });
+	});
+});
+
+// After five wrong passwords the engine refuses for a while. The reader needs
+// to know how long, and that typing the right password will not help until
+// then.
+describe('a sign-in refused for too many attempts', () => {
+	beforeEach(() => {
+		resetRateLimitStore();
+	});
+
+	function refused(answer: () => Response) {
+		const fetch = vi.fn(async (_url: string, _init: RequestInit) => answer()) as unknown as typeof globalThis.fetch;
+		const formData = new FormData();
+		formData.set('email', 'a@b.co');
+		formData.set('password', 'right-password');
+		return actions.default(mockEvent({
+			request: { formData: () => Promise.resolve(formData) } as never,
+			fetch,
+			cookies: mockCookies(),
+		}) as never) as Promise<{ status: number; data: Record<string, unknown> }>;
+	}
+
+	function tooMany(body: unknown, retryAfter?: string): Response {
+		const headers: Record<string, string> = { 'content-type': 'application/json' };
+		if (retryAfter !== undefined) headers['retry-after'] = retryAfter;
+		return new Response(JSON.stringify(body), { status: 429, headers });
+	}
+
+	const RATE_LIMITED = { error: 'rate limit exceeded', remaining: 0, limit: 5, reset_at: '2026-12-05T06:00:00Z' };
+	const BRUTE_FORCE = { error: 'too many failed attempts: account temporarily locked', code: 'BRUTE_FORCE_BLOCKED' };
+
+	it('names the minutes until the next attempt from Retry-After', async () => {
+		const result = await refused(() => tooMany(RATE_LIMITED, '180'));
+		expect(result.status).toBe(429);
+		expect(result.data).toEqual({ retryAfterMinutes: 3, email: 'a@b.co', tenant: '' });
+	});
+
+	it('rounds a wait under a minute up to one minute', async () => {
+		const result = await refused(() => tooMany(RATE_LIMITED, '30'));
+		expect(result.data.retryAfterMinutes).toBe(1);
+	});
+
+	it('reports a refusal with no Retry-After as a lock of unknown length', async () => {
+		const result = await refused(() => tooMany(RATE_LIMITED));
+		expect(result.status).toBe(429);
+		expect(result.data.retryAfterMinutes).toBeNull();
+	});
+
+	it('reports the brute-force block, which sends no Retry-After, as a lock of unknown length', async () => {
+		const result = await refused(() => tooMany(BRUTE_FORCE));
+		expect(result.status).toBe(429);
+		expect(result.data).toEqual({ retryAfterMinutes: null, email: 'a@b.co', tenant: '' });
+	});
+
+	it('names the minutes of a brute-force block that sends Retry-After', async () => {
+		const result = await refused(() => tooMany(BRUTE_FORCE, '1800'));
+		expect(result.data.retryAfterMinutes).toBe(30);
+	});
+
+	// The engine's own account lock answers exactly as a wrong password, so an
+	// address cannot be probed for whether its account exists. The page keeps
+	// that promise and draws it as a wrong password too.
+	it('answers the engine account lockout as a wrong password', async () => {
+		const result = await refused(() =>
+			json({ error: 'Incorrect email or password.', code: 'AUTH_INVALID_CREDENTIALS', request_id: 'r1' }, 401)
+		);
+		expect(result).toEqual({ error: 'Incorrect email or password.', tenant: '' });
+	});
+
+	it('names the minutes left on the console limit', async () => {
+		const fetch = vi.fn(async () => tooMany(RATE_LIMITED, '180')) as unknown as typeof globalThis.fetch;
+		const attempt = () => {
+			const formData = new FormData();
+			formData.set('email', 'a@b.co');
+			formData.set('password', 'wrong');
+			return actions.default(mockEvent({
+				getClientAddress: () => '198.51.100.7',
+				request: { formData: () => Promise.resolve(formData) } as never,
+				fetch,
+				cookies: mockCookies(),
+			}) as never) as Promise<{ status: number; data: Record<string, unknown> }>;
+		};
+		let last: { status: number; data: Record<string, unknown> } | undefined;
+		for (let i = 0; i < 20; i++) last = await attempt();
+		expect(fetch).toHaveBeenCalledTimes(10);
+		expect(last?.status).toBe(429);
+		expect(last?.data).toEqual({ retryAfterMinutes: 1 });
+	});
+
+	it('MFA step: names the minutes from Retry-After', async () => {
+		const fetch = vi.fn(async () =>
+			tooMany({ error: 'Too many MFA verification attempts.', code: 'AUTH_MFA_LOCKED_OUT' }, '120')
+		) as unknown as typeof globalThis.fetch;
+		const formData = new FormData();
+		formData.set('challenge_token', 'ch-tok');
+		formData.set('code', '000000');
+		const result = await actions.default(mockEvent({
+			request: { formData: () => Promise.resolve(formData) } as never,
+			fetch,
+			cookies: mockCookies(),
+		}) as never) as { status: number; data: Record<string, unknown> };
+		expect(result.status).toBe(429);
+		expect(result.data).toEqual({ error: 'Too many verification attempts. Wait 2 minutes, then sign in again.' });
 	});
 });

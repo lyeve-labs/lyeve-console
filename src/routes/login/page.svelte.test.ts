@@ -47,11 +47,52 @@ describe('Login page', () => {
 
 	it('states why a sign-in was refused', () => {
 		const { container } = render(LoginPage, {
-			props: props({ form: { error: 'Too many attempts. Try again in a moment.' } }),
+			props: props({ form: { error: 'Incorrect email or password.' } }),
 		});
 
-		expect(container.textContent).toContain('Too many attempts. Try again in a moment.');
+		expect(container.textContent).toContain('Incorrect email or password.');
 		expect(container.querySelector('#password')).not.toBeNull();
+	});
+
+	it('names the minutes until the next sign-in attempt', () => {
+		const { container } = render(LoginPage, { props: props({ form: { retryAfterMinutes: 3, email: 'a@b.co' } }) });
+
+		expect(container.textContent).toContain(
+			'Too many sign-in attempts. Try again in 3 minutes. Your password is not checked until then.'
+		);
+		expect(container.textContent).not.toContain('a moment');
+		expect((container.querySelector('#email') as HTMLInputElement).value).toBe('a@b.co');
+	});
+
+	it('names one minute in the singular', () => {
+		const { container } = render(LoginPage, { props: props({ form: { retryAfterMinutes: 1 } }) });
+
+		expect(container.textContent).toContain('Try again in 1 minute. Your password');
+	});
+
+	// The email link is refused by the same lock, so only a reset is offered,
+	// and only to be ready once the lock lifts.
+	it('says sign-in is locked and points to password reset when no wait is known', () => {
+		const { container } = render(LoginPage, { props: props({ form: { retryAfterMinutes: null } }) });
+
+		expect(container.textContent).toContain(
+			'Sign-in is locked for a while after too many attempts. Your password is not checked until it unlocks. If you forgot your password, reset it while you wait.'
+		);
+		expect(container.textContent).not.toContain('a moment');
+	});
+
+	it('leaves out the reset when the page offers none', () => {
+		const { container } = render(LoginPage, {
+			props: props({
+				form: { retryAfterMinutes: null },
+				data: { oauthProviders: [], samlProviders: [], passwordReset: false, magicLink: true, organization: true, carried: '' },
+			}),
+		});
+
+		expect(container.textContent).toContain(
+			'Sign-in is locked for a while after too many attempts. Your password is not checked until it unlocks.'
+		);
+		expect(container.textContent).not.toContain('reset it while you wait');
 	});
 
 	it('posts the challenge token back on the second factor step', () => {

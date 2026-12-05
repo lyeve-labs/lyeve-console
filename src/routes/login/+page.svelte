@@ -12,6 +12,7 @@
 	import OrganizationField from '#lib/components/OrganizationField.svelte';
 	import { withOrganization } from '#lib/organization.ts';
 	import { SESSION_ENDED } from '#lib/session.ts';
+	import { signInRefusal } from '#lib/sign-in-refusal.ts';
 
 	let { form, data }: { form: ActionData; data: PageData } = $props();
 
@@ -25,6 +26,11 @@
 		form && 'captcha' in form && form.captcha ? (form.captcha as CaptchaChallenge) : null
 	);
 	const email = $derived(form && 'email' in form && typeof form.email === 'string' ? form.email : '');
+	// Too many attempts: the action passes the minutes to wait, or null for a
+	// lock whose length the refusal did not state.
+	const refusal = $derived(
+		form && 'retryAfterMinutes' in form ? signInRefusal(form.retryAfterMinutes ?? null, data.passwordReset) : ''
+	);
 	const typedOrganization = $derived(form && 'tenant' in form && typeof form.tenant === 'string' ? form.tenant : null);
 
 	// An OAuth provider is a lowercase key such as google or azure_ad. A
@@ -78,7 +84,9 @@
 		</form>
 	{:else}
 		<form method="POST" use:enhance={signIn.enhance} class="space-y-5">
-			{#if form?.error}
+			{#if refusal}
+				<Alert tone="danger">{refusal}</Alert>
+			{:else if form?.error}
 				<Alert tone="danger">{form.error}</Alert>
 			{:else if data.ended}
 				<Alert tone="warn">{SESSION_ENDED}</Alert>
