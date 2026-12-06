@@ -136,7 +136,7 @@ describe('rate-limits page', () => {
 
 	it('shows a tenant admin the global limit without an edit control or the thresholds', () => {
 		const { getByText, queryByRole, queryByText } = setup({ customEnabled: true, superAdmin: false });
-		expect(getByText('Every request, per address, every tenant')).toBeTruthy();
+		expect(getByText('Per address, tenants without their own limit')).toBeTruthy();
 		expect(queryByRole('button', { name: 'Edit the global limit' })).toBeNull();
 		expect(queryByText('Sign-in and reset protections')).toBeNull();
 	});
@@ -166,6 +166,14 @@ describe('rate-limits page', () => {
 	it('names the setting behind an engine limit', () => {
 		const { getByText } = setup();
 		expect(getByText('PUBLIC_RATE_LIMITS')).toBeTruthy();
+	});
+
+	it('says a tenant limit replaces the per-address engine limit and health checks are never limited', () => {
+		const { container } = setup();
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain("except that a tenant limit replaces the global limit and the per-address engine limit for that tenant's requests.");
+		expect(text).toContain('Health checks are never limited.');
+		expect(text).not.toContain('Every request is checked against these as well as the limits above.');
 	});
 
 	it('treats an unread overview as unknown rather than locked', () => {

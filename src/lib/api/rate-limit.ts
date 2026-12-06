@@ -70,7 +70,6 @@ export interface EngineLimit {
 	endpoint: string;
 	rate: number;
 	burst: number;
-	per_tenant?: boolean;
 	source: 'default' | 'environment';
 	setting: string;
 }
@@ -286,7 +285,7 @@ const TENANT_GLOBAL_URL = '/api/admin/rate-limits/tenant-global';
 const IP_RULES_URL = '/api/admin/rate-limits/ip-rules';
 const HISTORY_URL = '/api/admin/rate-limits/history';
 
-/** The caller's tenant limit, the instance-wide one beside it, and whether writing one is licensed. */
+/** The caller's tenant limit, the instance-wide one that applies while it has none, and whether writing one is licensed. */
 export interface TenantGlobalRead {
 	licensed: boolean;
 	tenant_global: RateRule | null;

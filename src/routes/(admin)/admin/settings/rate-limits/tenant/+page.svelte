@@ -115,7 +115,7 @@
 
 	const clearLimit = confirmed(
 		'Clear the tenant limit?',
-		'This tenant goes back to the global limit alone.',
+		'This tenant goes back to the global limit and the engine limit.',
 		{ confirmLabel: 'Clear', success: 'Tenant limit cleared.' },
 	);
 </script>
@@ -208,9 +208,9 @@
 							{/if}
 							<p class="text-muted">
 								{#if install && install.enabled}
-									The global limit of {rateLabel(install.rate)} with bursts of {formatCount(install.burst)} also applies, so a tenant limit can only make it stricter.
+									A tenant limit replaces the global limit of {rateLabel(install.rate)} with bursts of {formatCount(install.burst)} and the engine limit for this tenant's requests. It can never be higher than the engine limit.
 								{:else}
-									No global limit is set.
+									No global limit is set. A tenant limit replaces the engine limit for this tenant's requests and can never be higher than it.
 								{/if}
 							</p>
 						</div>
