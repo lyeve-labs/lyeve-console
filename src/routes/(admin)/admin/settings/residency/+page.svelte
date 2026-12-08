@@ -16,7 +16,11 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Globe, MapPin, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import Globe from '@lucide/svelte/icons/globe';
+	import MapPin from '@lucide/svelte/icons/map-pin';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {

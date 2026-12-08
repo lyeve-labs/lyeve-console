@@ -16,7 +16,9 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { RefreshCw, Sparkles, UserSearch } from '@lucide/svelte';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import UserSearch from '@lucide/svelte/icons/user-search';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import {

@@ -8,7 +8,13 @@
 	 * in full, method, path, query and body, before the reader runs it.
 	 */
 	import { Alert, Badge, Button, EmptyState, Textarea, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { ArrowUp, Check, Circle, CircleDot, Square, SquarePen, X } from '@lucide/svelte';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Check from '@lucide/svelte/icons/check';
+	import Circle from '@lucide/svelte/icons/circle';
+	import CircleDot from '@lucide/svelte/icons/circle-dot';
+	import Square from '@lucide/svelte/icons/square';
+	import SquarePen from '@lucide/svelte/icons/square-pen';
+	import X from '@lucide/svelte/icons/x';
 	import { ICON } from '#lib/icon.ts';
 	import { methodTone } from '#lib/tones.ts';
 	import type { AssistantSession, PageContext } from '#lib/assistant/session.svelte.ts';

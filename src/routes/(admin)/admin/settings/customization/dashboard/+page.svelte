@@ -21,7 +21,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { ArrowDown, ArrowUp, Eye, LayoutDashboard, Plus, RotateCcw, Trash2 } from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Eye from '@lucide/svelte/icons/eye';
+	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import { rowKeys, withRow, withoutRow } from '#lib/row-keys.ts';
 	import DashboardWidgets from '#lib/components/custom/DashboardWidgets.svelte';

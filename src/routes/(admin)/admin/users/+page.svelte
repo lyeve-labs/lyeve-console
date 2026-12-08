@@ -21,7 +21,11 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { refreshAll } from '$app/navigation';
-	import { KeyRound, Pencil, Plus, Trash2, Users } from '@lucide/svelte';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';

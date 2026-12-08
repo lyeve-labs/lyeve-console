@@ -9,7 +9,9 @@
 	 */
 	import { Alert, Badge, Button, Card, EmptyState, MultiSelect, SectionHeading, SegmentedControl, Textarea, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { CheckCircle2, MessageSquare, RotateCcw } from '@lucide/svelte';
+	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
 	import { submitter, tracked } from '#lib/forms.svelte.ts';
 	import type { EntryComment } from '#lib/api/content-comments.ts';

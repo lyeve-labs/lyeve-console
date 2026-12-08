@@ -3,7 +3,10 @@
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
-	import { AlertTriangle, CheckCircle, MemoryStick, RotateCcw } from '@lucide/svelte';
+	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import MemoryStick from '@lucide/svelte/icons/memory-stick';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { NO_VALUE, formatBytes, formatDateTime, formatSignedBytes } from '#lib/format.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ProfilerTabs from '#lib/components/ProfilerTabs.svelte';

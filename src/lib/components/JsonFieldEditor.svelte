@@ -61,7 +61,8 @@
 
 <script lang="ts">
 	import { Button, Collapsible, Input, SegmentedControl, Textarea, assistField, motion } from '@lyeve-labs/ui-kit';
-	import { Plus, Trash2 } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import AssistChoice from './AssistChoice.svelte';
 

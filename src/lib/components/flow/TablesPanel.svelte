@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Collapsible, SearchInput, Spinner } from '@lyeve-labs/ui-kit';
-	import { Plus, RefreshCw } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import type { IntrospectedTable } from '#lib/api/flows.ts';
 	import { ICON } from '#lib/icon.ts';
 

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
-	import { BookOpen, Lock, WandSparkles } from '@lucide/svelte';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Lock from '@lucide/svelte/icons/lock';
+	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import NodeConfigForm from './NodeConfigForm.svelte';
 	import EventTriggerForm from './EventTriggerForm.svelte';
 	import InlineDataEditor from './InlineDataEditor.svelte';

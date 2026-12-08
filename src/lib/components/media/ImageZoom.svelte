@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button } from '@lyeve-labs/ui-kit';
-	import { Maximize2, Minus, Plus } from '@lucide/svelte';
+	import Maximize2 from '@lucide/svelte/icons/maximize-2';
+	import Minus from '@lucide/svelte/icons/minus';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { ICON } from '#lib/icon.ts';
 	import { MAX_SCALE, MIN_SCALE, clampPan, fitScale, stepScale, zoomAt, type Point, type Size } from './zoom';
 

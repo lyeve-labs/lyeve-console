@@ -13,7 +13,7 @@
 		confirm,
 		toast,
 	} from '@lyeve-labs/ui-kit';
-	import { Trash2 } from '@lucide/svelte';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { SubmitFunction } from '$app/forms';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';

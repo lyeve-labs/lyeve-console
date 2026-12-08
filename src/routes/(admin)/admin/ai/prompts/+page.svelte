@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Badge, Button, EmptyState, PageShell, Table } from '@lyeve-labs/ui-kit';
-	import { ChevronRight, MessageSquareText } from '@lucide/svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import type { PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';

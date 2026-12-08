@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, Tabs, motion } from '@lyeve-labs/ui-kit';
-	import { ChevronUp } from '@lucide/svelte';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import type { Snippet } from 'svelte';
 	import { clampDrawerHeight, readDrawerHeight, writeDrawerHeight } from '#lib/flow/drawer.ts';
 	import { ICON } from '#lib/icon.ts';

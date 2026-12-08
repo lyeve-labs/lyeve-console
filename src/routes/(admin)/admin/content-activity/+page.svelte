@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Badge, Button, DatePicker, EmptyState, PageShell, Pagination, Select, Table, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { History } from '@lucide/svelte';
+	import History from '@lucide/svelte/icons/history';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ACTIVITY_ACTIONS, actionLabel } from '#lib/api/content-history.ts';

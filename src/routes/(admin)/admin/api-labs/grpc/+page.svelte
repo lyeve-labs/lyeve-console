@@ -15,7 +15,8 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Network, Play } from '@lucide/svelte';
+	import Network from '@lucide/svelte/icons/network';
+	import Play from '@lucide/svelte/icons/play';
 	import { grpcRouteParams, grpcRouteTakesBody, type LabResult } from '#lib/api/labs.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';

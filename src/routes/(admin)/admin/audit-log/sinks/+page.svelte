@@ -16,7 +16,11 @@
 		Toggle,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Pencil, Plus, Radio, Send, Trash2 } from '@lucide/svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Radio from '@lucide/svelte/icons/radio';
+	import Send from '@lucide/svelte/icons/send';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { ActionData, PageData } from './$types';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';

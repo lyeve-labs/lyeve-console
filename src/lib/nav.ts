@@ -56,74 +56,72 @@
 
 import { PRODUCT_NAME } from '#lib/brand.ts';
 import type { NavNode, NavTree } from '@lyeve-labs/ui-kit';
-import {
-	Activity,
-	ArrowDownToLine,
-	ArrowLeftRight,
-	BarChart3,
-	BookOpen,
-	Bot,
-	Braces,
-	Cable,
-	Bug,
-	Building2,
-	CalendarClock,
-	ClipboardCheck,
-	Coins,
-	Database,
-	Download,
-	EyeOff,
-	FileText,
-	Fingerprint,
-	Flame,
-	FlaskConical,
-	Gauge,
-	Globe,
-	HardDrive,
-	Home,
-	Images,
-	Key,
-	KeyRound,
-	KeySquare,
-	Languages,
-	Layout,
-	Lock,
-	LogIn,
-	Mail,
-	Network,
-	Palette,
-	Pin,
-	Link as LinkIcon,
-	LayoutTemplate,
-	Plug,
-	Puzzle,
-	Radar,
-	Radio,
-	Rss,
-	Satellite,
-	Scale,
-	ScrollText,
-	Search,
-	Send,
-	Settings,
-	Share2,
-	Shield,
-	ShieldAlert,
-	ShieldCheck,
-	SlidersHorizontal,
-	Sparkles,
-	Timer,
-	Upload,
-	UserCog,
-	Users,
-	Webhook,
-	Workflow,
-	Wrench,
-	History,
-	ShieldQuestion,
-	LockKeyhole,
-	UserLock,
-} from '@lucide/svelte';
+import Activity from '@lucide/svelte/icons/activity';
+import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
+import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
+import BookOpen from '@lucide/svelte/icons/book-open';
+import Bot from '@lucide/svelte/icons/bot';
+import Braces from '@lucide/svelte/icons/braces';
+import Cable from '@lucide/svelte/icons/cable';
+import Bug from '@lucide/svelte/icons/bug';
+import Building2 from '@lucide/svelte/icons/building-2';
+import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+import Coins from '@lucide/svelte/icons/coins';
+import Database from '@lucide/svelte/icons/database';
+import Download from '@lucide/svelte/icons/download';
+import EyeOff from '@lucide/svelte/icons/eye-off';
+import FileText from '@lucide/svelte/icons/file-text';
+import Fingerprint from '@lucide/svelte/icons/fingerprint';
+import Flame from '@lucide/svelte/icons/flame';
+import FlaskConical from '@lucide/svelte/icons/flask-conical';
+import Gauge from '@lucide/svelte/icons/gauge';
+import Globe from '@lucide/svelte/icons/globe';
+import HardDrive from '@lucide/svelte/icons/hard-drive';
+import Home from '@lucide/svelte/icons/home';
+import Images from '@lucide/svelte/icons/images';
+import Key from '@lucide/svelte/icons/key';
+import KeyRound from '@lucide/svelte/icons/key-round';
+import KeySquare from '@lucide/svelte/icons/key-square';
+import Languages from '@lucide/svelte/icons/languages';
+import Layout from '@lucide/svelte/icons/layout';
+import Lock from '@lucide/svelte/icons/lock';
+import LogIn from '@lucide/svelte/icons/log-in';
+import Mail from '@lucide/svelte/icons/mail';
+import Network from '@lucide/svelte/icons/network';
+import Palette from '@lucide/svelte/icons/palette';
+import Pin from '@lucide/svelte/icons/pin';
+import LinkIcon from '@lucide/svelte/icons/link';
+import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+import Plug from '@lucide/svelte/icons/plug';
+import Puzzle from '@lucide/svelte/icons/puzzle';
+import Radar from '@lucide/svelte/icons/radar';
+import Radio from '@lucide/svelte/icons/radio';
+import Rss from '@lucide/svelte/icons/rss';
+import Satellite from '@lucide/svelte/icons/satellite';
+import Scale from '@lucide/svelte/icons/scale';
+import ScrollText from '@lucide/svelte/icons/scroll-text';
+import Search from '@lucide/svelte/icons/search';
+import Send from '@lucide/svelte/icons/send';
+import Settings from '@lucide/svelte/icons/settings';
+import Share2 from '@lucide/svelte/icons/share-2';
+import Shield from '@lucide/svelte/icons/shield';
+import ShieldAlert from '@lucide/svelte/icons/shield-alert';
+import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+import Sparkles from '@lucide/svelte/icons/sparkles';
+import Timer from '@lucide/svelte/icons/timer';
+import Upload from '@lucide/svelte/icons/upload';
+import UserCog from '@lucide/svelte/icons/user-cog';
+import Users from '@lucide/svelte/icons/users';
+import Webhook from '@lucide/svelte/icons/webhook';
+import Workflow from '@lucide/svelte/icons/workflow';
+import Wrench from '@lucide/svelte/icons/wrench';
+import History from '@lucide/svelte/icons/history';
+import ShieldQuestion from '@lucide/svelte/icons/shield-question';
+import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+import UserLock from '@lucide/svelte/icons/user-lock';
 import { PLUGIN, type PluginName } from '#lib/plugin-names.ts';
 import { runs, UNNAMED, type PluginSet } from '#lib/plugins.ts';
 

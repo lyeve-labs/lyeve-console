@@ -11,7 +11,11 @@
 		setThemePreference,
 		type ThemePreference,
 	} from '@lyeve-labs/ui-kit';
-	import { Monitor, MonitorSmartphone, Moon, ShieldCheck, Sun } from '@lucide/svelte';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+	import Moon from '@lucide/svelte/icons/moon';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Sun from '@lucide/svelte/icons/sun';
 	import { ICON } from '#lib/icon.ts';
 	import { roleTone } from '#lib/roles.ts';
 	import { rolesLabel } from '#lib/device-login.ts';

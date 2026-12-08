@@ -1019,6 +1019,32 @@ export const rules = [
     },
   },
   {
+    id: 'icon-root-import',
+    // Icons are imported by the nav and settings modules too, and ALL is Svelte
+    // only. The editors are a separate package checked out here by some builds,
+    // so their imports change in that package.
+    files: globSync('src/**/*.{ts,svelte}', { exclude: ['src/lib/canvas/editors/**'] }),
+    /**
+     * An import from the root of the icon package.
+     *
+     * The root re-exports every icon in the set, so one import of it makes the
+     * dev server prebundle all of them before it serves a page, and a cold
+     * start waits for it. A production build drops the unused icons, so
+     * nothing but the dev server shows the cost. Each icon has its own path,
+     * `@lucide/svelte/icons/<name>`, which bundles that icon alone.
+     *
+     * Only `import type` is erased whole. A type specifier inside a value
+     * import still leaves the import behind under verbatim module syntax, and
+     * so does a re-export, a bare import and a dynamic one.
+     */
+    test: (src) =>
+      [
+        ...src.matchAll(
+          /\b(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s*['"]@lucide\/svelte['"]|\bimport\s*\(?\s*['"]@lucide\/svelte['"]/g,
+        ),
+      ].map(() => 'an import from the @lucide/svelte root bundles every icon; import each from @lucide/svelte/icons/<name>'),
+  },
+  {
     id: 'action-button',
     files: ALL,
     /**

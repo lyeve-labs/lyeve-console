@@ -6,7 +6,10 @@
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { CheckCircle, XCircle, History, RotateCcw } from '@lucide/svelte';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import XCircle from '@lucide/svelte/icons/x-circle';
+	import History from '@lucide/svelte/icons/history';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { Section } from '#lib/api/gate.ts';

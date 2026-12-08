@@ -2,7 +2,10 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { Alert, Badge, Button, Drawer, EmptyState, Input, PageShell, Select, Table, Textarea, Toggle } from '@lyeve-labs/ui-kit';
-	import { MailPlus, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import MailPlus from '@lucide/svelte/icons/mail-plus';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';

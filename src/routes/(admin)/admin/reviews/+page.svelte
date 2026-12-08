@@ -13,7 +13,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ReviewTabs from '#lib/components/ReviewTabs.svelte';
-	import { ClipboardCheck } from '@lucide/svelte';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import type { PageData } from './$types';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { REVIEW_STATUSES, type ReviewStatus } from '#lib/api/review.ts';

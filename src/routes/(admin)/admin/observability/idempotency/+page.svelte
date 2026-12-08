@@ -17,7 +17,8 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { KeyRound, Unlock } from '@lucide/svelte';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Unlock from '@lucide/svelte/icons/unlock';
 	import {
 		ABANDONED_AFTER_SECONDS,
 		abandoned,

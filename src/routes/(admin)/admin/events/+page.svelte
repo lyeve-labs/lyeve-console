@@ -22,7 +22,8 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { browserOffset } from '#lib/utils/wall-clock.ts';
-	import { History, Rss } from '@lucide/svelte';
+	import History from '@lucide/svelte/icons/history';
+	import Rss from '@lucide/svelte/icons/rss';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';

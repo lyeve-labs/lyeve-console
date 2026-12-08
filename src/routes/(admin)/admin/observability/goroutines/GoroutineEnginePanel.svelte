@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Card, Checkbox, EmptyState, Input, NumberInput, SectionHeading, Stat, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Cpu } from '@lucide/svelte';
+	import Cpu from '@lucide/svelte/icons/cpu';
 	import {
 		ASYNC_QUEUE_SIZE,
 		ASYNC_TIMEOUT_MAX,

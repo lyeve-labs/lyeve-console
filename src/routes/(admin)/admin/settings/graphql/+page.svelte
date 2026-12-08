@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Badge, Button, CopyButton, PageShell, SectionHeading, Table } from '@lyeve-labs/ui-kit';
-	import { FlaskConical } from '@lucide/svelte';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import GraphqlTabs from '#lib/components/GraphqlTabs.svelte';
 	import { GRAPHQL_HTTP, GRAPHQL_WS, type RootField } from '#lib/api/graphql.ts';

@@ -2,7 +2,9 @@
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { Alert, Badge, Breadcrumb, Button, Card, DescriptionList, Input, PageShell, SectionHeading, Tag, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { ListTree, ScanSearch, Trash2 } from '@lucide/svelte';
+	import ListTree from '@lucide/svelte/icons/list-tree';
+	import ScanSearch from '@lucide/svelte/icons/scan-search';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';

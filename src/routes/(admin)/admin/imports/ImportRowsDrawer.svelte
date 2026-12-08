@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, DescriptionList, Drawer, SectionHeading, Table } from '@lyeve-labs/ui-kit';
-	import { Download } from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { OUTCOME_LABELS, outcome, rejectedHref } from '#lib/api/bulk-import.ts';
 	import { formatCount } from '#lib/format.ts';

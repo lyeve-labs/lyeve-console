@@ -19,21 +19,19 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { tick, untrack } from 'svelte';
 	import type { Schema } from '@lyeve-labs/client';
-	import {
-		Download,
-		Ellipsis,
-		Eye,
-		LayoutTemplate,
-		List,
-		Network,
-		Plus,
-		Redo2,
-		Save,
-		Table2,
-		Trash2,
-		Undo2,
-		Upload,
-	} from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Eye from '@lucide/svelte/icons/eye';
+	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+	import List from '@lucide/svelte/icons/list';
+	import Network from '@lucide/svelte/icons/network';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
+	import Save from '@lucide/svelte/icons/save';
+	import Table2 from '@lucide/svelte/icons/table-2';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Upload from '@lucide/svelte/icons/upload';
 	import { tableName } from '#lib/relations.ts';
 	import { MIGRATIONS_DEPENDENCY } from '#lib/api/migrate.ts';
 	import {

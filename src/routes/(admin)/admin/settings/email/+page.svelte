@@ -19,7 +19,15 @@
 		Toggle,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { Copy, FileText, Lock, Mail, Pencil, Plus, Terminal, Trash2, MailPlus } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Lock from '@lucide/svelte/icons/lock';
+	import Mail from '@lucide/svelte/icons/mail';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Terminal from '@lucide/svelte/icons/terminal';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import MailPlus from '@lucide/svelte/icons/mail-plus';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import SettingRow from '#lib/components/SettingRow.svelte';
 	import type { ConfigSetting } from './+page.server';

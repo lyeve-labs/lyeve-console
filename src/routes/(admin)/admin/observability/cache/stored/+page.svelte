@@ -7,7 +7,8 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Database, Trash2 } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { tagsOf } from '#lib/api/cache.ts';
 	import { formatBytes, formatDateTime } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';

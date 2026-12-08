@@ -20,7 +20,8 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
-	import { History, Plus } from '@lucide/svelte';
+	import History from '@lucide/svelte/icons/history';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { MAX_SET_CAPTURES, capturePath } from '#lib/api/request-capture.ts';
 	import { NO_VALUE, formatDateTime, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';

@@ -13,7 +13,9 @@
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
-	import { Gauge, Puzzle, RotateCcw } from '@lucide/svelte';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Puzzle from '@lucide/svelte/icons/puzzle';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { formatNs, latencyTone, type EndpointStats } from '#lib/api/profiler.ts';
 	import { NO_VALUE, formatBytes, formatTime } from '#lib/format.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';

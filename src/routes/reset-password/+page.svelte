@@ -2,7 +2,7 @@
 	import PageTitle from '#lib/components/PageTitle.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { Alert, Button, Checkbox, PasswordInput } from '@lyeve-labs/ui-kit';
-	import { ArrowLeft } from '@lucide/svelte';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import { submitter } from '#lib/forms.svelte.ts';
 	import { ICON } from '#lib/icon.ts';

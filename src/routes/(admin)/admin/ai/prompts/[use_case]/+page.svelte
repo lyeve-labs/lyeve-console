@@ -3,7 +3,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { Alert, Badge, Breadcrumb, Button, Card, Collapsible, PageShell, SectionHeading, Table, Textarea } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { History } from '@lucide/svelte';
+	import History from '@lucide/svelte/icons/history';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';

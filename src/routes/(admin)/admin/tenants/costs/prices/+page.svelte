@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Card, Input, NumberInput, PageShell, SectionHeading } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { RotateCcw } from '@lucide/svelte';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import type { ActionData, PageData } from './$types';
 	import CostTabs from '#lib/components/CostTabs.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

@@ -20,7 +20,8 @@
 		StepIndicator,
 		Table,
 	} from '@lyeve-labs/ui-kit';
-	import { Link, Upload } from '@lucide/svelte';
+	import Link from '@lucide/svelte/icons/link';
+	import Upload from '@lucide/svelte/icons/upload';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
 	import TransformField from '#lib/components/imports/TransformField.svelte';
 	import { refusalOf, type Refusal } from '#lib/api/refusal.ts';

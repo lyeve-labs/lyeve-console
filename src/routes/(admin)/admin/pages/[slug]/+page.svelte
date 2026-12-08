@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, EmptyState, PageShell } from '@lyeve-labs/ui-kit';
-	import { LayoutGrid, Pencil } from '@lucide/svelte';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import CustomBlocks from '#lib/components/custom/CustomBlocks.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import type { PageData } from './$types';

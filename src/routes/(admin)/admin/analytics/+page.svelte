@@ -11,7 +11,10 @@
 		Table,
 		type StatusTone,
 	} from '@lyeve-labs/ui-kit';
-	import { TrendingUp, Gauge, Globe, Server } from '@lucide/svelte';
+	import TrendingUp from '@lucide/svelte/icons/trending-up';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Globe from '@lucide/svelte/icons/globe';
+	import Server from '@lucide/svelte/icons/server';
 	import { NO_VALUE, formatBytes, formatCount, formatDateTime, formatMillis, formatPercent } from '#lib/format.ts';
 	import type { PageData } from './$types';
 	import type { BreakdownItem, Summary } from '@lyeve-labs/client-rest';

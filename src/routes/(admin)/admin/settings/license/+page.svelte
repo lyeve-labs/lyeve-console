@@ -11,7 +11,11 @@
 	import { Alert, Button, Card, DescriptionList, PageShell, SectionHeading, Textarea } from '@lyeve-labs/ui-kit';
 	import type { ActionData, PageData } from './$types';
 	import { enhance } from '#lib/enhance.ts';
-	import { Check, Clock, ExternalLink, Shield, TriangleAlert } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import Clock from '@lucide/svelte/icons/clock';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Shield from '@lucide/svelte/icons/shield';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { ICON } from '#lib/icon.ts';
 	import { formatDate, NO_VALUE } from '#lib/format.ts';
 	import { isExternalHref } from '#lib/links.ts';

@@ -18,7 +18,10 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Gauge, Plus, SplitSquareHorizontal, Trash2 } from '@lucide/svelte';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Plus from '@lucide/svelte/icons/plus';
+	import SplitSquareHorizontal from '@lucide/svelte/icons/split-square-horizontal';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import {
 		METRIC_TYPES,
 		STATUS_LABELS,

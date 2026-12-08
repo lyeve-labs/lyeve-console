@@ -13,7 +13,12 @@
 		Stat,
 	} from '@lyeve-labs/ui-kit';
 	import type { ActionData, PageData } from './$types';
-	import { ArrowRight, CircleCheck, OctagonAlert, Pencil, Plus, TriangleAlert } from '@lucide/svelte';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import TrafficBars from '#lib/components/TrafficBars.svelte';

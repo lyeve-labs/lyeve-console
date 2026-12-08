@@ -16,7 +16,11 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import Archive from '@lucide/svelte/icons/archive';
+	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import { roleTone } from '#lib/roles.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';

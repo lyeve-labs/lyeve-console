@@ -16,7 +16,8 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { MonitorSmartphone, Trash2 } from '@lucide/svelte';
+	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';

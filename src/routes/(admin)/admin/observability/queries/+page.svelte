@@ -14,7 +14,9 @@
 	} from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { goto } from '$app/navigation';
-	import { Lightbulb, RefreshCw, Timer } from '@lucide/svelte';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Timer from '@lucide/svelte/icons/timer';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { page } from '$app/state';
 	import { OUTAGE } from '#lib/outage.ts';

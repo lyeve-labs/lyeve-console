@@ -5,7 +5,9 @@
 	import { curlFor, gateSentence } from '#lib/api/request-preview.ts';
 	import { isWriteMethod, unfilledParameters, type TryResult } from '#lib/api/try-it.ts';
 	import { enhance } from '#lib/enhance.ts';
-	import { ChevronRight, Download, Play } from '@lucide/svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Download from '@lucide/svelte/icons/download';
+	import Play from '@lucide/svelte/icons/play';
 	import {
 		Alert,
 		Badge,

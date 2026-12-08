@@ -8,7 +8,11 @@
 	 * this instance, was not started, or is not part of this build.
 	 */
 	import { Button, EmptyState } from '@lyeve-labs/ui-kit';
-	import { Ban, CircleSlash, OctagonAlert, PackageX, PowerOff } from '@lucide/svelte';
+	import Ban from '@lucide/svelte/icons/ban';
+	import CircleSlash from '@lucide/svelte/icons/circle-slash';
+	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+	import PackageX from '@lucide/svelte/icons/package-x';
+	import PowerOff from '@lucide/svelte/icons/power-off';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import type { NotRunningReason } from '#lib/plugins.ts';

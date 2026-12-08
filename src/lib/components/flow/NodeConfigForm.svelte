@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Input, MultiSelect, NumberInput, SectionHeading, Select, Tag, Textarea, Toggle, motion } from '@lyeve-labs/ui-kit';
-	import { Lock, Plus, Trash2 } from '@lucide/svelte';
+	import Lock from '@lucide/svelte/icons/lock';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import NodeConfigForm from './NodeConfigForm.svelte';
 	import SourcePicker from './SourcePicker.svelte';
 	import CodeEditor from './CodeEditor.svelte';

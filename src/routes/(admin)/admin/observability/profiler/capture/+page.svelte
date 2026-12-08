@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Alert, Button, Card, Input, NumberInput, PageShell, SectionHeading, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Download, Flame } from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
+	import Flame from '@lucide/svelte/icons/flame';
 	import { PROFILE_SECONDS, PROFILE_TYPES, clampSeconds } from '#lib/api/profiler.ts';
 	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
 	import ProfilerTabs from '#lib/components/ProfilerTabs.svelte';

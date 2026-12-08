@@ -2,7 +2,9 @@
 	import { Alert, Badge, Breadcrumb, Button, Card, DescriptionList, PageShell, SectionHeading, Stat, type AccentTone } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
-	import { FileJson, FileText, Sparkles } from '@lucide/svelte';
+	import FileJson from '@lucide/svelte/icons/file-json';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';

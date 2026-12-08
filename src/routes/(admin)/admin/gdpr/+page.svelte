@@ -2,7 +2,9 @@
 	import { Alert, Button, Card, CheckboxGroup, Input, PageShell, SectionHeading, motion } from '@lyeve-labs/ui-kit';
 	import type { ActionData, PageData } from './$types';
 	import { enhance } from '#lib/enhance.ts';
-	import { Download, Trash2, FileJson } from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import FileJson from '@lucide/svelte/icons/file-json';
 	import type { DsarExportResult, DsarEraseResult } from '@lyeve-labs/client-rest';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';

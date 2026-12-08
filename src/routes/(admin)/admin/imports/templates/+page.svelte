@@ -2,7 +2,10 @@
 	import { Alert, Button, EmptyState, PageShell, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Pencil, Plus, Rows3, Trash2 } from '@lucide/svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Rows3 from '@lucide/svelte/icons/rows-3';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ImportTabs from '#lib/components/ImportTabs.svelte';

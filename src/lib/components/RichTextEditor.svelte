@@ -1,14 +1,23 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Editor } from '@tiptap/core';
-	import {
-		Bold, Italic, Underline, Strikethrough,
-		List, ListOrdered,
-		Heading1, Heading2, Heading3,
-		Code, SquareCode, Quote, Minus,
-		Link, Unlink,
-		Undo2, Redo2,
-	} from '@lucide/svelte';
+	import Bold from '@lucide/svelte/icons/bold';
+	import Italic from '@lucide/svelte/icons/italic';
+	import Underline from '@lucide/svelte/icons/underline';
+	import Strikethrough from '@lucide/svelte/icons/strikethrough';
+	import List from '@lucide/svelte/icons/list';
+	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import Heading1 from '@lucide/svelte/icons/heading-1';
+	import Heading2 from '@lucide/svelte/icons/heading-2';
+	import Heading3 from '@lucide/svelte/icons/heading-3';
+	import Code from '@lucide/svelte/icons/code';
+	import SquareCode from '@lucide/svelte/icons/square-code';
+	import Quote from '@lucide/svelte/icons/quote';
+	import Minus from '@lucide/svelte/icons/minus';
+	import Link from '@lucide/svelte/icons/link';
+	import Unlink from '@lucide/svelte/icons/unlink';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import { Button, Input, assistField, closeDialog, dismissDialog, openDialog } from '@lyeve-labs/ui-kit';
 	import { ICON } from '#lib/icon.ts';
 	import AssistChoice from './AssistChoice.svelte';

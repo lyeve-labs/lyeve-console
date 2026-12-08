@@ -15,7 +15,8 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Scissors, Trash2 } from '@lucide/svelte';
+	import Scissors from '@lucide/svelte/icons/scissors';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';

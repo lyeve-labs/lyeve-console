@@ -14,7 +14,7 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
-	import { Database } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import SearchTabs from '#lib/components/SearchTabs.svelte';
 	import { ICON } from '#lib/icon.ts';
