@@ -103,20 +103,24 @@ export async function findUserById(client: HttpClient, id: string, maxPages = 25
  * The ids among `ids` whose account holds super_admin. A tenant's member list
  * shows the roles a home membership sets, which can leave out the account's
  * own super_admin, so only the account says whether it holds it.
+ *
+ * It lists super admins only, so one read covers an install of any size. An
+ * engine without the role filter lists every account, and the role check
+ * below keeps that answer right.
  */
 export async function superAdminsAmong(client: HttpClient, ids: string[], maxPages = 25): Promise<string[]> {
 	if (ids.length === 0) return [];
 	const want = new Set(ids);
-	const hits = await walkUsers(client, (u) => want.has(u.id), ids.length, maxPages);
+	const hits = await walkUsers(client, (u) => want.has(u.id), ids.length, maxPages, 'role=super_admin&');
 	return hits.filter((u) => (u.roles ?? []).includes('super_admin')).map((u) => u.id);
 }
 
-/** Walks the users pages until `count` accounts match or the list ends. */
-async function walkUsers(client: HttpClient, match: (u: User) => boolean, count: number, maxPages: number): Promise<User[]> {
+/** Walks the users pages until `count` accounts match or the list ends. `filter` leads the query. */
+async function walkUsers(client: HttpClient, match: (u: User) => boolean, count: number, maxPages: number, filter = ''): Promise<User[]> {
 	const size = 200;
 	const { rows } = await readAll(
 		async (limit, offset) => {
-			const users = await client.get<User[]>(`/api/admin/users?limit=${limit}&offset=${offset}`);
+			const users = await client.get<User[]>(`/api/admin/users?${filter}limit=${limit}&offset=${offset}`);
 			return { rows: Array.isArray(users) ? users : [], total: null };
 		},
 		size,
