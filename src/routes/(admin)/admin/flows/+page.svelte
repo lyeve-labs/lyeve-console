@@ -16,7 +16,12 @@
 		Textarea,
 		Tooltip,
 	} from '@lyeve-labs/ui-kit';
-	import { Database, Plus, Trash2, Upload, Variable, Workflow } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Upload from '@lucide/svelte/icons/upload';
+	import Variable from '@lucide/svelte/icons/variable';
+	import Workflow from '@lucide/svelte/icons/workflow';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';

@@ -8,7 +8,10 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { RotateCcw, Skull, Trash2, XCircle } from '@lucide/svelte';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Skull from '@lucide/svelte/icons/skull';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import XCircle from '@lucide/svelte/icons/x-circle';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { Section } from '#lib/api/gate.ts';

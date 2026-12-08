@@ -14,7 +14,9 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Cable, PlugZap, Unplug } from '@lucide/svelte';
+	import Cable from '@lucide/svelte/icons/cable';
+	import PlugZap from '@lucide/svelte/icons/plug-zap';
+	import Unplug from '@lucide/svelte/icons/unplug';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';

@@ -20,7 +20,11 @@
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import { atLimit } from '#lib/api/limits.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Eraser, Pencil, Plus, Route, Trash2 } from '@lucide/svelte';
+	import Eraser from '@lucide/svelte/icons/eraser';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Route from '@lucide/svelte/icons/route';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ruleCount, ttlLabel, type CacheRule } from '#lib/api/cache.ts';
 	import { plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';

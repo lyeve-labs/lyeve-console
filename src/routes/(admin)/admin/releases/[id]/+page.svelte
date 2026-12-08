@@ -18,7 +18,13 @@
 	} from '@lyeve-labs/ui-kit';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { CalendarClock, FileText, Pencil, Plus, Send, Trash2, X } from '@lucide/svelte';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Send from '@lucide/svelte/icons/send';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import X from '@lucide/svelte/icons/x';
 	import type { ActionData, PageData } from './$types';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

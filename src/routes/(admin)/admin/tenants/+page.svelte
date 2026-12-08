@@ -13,7 +13,13 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Building2, Coins, Pencil, Plus, Power, PowerOff, Trash2 } from '@lucide/svelte';
+	import Building2 from '@lucide/svelte/icons/building-2';
+	import Coins from '@lucide/svelte/icons/coins';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Power from '@lucide/svelte/icons/power';
+	import PowerOff from '@lucide/svelte/icons/power-off';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';

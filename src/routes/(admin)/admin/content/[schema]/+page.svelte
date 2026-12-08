@@ -31,7 +31,13 @@
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
-	import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Inbox, X } from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Inbox from '@lucide/svelte/icons/inbox';
+	import X from '@lucide/svelte/icons/x';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import FieldCell from '#lib/components/FieldCell.svelte';
 	import { entryTitle, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';

@@ -6,7 +6,11 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
-	import { Clock, Eye, EyeOff, History, RotateCcw } from '@lucide/svelte';
+	import Clock from '@lucide/svelte/icons/clock';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import History from '@lucide/svelte/icons/history';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';

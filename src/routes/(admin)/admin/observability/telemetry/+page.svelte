@@ -11,7 +11,7 @@
 		Table,
 	} from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
-	import { Activity } from '@lucide/svelte';
+	import Activity from '@lucide/svelte/icons/activity';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import TelemetryTabs from '#lib/components/TelemetryTabs.svelte';

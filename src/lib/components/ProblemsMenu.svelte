@@ -18,7 +18,8 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { Button, motion } from '@lyeve-labs/ui-kit';
-	import { CircleAlert, CornerDownRight } from '@lucide/svelte';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
 	import { ICON } from '#lib/icon.ts';
 	import { plural } from '#lib/format.ts';
 

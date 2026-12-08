@@ -3,7 +3,10 @@
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
-	import { Coins, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import Coins from '@lucide/svelte/icons/coins';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { ActionData, PageData } from './$types';
 	import type { ModelPrice } from '#lib/api/ai.ts';
 	import AiSection from '#lib/components/ai/AiSection.svelte';

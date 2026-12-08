@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button } from '@lyeve-labs/ui-kit';
-	import { Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { Permission } from '@lyeve-labs/client';
 	import { ICON } from '#lib/icon.ts';
 	import { EXEMPT_ROLE, schemaLabel } from './rules.svelte';

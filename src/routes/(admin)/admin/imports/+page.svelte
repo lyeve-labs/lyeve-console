@@ -18,7 +18,14 @@
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
-	import { Ban, Download, FileText, Link, ListChecks, Plus, Undo2, Upload } from '@lucide/svelte';
+	import Ban from '@lucide/svelte/icons/ban';
+	import Download from '@lucide/svelte/icons/download';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Link from '@lucide/svelte/icons/link';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Upload from '@lucide/svelte/icons/upload';
 	import ImportWizard from '#lib/components/ImportWizard.svelte';
 	import ImportTabs from '#lib/components/ImportTabs.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';

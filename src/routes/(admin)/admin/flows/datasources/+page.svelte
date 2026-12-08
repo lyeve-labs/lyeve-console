@@ -17,7 +17,12 @@
 		Toggle,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { Database, MessageSquare, Pencil, PlugZap, Plus, Trash2 } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import PlugZap from '@lucide/svelte/icons/plug-zap';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import { flowBack } from '#lib/flow/back.ts';

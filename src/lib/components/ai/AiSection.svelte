@@ -15,7 +15,8 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import { Alert, Button, EmptyState, Tabs, Toggle } from '@lyeve-labs/ui-kit';
-	import { Power, Server } from '@lucide/svelte';
+	import Power from '@lucide/svelte/icons/power';
+	import Server from '@lucide/svelte/icons/server';
 	import type { Snippet } from 'svelte';
 	import { effectiveGate, type AiGate } from '#lib/api/ai.ts';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

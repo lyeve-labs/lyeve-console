@@ -13,7 +13,10 @@
 		Table,
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
-	import { Braces, Plus, Power, Trash2 } from '@lucide/svelte';
+	import Braces from '@lucide/svelte/icons/braces';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Power from '@lucide/svelte/icons/power';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { tick } from 'svelte';
 	import { confirmed, drawerFailure, submitter, tracked } from '#lib/forms.svelte.ts';

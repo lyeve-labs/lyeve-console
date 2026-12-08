@@ -2,7 +2,9 @@
 	import { Alert, Badge, Button, Card, CheckboxGroup, Drawer, Input, MultiSelect, PageShell, SectionHeading } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { ExternalLink, Plus, Trash2 } from '@lucide/svelte';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { confirmed, drawerFailure } from '#lib/forms.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

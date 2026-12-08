@@ -8,7 +8,8 @@
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { ImageOff, Trash2 } from '@lucide/svelte';
+	import ImageOff from '@lucide/svelte/icons/image-off';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import MediaPicker from '#lib/components/media/MediaPicker.svelte';
 	import { logoProblem } from '#lib/logo.ts';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Input, SectionHeading, SegmentedControl, Table, CopyField } from '@lyeve-labs/ui-kit';
-	import { Play, Square } from '@lucide/svelte';
+	import Play from '@lucide/svelte/icons/play';
+	import Square from '@lucide/svelte/icons/square';
 	import { ICON } from '#lib/icon.ts';
 	import { streamUrl, parseTopics, STREAM_KEEP, type StreamTransport } from '#lib/api/stream-lab.ts';
 	import { formatTime } from '#lib/format.ts';

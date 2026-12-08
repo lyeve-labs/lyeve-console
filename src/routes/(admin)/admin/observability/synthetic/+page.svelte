@@ -29,7 +29,12 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import type { SubmitFunction } from '$app/forms';
-	import { BellRing, Pencil, Play, Plus, Radar, Trash2 } from '@lucide/svelte';
+	import BellRing from '@lucide/svelte/icons/bell-ring';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Play from '@lucide/svelte/icons/play';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Radar from '@lucide/svelte/icons/radar';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
 		PROBE_HEALTH_LABELS,

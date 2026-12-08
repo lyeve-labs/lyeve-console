@@ -15,7 +15,13 @@
 		Toaster,
 		activeAssistForm,
 	} from '@lyeve-labs/ui-kit';
-	import { BookOpen, LifeBuoy, LogOut, MonitorSmartphone, Settings, ShieldCheck, Sparkles } from '@lucide/svelte';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+	import Settings from '@lucide/svelte/icons/settings';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from '#lib/components/assistant/AssistantPanel.svelte';
 	import { AssistantSession, pageContext } from '#lib/assistant/session.svelte.ts';
 	import { ICON } from '#lib/icon.ts';

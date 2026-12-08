@@ -16,7 +16,8 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Play, Terminal } from '@lucide/svelte';
+	import Play from '@lucide/svelte/icons/play';
+	import Terminal from '@lucide/svelte/icons/terminal';
 	import { RISK_LABELS, pathParams, riskOf, riskTone, type LabEndpoint, type LabResult } from '#lib/api/labs.ts';
 	import { httpStatusTone } from '#lib/tones.ts';
 	import type { ActionData, PageData } from './$types';

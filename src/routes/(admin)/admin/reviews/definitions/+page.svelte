@@ -4,7 +4,9 @@
 	import { enhance } from '#lib/enhance.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ReviewTabs from '#lib/components/ReviewTabs.svelte';
-	import { ClipboardCheck, Plus, Trash2 } from '@lucide/svelte';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { ActionData, PageData } from './$types';
 	import { confirmed, fieldErrors } from '#lib/forms.svelte.ts';
 	import { approvalsNeeded, conditionText, type ReviewStage } from '#lib/api/review.ts';

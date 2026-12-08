@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Input, Table, motion } from '@lyeve-labs/ui-kit';
-	import { Plus, Trash2 } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import { rowKeys, withRow, withoutRow } from '#lib/row-keys.ts';
 

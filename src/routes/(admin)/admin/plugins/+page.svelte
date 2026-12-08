@@ -21,17 +21,15 @@
 		Select,
 		type ChoiceOption
 	} from '@lyeve-labs/ui-kit';
-	import {
-		Check,
-		ExternalLink,
-		Filter,
-		KeyRound,
-		Lock,
-		OctagonAlert,
-		PackageX,
-		PowerOff,
-		Puzzle
-	} from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Filter from '@lucide/svelte/icons/filter';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Lock from '@lucide/svelte/icons/lock';
+	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+	import PackageX from '@lucide/svelte/icons/package-x';
+	import PowerOff from '@lucide/svelte/icons/power-off';
+	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import type { PageData } from './$types';
 	import { CATEGORY_LABEL, CATEGORY_ORDER } from '#lib/plugin-categories.ts';
 	import {

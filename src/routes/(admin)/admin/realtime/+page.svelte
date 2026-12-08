@@ -9,7 +9,9 @@
 		Table,
 	} from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
-	import { Radio, Satellite, Users } from '@lucide/svelte';
+	import Radio from '@lucide/svelte/icons/radio';
+	import Satellite from '@lucide/svelte/icons/satellite';
+	import Users from '@lucide/svelte/icons/users';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { inUse, tenantLoad, uptimeSince, type StreamMetrics } from '#lib/api/realtime.ts';
 	import { NO_VALUE, formatCount } from '#lib/format.ts';

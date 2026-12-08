@@ -3,7 +3,11 @@
 	import type { ActionData, PageData } from './$types';
 	import { enhance } from '#lib/enhance.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
-	import { BookOpen, Check, Key, KeySquare, X } from '@lucide/svelte';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Check from '@lucide/svelte/icons/check';
+	import Key from '@lucide/svelte/icons/key';
+	import KeySquare from '@lucide/svelte/icons/key-square';
+	import X from '@lucide/svelte/icons/x';
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { Badge, Button, EmptyState } from '@lyeve-labs/ui-kit';
-	import {
-		AlertTriangle,
-		ArrowLeft,
-		FileQuestion,
-		Home,
-		Hourglass,
-		Lock,
-		RefreshCw,
-		ServerOff,
-		ShieldOff,
-	} from '@lucide/svelte';
+	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import FileQuestion from '@lucide/svelte/icons/file-question';
+	import Home from '@lucide/svelte/icons/home';
+	import Hourglass from '@lucide/svelte/icons/hourglass';
+	import Lock from '@lucide/svelte/icons/lock';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import ServerOff from '@lucide/svelte/icons/server-off';
+	import ShieldOff from '@lucide/svelte/icons/shield-off';
 	import { page } from '$app/state';
 	import { ICON } from '#lib/icon.ts';
 	import { BUSY, OUTAGE } from '#lib/outage.ts';

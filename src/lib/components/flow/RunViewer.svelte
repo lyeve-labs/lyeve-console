@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Badge, Button, CopyButton, SectionHeading, SegmentedControl, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { RotateCw } from '@lucide/svelte';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import JsonTree from './JsonTree.svelte';
 	import type { FlowRun, RunStep } from '#lib/api/flows.ts';
 	import { formatDuration } from '#lib/flow/time.ts';

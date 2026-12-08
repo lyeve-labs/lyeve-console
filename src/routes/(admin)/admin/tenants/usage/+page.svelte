@@ -23,7 +23,11 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Check, Gauge, Pencil, Plus, X } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { drawerFailure, fieldErrors, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal, refusalText, type Refusal } from '#lib/api/refusal.ts';

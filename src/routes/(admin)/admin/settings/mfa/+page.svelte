@@ -2,7 +2,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { Alert, Button, Card, CopyButton, CopyField, Input, PageShell, PasswordInput, Skeleton, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Shield } from '@lucide/svelte';
+	import Shield from '@lucide/svelte/icons/shield';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { ActionData, PageData } from './$types';

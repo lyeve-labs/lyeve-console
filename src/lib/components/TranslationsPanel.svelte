@@ -3,7 +3,7 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
-	import { CircleCheck } from '@lucide/svelte';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
 		translatableFields,

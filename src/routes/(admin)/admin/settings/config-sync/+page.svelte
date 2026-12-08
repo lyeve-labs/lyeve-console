@@ -16,7 +16,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Download } from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
 	import type { ActionData } from './$types';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
 	import { fieldErrors } from '#lib/forms.svelte.ts';

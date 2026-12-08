@@ -21,7 +21,11 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
-	import { Image, Link, LayoutGrid, List, Upload } from '@lucide/svelte';
+	import Image from '@lucide/svelte/icons/image';
+	import Link from '@lucide/svelte/icons/link';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import List from '@lucide/svelte/icons/list';
+	import Upload from '@lucide/svelte/icons/upload';
 	import MediaGrid from '#lib/components/media/MediaGrid.svelte';
 	import MediaTable from '#lib/components/media/MediaTable.svelte';
 	import MediaPreviewDrawer from '#lib/components/media/MediaPreviewDrawer.svelte';

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { motion } from '@lyeve-labs/ui-kit';
-	import { ChevronRight } from '@lucide/svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import JsonTree from './JsonTree.svelte';
 	import { ICON } from '#lib/icon.ts';
 

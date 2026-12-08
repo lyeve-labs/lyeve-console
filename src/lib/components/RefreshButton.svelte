@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '@lyeve-labs/ui-kit';
 	import { invalidate, refreshAll } from '$app/navigation';
-	import { RefreshCw } from '@lucide/svelte';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import { ICON } from '#lib/icon.ts';
 
 	// Reloads the page's data and spins while the load runs. A page that polls

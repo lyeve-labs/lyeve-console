@@ -14,7 +14,10 @@
  * and each of the others while the plugin behind it runs.
  */
 import type { NavNode, NavTree } from '@lyeve-labs/ui-kit';
-import { Link2, MonitorSmartphone, ShieldCheck, UserRound } from '@lucide/svelte';
+import Link2 from '@lucide/svelte/icons/link-2';
+import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import UserRound from '@lucide/svelte/icons/user-round';
 
 export interface HubEntry {
 	id: string;

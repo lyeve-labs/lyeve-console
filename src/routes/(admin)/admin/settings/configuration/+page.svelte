@@ -13,7 +13,10 @@
 	import type { ConfigSetting } from './+page.server';
 	import SettingRow from '#lib/components/SettingRow.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { Lock, FileCode, Terminal, PencilLine } from '@lucide/svelte';
+	import Lock from '@lucide/svelte/icons/lock';
+	import FileCode from '@lucide/svelte/icons/file-code';
+	import Terminal from '@lucide/svelte/icons/terminal';
+	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { settingForms, settingMatches } from '#lib/config-forms.ts';

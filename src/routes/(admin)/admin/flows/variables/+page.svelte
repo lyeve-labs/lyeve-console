@@ -2,7 +2,10 @@
 	import { Badge, Button, Drawer, EmptyState, Input, PageShell, PasswordInput, SearchInput, Table, Toggle, Pagination } from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
-	import { Pencil, Plus, Trash2, Variable as VariableIcon } from '@lucide/svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import VariableIcon from '@lucide/svelte/icons/variable';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import { flowBack } from '#lib/flow/back.ts';

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Database, Plug, Puzzle } from '@lucide/svelte';
+import Database from '@lucide/svelte/icons/database';
+import Plug from '@lucide/svelte/icons/plug';
+import Puzzle from '@lucide/svelte/icons/puzzle';
 import { categoryIcon, categoryLabel, categoryStripe, categoryText, pluginLabel } from './categories';
 
 describe('categories', () => {

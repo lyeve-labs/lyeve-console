@@ -32,19 +32,17 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { confirmed, drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
-	import {
-		Plus,
-		Copy,
-		Pencil,
-		Trash2,
-		Webhook as WebhookIcon,
-		FlaskConical,
-		CheckCircle,
-		XCircle,
-		History,
-		KeyRound,
-		Skull
-	} from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import WebhookIcon from '@lucide/svelte/icons/webhook';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import XCircle from '@lucide/svelte/icons/x-circle';
+	import History from '@lucide/svelte/icons/history';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Skull from '@lucide/svelte/icons/skull';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

@@ -14,7 +14,12 @@
 	import { confirmed, drawerFailure } from '#lib/forms.svelte.ts';
 	import { plural } from '#lib/format.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Copy, Gauge, Pencil, Plus, RotateCcw, Trash2 } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import RateLimitTabs from '#lib/components/RateLimitTabs.svelte';

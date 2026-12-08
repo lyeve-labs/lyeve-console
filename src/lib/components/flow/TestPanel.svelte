@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Button, Select, Textarea, Toggle } from '@lyeve-labs/ui-kit';
-	import { Play } from '@lucide/svelte';
+	import Play from '@lucide/svelte/icons/play';
 	import RunViewer from './RunViewer.svelte';
 	import type { FlowRun } from '#lib/api/flows.ts';
 	import { ICON } from '#lib/icon.ts';

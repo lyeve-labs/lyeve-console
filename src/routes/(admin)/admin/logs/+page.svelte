@@ -17,7 +17,9 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { LOG_PAGE_SIZES } from '#lib/api/logs.ts';
 	import { LOG_LEVELS, NO_VALUE, formatCount, formatDateTime, hasTrace, logLevelLabel, logLevelTone, plural } from '#lib/format.ts';
-	import { FileText, AlertTriangle, BellRing } from '@lucide/svelte';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import BellRing from '@lucide/svelte/icons/bell-ring';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';

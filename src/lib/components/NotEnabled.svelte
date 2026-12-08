@@ -8,7 +8,7 @@
 	 * the refusal, or the license module.
 	 */
 	import { Badge, EmptyState } from '@lyeve-labs/ui-kit';
-	import { Lock } from '@lucide/svelte';
+	import Lock from '@lucide/svelte/icons/lock';
 	import { ICON } from '#lib/icon.ts';
 	import { useInstance } from '#lib/instance.svelte.ts';
 	import { isExternalHref } from '#lib/links.ts';

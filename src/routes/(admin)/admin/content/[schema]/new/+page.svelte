@@ -4,7 +4,7 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
-	import { Globe } from '@lucide/svelte';
+	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { buildEmpty, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';

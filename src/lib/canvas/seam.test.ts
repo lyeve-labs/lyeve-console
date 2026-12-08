@@ -10,8 +10,9 @@ const MOUNT = ['src', 'lib', 'canvas', 'editors'].join('/');
 
 /**
  * The files that may name the mount path: the two seam modules, this test,
- * the ignore rule that keeps the editors out of the tree, and the release
- * setup that places them there for the official image.
+ * the ignore rule that keeps the editors out of the tree, the release
+ * setup that places them there for the official image, and the UI lint,
+ * which leaves the editors' own imports to their package.
  */
 const NAMERS = new Set([
 	'src/lib/canvas/flow.ts',
@@ -21,6 +22,7 @@ const NAMERS = new Set([
 	'Dockerfile',
 	'.github/workflows/release.yml',
 	'.github/actions/fetch-editors/action.yml',
+	'tools/lint-ui-consistency.mjs',
 ]);
 
 const SKIP = new Set(['node_modules', '.git', '.svelte-kit', 'build', 'coverage', '.worktrees']);

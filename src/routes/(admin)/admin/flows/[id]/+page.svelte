@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { Alert, Badge, Button, EmptyState, PageShell, Pagination, Table, confirm, toast } from '@lyeve-labs/ui-kit';
-	import { BookOpen, Download, Keyboard, LayoutGrid, LayoutTemplate, PanelLeft, Play, Upload, Workflow } from '@lucide/svelte';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Download from '@lucide/svelte/icons/download';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Play from '@lucide/svelte/icons/play';
+	import Upload from '@lucide/svelte/icons/upload';
+	import Workflow from '@lucide/svelte/icons/workflow';
 	import { page } from '$app/state';
 	import { actionWithQuery, listBack, queryWithout } from '#lib/back.ts';
 	import { FLOW_LIST_KEYS } from '../list-keys';

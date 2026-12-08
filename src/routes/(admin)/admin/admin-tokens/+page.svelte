@@ -28,7 +28,11 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Ban, KeySquare, Plus, RefreshCw, ScrollText } from '@lucide/svelte';
+	import Ban from '@lucide/svelte/icons/ban';
+	import KeySquare from '@lucide/svelte/icons/key-square';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';

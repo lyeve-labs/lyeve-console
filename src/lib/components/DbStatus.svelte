@@ -22,7 +22,9 @@
 	 * list was read never runs unseen.
 	 */
 	import { Badge, Button, Modal } from '@lyeve-labs/ui-kit';
-	import { CircleAlert, CircleCheck, CircleHelp } from '@lucide/svelte';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import { ICON } from '#lib/icon.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import { invalidate, refreshAll } from '$app/navigation';

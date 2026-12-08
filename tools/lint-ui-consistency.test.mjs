@@ -795,6 +795,24 @@ describe('bare-enhance', () => {
   });
 });
 
+describe('icon-root-import', () => {
+  it('leaves an icon imported from its own path and an erased type import alone', () => {
+    expect(check('icon-root-import', "import X from '@lucide/svelte/icons/x';")).toEqual([]);
+    expect(check('icon-root-import', "import type { IconProps } from '@lucide/svelte';")).toEqual([]);
+    expect(check('icon-root-import', "export type { IconProps } from '@lucide/svelte';")).toEqual([]);
+  });
+
+  it('fails every import of the root that reaches the bundle', () => {
+    expect(check('icon-root-import', "import { X } from '@lucide/svelte';")).toHaveLength(1);
+    expect(check('icon-root-import', 'import {\n\tEye,\n\tEyeOff,\n} from "@lucide/svelte";')).toHaveLength(1);
+    expect(check('icon-root-import', "import { type IconProps } from '@lucide/svelte';")).toHaveLength(1);
+    expect(check('icon-root-import', "import * as icons from '@lucide/svelte';")).toHaveLength(1);
+    expect(check('icon-root-import', "export { X } from '@lucide/svelte';")).toHaveLength(1);
+    expect(check('icon-root-import', "import '@lucide/svelte';")).toHaveLength(1);
+    expect(check('icon-root-import', "const icons = await import('@lucide/svelte');")).toHaveLength(1);
+  });
+});
+
 describe('the rule set', () => {
   it('selects files for every rule', () => {
     for (const rule of rules) expect(rule.files.length, rule.id).toBeGreaterThan(0);

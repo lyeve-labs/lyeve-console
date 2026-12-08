@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Badge, Button, Select, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { StickyNote, X } from '@lucide/svelte';
+	import StickyNote from '@lucide/svelte/icons/sticky-note';
+	import X from '@lucide/svelte/icons/x';
 	import type { FlowCanvasProps } from './contract';
 	import type { RunStep } from '#lib/api/flows.ts';
 	import { categoryIcon, categoryText } from '#lib/flow/categories.ts';

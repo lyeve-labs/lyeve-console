@@ -19,7 +19,12 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Copy, Lock, Plus, ScrollText, Trash2, Unlock } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Lock from '@lucide/svelte/icons/lock';
+	import Plus from '@lucide/svelte/icons/plus';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Unlock from '@lucide/svelte/icons/unlock';
 	import {
 		activeHolds,
 		archivalLabel,

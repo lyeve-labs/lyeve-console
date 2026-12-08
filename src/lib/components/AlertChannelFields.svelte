@@ -15,7 +15,7 @@
 	 * comes back as a 402 the page renders.
 	 */
 	import { Badge, Input, Textarea } from '@lyeve-labs/ui-kit';
-	import { BadgeCheck } from '@lucide/svelte';
+	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import type { AlertChannels, ChannelKey } from '#lib/api/alert-channels.ts';
