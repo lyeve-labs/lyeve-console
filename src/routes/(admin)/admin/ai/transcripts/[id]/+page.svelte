@@ -9,6 +9,7 @@
 	import { transcriptTotals } from '#lib/api/ai.ts';
 	import { formatCount, formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { saveDownload } from '#lib/download.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -18,6 +19,16 @@
 	// The recap the action just wrote shows at once. The stored one after a reload.
 	const recap = $derived(form?.recap ?? t?.recap ?? '');
 	let recapping = $state(false);
+
+	// The links keep their download for a browser without scripts. With them, the
+	// file is fetched first so a failure is drawn here rather than in the download list.
+	let exportFailed = $state('');
+	async function exportFile(e: MouseEvent) {
+		e.preventDefault();
+		exportFailed = '';
+		const href = (e.currentTarget as HTMLAnchorElement).getAttribute('href') ?? '';
+		exportFailed = (await saveDownload(href, 'Could not export the transcript. Try again.')) ?? '';
+	}
 
 	const facts = $derived(
 		t
@@ -47,16 +58,19 @@
 	{/snippet}
 	{#snippet actions()}
 		{#if t}
-			<Button href="/admin/ai/transcripts/{t.id}/export?format=json" download="transcript-{t.id}.json" variant="secondary" size="sm">
+			<Button href="/admin/ai/transcripts/{t.id}/export?format=json" download="transcript-{t.id}.json" onclick={exportFile} variant="secondary" size="sm">
 				<FileJson size={ICON.sm} aria-hidden="true" /> JSON
 			</Button>
-			<Button href="/admin/ai/transcripts/{t.id}/export?format=markdown" download="transcript-{t.id}.md" variant="secondary" size="sm">
+			<Button href="/admin/ai/transcripts/{t.id}/export?format=markdown" download="transcript-{t.id}.md" onclick={exportFile} variant="secondary" size="sm">
 				<FileText size={ICON.sm} aria-hidden="true" /> Markdown
 			</Button>
 		{/if}
 	{/snippet}
 
 	<AiSection level={2} tab="transcripts" gate={data.gate} layoutGate={data.aiLayoutGate} noun="transcripts">
+		{#if exportFailed}
+			<Alert tone="danger" dismissible ondismiss={() => (exportFailed = '')}>{exportFailed}</Alert>
+		{/if}
 		{#if t}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
 				<Stat size="sm" mono label="Messages" value={t.messages?.length ?? t.message_count} />

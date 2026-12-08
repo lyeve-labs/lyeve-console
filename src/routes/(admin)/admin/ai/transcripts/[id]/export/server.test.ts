@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GET } from './+server';
 import { mockCookies } from '#lib/components/ai/test-support/events.ts';
+import { SESSION_ENDED } from '#lib/session.ts';
 
 function event(fetch: typeof globalThis.fetch, format = 'markdown', session = true) {
 	const cookies = mockCookies();
@@ -45,6 +46,11 @@ describe('transcript export route', () => {
 			const fetch = vi.fn(async () => new Response('{"error":"x"}', { status })) as unknown as typeof globalThis.fetch;
 			await expect(GET(event(fetch))).rejects.toMatchObject({ status, body: { message } });
 		}
+	});
+
+	it('sends a session the engine ended to sign in rather than calling it an outage', async () => {
+		const fetch = vi.fn(async () => new Response('{"error":"unauthorized"}', { status: 401 })) as unknown as typeof globalThis.fetch;
+		await expect(GET(event(fetch))).rejects.toMatchObject({ status: 401, body: { message: SESSION_ENDED } });
 	});
 
 	it('refuses without a session before asking the engine', async () => {
