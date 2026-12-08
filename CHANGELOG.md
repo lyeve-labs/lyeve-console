@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - At phone width the header no longer makes a page scroll sideways when its section name and actions together are wider than the screen, as on Tenants at 390 pixels. The section name truncates again. This comes with ui-kit 0.65.1.
+- After too many sign-in attempts, the sign-in page names how long to wait before trying again, read from the engine's answer, where it only said to try again in a moment. Against engine 0.63.2, a licensed install's block on an address and account pair still reads as locked for a while, because only engine 0.64.0 states that wait.
 
 ## [0.29.0] - 2026-12-03
 
