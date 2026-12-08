@@ -849,7 +849,7 @@ describe('schema builder history and transfer', () => {
 	});
 
 	it('draws a failed export on the page in the console\'s words', async () => {
-		const fetch = vi.fn(async () => Response.json({ message: 'Could not export the content types. Try again.' }, { status: 502 }));
+		const fetch = vi.fn(async () => Response.json({ message: 'An invalid response was received from the upstream server' }, { status: 502 }));
 		vi.stubGlobal('fetch', fetch);
 		try {
 			render(SchemaPage, { props: { data: data({ isSuperAdmin: false }), form: null } });

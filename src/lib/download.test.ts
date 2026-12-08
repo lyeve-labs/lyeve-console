@@ -53,6 +53,20 @@ describe('saving a download', () => {
 		expect(await saveDownload('/admin/schema/export', FAILED)).toBe(FAILED);
 	});
 
+	it("never draws a gateway's own message on a 5xx, even as JSON", async () => {
+		answer(Response.json({ message: 'An invalid response was received from the upstream server' }, { status: 502 }));
+		expect(await saveDownload('/admin/schema/export', FAILED)).toBe(FAILED);
+		expect(saved).toEqual([]);
+	});
+
+	it('saves nothing when the route redirected to a page', async () => {
+		const page = new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } });
+		Object.defineProperty(page, 'redirected', { value: true });
+		answer(page);
+		expect(await saveDownload('/admin/schema/export', FAILED)).toBe(FAILED);
+		expect(saved).toEqual([]);
+	});
+
 	it('reruns the loads for an ended session, and says so to a reader who stays', async () => {
 		answer(Response.json({ message: SESSION_ENDED }, { status: 401 }));
 		expect(await saveDownload('/admin/schema/export', FAILED)).toBe(SESSION_ENDED);
