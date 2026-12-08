@@ -1040,7 +1040,7 @@ export const rules = [
     test: (src) =>
       [
         ...src.matchAll(
-          /\b(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s*['"]@lucide\/svelte['"]|\bimport\s*\(?\s*['"]@lucide\/svelte['"]/g,
+          /\b(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]|\bimport\s*\(?\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]/g,
         ),
       ].map(() => 'an import from the @lucide/svelte root bundles every icon; import each from @lucide/svelte/icons/<name>'),
   },
