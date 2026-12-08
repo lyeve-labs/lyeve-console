@@ -574,21 +574,28 @@ describe('server keys', () => {
 		expect(kit.confirm).toHaveBeenCalledWith('Create a new server key for Shop?', SERVER_KEY_SAID.first, { confirmLabel: SERVER_KEY_SAID.label });
 	});
 
-	it('shows the new key once, with where to set it', () => {
+	it('shows the new key once, with where to set it', async () => {
 		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' } }) });
-		expect(card().textContent).toContain('Server key of Agency created.');
+		await waitFor(() => expect(card().textContent).toContain('Server key of Agency created.'));
 		expect((card().querySelector('#server-key-value') as HTMLInputElement | HTMLTextAreaElement).value).toBe('lyeve_secret');
 		expect(card().textContent).toContain('LYEVE_API_KEY');
 		expect(card().textContent).toContain("Set it as LYEVE_API_KEY on the site's server now, because it is not shown again.");
 		expect(card().textContent).not.toContain(SERVER_KEY_SAID.replaced);
 	});
 
-	it('says the previous key keeps working until it is deleted, so the new key is deployed first', () => {
+	it('reads out that the key was created when it appears', async () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' } }) });
+		await waitFor(() => expect(card().querySelector('[aria-live="polite"]')?.textContent).toContain('Server key of Agency created.'));
+	});
+
+	it('says the previous key keeps working until it is deleted, so the new key is deployed first', async () => {
 		render(Page, {
 			props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: true } }),
 		});
-		expect(card().textContent).toContain(
-			'Server key of Agency created. The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
+		await waitFor(() =>
+			expect(card().textContent).toContain(
+				'Server key of Agency created. The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
+			),
 		);
 		expect((card().querySelector('#server-key-value') as HTMLInputElement | HTMLTextAreaElement).value).toBe('lyeve_secret');
 	});

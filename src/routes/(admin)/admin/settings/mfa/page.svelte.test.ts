@@ -176,10 +176,18 @@ describe('two-factor authentication page', () => {
 		await waitFor(() => expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AA'));
 	});
 
-	it('shows the backup codes once, after the code is accepted', () => {
-		const { getByText } = setup(false, { step: 'done', backupCodes: ['a1', 'b2'] });
+	it('shows the backup codes once, after the code is accepted', async () => {
+		const { getByText, findByText } = setup(false, { step: 'done', backupCodes: ['a1', 'b2'] });
 		expect(getByText('a1')).toBeTruthy();
-		expect(getByText(/not shown again/)).toBeTruthy();
+		expect(await findByText(/not shown again/)).toBeTruthy();
+	});
+
+	it('reads out that two-factor authentication is on when the backup codes appear', async () => {
+		const { container } = setup(false, { step: 'done', backupCodes: ['a1', 'b2'] });
+		await waitFor(() => {
+			const region = container.querySelector('[aria-live="polite"]');
+			expect(region?.textContent).toContain('Two-factor authentication is on');
+		});
 	});
 
 	it('says the state could not be read instead of offering to turn it on', () => {
