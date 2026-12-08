@@ -20,7 +20,6 @@
 	let enabledForm = $state<HTMLFormElement | null>(null);
 	let transcriptsForm = $state<HTMLFormElement | null>(null);
 	let assistantForm = $state<HTMLFormElement | null>(null);
-	// Each switch posts on change, so it is disabled while its own post runs.
 	const saveEnabled = tracked(() => {});
 	const saveTranscripts = tracked(() => {});
 	const saveAssistant = tracked(() => {});
@@ -54,7 +53,6 @@
 								label="AI for this tenant"
 								hint="When off, AI routes return 404, flow nodes and the editor assistant stop, and nothing is sent to any provider."
 								checked={settings.enabled}
-								disabled={saveEnabled.pending}
 								onchange={() => enabledForm?.requestSubmit()}
 							/>
 							<Panel pad="sm">
@@ -82,7 +80,7 @@
 								label="Store transcripts"
 								hint="When off, no messages or recaps are stored and requests return no transcript id. Existing transcripts stay until retention removes them."
 								checked={settings.transcripts_enabled}
-								disabled={!settings.enabled || saveTranscripts.pending}
+								disabled={!settings.enabled}
 								onchange={() => transcriptsForm?.requestSubmit()}
 							/>
 						</form>
@@ -94,7 +92,7 @@
 								label="Assistant"
 								hint="When on, everyone who signs in can ask the assistant, and it can do only what their role allows."
 								checked={assistantOn}
-								disabled={!settings.enabled || saveAssistant.pending}
+								disabled={!settings.enabled}
 								onchange={() => assistantForm?.requestSubmit()}
 							/>
 						</form>

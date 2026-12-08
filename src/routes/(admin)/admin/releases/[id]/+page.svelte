@@ -161,6 +161,9 @@
 	}
 
 	async function askRemove(id: string) {
+		// One hidden form serves every entry, so a second removal waits until
+		// the first post returns rather than moving the entry under it.
+		if (removing.pending) return;
 		removeEntry = id;
 		await tick();
 		removeForm?.requestSubmit();

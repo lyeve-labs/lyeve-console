@@ -114,7 +114,6 @@
 							label="MCP server"
 							hint="When on, an agent can connect with an API key or an account, and it can do only what the key or account can do."
 							checked={settings.enabled}
-							disabled={saveEnabled.pending}
 							onchange={() => toggleForm?.requestSubmit()}
 						/>
 						{#if toggleError}
@@ -136,7 +135,6 @@
 								label="Keep disconnected agents out"
 								hint="When on, an agent you disconnect cannot connect again until you allow it."
 								checked={settings.keepDisconnectedOut}
-								disabled={saveKeepOut.pending}
 								onchange={() => keepOutForm?.requestSubmit()}
 							/>
 							{#if keepOutError}

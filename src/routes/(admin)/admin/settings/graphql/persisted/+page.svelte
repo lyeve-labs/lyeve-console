@@ -51,6 +51,9 @@
 		);
 
 	async function toggle(q: PersistedQuery) {
+		// One hidden form serves every row, so a second row waits until the
+		// first post returns rather than moving the hash under it.
+		if (toggling.pending) return;
 		hash = q.query_hash;
 		await tick();
 		toggleForm?.requestSubmit();
