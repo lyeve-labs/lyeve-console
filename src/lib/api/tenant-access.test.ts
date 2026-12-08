@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { featureChoices, withheldFrom, findUserByEmail } from './tenant-access';
+import { featureChoices, withheldFrom, findUserByEmail, superAdminsAmong } from './tenant-access';
 
 describe('featureChoices', () => {
 	it('offers what the engine serves and what is already withheld', () => {
@@ -37,5 +37,19 @@ describe('findUserByEmail', () => {
 		const get = vi.fn().mockResolvedValue([user('a@example.com')]);
 		expect(await findUserByEmail({ get } as unknown as HttpClient, 'b@example.com')).toBeNull();
 		expect(get).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('superAdminsAmong', () => {
+	it('asks for super admins only, so one read answers however many accounts the install holds', async () => {
+		const get = vi.fn().mockResolvedValueOnce([{ id: 'root', email: 'root@example.com', roles: ['super_admin'] }]);
+		expect(await superAdminsAmong({ get } as unknown as HttpClient, ['root', 'ada'])).toEqual(['root']);
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(get).toHaveBeenCalledWith('/api/admin/users?role=super_admin&limit=200&offset=0');
+	});
+
+	it('still reads the role on each account, for an engine that lists every account', async () => {
+		const get = vi.fn().mockResolvedValueOnce([{ id: 'ada', email: 'ada@example.com', roles: ['editor'] }]);
+		expect(await superAdminsAmong({ get } as unknown as HttpClient, ['ada'])).toEqual([]);
 	});
 });
