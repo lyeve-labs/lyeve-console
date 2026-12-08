@@ -739,7 +739,7 @@
 		{/if}
 		{#if !canWrite && !data.loadGate}
 			<div class="shrink-0 px-3 pt-3">
-				<Alert tone="brand">Your role can view content types but not change them. Changing one needs the admin or super_admin role.</Alert>
+				<Alert tone="brand">Only an admin or a super admin can change content types.</Alert>
 			</div>
 		{/if}
 		{#if presetCreated}

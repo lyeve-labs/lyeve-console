@@ -553,7 +553,7 @@ describe('schema builder for a role that cannot write', () => {
 		expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
 		expect((screen.getByRole('textbox', { name: 'Field name' }) as HTMLInputElement).closest('fieldset')?.disabled).toBe(true);
-		expect(screen.getByText(/Changing one needs the admin or super_admin role/)).toBeTruthy();
+		expect(screen.getByText('Only an admin or a super admin can change content types.')).toBeTruthy();
 	});
 });
 
