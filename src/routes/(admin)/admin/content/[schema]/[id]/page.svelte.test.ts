@@ -430,6 +430,32 @@ describe('content entry editor under the reader\'s access rules', () => {
 		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
 	});
 
+	it('refuses a second Publish while the first post is in flight', async () => {
+		type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+		type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'draft' } },
+				}),
+				form: null,
+			},
+		});
+		const button = screen.getByRole('button', { name: /Publish/ });
+		const form = button.closest('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await tick();
+		expect(button.getAttribute('aria-disabled')).toBe('true');
+		// The kit's guard cancels the click of a loading button, which is what
+		// stops the form from submitting a second time.
+		expect(await fireEvent.click(button)).toBe(false);
+		await after({ result: { type: 'success' }, update: async () => {} });
+		await tick();
+		expect(button.getAttribute('aria-disabled')).toBeNull();
+	});
+
 	it('posts every write that returns here with the list the entry was opened from', async () => {
 		state.page.url = new URL('http://localhost/admin/content/article/e1?q=launch&status=draft&offset=50');
 		const { container } = render(EntryPage, {

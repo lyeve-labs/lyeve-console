@@ -14,6 +14,7 @@
 		Table,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { RefreshCw, Sparkles, UserSearch } from '@lucide/svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -32,6 +33,7 @@
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const generate = tracked(() => {});
 
 	// The accounts the preview can run for, searchable by email. Picking one
 	// fills the id field, which is what the form posts, so an account past the
@@ -172,7 +174,7 @@
 				     id field, because a hint there would make the field taller
 				     than the button and align the button with the hint instead of
 				     the input. -->
-				<form method="POST" action="?/preview" use:enhance class="flex flex-col gap-3" id="rec-preview-form">
+				<form method="POST" action="?/preview" use:enhance={generate.enhance} class="flex flex-col gap-3" id="rec-preview-form">
 					<FormErrors message={previewError || undefined} />
 					{#if readerOptions.length > 0}
 						<div class="w-full min-w-0 sm:w-80">
@@ -192,7 +194,7 @@
 						<div class="w-full min-w-0 sm:w-80">
 							<Input id="rec-user" name="user_id" label="User id" bind:value={userId} />
 						</div>
-						<Button variant="secondary" type="submit">
+						<Button variant="secondary" type="submit" loading={generate.pending}>
 							<UserSearch size={ICON.sm} /> Generate
 						</Button>
 					</div>

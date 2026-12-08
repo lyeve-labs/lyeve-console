@@ -22,7 +22,7 @@
 	import type { ActionData, PageData } from './$types';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { fieldErrors, submitter } from '#lib/forms.svelte.ts';
+	import { fieldErrors, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		CONFLICT_LABELS,
@@ -133,12 +133,15 @@
 		return Number.isNaN(t.getTime()) ? '' : t.toISOString();
 	});
 	const schedule = submitter();
+	const unschedule = tracked(() => {});
 
 	// Confirmed actions go through the kit's dialog, then a hidden form.
 	let confirmAction = $state('');
 	let confirmForm = $state<HTMLFormElement>();
 	let removeEntry = $state('');
 	let removeForm = $state<HTMLFormElement>();
+	const confirming = tracked(() => {});
+	const removing = tracked(() => {});
 
 	// Each question names the release, so a reader with two tabs open can
 	// tell which one the answer goes to.
@@ -176,13 +179,13 @@
 				<Badge tone={statusTone(release.status)}>{STATUS_LABELS[release.status] ?? release.status}</Badge>
 				{#if canEdit}
 					<Button variant="ghost" size="sm" onclick={openEdit}><Pencil size={ICON.sm} /> Edit</Button>
-					<Button variant="primary" size="sm" onclick={() => ask('publish')} disabled={blocking.length > 0 || release.item_count === 0}>
+					<Button variant="primary" size="sm" onclick={() => ask('publish')} disabled={blocking.length > 0 || release.item_count === 0} loading={confirming.pending && confirmAction === 'publish'}>
 						<Send size={ICON.sm} /> Publish now
 					</Button>
-					<Button variant="secondary" size="sm" onclick={() => ask('cancel')}><X size={ICON.sm} /> Cancel release</Button>
+					<Button variant="secondary" size="sm" onclick={() => ask('cancel')} loading={confirming.pending && confirmAction === 'cancel'}><X size={ICON.sm} /> Cancel release</Button>
 				{/if}
 				{#if release.status !== 'publishing'}
-					<Button variant="ghost" size="sm" onclick={() => ask('delete')}>
+					<Button variant="ghost" size="sm" onclick={() => ask('delete')} loading={confirming.pending && confirmAction === 'delete'}>
 						<Trash2 size={ICON.sm} class="text-danger" /> Delete
 					</Button>
 				{/if}
@@ -213,8 +216,8 @@
 						<p class="text-sm text-fg">
 							<CalendarClock size={ICON.sm} class="inline" /> Goes out {formatDateTime(release.scheduled_at)}
 						</p>
-						<form method="POST" action="?/unschedule" use:enhance>
-							<Button variant="secondary" size="sm" type="submit">Unschedule</Button>
+						<form method="POST" action="?/unschedule" use:enhance={unschedule.enhance}>
+							<Button variant="secondary" size="sm" type="submit" loading={unschedule.pending}>Unschedule</Button>
 						</form>
 					</div>
 				{:else if release.status === 'draft'}
@@ -307,7 +310,7 @@
 									<td class="text-xs text-muted">{it.outcome ?? ''}</td>
 									<td class="text-right">
 										{#if canEdit}
-											<Button variant="ghost" size="sm" onclick={() => askRemove(it.entry_id)} aria-label="Remove {label?.title || it.entry_id}">
+											<Button variant="ghost" size="sm" onclick={() => askRemove(it.entry_id)} loading={removing.pending && removeEntry === it.entry_id} aria-label="Remove {label?.title || it.entry_id}">
 												<X size={ICON.sm} />
 											</Button>
 										{/if}
@@ -373,7 +376,7 @@
 	{/snippet}
 </Drawer>
 
-<form method="POST" action="?/{confirmAction}" use:enhance bind:this={confirmForm} class="hidden"></form>
-<form method="POST" action="?/removeItem" use:enhance bind:this={removeForm} class="hidden">
+<form method="POST" action="?/{confirmAction}" use:enhance={confirming.enhance} bind:this={confirmForm} class="hidden"></form>
+<form method="POST" action="?/removeItem" use:enhance={removing.enhance} bind:this={removeForm} class="hidden">
 	<input type="hidden" name="entry_id" value={removeEntry} />
 </form>

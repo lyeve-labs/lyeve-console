@@ -782,6 +782,19 @@ describe('title-case', () => {
   });
 });
 
+describe('bare-enhance', () => {
+  it('leaves a form that hands enhance a handler alone', () => {
+    expect(check('bare-enhance', '<form method="POST" use:enhance={save.enhance}><Button type="submit">Save</Button></form>')).toEqual([]);
+    expect(check('bare-enhance', '<form method="POST" use:enhance={confirmed(`Delete ${name}?`, \'\')}></form>')).toEqual([]);
+  });
+
+  it('fails a bare use:enhance wherever it sits in the tag', () => {
+    expect(check('bare-enhance', '<form method="POST" action="?/publish" use:enhance><Button type="submit">Publish</Button></form>')).toHaveLength(1);
+    expect(check('bare-enhance', '<form method="POST" use:enhance class="hidden"></form>')).toHaveLength(1);
+    expect(check('bare-enhance', '<form\n  method="POST"\n  use:enhance\n>\n</form>')).toHaveLength(1);
+  });
+});
+
 describe('the rule set', () => {
   it('selects files for every rule', () => {
     for (const rule of rules) expect(rule.files.length, rule.id).toBeGreaterThan(0);

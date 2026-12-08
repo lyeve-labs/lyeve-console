@@ -54,6 +54,7 @@
 
 	const saveCaps = tracked(() => async ({ update }) => update({ reset: false }));
 	const listModels = tracked(() => {});
+	const remove = tracked(() => {});
 	const saveConfig = tracked(() => async ({ update }) => update({ reset: false }));
 </script>
 
@@ -98,7 +99,7 @@
 								<Alert tone="success" autoDismiss>Saved.</Alert>
 							{/if}
 							<div class="flex justify-end gap-3">
-								<Button variant="ghost" onclick={() => askDelete(p.name)}>
+								<Button variant="ghost" onclick={() => askDelete(p.name)} loading={remove.pending}>
 									<Trash2 size={ICON.sm} aria-hidden="true" class="text-danger" /> Delete
 								</Button>
 								<Button variant="primary" type="submit" loading={saveConfig.pending}>Save</Button>
@@ -160,5 +161,5 @@
 </PageShell>
 
 {#if p}
-	<form method="POST" action="?/delete" use:enhance bind:this={deleteForm} class="hidden"></form>
+	<form method="POST" action="?/delete" use:enhance={remove.enhance} bind:this={deleteForm} class="hidden"></form>
 {/if}

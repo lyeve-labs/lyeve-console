@@ -4,6 +4,7 @@
   action ran nothing, and this form posts the same fields again with the
   confirmation, so the reader still finishes in two steps.
 -->
+<!-- ui-consistency: allow bare-enhance - this form exists for a reader whose scripts have not run, so it keeps the plain post that works without them -->
 <script lang="ts">
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
