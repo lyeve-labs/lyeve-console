@@ -49,12 +49,32 @@ describe('tenant rate limits', () => {
 		expect(screen.getByRole('tab', { name: 'Tenant controls' }).getAttribute('aria-selected')).toBe('true');
 	});
 
-	it('says the global limit applies beside the tenant one', () => {
+	it('says a tenant limit replaces the global limit and the engine limit', () => {
 		const { container } = render(TenantPage, { props: props() });
 		expect(said(container)).toContain('This tenant has no limit of its own');
-		expect(said(container)).toContain('50/second');
-		expect(said(container)).toContain('The global limit of');
-		expect(said(container)).toContain('can only make it stricter');
+		expect(said(container)).toContain(
+			"A tenant limit replaces the global limit of 50/second with bursts of 100 and the engine limit for this tenant's requests.",
+		);
+		expect(said(container)).toContain('It can never be higher than the engine limit.');
+		expect(said(container)).not.toContain('stricter');
+	});
+
+	it('says a tenant limit replaces the engine limit when no global limit is on', () => {
+		const off = {
+			limit: {
+				ok: true,
+				value: {
+					licensed: true,
+					tenant_global: null,
+					install_global: { id: 'g', endpoint: '*', rate: 50, burst: 100, enabled: false, kind: 'global', key_by: 'ip', enforced: false },
+				},
+			},
+		};
+		const { container } = render(TenantPage, { props: props(off) });
+		expect(said(container)).toContain('No global limit is set.');
+		expect(said(container)).toContain(
+			"A tenant limit replaces the engine limit for this tenant's requests and can never be higher than it.",
+		);
 	});
 
 	it('lists each address on its list and counts them against the stated ceiling', () => {
