@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { authedHeaders } from '#lib/server/authz.ts';
+import { SESSION_ENDED } from '#lib/session.ts';
 
 /**
  * Every content type as one file, for moving them to another instance.
@@ -20,6 +21,7 @@ export const GET: RequestHandler = async ({ cookies, url, fetch }) => {
 		error(502, 'Could not reach the engine. Try again in a moment.');
 	}
 	if (!res.ok) {
+		if (res.status === 401) error(401, SESSION_ENDED);
 		if (res.status === 403) error(403, 'Only an admin or a super admin can export content types.');
 		error(502, 'Could not export the content types. Try again.');
 	}

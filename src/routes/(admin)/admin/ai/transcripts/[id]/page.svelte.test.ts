@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
 import { fixtureSettings, fixtureTranscript } from '#lib/components/ai/test-support/fixtures.ts';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn(async () => undefined) }));
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 afterEach(cleanup);
@@ -43,6 +43,19 @@ describe('AI transcript page', () => {
 		expect(json.getAttribute('download')).toBe(`transcript-${fixtureTranscript.id}.json`);
 		const md = getByRole('link', { name: /Markdown/ });
 		expect(md.getAttribute('href')).toBe(`/admin/ai/transcripts/${fixtureTranscript.id}/export?format=markdown`);
+	});
+
+	it('draws a failed export on the page in the console\'s words, and stays', async () => {
+		const fetch = vi.fn(async () => Response.json({ message: 'This transcript no longer exists.' }, { status: 404 }));
+		vi.stubGlobal('fetch', fetch);
+		try {
+			const { getByRole, findByText } = setup();
+			await fireEvent.click(getByRole('link', { name: /Markdown/ }));
+			expect(await findByText('This transcript no longer exists.')).toBeTruthy();
+			expect(fetch).toHaveBeenCalledWith(`/admin/ai/transcripts/${fixtureTranscript.id}/export?format=markdown`, { headers: { accept: 'application/json' } });
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('shows the recap the action wrote, and the stored one otherwise', () => {

@@ -847,6 +847,20 @@ describe('schema builder history and transfer', () => {
 		expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
 		expect((screen.getByRole('button', { name: 'Check' }) as HTMLButtonElement).disabled).toBe(true);
 	});
+
+	it('draws a failed export on the page in the console\'s words', async () => {
+		const fetch = vi.fn(async () => Response.json({ message: 'An invalid response was received from the upstream server' }, { status: 502 }));
+		vi.stubGlobal('fetch', fetch);
+		try {
+			render(SchemaPage, { props: { data: data({ isSuperAdmin: false }), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: 'Import and export' }));
+			await fireEvent.click(screen.getByRole('menuitem', { name: /Export as JSON/ }));
+			expect(await screen.findByText('Could not export the content types. Try again.')).toBeTruthy();
+			expect(fetch).toHaveBeenCalledWith('/admin/schema/export?format=json', { headers: { accept: 'application/json' } });
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });
 
 describe('schema builder localized mark', () => {

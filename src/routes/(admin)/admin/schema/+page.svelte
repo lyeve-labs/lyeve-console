@@ -53,6 +53,7 @@
 	import ProblemsMenu from '#lib/components/ProblemsMenu.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
+	import { saveDownload } from '#lib/download.ts';
 	import DdlPreview from './parts/DdlPreview.svelte';
 	import ImportDrawer from './parts/ImportDrawer.svelte';
 	import PresetsDrawer from './parts/PresetsDrawer.svelte';
@@ -505,22 +506,20 @@
 		rowCounts: () => rowCounts,
 	});
 
-	/** Starts a download without leaving the page, so no unsaved-changes prompt runs. */
-	function download(href: string) {
-		const a = document.createElement('a');
-		a.href = href;
-		a.download = '';
-		document.body.append(a);
-		a.click();
-		a.remove();
+	// An export saves without leaving the page, so no unsaved-changes prompt
+	// runs, and a failure is drawn here rather than in the download list.
+	let exportFailed = $state('');
+	async function exportAs(href: string) {
+		exportFailed = '';
+		exportFailed = (await saveDownload(href, 'Could not export the content types. Try again.')) ?? '';
 	}
 
 	// Import has its own drawer and its own two-step form. The menu opens it.
 	let importDrawer = $state<ReturnType<typeof ImportDrawer>>();
 
 	const transferItems = $derived([
-		{ label: 'Export as YAML', icon: Download, onclick: () => download('/admin/schema/export') },
-		{ label: 'Export as JSON', icon: Download, onclick: () => download('/admin/schema/export?format=json') },
+		{ label: 'Export as YAML', icon: Download, onclick: () => exportAs('/admin/schema/export') },
+		{ label: 'Export as JSON', icon: Download, onclick: () => exportAs('/admin/schema/export?format=json') },
 		// Import creates schemas, so it is not offered beside a list that could not be read.
 		...(isSuperAdmin && !data.loadGate ? [{ label: 'Import', icon: Upload, onclick: () => importDrawer?.show() }] : []),
 	]);
@@ -740,6 +739,11 @@
 		{#if !canWrite && !data.loadGate}
 			<div class="shrink-0 px-3 pt-3">
 				<Alert tone="brand">Only an admin or a super admin can change content types.</Alert>
+			</div>
+		{/if}
+		{#if exportFailed}
+			<div class="shrink-0 px-3 pt-3">
+				<Alert tone="danger" dismissible ondismiss={() => (exportFailed = '')}>{exportFailed}</Alert>
 			</div>
 		{/if}
 		{#if presetCreated}
