@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Badge, Button, SectionHeading } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import type { FlowVersion } from '#lib/api/flows.ts';
 	import type { Section } from '#lib/api/gate.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
@@ -32,9 +33,10 @@
 				<span class="text-fg">v{v.version}</span>
 				<span class="text-xs text-faint" title={formatDateTime(v.created_at)}>{relativeTime(v.created_at)}</span>
 				{#if v.version !== version && canRollback}
-					<form method="POST" action="?/rollback" use:enhance>
+					{@const rollback = tracked(() => {})}
+					<form method="POST" action="?/rollback" use:enhance={rollback.enhance}>
 						<input type="hidden" name="version" value={v.version} />
-						<Button variant="ghost" size="sm" type="submit">Roll back</Button>
+						<Button variant="ghost" size="sm" type="submit" loading={rollback.pending}>Roll back</Button>
 					</form>
 				{:else if v.version === version}
 					<Badge tone="success" size="sm">live</Badge>

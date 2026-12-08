@@ -91,6 +91,18 @@ describe('the dead letter drawer', () => {
 		}
 	});
 
+	it('marks only the replayed entry busy while its replay posts', async () => {
+		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending'), entry('c', 'pending')])) });
+		const [first, second] = forms.submits.filter((f) => f.node.getAttribute('action') === '?/dead-letter-replay');
+		const after = (await (first.submit as Submit)({ cancel: vi.fn(), formData: new FormData() })) as After;
+		flushSync();
+		expect(first.node.querySelector('button')?.getAttribute('aria-busy')).toBe('true');
+		expect(second.node.querySelector('button')?.getAttribute('aria-busy')).toBeNull();
+		await after({ result: { type: 'success' }, update: async () => {} });
+		flushSync();
+		expect(first.node.querySelector('button')?.getAttribute('aria-busy')).toBeNull();
+	});
+
 	it('drops a deleted entry from the list once the delete succeeds', async () => {
 		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending'), entry('c', 'pending')])) });
 		const formData = new FormData();

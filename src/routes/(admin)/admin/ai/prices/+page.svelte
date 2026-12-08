@@ -75,6 +75,7 @@
 	// row's button never posts on its own and the action stays a form action.
 	let deleteTarget = $state<ModelPrice | null>(null);
 	let deleteForm = $state<HTMLFormElement>();
+	const remove = tracked(() => {});
 
 	async function askDelete(p: ModelPrice) {
 		const ok = await confirmDialog(
@@ -184,7 +185,7 @@
 										<Button variant="ghost" size="sm" onclick={() => openEdit(p)} aria-label="Edit price for {p.model}">
 											<Pencil size={ICON.sm} aria-hidden="true" />
 										</Button>
-										<Button variant="ghost" size="sm" onclick={() => askDelete(p)} aria-label="Delete price for {p.model}">
+										<Button variant="ghost" size="sm" onclick={() => askDelete(p)} loading={remove.pending && deleteTarget?.kind === p.kind && deleteTarget?.model === p.model} aria-label="Delete price for {p.model}">
 											<Trash2 size={ICON.sm} aria-hidden="true" class="text-danger" />
 										</Button>
 									</span>
@@ -220,7 +221,7 @@
 	{/snippet}
 </Drawer>
 
-<form method="POST" action="?/delete" use:enhance bind:this={deleteForm} class="hidden">
+<form method="POST" action="?/delete" use:enhance={remove.enhance} bind:this={deleteForm} class="hidden">
 	<input type="hidden" name="kind" value={deleteTarget?.kind ?? ''} />
 	<input type="hidden" name="model" value={deleteTarget?.model ?? ''} />
 </form>

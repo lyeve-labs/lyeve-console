@@ -2,7 +2,7 @@
 	import { Alert, Badge, Button, Card, CheckboxGroup, Drawer, EmptyState, Input, PageShell, SectionHeading, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { Pencil, Plus, Trash2 } from '@lucide/svelte';
-	import { confirmed, drawerFailure } from '#lib/forms.svelte.ts';
+	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -25,6 +25,7 @@
 
 	// The drawer reads only its own action's failure key.
 	const failure = drawerFailure(() => form, ['createPage']);
+	const createPage = tracked(() => {});
 	function openPage() {
 		failure.opened();
 		pageOpen = true;
@@ -117,7 +118,7 @@
 </PageShell>
 
 <Drawer bind:open={pageOpen} title="New page">
-	<form method="POST" action="?/createPage" id="page-form" class="flex flex-col gap-4" use:enhance>
+	<form method="POST" action="?/createPage" id="page-form" class="flex flex-col gap-4" use:enhance={createPage.enhance}>
 		<FormErrors message={failure.drawer?.pageError} fields={failure.drawer?.pageError ? fields : {}} />
 		<Input id="page-title" name="title" label="Title" required bind:value={pageTitle} error={fields.title} />
 		<Input
@@ -137,6 +138,6 @@
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (pageOpen = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="page-form">Create</Button>
+		<Button variant="primary" type="submit" form="page-form" loading={createPage.pending}>Create</Button>
 	{/snippet}
 </Drawer>

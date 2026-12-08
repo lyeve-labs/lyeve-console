@@ -1198,6 +1198,23 @@ export const rules = [
     },
   },
   {
+    id: 'bare-enhance',
+    files: ALL,
+    /**
+     * A form posted through a bare `use:enhance`.
+     *
+     * Nothing then marks its button as busy, so it stays live and unchanged
+     * for the round trip. That reads as "nothing happened", and a second
+     * click posts the write again: a double Publish made two engine writes,
+     * and a double Create answered 409 with nothing on the page. The handlers
+     * in src/lib/forms.svelte.ts carry the pending flag the button reads.
+     */
+    test: (src) =>
+      [...markup(src).matchAll(/\buse:enhance(?!\s*=)/g)].map(
+        () => 'a bare use:enhance leaves the button live while it posts; use submitter, tracked or confirmed from forms.svelte.ts',
+      ),
+  },
+  {
     id: 'title-case',
     files: ALL,
     /**

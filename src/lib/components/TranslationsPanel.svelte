@@ -2,6 +2,7 @@
 	import { Alert, Badge, Button, Card, Label, SectionHeading, Tabs, type StatusTone } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import { CircleCheck } from '@lucide/svelte';
 	import {
 		completenessOf,
@@ -43,6 +44,7 @@
 	} = $props();
 
 	let textFields = $derived(translatableFields(fields));
+	const markTranslated = tracked(() => {});
 
 	// The source is written in the default locale, so it is never a tab: a
 	// translation into the language the entry is already in is the entry.
@@ -219,9 +221,9 @@
 							<span class="text-xs text-faint">Readers of {draft.active} see the source until this is saved.</span>
 						{/if}
 						{#if t && status !== 'translated' && !readOnly}
-							<form method="POST" action={actionWithQuery('markTranslated', listQuery)} use:enhance class="ml-auto">
+							<form method="POST" action={actionWithQuery('markTranslated', listQuery)} use:enhance={markTranslated.enhance} class="ml-auto">
 								<input type="hidden" name="locale" value={draft.active} />
-								<Button variant="secondary" size="sm" type="submit">
+								<Button variant="secondary" size="sm" type="submit" loading={markTranslated.pending}>
 									<CircleCheck size={ICON.sm} /> Mark translated
 								</Button>
 							</form>

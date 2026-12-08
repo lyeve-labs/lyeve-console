@@ -185,6 +185,7 @@
 					</thead>
 					<tbody>
 						{#each data.rules as r (r.id)}
+							{@const switchOff = tracked(() => {})}
 							<tr>
 								<td class="max-w-md truncate font-mono text-xs" title={r.route_pattern}>{r.route_pattern}</td>
 								<td data-cell="nowrap" class="text-xs">{methodLabel(r.method)}</td>
@@ -208,7 +209,7 @@
 											>
 												<Pencil size={ICON.sm} />
 											</Button>
-											<form method="POST" action="?/updateRule" use:enhance>
+											<form method="POST" action="?/updateRule" use:enhance={switchOff.enhance}>
 												<input type="hidden" name="from" value="row" />
 												<input type="hidden" name="id" value={r.id} />
 												<input type="hidden" name="route_pattern" value={r.route_pattern} />
@@ -216,7 +217,7 @@
 												<input type="hidden" name="sample_percent" value={String(Math.round(r.sample_rate * 1000) / 10)} />
 												<input type="hidden" name="retention_seconds" value={String(r.retention_seconds)} />
 												<input type="hidden" name="enabled" value="false" />
-												<Button variant="ghost" size="sm" type="submit" aria-label="Switch off {r.route_pattern}">
+												<Button variant="ghost" size="sm" type="submit" loading={switchOff.pending} aria-label="Switch off {r.route_pattern}">
 													Switch off
 												</Button>
 											</form>

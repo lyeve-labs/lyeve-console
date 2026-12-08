@@ -27,13 +27,14 @@
 	import type { TenantMember } from '#lib/api/tenant-access.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { confirmed, drawerFailure, fieldErrors } from '#lib/forms.svelte.ts';
+	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const tenant = $derived(data.tenant);
+	const restore = tracked(() => {});
 
 	// A membership names roles inside one tenant. super_admin is an instance
 	// role held on the account itself, so it is not offered here. A super
@@ -158,8 +159,8 @@
 >
 	{#snippet actions()}
 		{#if tenant.archived}
-			<form method="post" action="?/restore" use:enhance>
-				<Button variant="secondary" size="sm" type="submit"><ArchiveRestore size={ICON.sm} /> Restore</Button>
+			<form method="post" action="?/restore" use:enhance={restore.enhance}>
+				<Button variant="secondary" size="sm" type="submit" loading={restore.pending}><ArchiveRestore size={ICON.sm} /> Restore</Button>
 			</form>
 		{:else}
 			<form method="post" action="?/archive" use:enhance={confirmArchive()}>

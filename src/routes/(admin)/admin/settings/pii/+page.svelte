@@ -27,11 +27,12 @@
 		type CustomRule,
 	} from '#lib/api/pii-mask.ts';
 	import { plural } from '#lib/format.ts';
-	import { confirmed } from '#lib/forms.svelte.ts';
+	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const runTest = tracked(() => {});
 
 	const rules = $derived(inApplyOrder(data.rules?.presets ?? []));
 	const custom = $derived(data.rules?.custom ?? []);
@@ -393,7 +394,7 @@
 		<p class="text-xs text-muted">
 			Paste something the pattern should hide. Nothing here is stored.
 		</p>
-		<form method="POST" action="?/test" use:enhance class="flex flex-col gap-3">
+		<form method="POST" action="?/test" use:enhance={runTest.enhance} class="flex flex-col gap-3">
 			<input type="hidden" name="pattern" value={editing.pattern} />
 			<input type="hidden" name="replacement" value={editing.replacement} />
 			<Textarea
@@ -404,7 +405,7 @@
 				bind:value={sample}
 			/>
 			<div>
-				<Button variant="secondary" size="sm" type="submit">
+				<Button variant="secondary" size="sm" type="submit" loading={runTest.pending}>
 					<Search size={ICON.sm} /> Run it
 				</Button>
 			</div>

@@ -21,7 +21,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import AlertChannelFields from '#lib/components/AlertChannelFields.svelte';
-	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { channelSummary } from '#lib/api/alert-channels.ts';
 	import { LOG_ALERT_LEVELS, ruleScope, type LogAlertRule } from '#lib/api/log-alerts.ts';
@@ -50,6 +50,7 @@
 	let enabled = $state(true);
 
 	const submit = submitter(() => (open = false));
+	const saveCooldown = tracked(() => {});
 
 	function openCreate() {
 		editingKey = '';
@@ -187,7 +188,7 @@
 				{#snippet header()}
 					<SectionHeading level={3}>Cooldown</SectionHeading>
 				{/snippet}
-				<form method="POST" action="?/cooldown" use:enhance class="flex flex-wrap items-end gap-3">
+				<form method="POST" action="?/cooldown" use:enhance={saveCooldown.enhance} class="flex flex-wrap items-end gap-3">
 					<Input
 						id="log-alert-cooldown"
 						name="cooldown"
@@ -199,7 +200,7 @@
 						value={config.cooldown}
 						mono
 					/>
-					<Button variant="secondary" type="submit">Save</Button>
+					<Button variant="secondary" type="submit" loading={saveCooldown.pending}>Save</Button>
 				</form>
 			</Card>
 		{/if}

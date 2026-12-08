@@ -2,7 +2,13 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, (input: unknown) => unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
 
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async (..._args: unknown[]) => false) }));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
@@ -123,6 +129,30 @@ describe('confirmed release actions', () => {
 		await fireEvent.click(getByRole('button', { name: /Delete/ }));
 		await vi.waitFor(() => expect(submitted).toEqual(['?/delete']));
 		spy.mockRestore();
+	});
+
+	it('removes nothing for a second entry while the first removal is still posting', async () => {
+		const posted: string[] = [];
+		const spy = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement) {
+			posted.push(String(new FormData(this).get('entry_id')));
+		});
+		try {
+			const items = [...release.items, { entry_id: 'e2', action: 'publish', added_by: 'u1', created_at: '' }];
+			const { getByRole } = setup({
+				release: { ...release, items, item_count: 2 },
+				labels: { e1: { title: 'Hello', schema: 'posts', status: 'draft' }, e2: { title: 'World', schema: 'posts', status: 'draft' } },
+			});
+			await fireEvent.click(getByRole('button', { name: 'Remove Hello' }));
+			await vi.waitFor(() => expect(posted).toEqual(['e1']));
+			const removeForm = document.querySelector('form[action="?/removeItem"]') as HTMLFormElement;
+			const after = (await forms.submits.get(removeForm)?.({ cancel: vi.fn(), formData: new FormData(removeForm), formElement: removeForm })) as (o: unknown) => Promise<void>;
+			await fireEvent.click(getByRole('button', { name: 'Remove World' }));
+			await new Promise((r) => setTimeout(r));
+			expect(posted).toEqual(['e1']);
+			await after({ result: { type: 'success' }, update: async () => {} });
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it('offers the two item actions as a segmented control', async () => {

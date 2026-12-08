@@ -43,7 +43,7 @@
 	} from '#lib/api/data-export.ts';
 	import { jobTone } from '#lib/tones.ts';
 	import { NO_VALUE, formatBytes, formatCount, formatDateTime } from '#lib/format.ts';
-	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -300,6 +300,7 @@
 						</thead>
 						<tbody>
 							{#each data.jobs as job (job.id)}
+								{@const cancel = tracked(() => {})}
 								<tr>
 									<td>
 										{job.name}
@@ -359,9 +360,9 @@
 												</Button>
 											{/if}
 											{#if active(job)}
-												<form method="post" action="?/cancel" use:enhance>
+												<form method="post" action="?/cancel" use:enhance={cancel.enhance}>
 													<input type="hidden" name="id" value={job.id} />
-													<Button variant="ghost" size="sm" type="submit" aria-label="Cancel {job.name}">
+													<Button variant="ghost" size="sm" type="submit" loading={cancel.pending} aria-label="Cancel {job.name}">
 														<X size={ICON.sm} />
 													</Button>
 												</form>
@@ -431,6 +432,7 @@
 					</thead>
 					<tbody>
 						{#each data.schedules.value as schedule (schedule.id)}
+							{@const toggle = tracked(() => {})}
 							<tr>
 								<td data-cell="nowrap">{schedule.name}</td>
 								<td>
@@ -457,13 +459,14 @@
 								</td>
 								<td>
 									<div class="flex items-center justify-end gap-2">
-										<form method="post" action="?/toggleSchedule" use:enhance>
+										<form method="post" action="?/toggleSchedule" use:enhance={toggle.enhance}>
 											<input type="hidden" name="id" value={schedule.id} />
 											<input type="hidden" name="enabled" value={schedule.enabled ? 'false' : 'true'} />
 											<Button
 												variant="ghost"
 												size="sm"
 												type="submit"
+												loading={toggle.pending}
 												aria-label="{schedule.enabled ? 'Pause' : 'Resume'} {schedule.name}"
 											>
 												{#if schedule.enabled}<Pause size={ICON.sm} />{:else}<Play size={ICON.sm} />{/if}
