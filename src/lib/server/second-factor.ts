@@ -1,6 +1,7 @@
 import { ApiError } from '@lyeve-labs/client';
 import { errorCodeOf } from '#lib/api/limits.ts';
 import { outageFor } from '#lib/outage.ts';
+import { minutesPhrase, retryAfterMinutes } from '#lib/sign-in-refusal.ts';
 
 /** The sentence and status a sign-in answers with when a second factor fails. */
 export interface SecondFactorFailure {
@@ -15,6 +16,16 @@ export interface SecondFactorFailure {
 
 /** The engine's code for a challenge whose account has no authenticator app. */
 const MFA_NOT_CONFIGURED = 'AUTH_MFA_NOT_CONFIGURED';
+
+/** The engine's code for an account or a challenge out of verification attempts. */
+const MFA_LOCKED_OUT = 'AUTH_MFA_LOCKED_OUT';
+
+/**
+ * How long the engine's verification lock lasts at most. The engine counts
+ * failures over a fixed 15-minute window that no setting changes, and a
+ * spent challenge is spent by the same failures.
+ */
+const MFA_LOCK_MINUTES = 15;
 
 /**
  * What a failed second factor tells the reader.
@@ -37,16 +48,24 @@ const MFA_NOT_CONFIGURED = 'AUTH_MFA_NOT_CONFIGURED';
  * A 429 is a locked account, or a challenge that has used up its attempts.
  * The engine sends the same code for both. The second can never pass, and the
  * first passes only after the lock lifts, so both go back to the first step
- * with a sentence that holds for either.
+ * with a sentence that holds for either. It names the wait `retryAfter`
+ * states, else the engine's lock length for its own code. A 429 of another
+ * kind that states no wait has a length of its own, so it names none.
  *
  * Anything else, a 503 or an engine that never answered, did not check the
  * code, and calling it wrong would send the reader to their authenticator for
  * a code that was right.
  */
-export function secondFactorFailure(e: unknown, again = 'sign in again'): SecondFactorFailure {
+export function secondFactorFailure(
+	e: unknown,
+	again = 'sign in again',
+	retryAfter: string | null = null
+): SecondFactorFailure {
 	if (e instanceof ApiError) {
 		if (e.status === 429) {
-			return { status: 429, error: `Too many verification attempts. Wait, then ${again}.`, restart: true };
+			const minutes = retryAfterMinutes(retryAfter) ?? (errorCodeOf(e) === MFA_LOCKED_OUT ? MFA_LOCK_MINUTES : null);
+			const wait = minutes === null ? 'Wait' : `Wait ${minutesPhrase(minutes)}`;
+			return { status: 429, error: `Too many verification attempts. ${wait}, then ${again}.`, restart: true };
 		}
 		if (e.status === 401 && errorCodeOf(e) === MFA_NOT_CONFIGURED) {
 			return {

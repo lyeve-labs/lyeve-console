@@ -57,9 +57,21 @@ describe('secondFactorFailure', () => {
 		const failed = secondFactorFailure(refused(429, 'AUTH_MFA_LOCKED_OUT', 'Too many MFA verification attempts. Please log in again to receive a new challenge.'));
 		expect(failed).toEqual({
 			status: 429,
-			error: 'Too many verification attempts. Wait, then sign in again.',
+			error: 'Too many verification attempts. Wait 15 minutes, then sign in again.',
 			restart: true,
 		});
+	});
+
+	it('names the wait a 429 states in Retry-After, rounded up to whole minutes', () => {
+		const failed = secondFactorFailure(refused(429, 'AUTH_MFA_LOCKED_OUT', 'Too many MFA verification attempts.'), undefined, '61');
+		expect(failed.error).toBe('Too many verification attempts. Wait 2 minutes, then sign in again.');
+	});
+
+	// Another limit in front of the step, such as a block on the address, has
+	// its own length, and the step's 15 minutes would send the reader back early.
+	it('names no time for a 429 of another kind that states no wait', () => {
+		const failed = secondFactorFailure(refused(429, 'BRUTE_FORCE_BLOCKED', 'too many failed attempts: account temporarily locked'));
+		expect(failed.error).toBe('Too many verification attempts. Wait, then sign in again.');
 	});
 
 	it.each([
