@@ -617,6 +617,20 @@ describe('content listing reads its view', () => {
 	};
 	const companies = { name: 'companies', fields: [{ name: 'name', field_type: 'text' }] };
 
+	it('reads the title of each entry a relation filter holds', async () => {
+		const held = '3f2b1c9a-7d4e-4a11-9c3d-0b1e5c6a7f80';
+		// One answer serves the listing and the read of the held entry.
+		const answer = () =>
+			new Response(JSON.stringify({ data: rows(1), total_count: 1, id: held, title: 'Grace' }), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			});
+		const { fetch, outcome } = await viewLoad(`?filters[author][eq]=${held}`, {}, answer);
+		const paths = fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost').pathname);
+		expect(paths).toContain(`/api/admin/content/${held}`);
+		expect((outcome as { filterTitles?: Record<string, string> }).filterTitles).toEqual({ [held]: 'Grace' });
+	});
+
 	it('forwards a condition on a field of a related entry', async () => {
 		const { fetch } = await viewLoad(
 			'?filters[author.name][contains]=Ann&filters[author.company.name][eq]=Acme',

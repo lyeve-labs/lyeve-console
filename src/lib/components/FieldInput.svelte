@@ -11,7 +11,7 @@
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
 	import type { SchemaField, Content } from '@lyeve-labs/client';
-	import { entryLabel } from '#lib/utils/entry-identity.ts';
+	import { ENTRY_ID, ENTRY_ID_REFUSED, entryLabel } from '#lib/utils/entry-identity.ts';
 	import RichTextEditor from './RichTextEditor.svelte';
 	import JsonFieldEditor from './JsonFieldEditor.svelte';
 	import MediaPicker from './media/MediaPicker.svelte';
@@ -116,12 +116,18 @@
 			: undefined,
 	);
 	let typedId = $state('');
+	let typedError = $state('');
 
 	/** Puts the ID entered by hand in the picker: one more link, or the one choice. */
 	function useTypedId() {
 		const id = typedId.trim();
-		typedId = '';
 		if (!id) return;
+		if (!ENTRY_ID.test(id)) {
+			typedError = ENTRY_ID_REFUSED;
+			return;
+		}
+		typedId = '';
+		typedError = '';
 		if (field.relation_type === 'many_to_many') {
 			if (!selectedIds.includes(id)) value = [...selectedIds, id];
 		} else {
@@ -171,7 +177,9 @@
 			label="Entry ID"
 			hint="For an entry not in the list."
 			class="min-w-0 flex-1"
+			error={typedError || undefined}
 			bind:value={typedId}
+			oninput={() => (typedError = '')}
 			onkeydown={(e: KeyboardEvent) => {
 				if (e.key !== 'Enter') return;
 				e.preventDefault();

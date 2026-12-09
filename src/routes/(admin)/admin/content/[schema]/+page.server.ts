@@ -21,10 +21,14 @@ import {
 	DEFAULT_LIMIT,
 	VIEW_COOKIE,
 	apiQuery,
+	filterKeys,
 	hasViewParam,
 	readView,
 	viewQuery,
+	type View,
 } from '#lib/utils/entry-view.ts';
+import { readEntries } from '#lib/server/relation-choices.ts';
+import { ENTRY_ID } from '#lib/utils/entry-identity.ts';
 
 /** One row of the admin content listing, before it is reshaped for the table. */
 type EntryRow = {
@@ -129,10 +133,13 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	let view = readView(url.searchParams, schemaDef, limit, related);
-	const listed = await section(
-		client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, view, q, offset)}`),
-		entriesGate,
-	);
+	const [listed, filterTitles] = await Promise.all([
+		section(
+			client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, view, q, offset)}`),
+			entriesGate,
+		),
+		heldTitles(client, view, schemaDef, related),
+	]);
 	// The rows report the reader's access as it is now, which a rule written
 	// since the layout's read may have changed.
 	if (listed.ok && listed.value.data?.length) {
@@ -152,6 +159,7 @@ export const load: PageServerLoad = async (event) => {
 		offset,
 		q,
 		view,
+		filterTitles,
 	};
 	if (!listed.ok) {
 		return { ...base, items: listed as Section<ListedEntry[]>, total: 0 };
@@ -188,6 +196,28 @@ export const load: PageServerLoad = async (event) => {
 	const items: Section<ListedEntry[]> = { ok: true, value: entries };
 	return { ...base, items, total };
 };
+
+/**
+ * The titles of the entries the view's relation filters hold, by id. The
+ * layout's choices are a first page, so a filter on an entry past it would
+ * show a bare id. A read that fails leaves the ids, which the filter still
+ * applies.
+ */
+function heldTitles(
+	client: HttpClient,
+	view: View,
+	def: Schema,
+	related: Record<string, Schema>,
+): Promise<Record<string, string>> {
+	const relations = new Set(filterKeys(def, related).filter((k) => k.family === 'relation').map((k) => k.key));
+	const ids = view.filters
+		.filter((c) => relations.has(c.key) && c.op !== 'empty')
+		.flatMap((c) => c.values)
+		.filter((id) => ENTRY_ID.test(id));
+	return readEntries(client, [...new Set(ids)])
+		.then((rows) => Object.fromEntries(rows.flatMap((e) => (e.title ? [[e.id, e.title]] : []))))
+		.catch(() => ({}));
+}
 
 /** One entry as the table reads it. */
 type ListedEntry = {

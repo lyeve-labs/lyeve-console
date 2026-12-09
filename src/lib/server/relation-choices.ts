@@ -8,7 +8,7 @@
  * links to is read by id when the page does not hold it, so the picker shows
  * its title rather than nothing.
  */
-import type { HttpClient, Schema, SchemaField } from '@lyeve-labs/client';
+import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import type { RelationChoices } from '#lib/components/content/relation-choices.ts';
 import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
@@ -47,15 +47,32 @@ function assistantLabel(row: ListedRow, fields: SchemaField[]): string {
 	return entryTitle({ id: row.id, data }, fields).label || shortId(row.id);
 }
 
+/** How many linked entries are read by id at once. */
+const LINKED_BATCH = 8;
+
 /**
- * A linked entry the page did not hold. One that cannot be read keeps its id
- * with no title, so the picker names it by its short id.
+ * Entries by id, for the ones a first page did not hold. At most a page of
+ * them is read, a few at a time, so an entry with hundreds of links does not
+ * open with hundreds of requests at once. One past that cap, and one that no
+ * longer exists, keeps its id with no title, so the picker names it by its
+ * short id. Any other failure throws, so the picker is drawn as failed.
  */
-function readLinked(client: HttpClient, id: string): Promise<ListedRow> {
-	return client
-		.get<ListedRow>(`/api/admin/content/${encodeURIComponent(id)}`)
-		.then((e) => ({ id, title: e.title, body: e.body }))
-		.catch(() => ({ id }));
+export async function readEntries(client: HttpClient, ids: string[]): Promise<ListedRow[]> {
+	const rows: ListedRow[] = [];
+	const read = ids.slice(0, RELATION_PAGE);
+	for (let i = 0; i < read.length; i += LINKED_BATCH) {
+		const batch = read.slice(i, i + LINKED_BATCH).map((id) =>
+			client
+				.get<ListedRow>(`/api/admin/content/${encodeURIComponent(id)}`)
+				.then((e): ListedRow => ({ id, title: e.title, body: e.body }))
+				.catch((err: unknown) => {
+					if (err instanceof ApiError && err.status === 404) return { id };
+					throw err;
+				}),
+		);
+		rows.push(...(await Promise.all(batch)));
+	}
+	return [...rows, ...ids.slice(RELATION_PAGE).map((id) => ({ id }))];
 }
 
 async function readOne(client: HttpClient, schema: string, labels: boolean, linked: string[]): Promise<RelationChoices> {
@@ -67,7 +84,7 @@ async function readOne(client: HttpClient, schema: string, labels: boolean, link
 		]);
 		const page = body.data ?? [];
 		const missing = linked.filter((id) => !page.some((e) => e.id === id));
-		const rows = [...page, ...(await Promise.all(missing.map((id) => readLinked(client, id))))];
+		const rows = [...page, ...(await readEntries(client, missing))];
 		const items = rows.map((e) => ({
 			id: e.id,
 			schema_name: schema,
