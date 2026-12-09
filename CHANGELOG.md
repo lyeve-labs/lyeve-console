@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Changed
+
+- The rate limit screens say that a tenant's own limit replaces the global limit and the engine's per-address limit for that tenant's requests, and that it can never be higher than the engine limit, where they said it applied beside the global limit and could only make it stricter. The engine limits section says that health checks are never limited, and the badge for a per-tenant engine limit is gone. This needs engine 0.65.0.
+- Opening a tenant reads its super admins in one request, where it read every account on the engine in pages of 200, which took about a second on a large install.
+- The relation pickers on an entry, the new entry form and a content list read the first 50 entries of each related content type, where they read up to 500 with their full contents. A relation the entry already holds still shows its title when it falls past those 50. When a related content type has more entries than the picker shows, the picker says so and accepts the ID of any other entry.
+
+### Fixed
+
+- The tenant limit page states the engine's limit as the limit a tenant with no limit of its own runs on and the most its own limit can be, and a new tenant limit starts at it. Where the engine sets no limit, the page says a tenant limit applies as you set it. Against an engine older than 0.65.0, the page reads the global limit as before.
+- On an install with no content type and no rule naming admin, a screen reader hears that admin is allowed every action on every content type and flow, as the bar on the Permissions screen draws it and the engine decides, where it heard that admin could use no content type. The summary of each role says it is allowed or denied an action, as the sentence for each rule does.
+- Finishing two-factor setup and creating a server key for a site announce their success message to a screen reader when it appears, and the message stays above the codes or the key to copy.
+- A failed export of content types or of an AI transcript shows its reason on the page, where the browser listed a failed download and the page said nothing. An ended session leads to sign in, a server error shows the console's own sentence, and a redirect counts as a failure instead of being saved as a file.
+- Every form shows its button as busy while its post is in flight and refuses a second click until the answer arrives, so a double click no longer sends a write twice, as a double Publish did. In a list, only the row that posted shows it.
+- The read-only notice in the schema builder reads "Only an admin or a super admin can change content types.", where it named a role by its internal identifier.
+
 ## [0.29.1] - 2026-12-07
 
 ### Fixed
