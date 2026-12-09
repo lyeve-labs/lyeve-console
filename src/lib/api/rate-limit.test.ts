@@ -10,6 +10,8 @@ import {
 	resetsIn,
 	scopeLabel,
 	scopeTone,
+	tenantCeiling,
+	type EngineLimit,
 	type LimiterState,
 	type RateRule,
 } from './rate-limit';
@@ -143,5 +145,31 @@ describe('who a custom rule applies to', () => {
 		expect(roleIsSound('tenant:admin')).toBe(true);
 		expect(roleIsSound('has space')).toBe(false);
 		expect(roleIsSound('x'.repeat(65))).toBe(false);
+	});
+});
+
+describe("a tenant's ceiling", () => {
+	const engine: EngineLimit = { scope: 'global', endpoint: '*', rate: 100, burst: 200, source: 'default', setting: 'RATE_LIMIT_RPS' };
+	const global = rule({ endpoint: '*', kind: 'global', rate: 50, burst: 100 });
+
+	it("takes the engine's limit and ignores the global rule beside it", () => {
+		expect(tenantCeiling({ licensed: true, tenant_global: null, engine_global: engine, install_global: global })).toEqual({
+			from: 'engine',
+			rate: 100,
+			burst: 200,
+		});
+	});
+
+	it('reads an engine that sets no limit as no ceiling, whatever the global rule says', () => {
+		expect(tenantCeiling({ licensed: true, tenant_global: null, engine_global: null, install_global: global })).toEqual({ from: 'none' });
+	});
+
+	it('falls back to the global rule only when the answer has no engine limit at all', () => {
+		expect(tenantCeiling({ licensed: true, tenant_global: null, install_global: global })).toEqual({ from: 'global', rate: 50, burst: 100 });
+	});
+
+	it('reads a disabled global rule on an older engine as no ceiling', () => {
+		expect(tenantCeiling({ licensed: true, tenant_global: null, install_global: rule({ kind: 'global', enabled: false }) })).toBeNull();
+		expect(tenantCeiling({ licensed: true, tenant_global: null, install_global: null })).toBeNull();
 	});
 });
