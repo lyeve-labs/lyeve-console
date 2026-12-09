@@ -285,11 +285,36 @@ const TENANT_GLOBAL_URL = '/api/admin/rate-limits/tenant-global';
 const IP_RULES_URL = '/api/admin/rate-limits/ip-rules';
 const HISTORY_URL = '/api/admin/rate-limits/history';
 
-/** The caller's tenant limit, the instance-wide one that applies while it has none, and whether writing one is licensed. */
+/**
+ * The caller's tenant limit, the engine's limit that applies while it has
+ * none and caps it, and whether writing one is licensed. An engine before
+ * engine_global sends only install_global, the plugin's global rule.
+ */
 export interface TenantGlobalRead {
 	licensed: boolean;
 	tenant_global: RateRule | null;
-	install_global: RateRule | null;
+	engine_global?: EngineLimit | null;
+	install_global?: RateRule | null;
+}
+
+/**
+ * The limit a tenant runs on without one of its own, and which caps its own:
+ * the engine's, or an older engine's enabled global rule. "none" is an engine
+ * that sets no limit, so a tenant limit applies as stored.
+ */
+export type TenantCeiling = { from: 'engine' | 'global'; rate: number; burst: number } | { from: 'none' };
+
+/**
+ * Reads the tenant's ceiling from engine_global, and from install_global
+ * only when the answer has no engine_global at all, as an older engine
+ * sends it. Null is an older engine whose global rule is off.
+ */
+export function tenantCeiling(read: TenantGlobalRead): TenantCeiling | null {
+	if (read.engine_global !== undefined) {
+		return read.engine_global ? { from: 'engine', rate: read.engine_global.rate, burst: read.engine_global.burst } : { from: 'none' };
+	}
+	const g = read.install_global;
+	return g?.enabled ? { from: 'global', rate: g.rate, burst: g.burst } : null;
 }
 
 export type AddressList = 'allow' | 'deny';

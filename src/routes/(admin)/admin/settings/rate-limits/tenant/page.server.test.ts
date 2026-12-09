@@ -51,7 +51,7 @@ const paymentRequired = () =>
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	api.readTenantGlobal.mockResolvedValue({ licensed: false, tenant_global: null, install_global: null });
+	api.readTenantGlobal.mockResolvedValue({ licensed: false, tenant_global: null, engine_global: null, install_global: null });
 	api.listAddressEntries.mockResolvedValue({ licensed: false, limits: { entries: { limit: 500, current: 0 } }, rules: [] });
 	api.readRefusalHistory.mockResolvedValue({ hours: 24, minutes: [], total_refused: 0 });
 });
