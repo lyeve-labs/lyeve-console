@@ -205,10 +205,21 @@ export class RuleMatrix {
 		return this.effectiveActions(role, name).includes(action);
 	}
 
+	/**
+	 * The resources a role's summary is measured over. With no content type
+	 * at all, the wildcard stands for them: it is what a content type created
+	 * later gets, and admin's default grant reaches it, so the summary still
+	 * says what the role may do on content types.
+	 */
+	summaryResources(role: string): string[] {
+		const names = this.roleSchemas[role] ?? [];
+		return names.some((name) => !isFlowResource(name)) ? names : [WILDCARD, ...names];
+	}
+
 	/** The bar's state, over every resource the action applies to. */
 	summaryState(role: string, action: Action): TriState {
 		return rollUp(
-			(this.roleSchemas[role] ?? []).filter((name) => applies(action, name)),
+			this.summaryResources(role).filter((name) => applies(action, name)),
 			(name) => this.granted(role, name, action),
 		);
 	}
@@ -220,11 +231,11 @@ export class RuleMatrix {
 	 * about one of them.
 	 */
 	summaryText(role: string, action: Action): string {
-		const names = this.roleSchemas[role] ?? [];
+		const names = this.summaryResources(role);
 		const clause = (kind: 'content type' | 'flow', state: TriState) => {
-			if (state === 'none') return `${role} grants ${action} on no ${kind}.`;
-			if (state === 'all') return `${role} grants ${action} on every ${kind}.`;
-			return `${role} grants ${action} on some ${kind}s.`;
+			if (state === 'none') return `${role} is denied ${action} on every ${kind}.`;
+			if (state === 'all') return `${role} is allowed ${action} on every ${kind}.`;
+			return `${role} is allowed ${action} on some ${kind}s.`;
 		};
 		const flows = names.filter((name) => isFlowResource(name));
 		const flowClause = clause('flow', rollUp(flows, (name) => this.granted(role, name, action)));

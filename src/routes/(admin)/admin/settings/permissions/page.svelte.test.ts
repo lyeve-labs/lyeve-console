@@ -416,18 +416,36 @@ describe('permissions page role disclosure', () => {
 });
 
 describe('permissions page collapsed summary', () => {
+	it('tells a screen reader on a fresh install what the bar draws and the engine allows admin', () => {
+		// No content type and no rule naming admin: the engine allows admin every
+		// action on any content type created later and on every flow, and the bar
+		// is drawn full.
+		const { container } = setupWith([], []);
+		const cells = [...roleRow(container, 'admin').querySelectorAll('td')].filter((td) => td.querySelector('svg[data-summary]'));
+		expect(cells).toHaveLength(5);
+		for (const [i, action] of ['create', 'read', 'update', 'delete', 'activate'].entries()) {
+			expect(cells[i].querySelector('svg')?.getAttribute('data-summary')).toBe('all');
+			const said = cells[i].textContent?.replace(/\s+/g, ' ').trim();
+			expect(said).toBe(
+				action === 'activate'
+					? 'admin is allowed activate on every flow.'
+					: `admin is allowed ${action} on every content type. admin is allowed ${action} on every flow.`,
+			);
+		}
+	});
+
 	it('rolls an empty set up to none, never to all', () => {
 		// every() is true over an empty array, so the obvious fold reports a
 		// fully granted column over zero schemas, and the operator reads a
 		// blanket grant off a screen that shows nothing.
 		const { container } = setupWith([], []);
-		expect(roleRow(container, 'admin').textContent).toContain('admin grants read on no content type.');
-		expect(roleRow(container, 'admin').textContent).not.toContain('on every content type');
+		expect(roleRow(container, 'editor').textContent).toContain('editor is denied read on every content type.');
+		expect(roleRow(container, 'editor').textContent).not.toContain('editor is allowed read');
 	});
 
 	it('reports a role with no rule as granting nothing', () => {
 		const { container } = setupWith([], ['article', 'page']);
-		expect(roleRow(container, 'editor').textContent).toContain('editor grants read on no content type.');
+		expect(roleRow(container, 'editor').textContent).toContain('editor is denied read on every content type.');
 	});
 
 	it('shows admin allowed by default on every content type and flow while no rule names it', async () => {
@@ -435,8 +453,8 @@ describe('permissions page collapsed summary', () => {
 		const row = roleRow(container, 'admin');
 		expect(row.textContent).toContain('Allowed by default');
 		expect(row.textContent).not.toContain('No rules');
-		expect(row.textContent).toContain('admin grants read on every content type.');
-		expect(row.textContent).toContain('admin grants read on every flow.');
+		expect(row.textContent).toContain('admin is allowed read on every content type.');
+		expect(row.textContent).toContain('admin is allowed read on every flow.');
 
 		await fireEvent.click(row.querySelector('button[aria-controls="rules-admin"]') as HTMLElement);
 		const body = container.querySelector('#rules-admin') as HTMLElement;
@@ -450,7 +468,7 @@ describe('permissions page collapsed summary', () => {
 		const { container } = setupWith([rule('admin', 'article', ['read'])], ['article', 'page']);
 		const row = roleRow(container, 'admin');
 		expect(row.textContent).not.toContain('Allowed by default');
-		expect(row.textContent).toContain('admin grants update on some content types.');
+		expect(row.textContent).toContain('admin is allowed update on some content types.');
 		await fireEvent.click(container.querySelector('#show-unruled') as HTMLElement);
 		expect(childRow(container, 'admin', 'article').querySelector('[data-mark="none"]')).toBeTruthy();
 		expect(childRow(container, 'admin', 'page').textContent).toContain('no rule, allowed by default');
@@ -462,10 +480,10 @@ describe('permissions page collapsed summary', () => {
 			['article', 'page'],
 		);
 		expect(roleRow(container, 'editor').textContent).toContain(
-			'editor grants read on some content types.',
+			'editor is allowed read on some content types.',
 		);
 		expect(roleRow(container, 'reviewer').textContent).toContain(
-			'reviewer grants read on every content type.',
+			'reviewer is allowed read on every content type.',
 		);
 	});
 
@@ -478,10 +496,10 @@ describe('permissions page collapsed summary', () => {
 
 		expect(container.querySelectorAll('#rules-editor tr').length).toBe(0);
 		expect(roleRow(container, 'editor').textContent).toContain(
-			'editor grants read on some content types.',
+			'editor is allowed read on some content types.',
 		);
 		expect(roleRow(container, 'editor').textContent).toContain(
-			'editor grants create on no content type.',
+			'editor is denied create on every content type.',
 		);
 	});
 });
@@ -517,8 +535,8 @@ describe('permissions page inherited grants', () => {
 			[rule('editor', '*', ['read', 'update']), rule('editor', 'article', ['read'])],
 			['article', 'page'],
 		);
-		expect(roleRow(container, 'editor').textContent).toContain('editor grants read on every content type.');
-		expect(roleRow(container, 'editor').textContent).toContain('editor grants update on some content types.');
+		expect(roleRow(container, 'editor').textContent).toContain('editor is allowed read on every content type.');
+		expect(roleRow(container, 'editor').textContent).toContain('editor is allowed update on some content types.');
 	});
 
 	it('warns in the editor that an action left clear is denied on the schema', async () => {
@@ -710,9 +728,9 @@ describe('permissions page flow resources', () => {
 
 	it('keeps the wildcard rule away from flows in the summary', () => {
 		const { container } = setupFlows([rule('reviewer', '*', ['read'])], ['article', 'page']);
-		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer grants read on every content type.');
-		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer grants read on no flow.');
-		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer grants activate on no flow.');
+		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer is allowed read on every content type.');
+		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer is denied read on every flow.');
+		expect(roleRow(container, 'reviewer').textContent).toContain('reviewer is denied activate on every flow.');
 	});
 });
 
