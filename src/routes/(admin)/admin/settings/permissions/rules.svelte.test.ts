@@ -67,8 +67,21 @@ describe('rule matrix', () => {
 	it('keeps the wildcard rule away from flows in the summary', () => {
 		const m = matrix([rule('editor', '*', ['read'])], ['article'], ['sync']);
 		expect(m.summaryState('editor', 'read')).toBe('some');
-		expect(m.summaryText('editor', 'read')).toBe('editor grants read on every content type. editor grants read on no flow.');
-		expect(m.summaryText('editor', 'activate')).toBe('editor grants activate on no flow.');
+		expect(m.summaryText('editor', 'read')).toBe('editor is allowed read on every content type. editor is denied read on every flow.');
+		expect(m.summaryText('editor', 'activate')).toBe('editor is denied activate on every flow.');
+	});
+
+	it('measures content types by the wildcard while none exists, with and without a rule naming admin', () => {
+		const fresh = matrix([], [], []);
+		expect(fresh.summaryState('admin', 'create')).toBe('all');
+		expect(fresh.summaryText('admin', 'create')).toBe('admin is allowed create on every content type. admin is allowed create on every flow.');
+		expect(fresh.summaryState('editor', 'create')).toBe('none');
+		expect(fresh.summaryText('editor', 'create')).toBe('editor is denied create on every content type. editor is denied create on every flow.');
+
+		const ruled = matrix([rule('admin', '*', ['read'])], [], []);
+		expect(ruled.summaryState('admin', 'create')).toBe('some');
+		expect(ruled.summaryText('admin', 'create')).toBe('admin is denied create on every content type. admin is allowed create on every flow.');
+		expect(ruled.summaryText('admin', 'read')).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
 	});
 
 	it('counts a rule on a dropped schema among the role resources', () => {

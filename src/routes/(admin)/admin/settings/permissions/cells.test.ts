@@ -86,11 +86,11 @@ describe('SummaryCell', () => {
 	it('fills the bar of admin, which no rule names, for every content type and flow', () => {
 		const c = summary('admin', 'read');
 		expect(c.querySelector('rect[data-fill]')?.getAttribute('width')).toBe('32');
-		expect(said(c)).toBe('admin grants read on every content type. admin grants read on every flow.');
+		expect(said(c)).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
 	});
 
 	it('says what the bar shows to a screen reader', () => {
-		expect(said(summary('editor', 'read'))).toBe('editor grants read on some content types. editor grants read on no flow.');
+		expect(said(summary('editor', 'read'))).toBe('editor is allowed read on some content types. editor is denied read on every flow.');
 	});
 
 	it('marks the exempt role with a shield and says it is always allowed', () => {
