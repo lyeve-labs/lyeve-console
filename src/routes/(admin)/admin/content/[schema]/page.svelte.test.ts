@@ -762,13 +762,30 @@ describe('content listing filter rows, as a person uses them', () => {
 			props: {
 				data: viewed(`limit=100&filters[tags][eq]=${OLD}`, {
 					relationChoices: Promise.resolve({ tag: choices([['t1', 'Urgent']], 900) }),
-					filterTitles: { [OLD]: 'Old news' },
+					filterTitles: Promise.resolve({ titles: { [OLD]: 'Old news' }, failed: [] }),
 				}),
 				form: null,
 			},
 		});
 
 		await waitFor(() => expect(screen.getByRole('combobox', { name: 'Value' }).textContent).toContain('Old news'));
+	});
+
+	it('draws a filter whose entries could not be named as failed, and still applies it', async () => {
+		render(ContentListPage, {
+			props: {
+				data: viewed(`limit=100&filters[tags][eq]=${OLD}`, {
+					relationChoices: Promise.resolve({ tag: choices([['t1', 'Urgent']], 900) }),
+					filterTitles: Promise.resolve({ titles: {}, failed: ['tag'] }),
+				}),
+				form: null,
+			},
+		});
+
+		await waitFor(() =>
+			expect(screen.getByText('Could not load the entries in tag. Enter an ID by hand, or reload the page to try again.')).toBeTruthy(),
+		);
+		expect(document.querySelector<HTMLInputElement>('input[type="hidden"][name="filters[tags][eq]"]')?.value).toBe(OLD);
 	});
 
 	it('asks for an ID by hand when the related content type has no entries', async () => {

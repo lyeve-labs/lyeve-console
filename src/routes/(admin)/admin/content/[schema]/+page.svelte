@@ -23,7 +23,7 @@
 	import type { PageData, ActionData } from './$types';
 	import type { Schema, SchemaField } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
-	import type { RelationChoices } from '#lib/components/content/relation-choices.ts';
+	import type { HeldTitles, RelationChoices } from '#lib/components/content/relation-choices.ts';
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -228,10 +228,22 @@
 		});
 	});
 
-	/** What a relation key's content type offers: undefined while loading, null when the read failed. */
+	// The titles of the filtered entries past the layout's first page, streamed
+	// from this page's load. The last ones stay until the next arrive, so a
+	// label does not flicker to a bare id while the search reloads the list.
+	let heldTitles = $state<HeldTitles>({ titles: {}, failed: [] });
+	$effect(() => {
+		const pending = data.filterTitles;
+		void Promise.resolve(pending).then((read) => {
+			if (data.filterTitles === pending && read) heldTitles = read;
+		});
+	});
+
+	/** What a relation key's content type offers: undefined while loading, null when a read failed. */
 	function choicesOf(key: FilterKey): RelationChoices | null | undefined {
 		if (relationChoices === undefined) return undefined;
 		const target = key.field?.relation_to;
+		if (target && heldTitles.failed.includes(target)) return null;
 		const read = target ? relationChoices?.[target] : undefined;
 		return read && !read.failed ? read : null;
 	}
@@ -243,7 +255,7 @@
 			label: String(e.data.title ?? '') || shortId(e.id),
 		}));
 		const held = [...row.values, row.value].filter((v) => v !== '' && !known.some((o) => o.value === v));
-		return [...known, ...held.map((v) => ({ value: v, label: data.filterTitles?.[v] || v }))];
+		return [...known, ...held.map((v) => ({ value: v, label: heldTitles.titles[v] || v }))];
 	}
 
 	/** Says when a relation's entries are cut, missing or could not be read, the way the entry editor's picker does. */
