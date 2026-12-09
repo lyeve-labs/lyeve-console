@@ -386,7 +386,7 @@ describe('opening the new entry form', () => {
 		expect(rest.getSchema).not.toHaveBeenCalled();
 	});
 
-	it('reads each related collection from the admin store, one page of 500', async () => {
+	it('reads each related collection from the admin store, one page of 50', async () => {
 		rest.getSchema.mockResolvedValueOnce(relatedSchema as never);
 		reads.get.mockResolvedValueOnce({ data: [{ id: 'a1', title: 'Ada' }], total_count: 900 });
 
@@ -395,7 +395,7 @@ describe('opening the new entry form', () => {
 		const asked = new URL(String(reads.get.mock.calls[0][0]), 'http://localhost');
 		expect(asked.pathname).toBe('/api/admin/content');
 		expect(asked.searchParams.get('schema')).toBe('author');
-		expect(asked.searchParams.get('limit')).toBe('500');
+		expect(asked.searchParams.get('limit')).toBe('50');
 		expect(data.relations.author).toMatchObject({ total: 900, failed: false });
 		expect(data.relations.author.items).toHaveLength(1);
 	});

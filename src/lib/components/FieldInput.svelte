@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Autocomplete,
+		Button,
 		Checkbox,
 		DatePicker,
 		DateTimePicker,
@@ -88,10 +89,16 @@
 		},
 	};
 
-	// A relation option's name, resolved the same way a listing row's is.
-	let relationOptions = $derived(
-		relationItems.map((item) => ({ value: item.id, label: entryLabel(item) })),
-	);
+	// A relation option's name, resolved the same way a listing row's is. An ID
+	// entered by hand for an entry the list does not hold is its own option,
+	// so the picker still shows what the form posts.
+	let relationOptions = $derived.by(() => {
+		const known = relationItems.map((item) => ({ value: item.id, label: entryLabel(item) }));
+		const held = (Array.isArray(value) ? (value as unknown[]) : [value])
+			.map((v) => String(v ?? ''))
+			.filter((v) => v !== '' && !known.some((o) => o.value === v));
+		return [...known, ...held.map((v) => ({ value: v, label: v }))];
+	});
 
 	// The person reads each entry by its name. When that name may be a value
 	// the related type keeps from the assistant, the assistant reads another.
@@ -101,12 +108,26 @@
 	});
 
 	// The picker is one page of the related collection. Past that page it
-	// cannot find an entry, and it says so rather than reading as the whole set.
+	// cannot find an entry, so it says so and takes an ID entered by hand.
+	const relationCut = $derived(relationTotal !== undefined && relationTotal > relationItems.length);
 	const relationCutNote = $derived(
-		relationTotal !== undefined && relationTotal > relationItems.length
-			? `Showing the first ${formatCount(relationItems.length)} of ${formatCount(relationTotal)} entries in ${field.relation_to}.`
+		relationCut
+			? `Showing ${formatCount(relationItems.length)} of ${formatCount(relationTotal ?? 0)} entries in ${field.relation_to}.`
 			: undefined,
 	);
+	let typedId = $state('');
+
+	/** Puts the ID entered by hand in the picker: one more link, or the one choice. */
+	function useTypedId() {
+		const id = typedId.trim();
+		typedId = '';
+		if (!id) return;
+		if (field.relation_type === 'many_to_many') {
+			if (!selectedIds.includes(id)) value = [...selectedIds, id];
+		} else {
+			value = id;
+		}
+	}
 
 	let selectedIds = $derived(
 		Array.isArray(value) ? (value as unknown[]).map(String).filter(Boolean) : [],
@@ -141,6 +162,25 @@
 	);
 
 </script>
+
+<!-- No name, so the form never posts the half-entered text. Enter puts the ID
+     in the picker rather than saving the entry without it. -->
+{#snippet entryId(action: string)}
+	<div class="flex min-w-0 items-end gap-2">
+		<Input
+			label="Entry ID"
+			hint="For an entry not in the list."
+			class="min-w-0 flex-1"
+			bind:value={typedId}
+			onkeydown={(e: KeyboardEvent) => {
+				if (e.key !== 'Enter') return;
+				e.preventDefault();
+				useTypedId();
+			}}
+		/>
+		<Button variant="secondary" onclick={useTypedId}>{action}</Button>
+	</div>
+{/snippet}
 
 {#if field.field_type === 'rich_text'}
 	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} {name} hint={help} {noAI} />
@@ -238,6 +278,7 @@
 				searchable
 				required={field.required}
 			/>
+			{#if relationCut}{@render entryId('Add ID')}{/if}
 		{:else if relationTotal === 0}
 			<p class="text-xs text-faint">
 				<code class="text-muted">{field.relation_to}</code> has no entries yet.
@@ -248,8 +289,7 @@
 			</p>
 		{/if}
 	{:else if relationItems.length > 0}
-		<!-- A combobox, not a select. The picker is fed up to 500 rows, and a
-		     native option list of that length can only be scrolled. -->
+		<!-- A combobox, not a select: the reader finds an entry by typing. -->
 		<Autocomplete
 			{id}
 			{error}
@@ -261,6 +301,7 @@
 			hint={withHelp(relationCutNote)}
 			required={field.required}
 		/>
+		{#if relationCut}{@render entryId('Use ID')}{/if}
 	{:else}
 		<Input
 			{id}

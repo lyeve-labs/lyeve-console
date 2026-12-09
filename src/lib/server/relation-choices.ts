@@ -4,15 +4,22 @@
  * The picker is fed one page of the related collection. A collection larger
  * than that page is cut, and a picker that says nothing about it reads as the
  * whole collection. A read that failed is not a collection with no entries, so
- * each read says which of the three it was.
+ * each read says which of the three it was. An entry the edited entry already
+ * links to is read by id when the page does not hold it, so the picker shows
+ * its title rather than nothing.
  */
 import type { HttpClient, Schema, SchemaField } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import type { RelationChoices } from '#lib/components/content/relation-choices.ts';
 import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
+import { fieldKey } from '#lib/utils/content-form.ts';
 
-/** The most entries a picker is fed. The listing serves no more in one page. */
-export const RELATION_PAGE = 500;
+/**
+ * The entries a picker is fed. Each listed row carries its whole body, which
+ * the picker never shows, so the page stays small and the reader enters an
+ * entry past it by its ID.
+ */
+export const RELATION_PAGE = 50;
 
 type ListedRow = { id: string; title?: string; body?: Record<string, unknown> };
 
@@ -40,14 +47,27 @@ function assistantLabel(row: ListedRow, fields: SchemaField[]): string {
 	return entryTitle({ id: row.id, data }, fields).label || shortId(row.id);
 }
 
-async function readOne(client: HttpClient, schema: string, labels: boolean): Promise<RelationChoices> {
+/**
+ * A linked entry the page did not hold. One that cannot be read keeps its id
+ * with no title, so the picker names it by its short id.
+ */
+function readLinked(client: HttpClient, id: string): Promise<ListedRow> {
+	return client
+		.get<ListedRow>(`/api/admin/content/${encodeURIComponent(id)}`)
+		.then((e) => ({ id, title: e.title, body: e.body }))
+		.catch(() => ({ id }));
+}
+
+async function readOne(client: HttpClient, schema: string, labels: boolean, linked: string[]): Promise<RelationChoices> {
 	try {
 		const query = new URLSearchParams({ schema, limit: String(RELATION_PAGE), offset: '0' });
 		const [body, unmarked] = await Promise.all([
 			client.get<{ data?: ListedRow[]; total_count?: number }>(`/api/admin/content?${query}`),
 			labels ? unmarkedFields(client, schema) : null,
 		]);
-		const rows = body.data ?? [];
+		const page = body.data ?? [];
+		const missing = linked.filter((id) => !page.some((e) => e.id === id));
+		const rows = [...page, ...(await Promise.all(missing.map((id) => readLinked(client, id))))];
 		const items = rows.map((e) => ({
 			id: e.id,
 			schema_name: schema,
@@ -67,23 +87,33 @@ async function readOne(client: HttpClient, schema: string, labels: boolean): Pro
 	}
 }
 
+/** The ids `data` links to through the fields that point at `schema`. */
+function linkedIds(fields: SchemaField[], schema: string, data: Record<string, unknown>): string[] {
+	const ids = fields
+		.filter((f) => f.relation_to === schema)
+		.flatMap((f) => {
+			const held = data[fieldKey(f)];
+			return Array.isArray(held) ? held : [held];
+		})
+		.filter((id): id is string => typeof id === 'string' && id !== '');
+	return [...new Set(ids)];
+}
+
 /**
  * One read per related collection the fields point at, keyed by its name.
  * `assistantLabels: false` skips the related type's definition, which only
- * the labels need, for a screen with no assistant.
+ * the labels need, for a screen with no assistant. `linked` is the edited
+ * entry's form data, whose relations the pickers show past the first page.
  */
 export async function readRelationChoices(
 	client: HttpClient,
 	fields: SchemaField[],
-	{ assistantLabels = true }: { assistantLabels?: boolean } = {},
+	{ assistantLabels = true, linked = {} }: { assistantLabels?: boolean; linked?: Record<string, unknown> } = {},
 ): Promise<Record<string, RelationChoices>> {
-	const names = [
-		...new Set(
-			fields
-				.filter((f) => f.field_type === 'relation' && f.relation_to)
-				.map((f) => f.relation_to as string),
-		),
-	];
-	const reads = await Promise.all(names.map((name) => readOne(client, name, assistantLabels)));
+	const pickers = fields.filter((f) => f.field_type === 'relation' && f.relation_to);
+	const names = [...new Set(pickers.map((f) => f.relation_to as string))];
+	const reads = await Promise.all(
+		names.map((name) => readOne(client, name, assistantLabels, linkedIds(pickers, name, linked))),
+	);
 	return Object.fromEntries(names.map((name, i) => [name, reads[i]]));
 }

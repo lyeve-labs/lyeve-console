@@ -303,6 +303,49 @@ describe('content editor load, relation pickers', () => {
 		expect(result.relations.tag.failed).toBe(true);
 	});
 
+	it('reads a first page of 50 per related type, and the stored relations past it by id', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce({
+			name: 'article',
+			fields: [
+				{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+				{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+			],
+		} as never);
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('schema=author')) return json({ data: [{ id: 'a1', title: 'Ada' }], total_count: 900 });
+			if (path.includes('schema=tag')) return json({ data: [{ id: 't1', title: 'One' }], total_count: 300 });
+			if (path.includes('/relationships?')) return json({ data: [{ id: 'r1', target_id: 't7' }, { id: 'r2', target_id: 't1' }, { id: 'r3', target_id: 't8' }] });
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.endsWith('/api/admin/content/a9')) return json({ id: 'a9', title: 'Grace' });
+			if (path.endsWith('/api/admin/content/t7')) return json({ id: 't7', title: 'Seven' });
+			if (path.endsWith('/api/admin/content/t8')) return json({ error: 'x' }, 503);
+			return json({ ...entry, body: { author_id: 'a9' } });
+		}) as unknown as typeof globalThis.fetch;
+		const result = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as {
+			relations: Record<string, { items: { id: string; data: { title: string } }[]; total: number }>;
+		};
+
+		const paths = (fetchFn as unknown as { mock: { calls: [string][] } }).mock.calls.map((c) => c[0]);
+		const limits = paths
+			.filter((p) => p.includes('/api/admin/content?'))
+			.map((p) => Number(new URL(p, 'http://localhost').searchParams.get('limit')));
+		expect(limits).toHaveLength(2);
+		expect(limits.every((n) => n <= 50)).toBe(true);
+		// The stored author and the stored tag outside the page keep their titles.
+		expect(result.relations.author.items.map((e) => [e.id, e.data.title])).toEqual([['a1', 'Ada'], ['a9', 'Grace']]);
+		// One that cannot be read keeps its id, so the picker names it by its short id.
+		expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], ['t7', 'Seven'], ['t8', '']]);
+		// The link already in the page is not read again.
+		expect(paths.some((p) => p.endsWith('/api/admin/content/t1'))).toBe(false);
+		expect(result.relations.author.total).toBe(900);
+	});
+
 	it('hands the media picker null when the library could not be read', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
 		vi.mocked(getSchema).mockResolvedValueOnce({

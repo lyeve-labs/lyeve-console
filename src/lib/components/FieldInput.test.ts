@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import FieldInput from './FieldInput.svelte';
 import type { Content, FieldType, SchemaField } from '@lyeve-labs/client';
@@ -259,11 +259,11 @@ describe('FieldInput', () => {
 				relationTotal: 1200,
 			},
 		});
-		expect(getByText('Showing the first 1 of 1,200 entries in posts.')).toBeTruthy();
+		expect(getByText('Showing 1 of 1,200 entries in posts.')).toBeTruthy();
 	});
 
 	it('says nothing about a cut when the picker holds the whole collection', () => {
-		const { queryByText } = render(FieldInput, {
+		const { queryByText, queryByLabelText } = render(FieldInput, {
 			props: {
 				field: field('relation', { relation_type: 'belongs_to', relation_to: 'posts' }),
 				value: '',
@@ -271,7 +271,57 @@ describe('FieldInput', () => {
 				relationTotal: 1,
 			},
 		});
-		expect(queryByText(/Only the first/)).toBeNull();
+		expect(queryByText(/Showing 1 of/)).toBeNull();
+		expect(queryByLabelText('Entry ID')).toBeNull();
+	});
+
+	it('shows the title of a linked entry past the first page', () => {
+		const { getByRole } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'belongs_to', relation_to: 'posts' }),
+				value: 'id-77',
+				relationItems: [content('id-1', { title: 'One' }), content('id-77', { title: 'Seventy-seven' })],
+				relationTotal: 1200,
+			},
+		});
+		expect((getByRole('combobox') as HTMLInputElement).value).toBe('Seventy-seven');
+	});
+
+	it('takes the ID of an entry the cut list does not show, and posts it', async () => {
+		const { getByLabelText, getByRole, container } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'belongs_to', relation_to: 'posts' }),
+				value: '',
+				relationItems: [content('id-1', { title: 'One' })],
+				relationTotal: 1200,
+			},
+		});
+		await fireEvent.input(getByLabelText('Entry ID'), { target: { value: ' id-900 ' } });
+		await fireEvent.click(getByRole('button', { name: 'Use ID' }));
+		expect((getByRole('combobox') as HTMLInputElement).value).toBe('id-900');
+		expect((container.querySelector('input[type="hidden"][name="f"]') as HTMLInputElement).value).toBe('id-900');
+		expect((getByLabelText('Entry ID') as HTMLInputElement).value).toBe('');
+	});
+
+	it('adds an entered ID to a cut many_to_many picker on Enter, keeping the links it had', async () => {
+		const { getByLabelText, container } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'many_to_many', relation_to: 'posts' }),
+				value: ['id-1'],
+				relationItems: [content('id-1', { title: 'One' })],
+				relationTotal: 300,
+			},
+		});
+		const entry = getByLabelText('Entry ID');
+		await fireEvent.input(entry, { target: { value: 'id-250' } });
+		const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+		entry.dispatchEvent(enter);
+		expect(enter.defaultPrevented).toBe(true);
+		await waitFor(() =>
+			expect(
+				[...container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="f"]')].map((i) => i.value),
+			).toEqual(['id-1', 'id-250']),
+		);
 	});
 
 	// Without the id, the field's label would point at an element that does not
