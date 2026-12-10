@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { sessionTenant } from '#lib/server/session-refresh.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
@@ -28,6 +29,9 @@ const REQUESTS_FAILED = couldNotLoad('the requests for more quota');
 
 /** What the page says in place of a usage read that failed. */
 const USAGE_FAILED = couldNotLoad('usage per tenant');
+
+/** The tenant the engine runs a session in when its token names none. */
+const IMPLICIT_TENANT = 'default';
 
 /** A read the page did not make, said the same way a refusal would be. */
 const UNREAD: Section<never> = { ok: false, gate: { state: 'absent' } };
@@ -60,8 +64,8 @@ export const load: PageServerLoad = async (event) => {
 	// The endpoint pages at 50 by default, so a read that names no window
 	// shows the first 50 quotas and calls them every tenant's.
 	const { limit, offset } = pageWindow(event.url, 50, 500);
-	// An admin's list holds their own tenant's quota alone, and the usage read
-	// below names that tenant from it, so only a super admin searches.
+	// An admin's list holds their own tenant's quota alone, so only a super
+	// admin searches.
 	const q = superAdmin ? searchOf(event.url) : '';
 	let quotas: Quota[] = [];
 	let quotaTotal = 0;
@@ -86,20 +90,19 @@ export const load: PageServerLoad = async (event) => {
 	// A request names its requester by account id, so the directory turns the
 	// ids into emails.
 	const ok = gate.state === 'ok';
-	// A quota row draws its usage beside its limit. Every tenant's usage is a
-	// super admin's read, and an admin reads their own tenant's. The session
-	// does not carry the tenant, but an admin's quota list holds only their
-	// own tenant's row, so that row names it. With no row there is nothing to
-	// draw the usage beside, so nothing is asked.
-	const ownTenant = superAdmin ? '' : (quotas[0]?.tenant_id ?? '');
-	const NO_USAGE: Section<TenantUsage[]> = { ok: true, value: [] };
+	// Usage is listed whether or not a quota is set, because a tenant with no
+	// quota is the one an operator reads before setting one. Every tenant's
+	// usage is a super admin's read, and an admin reads their own tenant's,
+	// which the session token names. A token that names none runs as the
+	// implicit tenant on an install with one tenant. On an install with
+	// several the engine refuses that read, and the page shows the failure
+	// rather than an empty month.
+	const ownTenant = superAdmin ? '' : (sessionTenant(event) ?? IMPLICIT_TENANT);
 	const usageRead = !ok
 		? Promise.resolve(UNREAD)
 		: superAdmin
 			? section(listTenantUsage(client).then((u) => rowsOf(u)), USAGE_FAILED)
-			: ownTenant
-				? section(getTenantUsage(client, ownTenant).then((u) => [u]), USAGE_FAILED)
-				: Promise.resolve(NO_USAGE);
+			: section(getTenantUsage(client, ownTenant).then((u) => [u]), USAGE_FAILED);
 	const [requestRead, usage, people] = await Promise.all([
 		ok ? section(listRequests(client, 'pending'), REQUESTS_FAILED) : Promise.resolve(UNREAD),
 		usageRead,
