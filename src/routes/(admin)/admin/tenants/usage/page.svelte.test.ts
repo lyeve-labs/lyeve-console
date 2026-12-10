@@ -154,6 +154,12 @@ describe('the quota list', () => {
 		expect(container.querySelector('a[href="/admin/tenants/usage"]')?.textContent?.trim()).toBe('Clear search');
 	});
 
+	it('opens a new quota with the default grace period, not one that blocks at once', async () => {
+		const { getAllByRole } = render(UsagePage, { props: props() });
+		await fireEvent.click(getAllByRole('button', { name: /new quota/i })[0]);
+		expect((document.body.querySelector('#quota-grace') as HTMLInputElement).value).toBe('24');
+	});
+
 	it('offers the first quota from the empty list', () => {
 		const { getAllByRole } = render(UsagePage, { props: props() });
 		expect(getAllByRole('button', { name: /new quota/i })).toHaveLength(2);

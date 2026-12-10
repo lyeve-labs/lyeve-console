@@ -34,6 +34,7 @@
 	import {
 		blocked,
 		bytesToGib,
+		DEFAULT_GRACE_HOURS,
 		keptBytes,
 		enforcementLabel,
 		enforcementTone,
@@ -104,7 +105,7 @@
 	let shownBandwidthGib = $state(0);
 	let hardLimit = $state(false);
 	let blockOnExceeded = $state(false);
-	let graceHours = $state(0);
+	let graceHours = $state(DEFAULT_GRACE_HOURS);
 	let warn80 = $state(true);
 	let warn90 = $state(true);
 	const saveQuota = submitter(() => (editorOpen = false));
@@ -120,7 +121,7 @@
 		shownBandwidthGib = bandwidthGib;
 		hardLimit = q?.is_hard_limit ?? false;
 		blockOnExceeded = q?.block_on_exceeded ?? false;
-		graceHours = q?.grace_period_hours ?? 0;
+		graceHours = q?.grace_period_hours ?? DEFAULT_GRACE_HOURS;
 		warn80 = q?.warn_at_pct_80 ?? true;
 		warn90 = q?.warn_at_pct_90 ?? true;
 		editorOpen = true;
