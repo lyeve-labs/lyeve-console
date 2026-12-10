@@ -34,11 +34,23 @@ describe('the quota editor', () => {
 			storage_bytes_limit: 2 * 1024 ** 3,
 			bandwidth_bytes_limit: 0,
 			is_hard_limit: true,
-			grace_period_hours: 0,
+			grace_period_hours: 24,
 			warn_at_pct_80: false,
 			warn_at_pct_90: false,
 			block_on_exceeded: true,
 		});
+	});
+
+	// A grace of 0 blocks at once, so a blank field must not save as one.
+	it.each([
+		['', 24],
+		['  ', 24],
+		['0', 0],
+		['6', 6],
+	])('sends a grace period of %j as %d hours', async (grace, hours) => {
+		engine.put.mockResolvedValue({});
+		await actions.quota(event({ tenant_id: 'acme', requests_limit: '10', grace_period_hours: grace }));
+		expect(engine.put).toHaveBeenCalledWith('/api/admin/quotas/acme', expect.objectContaining({ grace_period_hours: hours }));
 	});
 
 	it('renders the capability refusal the engine sent', async () => {
