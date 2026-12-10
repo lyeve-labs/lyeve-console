@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Minus, ShieldCheck } from '@lucide/svelte';
+	import Minus from '@lucide/svelte/icons/minus';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { ICON } from '#lib/icon.ts';
 	import { applies, schemaLabel, type Action, type RuleMatrix } from './rules.svelte';
 

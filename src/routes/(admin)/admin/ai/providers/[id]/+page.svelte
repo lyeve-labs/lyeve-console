@@ -2,7 +2,9 @@
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { Alert, Badge, Breadcrumb, Button, Card, DescriptionList, Input, PageShell, SectionHeading, Tag, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { ListTree, ScanSearch, Trash2 } from '@lucide/svelte';
+	import ListTree from '@lucide/svelte/icons/list-tree';
+	import ScanSearch from '@lucide/svelte/icons/scan-search';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
@@ -54,6 +56,7 @@
 
 	const saveCaps = tracked(() => async ({ update }) => update({ reset: false }));
 	const listModels = tracked(() => {});
+	const remove = tracked(() => {});
 	const saveConfig = tracked(() => async ({ update }) => update({ reset: false }));
 </script>
 
@@ -98,7 +101,7 @@
 								<Alert tone="success" autoDismiss>Saved.</Alert>
 							{/if}
 							<div class="flex justify-end gap-3">
-								<Button variant="ghost" onclick={() => askDelete(p.name)}>
+								<Button variant="ghost" onclick={() => askDelete(p.name)} loading={remove.pending}>
 									<Trash2 size={ICON.sm} aria-hidden="true" class="text-danger" /> Delete
 								</Button>
 								<Button variant="primary" type="submit" loading={saveConfig.pending}>Save</Button>
@@ -160,5 +163,5 @@
 </PageShell>
 
 {#if p}
-	<form method="POST" action="?/delete" use:enhance bind:this={deleteForm} class="hidden"></form>
+	<form method="POST" action="?/delete" use:enhance={remove.enhance} bind:this={deleteForm} class="hidden"></form>
 {/if}

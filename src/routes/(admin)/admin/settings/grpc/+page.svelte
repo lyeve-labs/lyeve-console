@@ -9,7 +9,7 @@
 		Table,
 	} from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
-	import { Network } from '@lucide/svelte';
+	import Network from '@lucide/svelte/icons/network';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
 		HEALTH_LABELS,

@@ -3,7 +3,10 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
-	import { ArrowRight, Plus, Shuffle, Trash2 } from '@lucide/svelte';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Shuffle from '@lucide/svelte/icons/shuffle';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';

@@ -12,7 +12,14 @@
 		SectionHeading,
 		Table,
 	} from '@lyeve-labs/ui-kit';
-	import { ArrowDown, ArrowUp, CalendarClock, Database, History, Inbox, LayoutGrid, Plus } from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import Database from '@lucide/svelte/icons/database';
+	import History from '@lucide/svelte/icons/history';
+	import Inbox from '@lucide/svelte/icons/inbox';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import Plus from '@lucide/svelte/icons/plus';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { planSchemaRelations } from '#lib/relations.ts';

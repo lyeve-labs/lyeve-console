@@ -21,7 +21,11 @@
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
-	import { Key, Plus, Trash2, Ban, Gauge } from '@lucide/svelte';
+	import Key from '@lucide/svelte/icons/key';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Ban from '@lucide/svelte/icons/ban';
+	import Gauge from '@lucide/svelte/icons/gauge';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

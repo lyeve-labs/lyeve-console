@@ -517,7 +517,7 @@
 						received the post can read it, so each site needs its own.
 					</p>
 					{#if answer.serverKeyCreated}
-						<Alert tone="success">
+						<Alert tone="success" announce>
 							Server key of {siteName(answer.serverKeyCreated.site)} created.{answer.serverKeyCreated.replaced ? ` ${SERVER_KEY_SAID.replaced}` : ''}
 						</Alert>
 						<CopyField

@@ -15,7 +15,12 @@
 	} from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { Copy, Pencil, Plus, Search, ShieldCheck, Trash2 } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
@@ -27,11 +32,12 @@
 		type CustomRule,
 	} from '#lib/api/pii-mask.ts';
 	import { plural } from '#lib/format.ts';
-	import { confirmed } from '#lib/forms.svelte.ts';
+	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const runTest = tracked(() => {});
 
 	const rules = $derived(inApplyOrder(data.rules?.presets ?? []));
 	const custom = $derived(data.rules?.custom ?? []);
@@ -393,7 +399,7 @@
 		<p class="text-xs text-muted">
 			Paste something the pattern should hide. Nothing here is stored.
 		</p>
-		<form method="POST" action="?/test" use:enhance class="flex flex-col gap-3">
+		<form method="POST" action="?/test" use:enhance={runTest.enhance} class="flex flex-col gap-3">
 			<input type="hidden" name="pattern" value={editing.pattern} />
 			<input type="hidden" name="replacement" value={editing.replacement} />
 			<Textarea
@@ -404,7 +410,7 @@
 				bind:value={sample}
 			/>
 			<div>
-				<Button variant="secondary" size="sm" type="submit">
+				<Button variant="secondary" size="sm" type="submit" loading={runTest.pending}>
 					<Search size={ICON.sm} /> Run it
 				</Button>
 			</div>

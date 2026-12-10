@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Card, DescriptionList, Input, PageShell, Panel, SectionHeading, Toggle } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import SettingRow from '#lib/components/SettingRow.svelte';
@@ -19,6 +20,9 @@
 	let enabledForm = $state<HTMLFormElement | null>(null);
 	let transcriptsForm = $state<HTMLFormElement | null>(null);
 	let assistantForm = $state<HTMLFormElement | null>(null);
+	const saveEnabled = tracked(() => {});
+	const saveTranscripts = tracked(() => {});
+	const saveAssistant = tracked(() => {});
 	// A plugin older than the switch sends none, and the assistant is on by default.
 	const assistantOn = $derived(settings?.assistant_enabled !== false);
 
@@ -42,7 +46,7 @@
 				<SectionHeading level={2}>This tenant</SectionHeading>
 				<Card>
 					<div class="flex flex-col gap-6">
-						<form bind:this={enabledForm} method="POST" action="?/save" use:enhance class="flex flex-col gap-3" data-testid="ai-enabled-form">
+						<form bind:this={enabledForm} method="POST" action="?/save" use:enhance={saveEnabled.enhance} class="flex flex-col gap-3" data-testid="ai-enabled-form">
 							<input type="hidden" name="enabled" value={settings.enabled ? 'false' : 'true'} />
 							<Toggle
 								id="ai-enabled"
@@ -69,7 +73,7 @@
 							</Panel>
 						</form>
 
-						<form bind:this={transcriptsForm} method="POST" action="?/save" use:enhance class="flex flex-col gap-3" data-testid="ai-transcripts-form">
+						<form bind:this={transcriptsForm} method="POST" action="?/save" use:enhance={saveTranscripts.enhance} class="flex flex-col gap-3" data-testid="ai-transcripts-form">
 							<input type="hidden" name="transcripts_enabled" value={settings.transcripts_enabled ? 'false' : 'true'} />
 							<Toggle
 								id="ai-transcripts"
@@ -81,7 +85,7 @@
 							/>
 						</form>
 
-						<form bind:this={assistantForm} method="POST" action="?/save" use:enhance class="flex flex-col gap-3" data-testid="ai-assistant-form">
+						<form bind:this={assistantForm} method="POST" action="?/save" use:enhance={saveAssistant.enhance} class="flex flex-col gap-3" data-testid="ai-assistant-form">
 							<input type="hidden" name="assistant_enabled" value={assistantOn ? 'false' : 'true'} />
 							<Toggle
 								id="ai-assistant"

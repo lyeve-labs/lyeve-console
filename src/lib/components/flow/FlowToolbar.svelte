@@ -1,23 +1,21 @@
 <script lang="ts">
 	import { Badge, Button, ButtonGroup, Dropdown, Input, Kbd, Toolbar, Tooltip, motion } from '@lyeve-labs/ui-kit';
-	import {
-		ArrowLeft,
-		Ban,
-		Database,
-		Ellipsis,
-		Expand,
-		FlaskConical,
-		PanelLeft,
-		PanelRight,
-		Redo2,
-		Rocket,
-		Save,
-		Shrink,
-		Trash2,
-		Undo2,
-		Variable,
-		WandSparkles,
-	} from '@lucide/svelte';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Ban from '@lucide/svelte/icons/ban';
+	import Database from '@lucide/svelte/icons/database';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Expand from '@lucide/svelte/icons/expand';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import PanelRight from '@lucide/svelte/icons/panel-right';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
+	import Rocket from '@lucide/svelte/icons/rocket';
+	import Save from '@lucide/svelte/icons/save';
+	import Shrink from '@lucide/svelte/icons/shrink';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Variable from '@lucide/svelte/icons/variable';
+	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import type { ComponentProps } from 'svelte';
 	import { hasFlowCanvas } from '#lib/canvas/flow.ts';
 	import ProblemsMenu, { type ProblemItem } from '#lib/components/ProblemsMenu.svelte';

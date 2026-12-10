@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Alert, Checkbox, CheckboxGroup, Collapsible, Input, Panel, SearchInput, SegmentedControl, Table } from '@lyeve-labs/ui-kit';
-	import { Database, BookOpen, Plug } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Plug from '@lucide/svelte/icons/plug';
 	import {
 		KEY_ACTIONS,
 		READS_EVERY_SCHEMA,

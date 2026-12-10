@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Badge, Card, SectionHeading, Stat } from '@lyeve-labs/ui-kit';
-	import { ExternalLink } from '@lucide/svelte';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Markdown from '#lib/components/Markdown.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { isExternal, visibleTo, type ResolvedBlock } from '#lib/api/customization.ts';

@@ -21,7 +21,13 @@
 	import OlderHidden from '#lib/components/OlderHidden.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { BellRing, BugOff, CheckCheck, CircleCheck, EyeOff, RotateCcw, UserPlus } from '@lucide/svelte';
+	import BellRing from '@lucide/svelte/icons/bell-ring';
+	import BugOff from '@lucide/svelte/icons/bug-off';
+	import CheckCheck from '@lucide/svelte/icons/check-check';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import {
 		alertStatus,
 		firstSeenWithin,

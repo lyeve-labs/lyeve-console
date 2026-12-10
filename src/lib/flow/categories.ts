@@ -7,7 +7,13 @@
  * no plugin competes with the built-in colors.
  */
 
-import { Database, GitBranch, Plug, Puzzle, Send, Shuffle, Zap } from '@lucide/svelte';
+import Database from '@lucide/svelte/icons/database';
+import GitBranch from '@lucide/svelte/icons/git-branch';
+import Plug from '@lucide/svelte/icons/plug';
+import Puzzle from '@lucide/svelte/icons/puzzle';
+import Send from '@lucide/svelte/icons/send';
+import Shuffle from '@lucide/svelte/icons/shuffle';
+import Zap from '@lucide/svelte/icons/zap';
 import type { Component } from 'svelte';
 
 export type CategoryIcon = Component<{ size?: number; class?: string }>;

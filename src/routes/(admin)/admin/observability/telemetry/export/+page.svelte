@@ -18,7 +18,12 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { AlertTriangle, CheckCircle, Plus, Send, Trash2, Upload } from '@lucide/svelte';
+	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Send from '@lucide/svelte/icons/send';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Upload from '@lucide/svelte/icons/upload';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import TelemetryTabs from '#lib/components/TelemetryTabs.svelte';

@@ -89,6 +89,12 @@ export function entryTitle(
 	return { label: '', source: 'none' };
 }
 
+/** The shape of an entry id, which a field for an ID entered by hand takes. */
+export const ENTRY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What such a field says when the text is not an entry id. */
+export const ENTRY_ID_REFUSED = 'Enter an entry ID.';
+
 /**
  * The first eight characters of an id, for the line under a resolved name.
  *

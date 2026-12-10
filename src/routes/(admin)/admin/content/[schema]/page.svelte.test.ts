@@ -19,6 +19,9 @@ import { withoutHidden } from '#lib/utils/content-access.ts';
 afterEach(cleanup);
 
 /** What the layout streams for one related content type. */
+/** An entry id a typed ID field takes. */
+const OLD = '3f2b1c9a-7d4e-4a11-9c3d-0b1e5c6a7f80';
+
 function choices(rows: [string, string][], total = rows.length, failed = false) {
 	return {
 		items: rows.map(([id, title]) => ({ id, schema_name: 'tag', created_at: '', updated_at: '', data: { title } })),
@@ -751,7 +754,38 @@ describe('content listing filter rows, as a person uses them', () => {
 			},
 		});
 
-		await waitFor(() => expect(screen.getByText('Showing the first 1 of 900 entries in tag.')).toBeTruthy());
+		await waitFor(() => expect(screen.getByText('Showing 1 of 900 entries in tag.')).toBeTruthy());
+	});
+
+	it('shows the title of a filtered entry past the first page', async () => {
+		render(ContentListPage, {
+			props: {
+				data: viewed(`limit=100&filters[tags][eq]=${OLD}`, {
+					relationChoices: Promise.resolve({ tag: choices([['t1', 'Urgent']], 900) }),
+					filterTitles: Promise.resolve({ titles: { [OLD]: 'Old news' }, failed: [] }),
+				}),
+				form: null,
+			},
+		});
+
+		await waitFor(() => expect(screen.getByRole('combobox', { name: 'Value' }).textContent).toContain('Old news'));
+	});
+
+	it('draws a filter whose entries could not be named as failed, and still applies it', async () => {
+		render(ContentListPage, {
+			props: {
+				data: viewed(`limit=100&filters[tags][eq]=${OLD}`, {
+					relationChoices: Promise.resolve({ tag: choices([['t1', 'Urgent']], 900) }),
+					filterTitles: Promise.resolve({ titles: {}, failed: ['tag'] }),
+				}),
+				form: null,
+			},
+		});
+
+		await waitFor(() =>
+			expect(screen.getByText('Could not load the entries in tag. Enter an ID by hand, or reload the page to try again.')).toBeTruthy(),
+		);
+		expect(document.querySelector<HTMLInputElement>('input[type="hidden"][name="filters[tags][eq]"]')?.value).toBe(OLD);
 	});
 
 	it('asks for an ID by hand when the related content type has no entries', async () => {
@@ -779,10 +813,17 @@ describe('content listing filter rows, as a person uses them', () => {
 
 		const typed = (await waitFor(() => screen.getByRole('textbox', { name: 'Entry ID' }))) as HTMLInputElement;
 		expect(screen.getByRole('combobox', { name: 'Value' })).toBeTruthy();
-		await fireEvent.input(typed, { target: { value: 'old-9' } });
+		const sent = () => document.querySelector<HTMLInputElement>('input[type="hidden"][name="filters[tags][eq]"]')?.value;
 
-		const hidden = document.querySelector<HTMLInputElement>('input[type="hidden"][name="filters[tags][eq]"]');
-		expect(hidden?.value).toBe('old-9');
+		await fireEvent.input(typed, { target: { value: 'old-9' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Use ID' }));
+		expect(screen.getByText('Enter an entry ID.')).toBeTruthy();
+		expect(sent()).toBe('t1');
+
+		await fireEvent.input(typed, { target: { value: OLD } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Use ID' }));
+		expect(screen.queryByText('Enter an entry ID.')).toBeNull();
+		expect(sent()).toBe(OLD);
 	});
 
 	it('adds an ID typed by hand to a cut "is any of" list', async () => {
@@ -796,13 +837,18 @@ describe('content listing filter rows, as a person uses them', () => {
 		});
 
 		const typed = await waitFor(() => screen.getByRole('textbox', { name: 'Entry ID' }));
+		const sent = () =>
+			[...document.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="filters[tags][in]"]')].map((i) => i.value);
+
 		await fireEvent.input(typed, { target: { value: 'old-9' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Add ID' }));
+		expect(screen.getByText('Enter an entry ID.')).toBeTruthy();
+		expect(sent()).toEqual(['t1']);
 
-		const sent = [...document.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="filters[tags][in]"]')].map(
-			(i) => i.value,
-		);
-		expect(sent).toEqual(['t1', 'old-9']);
+		await fireEvent.input(typed, { target: { value: OLD } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Add ID' }));
+		expect(screen.queryByText('Enter an entry ID.')).toBeNull();
+		expect(sent()).toEqual(['t1', OLD]);
 	});
 
 	it('drops a change still waiting to apply when Back is pressed', async () => {

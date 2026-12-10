@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Alert, Badge, Button, EmptyState, Input, SectionHeading, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
 	import { onMount, tick } from 'svelte';
-	import { Activity, RefreshCw, Trash2 } from '@lucide/svelte';
+	import Activity from '@lucide/svelte/icons/activity';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { LOG_LEVELS, formatTime, logLevelLabel, logLevelTone } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';

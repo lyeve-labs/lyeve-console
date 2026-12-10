@@ -77,7 +77,7 @@ export const actions: Actions = {
 	clearLimit: asked(
 		{
 			question: 'Clear the tenant limit?',
-			detail: 'This tenant goes back to the global limit alone.',
+			detail: 'This tenant goes back to the global limit and the engine limit.',
 			label: 'Clear',
 		},
 		async (event) => {

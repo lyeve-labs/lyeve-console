@@ -7,7 +7,8 @@
 	 * field holds a suggestion.
 	 */
 	import { Button, type AssistField } from '@lyeve-labs/ui-kit';
-	import { Check, X } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
 	import { ICON } from '#lib/icon.ts';
 
 	let { field }: { field: AssistField } = $props();

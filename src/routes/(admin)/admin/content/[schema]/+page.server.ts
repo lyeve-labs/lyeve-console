@@ -21,10 +21,15 @@ import {
 	DEFAULT_LIMIT,
 	VIEW_COOKIE,
 	apiQuery,
+	filterKeys,
 	hasViewParam,
 	readView,
 	viewQuery,
+	type View,
 } from '#lib/utils/entry-view.ts';
+import { readEntries } from '#lib/server/relation-choices.ts';
+import type { HeldTitles, RelationChoices } from '#lib/components/content/relation-choices.ts';
+import { ENTRY_ID } from '#lib/utils/entry-identity.ts';
 
 /** One row of the admin content listing, before it is reshaped for the table. */
 type EntryRow = {
@@ -94,7 +99,7 @@ export const load: PageServerLoad = async (event) => {
 
 	// The layout reads the related content types' definitions once per visit,
 	// and a filter path resolves against them.
-	const [schemas, fullDef, { relatedSchemas: related = {}, access: probed = {} }] = await Promise.all([
+	const [schemas, fullDef, { relatedSchemas: related = {}, access: probed = {}, relationChoices }] = await Promise.all([
 		section<Schema[]>(getSchemas(client), SCHEMAS_FAILED),
 		getSchema(params.schema, client).catch((err: unknown) => readError(err, `Content type "${params.schema}" not found`)),
 		event.parent(),
@@ -129,6 +134,8 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	let view = readView(url.searchParams, schemaDef, limit, related);
+	// Streamed, so the table never waits for the filter's titles.
+	const filterTitles = heldTitles(client, view, schemaDef, related, relationChoices);
 	const listed = await section(
 		client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, view, q, offset)}`),
 		entriesGate,
@@ -152,6 +159,7 @@ export const load: PageServerLoad = async (event) => {
 		offset,
 		q,
 		view,
+		filterTitles,
 	};
 	if (!listed.ok) {
 		return { ...base, items: listed as Section<ListedEntry[]>, total: 0 };
@@ -188,6 +196,52 @@ export const load: PageServerLoad = async (event) => {
 	const items: Section<ListedEntry[]> = { ok: true, value: entries };
 	return { ...base, items, total };
 };
+
+/**
+ * The titles of the entries the view's relation filters hold, by id. The
+ * layout's choices are a first page, so an entry past it would show a bare
+ * id, and only those entries are read. One that no longer exists stays a
+ * bare id. Any other failure names its content type, whose filter is then
+ * drawn as failed and still applies.
+ */
+async function heldTitles(
+	client: HttpClient,
+	view: View,
+	def: Schema,
+	related: Record<string, Schema>,
+	firstPage: Promise<Record<string, RelationChoices> | null> | undefined,
+): Promise<HeldTitles> {
+	const targets = new Map(
+		filterKeys(def, related).flatMap((k) =>
+			k.family === 'relation' && k.field?.relation_to ? [[k.key, k.field.relation_to] as const] : [],
+		),
+	);
+	const byType = new Map<string, Set<string>>();
+	for (const c of view.filters) {
+		const target = targets.get(c.key);
+		if (!target || c.op === 'empty') continue;
+		const ids = byType.get(target) ?? new Set<string>();
+		for (const id of c.values) if (ENTRY_ID.test(id)) ids.add(id);
+		byType.set(target, ids);
+	}
+	const held: HeldTitles = { titles: {}, failed: [] };
+	if (![...byType.values()].some((ids) => ids.size > 0)) return held;
+
+	const listed = await Promise.resolve(firstPage).catch(() => null);
+	await Promise.all(
+		[...byType].map(async ([type, ids]) => {
+			const known = new Set((listed?.[type]?.items ?? []).map((e) => e.id));
+			try {
+				for (const e of await readEntries(client, [...ids].filter((id) => !known.has(id)))) {
+					if (e.title) held.titles[e.id] = e.title;
+				}
+			} catch {
+				held.failed.push(type);
+			}
+		}),
+	);
+	return held;
+}
 
 /** One entry as the table reads it. */
 type ListedEntry = {

@@ -29,7 +29,12 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import type { SubmitFunction } from '$app/forms';
-	import { BellRing, Pencil, Play, Plus, Radar, Trash2 } from '@lucide/svelte';
+	import BellRing from '@lucide/svelte/icons/bell-ring';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Play from '@lucide/svelte/icons/play';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Radar from '@lucide/svelte/icons/radar';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
 		PROBE_HEALTH_LABELS,
@@ -291,6 +296,7 @@
 				<SectionHeading level={2}>Unacknowledged alerts</SectionHeading>
 				<div class="flex flex-col gap-3">
 					{#each data.alerts.value as a (a.id)}
+						{@const acknowledge = tracked(() => {})}
 						<div class="rounded border border-line bg-surface-2 p-3" transition:motion.fade|global animate:motion.reorder>
 							<div class="flex flex-wrap items-start justify-between gap-2">
 								<div class="min-w-0">
@@ -309,9 +315,9 @@
 										Last failure {formatDateTime(a.last_failure_at)}
 									</p>
 								</div>
-								<form method="POST" action="?/acknowledge" use:enhance>
+								<form method="POST" action="?/acknowledge" use:enhance={acknowledge.enhance}>
 									<input type="hidden" name="id" value={a.id} />
-									<Button variant="secondary" size="sm" type="submit">Acknowledge</Button>
+									<Button variant="secondary" size="sm" type="submit" loading={acknowledge.pending}>Acknowledge</Button>
 								</form>
 							</div>
 						</div>

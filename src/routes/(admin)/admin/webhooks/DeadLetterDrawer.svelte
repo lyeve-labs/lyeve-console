@@ -4,10 +4,14 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { RotateCcw, Skull, Trash2, XCircle } from '@lucide/svelte';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Skull from '@lucide/svelte/icons/skull';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import XCircle from '@lucide/svelte/icons/x-circle';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { Section } from '#lib/api/gate.ts';
@@ -169,8 +173,10 @@
 										<span class="text-xs text-muted" data-testid="dead-letter-outcome">{outcome.text}</span>
 									{/if}
 									{#if dl.status === 'pending' && !outcome?.done}
+										{@const replay = tracked(() => {})}
+										{@const dismiss = tracked(() => {})}
 										<div class="flex items-center gap-1">
-											<form method="POST" action="?/dead-letter-replay" use:enhance>
+											<form method="POST" action="?/dead-letter-replay" use:enhance={replay.enhance}>
 												<input type="hidden" name="id" value={dl.id} />
 												<Button
 													variant="ghost"
@@ -178,12 +184,13 @@
 													type="submit"
 													title="Replay"
 													disabled={held !== null}
+													loading={replay.pending}
 													aria-label="Replay the dead letter from {dl.webhook_name}"
 												>
 													<RotateCcw size={ICON.sm} />
 												</Button>
 											</form>
-											<form method="POST" action="?/dead-letter-dismiss" use:enhance>
+											<form method="POST" action="?/dead-letter-dismiss" use:enhance={dismiss.enhance}>
 												<input type="hidden" name="id" value={dl.id} />
 												<Button
 													variant="ghost"
@@ -191,6 +198,7 @@
 													type="submit"
 													title="Dismiss"
 													disabled={held !== null}
+													loading={dismiss.pending}
 													aria-label="Dismiss the dead letter from {dl.webhook_name}"
 												>
 													<XCircle size={ICON.sm} />

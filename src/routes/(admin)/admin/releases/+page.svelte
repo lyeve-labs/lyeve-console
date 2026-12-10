@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Badge, Button, Drawer, EmptyState, FilterChips, Input, PageShell, Pagination, Table, Textarea } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { CalendarClock, Plus } from '@lucide/svelte';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import Plus from '@lucide/svelte/icons/plus';
 	import type { ActionData, PageData } from './$types';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';

@@ -22,7 +22,8 @@
 		Table,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { Link2, RefreshCw } from '@lucide/svelte';
+	import Link2 from '@lucide/svelte/icons/link-2';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import BuilderConnectionTabs from '#lib/components/BuilderConnectionTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

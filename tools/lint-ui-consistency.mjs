@@ -1019,6 +1019,32 @@ export const rules = [
     },
   },
   {
+    id: 'icon-root-import',
+    // Icons are imported by the nav and settings modules too, and ALL is Svelte
+    // only. The editors are a separate package checked out here by some builds,
+    // so their imports change in that package.
+    files: globSync('src/**/*.{ts,svelte}', { exclude: ['src/lib/canvas/editors/**'] }),
+    /**
+     * An import from the root of the icon package.
+     *
+     * The root re-exports every icon in the set, so one import of it makes the
+     * dev server prebundle all of them before it serves a page, and a cold
+     * start waits for it. A production build drops the unused icons, so
+     * nothing but the dev server shows the cost. Each icon has its own path,
+     * `@lucide/svelte/icons/<name>`, which bundles that icon alone.
+     *
+     * Only `import type` is erased whole. A type specifier inside a value
+     * import still leaves the import behind under verbatim module syntax, and
+     * so does a re-export, a bare import and a dynamic one.
+     */
+    test: (src) =>
+      [
+        ...src.matchAll(
+          /\b(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]|\bimport\s*\(?\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]/g,
+        ),
+      ].map(() => 'an import from the @lucide/svelte root bundles every icon; import each from @lucide/svelte/icons/<name>'),
+  },
+  {
     id: 'action-button',
     files: ALL,
     /**
@@ -1196,6 +1222,23 @@ export const rules = [
       for (const _ of body.matchAll(ICON_BEFORE_HEADING)) hits.push('an icon leads a SectionHeading; the heading is text only');
       return hits;
     },
+  },
+  {
+    id: 'bare-enhance',
+    files: ALL,
+    /**
+     * A form posted through a bare `use:enhance`.
+     *
+     * Nothing then marks its button as busy, so it stays live and unchanged
+     * for the round trip. That reads as "nothing happened", and a second
+     * click posts the write again: a double Publish made two engine writes,
+     * and a double Create answered 409 with nothing on the page. The handlers
+     * in src/lib/forms.svelte.ts carry the pending flag the button reads.
+     */
+    test: (src) =>
+      [...markup(src).matchAll(/\buse:enhance(?!\s*=)/g)].map(
+        () => 'a bare use:enhance leaves the button live while it posts; use submitter, tracked or confirmed from forms.svelte.ts',
+      ),
   },
   {
     id: 'title-case',

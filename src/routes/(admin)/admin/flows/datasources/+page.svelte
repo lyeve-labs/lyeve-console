@@ -17,7 +17,12 @@
 		Toggle,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { Database, MessageSquare, Pencil, PlugZap, Plus, Trash2 } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import PlugZap from '@lucide/svelte/icons/plug-zap';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import { flowBack } from '#lib/flow/back.ts';
@@ -30,7 +35,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { useInstance } from '#lib/instance.svelte.ts';
 	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
-	import { confirmed, submitter } from '#lib/forms.svelte.ts';
+	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formatDuration } from '#lib/flow/time.ts';
 	import { AUTH_TYPES, EMPTY_AUTH, SSL_MODES, authFieldsOf, isAuthType, isSqlKind, secretKept, sslModeFor, type AuthFields } from '#lib/flow/datasources.ts';
 	import { relativeTime, formatDateTime } from '#lib/format.ts';
@@ -348,6 +353,7 @@
 				</thead>
 				<tbody>
 					{#each data.datasources as ds (ds.id)}
+						{@const test = tracked(() => {})}
 						<tr>
 							<td data-cell="nowrap" class="font-mono text-sm text-fg">{ds.name}</td>
 							<td data-cell="nowrap" class="text-muted">{kindLabel(ds.kind)}</td>
@@ -374,9 +380,9 @@
 							<td data-cell="nowrap" class="text-xs text-muted" title={formatDateTime(ds.updated_at)}>{relativeTime(ds.updated_at)}</td>
 							<td>
 								<div class="flex items-center gap-2">
-									<form method="POST" action="?/test" use:enhance>
+									<form method="POST" action="?/test" use:enhance={test.enhance}>
 										<input type="hidden" name="id" value={ds.id} />
-										<Button variant="ghost" size="sm" type="submit" title={available ? 'Test connection' : UNAVAILABLE} aria-label="Test {ds.name}" disabled={!available}>
+										<Button variant="ghost" size="sm" type="submit" title={available ? 'Test connection' : UNAVAILABLE} aria-label="Test {ds.name}" disabled={!available} loading={test.pending}>
 											<PlugZap size={ICON.sm} />
 										</Button>
 									</form>

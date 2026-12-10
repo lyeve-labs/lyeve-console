@@ -89,6 +89,30 @@ describe('persisted query delete', () => {
 	});
 });
 
+describe('persisted query enable and disable', () => {
+	it('posts nothing for a second row while the first row is still posting', async () => {
+		const row = (hash: string, name: string) => ({ query_hash: hash, query: '{ posts { id } }', operation_name: name, description: '', enabled: true, auto_registered: false });
+		const posted: string[] = [];
+		const spy = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement) {
+			posted.push(String(new FormData(this).get('hash')));
+		});
+		try {
+			const { getByRole } = render(PersistedPage, { props: props({ persisted: { ok: true, value: [row('aaa', 'Posts'), row('bbb', 'Pages')] } }) });
+			await fireEvent.click(getByRole('button', { name: 'Disable Posts' }));
+			await vi.waitFor(() => expect(posted).toEqual(['aaa']));
+			const toggleForm = document.querySelector('form[action="?/toggle"]') as HTMLFormElement;
+			const after = (await forms.submits.get(toggleForm)?.({ cancel: vi.fn(), formData: new FormData(toggleForm), formElement: toggleForm })) as (o: unknown) => Promise<void>;
+			await fireEvent.click(getByRole('button', { name: 'Disable Pages' }));
+			await new Promise((r) => setTimeout(r));
+			expect(posted).toEqual(['aaa']);
+			expect(new FormData(toggleForm).get('hash')).toBe('aaa');
+			await after({ result: { type: 'success' }, update: async () => {} });
+		} finally {
+			spy.mockRestore();
+		}
+	});
+});
+
 describe('a persisted query list past one page', () => {
 	const query = { query_hash: 'abc123def456', operation_name: 'Landing', query: '{ x }', description: '', enabled: true };
 

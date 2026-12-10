@@ -2,7 +2,8 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { Button, Drawer, Input, RadioGroup, Select, motion, toast } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Plus, Trash2 } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import TransformField from '#lib/components/imports/TransformField.svelte';
 	import type { Refusal } from '#lib/api/refusal.ts';

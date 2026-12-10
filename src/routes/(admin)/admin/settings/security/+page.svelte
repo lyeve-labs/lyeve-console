@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { Alert, Badge, Card, PageShell, SectionHeading, Stat, EmptyState, type StatusTone } from '@lyeve-labs/ui-kit';
-	import { CircleCheck, CircleAlert, CircleX, CircleDashed } from '@lucide/svelte';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
 	import type { PageData } from './$types';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {

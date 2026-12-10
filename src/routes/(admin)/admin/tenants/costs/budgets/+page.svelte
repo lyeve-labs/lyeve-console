@@ -15,7 +15,9 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Coins, Plus, Trash2 } from '@lucide/svelte';
+	import Coins from '@lucide/svelte/icons/coins';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { ActionData, PageData } from './$types';
 	import CostTabs from '#lib/components/CostTabs.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

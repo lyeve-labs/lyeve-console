@@ -14,7 +14,12 @@
 	import { confirmed, drawerFailure } from '#lib/forms.svelte.ts';
 	import { plural } from '#lib/format.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Copy, Gauge, Pencil, Plus, RotateCcw, Trash2 } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import RateLimitTabs from '#lib/components/RateLimitTabs.svelte';
@@ -181,7 +186,7 @@
 					<tbody>
 						{#if overview.global}
 							<tr>
-								<td data-cell="nowrap" class="text-xs">Every request, per address, every tenant</td>
+								<td data-cell="nowrap" class="text-xs">Per address, tenants without their own limit</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(overview.global.rate)}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{overview.global.burst}</td>
 								<td data-cell="nowrap">
@@ -428,7 +433,7 @@
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Engine limits</SectionHeading>
 				<p class="text-xs text-muted">
-					These come from the engine's environment. Change them there, then restart the engine. Every request is checked against these as well as the limits above.
+					These come from the engine's environment. Change them there, then restart the engine. Requests are checked against these and the limits above, except that a tenant limit replaces the global limit and the per-address engine limit for that tenant's requests. Health checks are never limited.
 				</p>
 				<Table label="Engine limits">
 					<thead>
@@ -445,7 +450,7 @@
 								<td data-cell="nowrap">
 									<span class="font-mono text-xs text-fg">{e.endpoint}</span>
 									{#if e.scope === 'global'}
-										<Badge tone="neutral">{e.per_tenant ? 'Per tenant and address' : 'Per address'}</Badge>
+										<Badge tone="neutral">Per address</Badge>
 									{/if}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(e.rate)}</td>

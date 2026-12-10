@@ -14,7 +14,9 @@
 		confirm as confirmDialog,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import { Asterisk, ChevronRight, Plus } from '@lucide/svelte';
+	import Asterisk from '@lucide/svelte/icons/asterisk';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { enhance } from '#lib/enhance.ts';
 	import { tick } from 'svelte';
 	import type { PageData, ActionData } from './$types';

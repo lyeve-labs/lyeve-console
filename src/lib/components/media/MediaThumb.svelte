@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { File, FileText, Film, Image, Music } from '@lucide/svelte';
+	import File from '@lucide/svelte/icons/file';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Film from '@lucide/svelte/icons/film';
+	import Image from '@lucide/svelte/icons/image';
+	import Music from '@lucide/svelte/icons/music';
 	import { brokenImage } from '#lib/broken-image.ts';
 	import { mediaKind, mediaThumbnailUrl, type MediaItem, type MediaKind } from '#lib/api/media.ts';
 

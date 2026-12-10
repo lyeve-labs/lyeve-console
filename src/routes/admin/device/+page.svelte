@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { enhance } from '#lib/enhance.ts';
 	import { Alert, Button, Card, DescriptionList, EmptyState, Input, PageShell } from '@lyeve-labs/ui-kit';
-	import { CircleCheck, CircleX, Clock, SearchX, ShieldAlert, TriangleAlert } from '@lucide/svelte';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Clock from '@lucide/svelte/icons/clock';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { ICON } from '#lib/icon.ts';
 	import { relativeTime } from '#lib/format.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';

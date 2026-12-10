@@ -15,7 +15,7 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { Button, Input, PasswordInput } from '@lyeve-labs/ui-kit';
-	import { KeyRound } from '@lucide/svelte';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { ICON } from '#lib/icon.ts';
 
 	interface Props {

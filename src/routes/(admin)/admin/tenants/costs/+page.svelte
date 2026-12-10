@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Card, PageShell, SectionHeading, Stat } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { RefreshCw } from '@lucide/svelte';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import type { ActionData, PageData } from './$types';
 	import CostTabs from '#lib/components/CostTabs.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';

@@ -9,8 +9,10 @@
 	import { page } from '$app/state';
 	import { Banner, Button } from '@lyeve-labs/ui-kit';
 	import { CONFIRM_FIELD, CONFIRMED, unconfirmedOf } from '#lib/confirmation.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 
 	const ask = $derived(unconfirmedOf(page.form));
+	const post = tracked(() => {});
 
 	// The post went to the list's own address with the action added as a key
 	// that starts with a slash. Cancel returns to the list as it was, so it
@@ -28,12 +30,12 @@
 		<span class="font-medium">{ask.question}</span>
 		{#if ask.detail}{ask.detail}{/if}
 		{#snippet action()}
-			<form method="POST" action={ask.action} use:enhance class="flex gap-2">
+			<form method="POST" action={ask.action} use:enhance={post.enhance} class="flex gap-2">
 				{#each ask.fields as [name, value], i (i)}
 					<input type="hidden" {name} {value} />
 				{/each}
 				<input type="hidden" name={CONFIRM_FIELD} value={CONFIRMED} />
-				<Button variant="danger" size="sm" type="submit">{ask.label}</Button>
+				<Button variant="danger" size="sm" type="submit" loading={post.pending}>{ask.label}</Button>
 				<Button variant="ghost" size="sm" href={back}>Cancel</Button>
 			</form>
 		{/snippet}

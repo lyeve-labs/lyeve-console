@@ -2,7 +2,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { Alert, Button, Card, CopyButton, CopyField, Input, PageShell, PasswordInput, Skeleton, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Shield } from '@lucide/svelte';
+	import Shield from '@lucide/svelte/icons/shield';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -99,7 +99,7 @@
 	<div class="grid">
 		{#if step === 'done'}
 			<div class="col-start-1 row-start-1 flex min-w-0 flex-col gap-section" transition:motion.fade>
-				<Alert tone="success" title="Two-factor authentication is on">
+				<Alert tone="success" title="Two-factor authentication is on" announce>
 					Save these backup codes somewhere safe. They are not shown again. If the copy fails, write them down before you leave this page.
 				</Alert>
 				<Card>

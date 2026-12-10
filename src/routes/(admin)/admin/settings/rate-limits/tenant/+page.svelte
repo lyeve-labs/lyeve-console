@@ -20,10 +20,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Gauge, Plus, Trash2 } from '@lucide/svelte';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import {
 		addressLimit,
 		rateLabel,
+		tenantCeiling,
 		type AddressEntry,
 		type AddressList,
 	} from '#lib/api/rate-limit.ts';
@@ -49,7 +52,8 @@
 
 	const limitRead = $derived(data.limit.ok ? data.limit.value : null);
 	const own = $derived(limitRead?.tenant_global ?? null);
-	const install = $derived(limitRead?.install_global ?? null);
+	const ceiling = $derived(limitRead ? tenantCeiling(limitRead) : null);
+	const bound = $derived(ceiling && ceiling.from !== 'none' ? ceiling : null);
 	const addresses = $derived(data.addresses.ok ? data.addresses.value : null);
 	const entries = $derived(addresses?.rules ?? []);
 	// The plugin refuses a new limit or a new address without the license, so
@@ -68,8 +72,8 @@
 
 	function openLimit() {
 		failure.opened();
-		rate = String(own?.rate ?? install?.rate ?? 10);
-		burst = String(own?.burst ?? install?.burst ?? 20);
+		rate = String(own?.rate ?? bound?.rate ?? 10);
+		burst = String(own?.burst ?? bound?.burst ?? 20);
 		limitEnabled = own?.enabled ?? true;
 		limitOpen = true;
 	}
@@ -115,7 +119,7 @@
 
 	const clearLimit = confirmed(
 		'Clear the tenant limit?',
-		'This tenant goes back to the global limit alone.',
+		'This tenant goes back to the global limit and the engine limit.',
 		{ confirmLabel: 'Clear', success: 'Tenant limit cleared.' },
 	);
 </script>
@@ -207,10 +211,14 @@
 								<p class="text-fg">This tenant has no limit of its own.</p>
 							{/if}
 							<p class="text-muted">
-								{#if install && install.enabled}
-									The global limit of {rateLabel(install.rate)} with bursts of {formatCount(install.burst)} also applies, so a tenant limit can only make it stricter.
+								{#if bound?.from === 'engine'}
+									Without one, this tenant's requests use the engine limit of {rateLabel(bound.rate)} with bursts of {formatCount(bound.burst)}. A tenant limit replaces it and can never be higher.
+								{:else if bound}
+									A tenant limit replaces the global limit of {rateLabel(bound.rate)} with bursts of {formatCount(bound.burst)} and the engine limit for this tenant's requests. It can never be higher than the engine limit.
+								{:else if ceiling}
+									No engine limit is set, so a tenant limit applies as you set it.
 								{:else}
-									No global limit is set.
+									No global limit is set. A tenant limit replaces the engine limit for this tenant's requests and can never be higher than it.
 								{/if}
 							</p>
 						</div>
@@ -289,7 +297,7 @@
 				id="tenant-rate"
 				name="rate"
 				label="Rate, requests per second"
-				hint={install?.enabled ? `At most ${install.rate}, the global rate.` : 'Sustained requests per second.'}
+				hint={bound ? `At most ${bound.rate}, the ${bound.from} rate.` : 'Sustained requests per second.'}
 				bind:value={rate}
 				required
 			/>
@@ -297,7 +305,7 @@
 				id="tenant-burst"
 				name="burst"
 				label="Burst"
-				hint={install?.enabled ? `At most ${install.burst}, the global burst.` : 'How many requests can arrive together in a burst.'}
+				hint={bound ? `At most ${bound.burst}, the ${bound.from} burst.` : 'How many requests can arrive together in a burst.'}
 				bind:value={burst}
 				required
 			/>

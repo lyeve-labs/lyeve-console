@@ -17,3 +17,9 @@ export type RelationChoices = {
 	 */
 	assistantLabels?: Record<string, string>;
 };
+
+/**
+ * The titles of the entries a list's relation filters hold past the first
+ * page, by id, and the related content types whose entries could not be read.
+ */
+export type HeldTitles = { titles: Record<string, string>; failed: string[] };

@@ -19,7 +19,9 @@
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
-	import { ScrollText, Download, Trash2 } from '@lucide/svelte';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
+	import Download from '@lucide/svelte/icons/download';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';

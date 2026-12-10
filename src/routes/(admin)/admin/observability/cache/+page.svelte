@@ -6,7 +6,8 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Database, RotateCcw } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import {
 		CIRCUIT_LABELS,
 		inactiveReason,

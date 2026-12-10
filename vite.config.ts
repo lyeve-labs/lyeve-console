@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import tailwindcss from '@tailwindcss/vite';
+import { globSync, readFileSync } from 'node:fs';
 
 // A dev or preview server refuses a Host header it does not recognize, which
 // is what keeps a public name from being pointed at a developer's machine.
@@ -13,6 +14,21 @@ const allowedHosts = (process.env.DEV_ALLOWED_HOSTS ?? '')
   .split(',')
   .map((h) => h.trim())
   .filter(Boolean);
+
+// The dev server prebundles each icon path as its own dependency. It scans the
+// source for them only when it has no cache, and it reuses a cache whose
+// lockfile and config are unchanged. An icon path missing from that cache is
+// found when a page first imports it, which rebundles the dependencies and
+// reloads every open page. Naming every icon path the source imports puts them
+// all in the first bundle, and a new one changes the config, so the cache is
+// rebuilt at the next start. A production build ignores this list.
+const iconImports = [
+	...new Set(
+		globSync('src/**/*.{svelte,ts}').flatMap(
+			(file) => readFileSync(file, 'utf8').match(/@lucide\/svelte\/icons\/[\w-]+/g) ?? [],
+		),
+	),
+];
 
 // The captcha providers' own origins, from each one's published CSP guidance.
 const CAPTCHA_SCRIPT_ORIGINS = [
@@ -76,6 +92,7 @@ export default defineConfig({
 	// Never emit source maps in the production bundle. They expose original
 	// TypeScript source to anyone who can reach the built assets.
 	build: { sourcemap: false },
+	optimizeDeps: { include: iconImports },
 	// The runtime image ships build/ without node_modules. adapter-node leaves
 	// every package in dependencies as a bare import, and Vite keeps plain
 	// JavaScript packages external, so the engine clients have to be bundled

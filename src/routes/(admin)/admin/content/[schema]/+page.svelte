@@ -23,7 +23,7 @@
 	import type { PageData, ActionData } from './$types';
 	import type { Schema, SchemaField } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
-	import type { RelationChoices } from '#lib/components/content/relation-choices.ts';
+	import type { HeldTitles, RelationChoices } from '#lib/components/content/relation-choices.ts';
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -31,10 +31,16 @@
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
-	import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Inbox, X } from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Inbox from '@lucide/svelte/icons/inbox';
+	import X from '@lucide/svelte/icons/x';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import FieldCell from '#lib/components/FieldCell.svelte';
-	import { entryTitle, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
+	import { ENTRY_ID, ENTRY_ID_REFUSED, entryTitle, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
@@ -222,10 +228,22 @@
 		});
 	});
 
-	/** What a relation key's content type offers: undefined while loading, null when the read failed. */
+	// The titles of the filtered entries past the layout's first page, streamed
+	// from this page's load. The last ones stay until the next arrive, so a
+	// label does not flicker to a bare id while the search reloads the list.
+	let heldTitles = $state<HeldTitles>({ titles: {}, failed: [] });
+	$effect(() => {
+		const pending = data.filterTitles;
+		void Promise.resolve(pending).then((read) => {
+			if (data.filterTitles === pending && read) heldTitles = read;
+		});
+	});
+
+	/** What a relation key's content type offers: undefined while loading, null when a read failed. */
 	function choicesOf(key: FilterKey): RelationChoices | null | undefined {
 		if (relationChoices === undefined) return undefined;
 		const target = key.field?.relation_to;
+		if (target && heldTitles.failed.includes(target)) return null;
 		const read = target ? relationChoices?.[target] : undefined;
 		return read && !read.failed ? read : null;
 	}
@@ -237,7 +255,7 @@
 			label: String(e.data.title ?? '') || shortId(e.id),
 		}));
 		const held = [...row.values, row.value].filter((v) => v !== '' && !known.some((o) => o.value === v));
-		return [...known, ...held.map((v) => ({ value: v, label: v }))];
+		return [...known, ...held.map((v) => ({ value: v, label: heldTitles.titles[v] || v }))];
 	}
 
 	/** Says when a relation's entries are cut, missing or could not be read, the way the entry editor's picker does. */
@@ -248,7 +266,7 @@
 		if (read === null) return `Could not load the entries in ${target}. Enter an ID by hand, or reload the page to try again.`;
 		if (read.total === 0) return `${target} has no entries yet. Enter an ID by hand.`;
 		if (read.total > read.items.length) {
-			return `Showing the first ${formatCount(read.items.length)} of ${formatCount(read.total)} entries in ${target}.`;
+			return `Showing ${formatCount(read.items.length)} of ${formatCount(read.total)} entries in ${target}.`;
 		}
 		return undefined;
 	}
@@ -268,10 +286,17 @@
 		return read !== undefined && (read === null || read.items.length === 0 || read.total > read.items.length);
 	}
 
-	/** Adds the ID typed into an "is any of" relation row to its values. */
-	function addTypedId(row: Row) {
+	/** Puts the ID typed into a relation row in its values, or makes it the row's value. */
+	function useTypedId(row: Row) {
 		const id = row.typed.trim();
-		if (id && !row.values.includes(id)) row.values = [...row.values, id];
+		if (!id) return;
+		if (!ENTRY_ID.test(id)) {
+			row.typedError = ENTRY_ID_REFUSED;
+			return;
+		}
+		row.typedError = '';
+		if (!isListOp(row.choice)) row.value = id;
+		else if (!row.values.includes(id)) row.values = [...row.values, id];
 		row.typed = '';
 		changed();
 	}
@@ -315,8 +340,16 @@
 	}
 
 	/** One filter row as it is edited. A row applies once it states a whole condition. */
-	/** `typed` is an entry ID being written for an "is any of" relation row, before it joins `values`. */
-	type Row = { id: number; key: string; choice: Choice | ''; value: string; values: string[]; typed: string };
+	/** `typed` is an entry ID being written for a relation row, before it joins `values` or becomes `value`. */
+	type Row = {
+		id: number;
+		key: string;
+		choice: Choice | '';
+		value: string;
+		values: string[];
+		typed: string;
+		typedError: string;
+	};
 
 	let nextRow = 0;
 	function rowsFrom(filters: Condition[]): Row[] {
@@ -325,7 +358,7 @@
 			const choice: Choice = c.op === 'empty' && c.values[0] === 'false' ? 'filled' : c.op;
 			const scalar = list || c.op === 'empty' ? '' : c.values[0];
 			const value = keyOf.get(c.key)?.family === 'datetime' ? toPicker(scalar) : scalar;
-			return { id: nextRow++, key: c.key, choice, value, values: list ? [...c.values] : [], typed: '' };
+			return { id: nextRow++, key: c.key, choice, value, values: list ? [...c.values] : [], typed: '', typedError: '' };
 		});
 	}
 
@@ -409,7 +442,7 @@
 	}
 
 	function addRow() {
-		rows.push({ id: nextRow++, key: '', choice: '', value: '', values: [], typed: '' });
+		rows.push({ id: nextRow++, key: '', choice: '', value: '', values: [], typed: '', typedError: '' });
 	}
 
 	/**
@@ -529,6 +562,26 @@
 
 	const back = { href: '/admin/content', label: 'Content' };
 </script>
+
+<!-- Enter takes the ID rather than submitting the filters without it. -->
+{#snippet typedIdField(row: Row, action: string)}
+	<div class="flex min-w-0 items-end gap-2">
+		<Input
+			label="Entry ID"
+			hint="For an entry not in the list."
+			class="min-w-0 flex-1"
+			error={row.typedError || undefined}
+			bind:value={row.typed}
+			oninput={() => (row.typedError = '')}
+			onkeydown={(e: KeyboardEvent) => {
+				if (e.key !== 'Enter') return;
+				e.preventDefault();
+				useTypedId(row);
+			}}
+		/>
+		<Button variant="secondary" onclick={() => useTypedId(row)}>{action}</Button>
+	</div>
+{/snippet}
 
 {#snippet sortHeader(key: string, label: string)}
 	<th scope="col" aria-sort={ariaSort(key)}>
@@ -717,22 +770,7 @@
 												}}
 											/>
 											{#if key.family === 'relation' && takesTypedId(key)}
-												<!-- Enter adds the ID rather than submitting the filters
-												     without it. -->
-												<div class="flex min-w-0 items-end gap-2">
-													<Input
-														label="Entry ID"
-														hint="For an entry not in the list."
-														class="min-w-0 flex-1"
-														bind:value={row.typed}
-														onkeydown={(e: KeyboardEvent) => {
-															if (e.key !== 'Enter') return;
-															e.preventDefault();
-															addTypedId(row);
-														}}
-													/>
-													<Button variant="secondary" onclick={() => addTypedId(row)}>Add ID</Button>
-												</div>
+												{@render typedIdField(row, 'Add ID')}
 											{/if}
 										</div>
 									{:else if key.family === 'boolean'}
@@ -791,14 +829,7 @@
 													changed();
 												}}
 											/>
-											{#if takesTypedId(key)}
-												<Input
-													label="Entry ID"
-													hint="For an entry not in the list."
-													bind:value={row.value}
-													oninput={() => changed(true)}
-												/>
-											{/if}
+											{#if takesTypedId(key)}{@render typedIdField(row, 'Use ID')}{/if}
 										</div>
 									{:else if key.family === 'relation'}
 										<Input

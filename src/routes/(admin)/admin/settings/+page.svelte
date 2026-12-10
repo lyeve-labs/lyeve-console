@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Card, PageShell, SectionHeading } from '@lyeve-labs/ui-kit';
-	import { ChevronRight } from '@lucide/svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { ICON } from '#lib/icon.ts';
 	import { adminNav } from '#lib/nav.ts';
 	import { hasLicenseModule } from '#lib/entitlements.ts';

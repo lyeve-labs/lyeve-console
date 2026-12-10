@@ -6,7 +6,11 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
-	import { Clock, Eye, EyeOff, History, RotateCcw } from '@lucide/svelte';
+	import Clock from '@lucide/svelte/icons/clock';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import History from '@lucide/svelte/icons/history';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
@@ -53,6 +57,9 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	const save = tracked(() => {});
+	const publish = tracked(() => {});
+	const unpublish = tracked(() => {});
+	const openRevision = tracked(() => {});
 
 	// What the form held when the entry was read, so a restore can tell
 	// whether it would throw away edits nobody saved.
@@ -234,14 +241,14 @@
 				<div class="flex items-center gap-2">
 					<Badge tone={isPublished ? 'success' : 'warn'}>{itemStatus}</Badge>
 					{#if canUpdate && isPublished}
-						<form method="POST" action={actionWithQuery('unpublish', listQuery)} use:enhance>
-							<Button variant="secondary" size="sm" type="submit">
+						<form method="POST" action={actionWithQuery('unpublish', listQuery)} use:enhance={unpublish.enhance}>
+							<Button variant="secondary" size="sm" type="submit" loading={unpublish.pending}>
 								<EyeOff size={ICON.sm} /> Unpublish
 							</Button>
 						</form>
 					{:else if canUpdate}
-						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance>
-							<Button variant="primary" size="sm" type="submit">
+						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance={publish.enhance}>
+							<Button variant="primary" size="sm" type="submit" loading={publish.pending}>
 								<Eye size={ICON.sm} /> Publish
 							</Button>
 						</form>
@@ -508,7 +515,7 @@
 
 <!-- Opens an older revision by number, from one up to the next older than the oldest listed. -->
 {#snippet revisionOpener()}
-	<form method="POST" action="?/openRevision" use:enhance class="flex items-end gap-2" data-testid="open-revision">
+	<form method="POST" action="?/openRevision" use:enhance={openRevision.enhance} class="flex items-end gap-2" data-testid="open-revision">
 		<NumberInput
 			id="open-revision-num"
 			name="rev_num"
@@ -518,6 +525,6 @@
 			bind:value={openNum}
 			class="min-w-0 flex-1"
 		/>
-		<Button variant="secondary" size="sm" type="submit">Open</Button>
+		<Button variant="secondary" size="sm" type="submit" loading={openRevision.pending}>Open</Button>
 	</form>
 {/snippet}

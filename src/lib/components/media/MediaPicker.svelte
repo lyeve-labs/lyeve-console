@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, Drawer, EmptyState, SearchInput } from '@lyeve-labs/ui-kit';
-	import { File, Images } from '@lucide/svelte';
+	import File from '@lucide/svelte/icons/file';
+	import Images from '@lucide/svelte/icons/images';
 	import { ICON } from '#lib/icon.ts';
 	import { mediaFileUrl, mediaKind, type MediaChoice } from '#lib/api/media.ts';
 	import { narrows } from '#lib/narrow.ts';

@@ -3,7 +3,7 @@
 	import { submitter } from '#lib/forms.svelte.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import { Alert, Button, Divider, Input, PasswordInput } from '@lyeve-labs/ui-kit';
-	import { ArrowLeft } from '@lucide/svelte';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import AuthShell from '#lib/components/AuthShell.svelte';
 	import CaptchaWidget from '#lib/components/CaptchaWidget.svelte';
 	import type { CaptchaChallenge } from '#lib/captcha.ts';

@@ -3,7 +3,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { Alert, Badge, Breadcrumb, Button, Card, Collapsible, PageShell, SectionHeading, Table, Textarea } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { History } from '@lucide/svelte';
+	import History from '@lucide/svelte/icons/history';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';
@@ -31,6 +31,7 @@
 	const nextVersion = $derived(p ? Math.max(0, ...p.versions.map((v) => v.version)) + 1 : 1);
 
 	const save = tracked(() => async ({ update }) => update({ reset: false }));
+	const restoreDefault = tracked(() => {});
 </script>
 
 <PageShell title={p ? useCaseLabel(p.use_case) : 'Prompt'} description={p ? `The system prompt for ${p.use_case}.` : ''} width="wide" {back}>
@@ -111,9 +112,10 @@
 								</td>
 								<td class="text-right">
 									{#if v.version !== p.active_version}
-										<form method="POST" action="?/restore" use:enhance class="inline">
+										{@const restore = tracked(() => {})}
+										<form method="POST" action="?/restore" use:enhance={restore.enhance} class="inline">
 											<input type="hidden" name="version" value={v.version} />
-											<Button variant="ghost" size="sm" type="submit" aria-label="Make version {v.version} current">
+											<Button variant="ghost" size="sm" type="submit" loading={restore.pending} aria-label="Make version {v.version} current">
 												<History size={ICON.sm} aria-hidden="true" />
 											</Button>
 										</form>
@@ -135,9 +137,9 @@
 							</td>
 							<td class="text-right">
 								{#if p.active_version !== 0}
-									<form method="POST" action="?/restore" use:enhance class="inline">
+									<form method="POST" action="?/restore" use:enhance={restoreDefault.enhance} class="inline">
 										<input type="hidden" name="version" value="0" />
-										<Button variant="ghost" size="sm" type="submit" aria-label="Make the shipped default current">
+										<Button variant="ghost" size="sm" type="submit" loading={restoreDefault.pending} aria-label="Make the shipped default current">
 											<History size={ICON.sm} aria-hidden="true" />
 										</Button>
 									</form>

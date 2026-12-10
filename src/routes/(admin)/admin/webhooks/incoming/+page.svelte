@@ -22,7 +22,10 @@
 	import type { IncomingWebhook } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
-	import { Plus, Pencil, Trash2, ArrowDownToLine } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';

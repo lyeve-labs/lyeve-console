@@ -23,9 +23,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Check, Gauge, Pencil, Plus, X } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
+	import { drawerFailure, fieldErrors, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal, refusalText, type Refusal } from '#lib/api/refusal.ts';
 	import {
 		blocked,
@@ -123,6 +127,7 @@
 	}
 
 	let clearForm = $state<HTMLFormElement>();
+	const clear = tracked(() => {});
 	async function askClear() {
 		if (!editing) return;
 		const ok = await confirmDialog(`Delete the quota for ${editing.tenant_id}?`, 'The tenant can then use as much as it likes, and any block on it is lifted.', {
@@ -514,7 +519,7 @@
 	</form>
 	{#snippet footer()}
 		{#if editing}
-			<Button variant="danger" class="me-auto" onclick={askClear}>Delete</Button>
+			<Button variant="danger" class="me-auto" onclick={askClear} loading={clear.pending}>Delete</Button>
 		{/if}
 		<Button variant="secondary" onclick={() => (editorOpen = false)}>Cancel</Button>
 		<Button variant="primary" type="submit" form="quota-form" disabled={!editing && !tenantId.trim()} loading={saveQuota.pending}>
@@ -523,6 +528,6 @@
 	{/snippet}
 </Drawer>
 
-<form method="POST" action="?/clearQuota" use:enhance bind:this={clearForm} class="hidden">
+<form method="POST" action="?/clearQuota" use:enhance={clear.enhance} bind:this={clearForm} class="hidden">
 	<input type="hidden" name="tenant_id" value={editing?.tenant_id ?? ''} />
 </form>

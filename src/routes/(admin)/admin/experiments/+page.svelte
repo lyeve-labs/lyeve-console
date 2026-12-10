@@ -18,7 +18,11 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Copy, FlaskConical, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

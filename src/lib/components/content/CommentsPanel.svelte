@@ -9,9 +9,11 @@
 	 */
 	import { Alert, Badge, Button, Card, EmptyState, MultiSelect, SectionHeading, SegmentedControl, Textarea, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { CheckCircle2, MessageSquare, RotateCcw } from '@lucide/svelte';
+	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
-	import { submitter } from '#lib/forms.svelte.ts';
+	import { submitter, tracked } from '#lib/forms.svelte.ts';
 	import type { EntryComment } from '#lib/api/content-comments.ts';
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -112,13 +114,14 @@
 			{:else}
 				<ul class="flex flex-col divide-y divide-line">
 					{#each shown as t (t.id)}
+						{@const resolve = tracked(() => {})}
 						<li class="flex flex-col gap-3 py-3">
 							<div class="flex items-start justify-between gap-3">
 								{@render comment(t)}
-								<form method="POST" action="?/resolveThread" use:enhance>
+								<form method="POST" action="?/resolveThread" use:enhance={resolve.enhance}>
 									<input type="hidden" name="comment_id" value={t.id} />
 									<input type="hidden" name="resolved" value={t.resolved ? 'false' : 'true'} />
-									<Button variant="ghost" size="sm" type="submit">
+									<Button variant="ghost" size="sm" type="submit" loading={resolve.pending}>
 										{#if t.resolved}
 											<RotateCcw size={ICON.sm} /> Reopen
 										{:else}

@@ -13,7 +13,10 @@
 	import type { PageData } from './$types';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
-	import { Activity, ExternalLink, Route, Settings } from '@lucide/svelte';
+	import Activity from '@lucide/svelte/icons/activity';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Route from '@lucide/svelte/icons/route';
+	import Settings from '@lucide/svelte/icons/settings';
 	import { ICON } from '#lib/icon.ts';
 	import { methodTone } from '#lib/tones.ts';
 	import { isExternalHref } from '#lib/links.ts';

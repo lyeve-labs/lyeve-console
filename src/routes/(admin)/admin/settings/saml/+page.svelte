@@ -21,7 +21,11 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { KeyRound, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/svelte';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
@@ -356,12 +360,14 @@
 									{#if canWrite}
 										<div class="flex items-center justify-end gap-1">
 											{#if !p.sp_cert_next}
-												<form method="POST" action="?/prepare" use:enhance>
+												{@const prepare = tracked(() => {})}
+												<form method="POST" action="?/prepare" use:enhance={prepare.enhance}>
 													<input type="hidden" name="id" value={p.id} />
 													<Button
 														variant="ghost"
 														size="sm"
 														type="submit"
+														loading={prepare.pending}
 														aria-label="Prepare a new certificate for {p.name}"
 														title="Prepare a new certificate"
 													>

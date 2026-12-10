@@ -13,10 +13,13 @@
 		Table,
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
-	import { Braces, Plus, Power, Trash2 } from '@lucide/svelte';
+	import Braces from '@lucide/svelte/icons/braces';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Power from '@lucide/svelte/icons/power';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { tick } from 'svelte';
-	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';
+	import { confirmed, drawerFailure, submitter, tracked } from '#lib/forms.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GraphqlTabs from '#lib/components/GraphqlTabs.svelte';
@@ -41,6 +44,7 @@
 
 	let hash = $state('');
 	let toggleForm = $state<HTMLFormElement>();
+	const toggling = tracked(() => {});
 
 	const deleteQuery = (q: PersistedQuery) =>
 		confirmed(
@@ -50,6 +54,9 @@
 		);
 
 	async function toggle(q: PersistedQuery) {
+		// One hidden form serves every row, so a second row waits until the
+		// first post returns rather than moving the hash under it.
+		if (toggling.pending) return;
 		hash = q.query_hash;
 		await tick();
 		toggleForm?.requestSubmit();
@@ -132,6 +139,7 @@
 											variant="ghost"
 											size="sm"
 											onclick={() => toggle(q)}
+											loading={toggling.pending && hash === q.query_hash}
 											aria-label="{q.enabled ? 'Disable' : 'Enable'} {q.operation_name || q.query_hash.slice(0, 12)}"
 										>
 											<Power size={ICON.sm} />
@@ -188,6 +196,6 @@
 	{/snippet}
 </Drawer>
 
-<form method="POST" action="?/toggle" use:enhance bind:this={toggleForm} class="hidden">
+<form method="POST" action="?/toggle" use:enhance={toggling.enhance} bind:this={toggleForm} class="hidden">
 	<input type="hidden" name="hash" value={hash} />
 </form>

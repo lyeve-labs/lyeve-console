@@ -17,7 +17,8 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Play, Trash2 } from '@lucide/svelte';
+	import Play from '@lucide/svelte/icons/play';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { diffChanged, type ReplaySet, type SetReplay } from '#lib/api/request-capture.ts';
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';

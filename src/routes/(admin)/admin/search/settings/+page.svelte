@@ -14,7 +14,7 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
-	import { Database } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import SearchTabs from '#lib/components/SearchTabs.svelte';
 	import { ICON } from '#lib/icon.ts';
@@ -23,6 +23,7 @@
 
 	// A rebuild reads every entry, so it can take a while.
 	const reindex = tracked(() => {});
+	const saveRanking = tracked(() => {});
 
 	let publicChoice = $state<string[]>([]);
 	$effect.pre(() => {
@@ -96,7 +97,7 @@
 				<GateNotice gate={data.ranking.gate} title="Ranking weights" absent="Ranking weights are not included in this build." />
 			{:else}
 				{@const ranking = data.ranking.value}
-				<form method="POST" action="?/ranking" class="flex flex-col gap-3" use:enhance>
+				<form method="POST" action="?/ranking" class="flex flex-col gap-3" use:enhance={saveRanking.enhance}>
 					{#if form?.rankingError}
 						<Alert tone="danger">{form.rankingError}</Alert>
 					{:else if form && 'rankingSaved' in form}
@@ -106,7 +107,7 @@
 					<NumberInput id="w-title" name="title_weight" label="Title" min={0} max={10} step={0.1} value={ranking.title_weight} />
 					<NumberInput id="w-body" name="body_weight" label="Body" min={0} max={10} step={0.1} value={ranking.body_weight} />
 					<NumberInput id="w-tag" name="tag_weight" label="Tags" min={0} max={10} step={0.1} value={ranking.tag_weight} />
-					<div><Button variant="primary" size="sm" type="submit">Save</Button></div>
+					<div><Button variant="primary" size="sm" type="submit" loading={saveRanking.pending}>Save</Button></div>
 				</form>
 			{/if}
 		</Card>

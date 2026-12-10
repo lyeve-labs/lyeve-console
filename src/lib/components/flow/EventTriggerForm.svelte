@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SegmentedControl } from '@lyeve-labs/ui-kit';
-	import { Database, Webhook } from '@lucide/svelte';
+	import Database from '@lucide/svelte/icons/database';
+	import Webhook from '@lucide/svelte/icons/webhook';
 	import NodeConfigForm from './NodeConfigForm.svelte';
 	import type { JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';

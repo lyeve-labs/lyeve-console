@@ -3,9 +3,13 @@
 	import type { WebhookDelivery } from '@lyeve-labs/client';
 	import { untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { CheckCircle, XCircle, History, RotateCcw } from '@lucide/svelte';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import XCircle from '@lucide/svelte/icons/x-circle';
+	import History from '@lucide/svelte/icons/history';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { Section } from '#lib/api/gate.ts';
@@ -121,7 +125,8 @@
 								</td>
 								<td>
 									{#if !d.success}
-										<form method="POST" action="?/retry-delivery" use:enhance>
+										{@const retry = tracked(() => {})}
+										<form method="POST" action="?/retry-delivery" use:enhance={retry.enhance}>
 											<input type="hidden" name="id" value={deliveries.id} />
 											<input type="hidden" name="delivery_id" value={d.id} />
 											<Button
@@ -129,6 +134,7 @@
 												size="sm"
 												type="submit"
 												disabled={held !== null}
+												loading={retry.pending}
 												title="Retry this delivery"
 												aria-label="Retry the delivery attempted at {formatDateTime(
 													d.attempted_at

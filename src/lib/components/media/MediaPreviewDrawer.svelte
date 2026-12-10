@@ -9,7 +9,12 @@
 		Textarea,
 		CopyField,
 	} from '@lyeve-labs/ui-kit';
-	import { Download, File, FileText, Music, Sparkles, Trash2 } from '@lucide/svelte';
+	import Download from '@lucide/svelte/icons/download';
+	import File from '@lucide/svelte/icons/file';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Music from '@lucide/svelte/icons/music';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { browser } from '$app/env';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';

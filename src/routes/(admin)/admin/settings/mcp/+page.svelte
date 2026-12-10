@@ -14,10 +14,12 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Cable, PlugZap, Unplug } from '@lucide/svelte';
+	import Cable from '@lucide/svelte/icons/cable';
+	import PlugZap from '@lucide/svelte/icons/plug-zap';
+	import Unplug from '@lucide/svelte/icons/unplug';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
-	import { confirmed } from '#lib/forms.svelte.ts';
+	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import { AGENTS_CAP, agentKindLabel, type McpAgent } from '#lib/api/mcp.ts';
 	import { LIFTS, type Refusal } from '#lib/api/refusal.ts';
 	import { formatDateTime, plural } from '#lib/format.ts';
@@ -26,6 +28,9 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	const saveEnabled = tracked(() => {});
+	const saveKeepOut = tracked(() => {});
 
 	// The settings as the last save left them, or as the load read them.
 	const settings = $derived(
@@ -104,7 +109,7 @@
 			<SectionHeading level={2}>This tenant</SectionHeading>
 			{#if settings}
 				<Card>
-					<form bind:this={toggleForm} method="POST" action="?/toggle" use:enhance class="flex flex-col gap-3" data-testid="mcp-enabled-form">
+					<form bind:this={toggleForm} method="POST" action="?/toggle" use:enhance={saveEnabled.enhance} class="flex flex-col gap-3" data-testid="mcp-enabled-form">
 						<input type="hidden" name="enabled" value={settings.enabled ? 'false' : 'true'} />
 						<Toggle
 							id="mcp-enabled"
@@ -122,7 +127,7 @@
 							bind:this={keepOutForm}
 							method="POST"
 							action="?/keepOut"
-							use:enhance
+							use:enhance={saveKeepOut.enhance}
 							class="mt-4 flex flex-col gap-3 border-t border-line pt-4"
 							data-testid="mcp-keep-out-form"
 						>
@@ -250,10 +255,11 @@
 									<td data-cell="nowrap">
 										<div class="flex justify-end">
 											{#if a.disconnected_at}
-												<form method="POST" action="?/allow" use:enhance>
+												{@const allow = tracked(() => {})}
+												<form method="POST" action="?/allow" use:enhance={allow.enhance}>
 													<input type="hidden" name="kind" value={a.kind} />
 													<input type="hidden" name="credential" value={a.credential_id} />
-													<Button variant="ghost" size="sm" type="submit" aria-label="Allow {agentName(a)}">
+													<Button variant="ghost" size="sm" type="submit" loading={allow.pending} aria-label="Allow {agentName(a)}">
 														<PlugZap size={ICON.sm} aria-hidden="true" /> Allow
 													</Button>
 												</form>

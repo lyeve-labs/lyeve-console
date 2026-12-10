@@ -22,7 +22,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Plus, Trash2, Pencil, Clock, CheckCircle, XCircle, Inbox } from '@lucide/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Clock from '@lucide/svelte/icons/clock';
+	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import XCircle from '@lucide/svelte/icons/x-circle';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import type { Job } from './+page.server';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';

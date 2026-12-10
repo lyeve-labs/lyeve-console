@@ -16,12 +16,16 @@
 		Toggle,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { Pencil, Plus, Radio, Send, Trash2 } from '@lucide/svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Radio from '@lucide/svelte/icons/radio';
+	import Send from '@lucide/svelte/icons/send';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { ActionData, PageData } from './$types';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { confirmed, drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
+	import { confirmed, drawerFailure, fieldErrors, submitter, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		SINK_KINDS,
@@ -158,6 +162,7 @@
 				</EmptyState>
 			{:else}
 				{#each data.sinks as s (s.id)}
+					{@const test = tracked(() => {})}
 					<Card>
 						<div class="flex flex-wrap items-start gap-4">
 							<div class="min-w-0 flex-1">
@@ -190,9 +195,9 @@
 								{/if}
 							</div>
 							<div class="flex shrink-0 items-center gap-1">
-								<form method="POST" action="?/test" use:enhance>
+								<form method="POST" action="?/test" use:enhance={test.enhance}>
 									<input type="hidden" name="id" value={s.id} />
-									<Button variant="ghost" size="sm" type="submit"><Send size={ICON.sm} /> Send a test</Button>
+									<Button variant="ghost" size="sm" type="submit" loading={test.pending}><Send size={ICON.sm} /> Send a test</Button>
 								</form>
 								<Button variant="ghost" size="sm" onclick={() => openEdit(s)} aria-label="Edit {s.name}">
 									<Pencil size={ICON.sm} />

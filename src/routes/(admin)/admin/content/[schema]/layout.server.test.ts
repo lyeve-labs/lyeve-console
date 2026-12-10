@@ -84,6 +84,8 @@ describe('the entry list layout reads the relation filter choices', () => {
 		const asked = fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost'));
 		const lists = asked.filter((u) => u.pathname === '/api/admin/content').map((u) => u.searchParams.get('schema'));
 		expect(lists.sort()).toEqual(['people', 'posts', 'tag']);
+		// A first page per type, never the whole collection.
+		expect(asked.filter((u) => u.pathname === '/api/admin/content').map((u) => u.searchParams.get('limit'))).toEqual(['50', '50', '50']);
 		// Each type's access is read once too, before any entry.
 		const rights = asked
 			.filter((u) => u.pathname === '/api/admin/content/access')

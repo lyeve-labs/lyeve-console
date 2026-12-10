@@ -3,7 +3,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { submitter } from '#lib/forms.svelte.ts';
-	import { ChevronRight, Plus, Server } from '@lucide/svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Server from '@lucide/svelte/icons/server';
 	import type { ActionData, PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import ProviderForm from '#lib/components/ai/ProviderForm.svelte';

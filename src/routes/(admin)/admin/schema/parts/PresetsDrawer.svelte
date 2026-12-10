@@ -13,10 +13,11 @@
 		confirm,
 		toast,
 	} from '@lyeve-labs/ui-kit';
-	import { Trash2 } from '@lucide/svelte';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { SubmitFunction } from '$app/forms';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import { refreshAll } from '$app/navigation';
 	import type { Gate } from '#lib/api/gate.ts';
 	import type { SchemaPreset } from '#lib/api/schema-preset-catalog.ts';
@@ -61,6 +62,7 @@
 	let presetSaving = $state(false);
 	let presetDeleteForm = $state<HTMLFormElement | undefined>();
 	let presetDeleteId = $state('');
+	const presetDelete = tracked(() => {});
 
 	const presetSave: SubmitFunction = () => {
 		presetSaving = true;
@@ -193,7 +195,7 @@
 									<span class="min-w-0 flex-1 truncate text-xs text-faint" title={preset.source_url}>{preset.source_url}</span>
 								{/if}
 								{#if canWrite}
-									<Button variant="ghost" size="sm" class="ms-auto" aria-label="Delete the preset {preset.name}" onclick={() => void deletePreset(preset.id, preset.name)}>
+									<Button variant="ghost" size="sm" class="ms-auto" aria-label="Delete the preset {preset.name}" loading={presetDelete.pending && presetDeleteId === preset.id} onclick={() => void deletePreset(preset.id, preset.name)}>
 										<Trash2 size={ICON.sm} class="text-danger" />
 									</Button>
 								{/if}
@@ -231,7 +233,7 @@
 			</div>
 		{/if}
 	</div>
-	<form method="POST" action="?/deletePreset" use:enhance bind:this={presetDeleteForm} class="hidden">
+	<form method="POST" action="?/deletePreset" use:enhance={presetDelete.enhance} bind:this={presetDeleteForm} class="hidden">
 		<input type="hidden" name="id" value={presetDeleteId} />
 	</form>
 	{#snippet footer()}

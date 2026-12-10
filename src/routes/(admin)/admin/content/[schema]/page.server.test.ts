@@ -617,6 +617,58 @@ describe('content listing reads its view', () => {
 	};
 	const companies = { name: 'companies', fields: [{ name: 'name', field_type: 'text' }] };
 
+	describe('the titles of the entries a relation filter holds', () => {
+		const held = '3f2b1c9a-7d4e-4a11-9c3d-0b1e5c6a7f80';
+		const listedHeld = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+		type Held = { titles: Record<string, string>; failed: string[] };
+
+		/** A load whose read of each held entry answers `status`, beside the layout's first page. */
+		async function heldLoad(status: number) {
+			const fetch = vi.fn(async (input: string | URL | Request) => {
+				const path = new URL(String(input), 'http://localhost').pathname;
+				const body =
+					path === '/api/admin/content'
+						? { data: rows(1), total_count: 1 }
+						: status === 200
+							? { id: path.split('/').pop(), title: 'Grace' }
+							: { error: 'x' };
+				return new Response(JSON.stringify(body), {
+					status: path === '/api/admin/content' ? 200 : status,
+					headers: { 'content-type': 'application/json' },
+				});
+			});
+			const firstPage = { author: { items: [{ id: listedHeld, data: { title: 'Ada' } }], total: 900, failed: false } };
+			const outcome = (await load({
+				fetch,
+				cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+				parent: async () => ({ relatedSchemas: {}, access: {}, relationChoices: Promise.resolve(firstPage) }),
+				params: { schema: 'posts' },
+				url: new URL(`http://localhost/admin/content/posts?filters[author][in]=${held}&filters[author][in]=${listedHeld}`),
+				request: new Request('http://localhost/admin/content/posts'),
+			} as never)) as unknown as { filterTitles: Promise<Held> };
+			const paths = () => fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost').pathname);
+			return { outcome, paths };
+		}
+
+		it('streams them, and reads only the ids the first page does not hold', async () => {
+			const { outcome, paths } = await heldLoad(200);
+			expect(outcome.filterTitles).toBeInstanceOf(Promise);
+			expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
+			expect(paths()).toContain(`/api/admin/content/${held}`);
+			expect(paths()).not.toContain(`/api/admin/content/${listedHeld}`);
+		});
+
+		it('leaves an entry that no longer exists as a bare id', async () => {
+			const { outcome } = await heldLoad(404);
+			expect(await outcome.filterTitles).toEqual({ titles: {}, failed: [] });
+		});
+
+		it('names the content type whose entries could not be read', async () => {
+			const { outcome } = await heldLoad(503);
+			expect(await outcome.filterTitles).toEqual({ titles: {}, failed: ['author'] });
+		});
+	});
+
 	it('forwards a condition on a field of a related entry', async () => {
 		const { fetch } = await viewLoad(
 			'?filters[author.name][contains]=Ann&filters[author.company.name][eq]=Acme',

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ShieldCheck } from '@lucide/svelte';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { ICON } from '#lib/icon.ts';
 	import { EXEMPT_ROLE, SUMMARY_FILL, type Action, type RuleMatrix } from './rules.svelte';
 

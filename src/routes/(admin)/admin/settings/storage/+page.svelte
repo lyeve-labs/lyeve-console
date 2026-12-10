@@ -22,7 +22,12 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
-	import { Copy, HardDrive, Pencil, Plug, Plus, Trash2 } from '@lucide/svelte';
+	import Copy from '@lucide/svelte/icons/copy';
+	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plug from '@lucide/svelte/icons/plug';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import { plural } from '#lib/format.ts';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';

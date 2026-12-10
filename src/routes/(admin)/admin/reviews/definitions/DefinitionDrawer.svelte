@@ -18,7 +18,10 @@
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { ArrowDown, ArrowUp, Plus, X } from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { submitter } from '#lib/forms.svelte.ts';

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Spinner, Textarea } from '@lyeve-labs/ui-kit';
-	import { Check, WandSparkles, X } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+	import X from '@lucide/svelte/icons/x';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import CodeEditor from './CodeEditor.svelte';

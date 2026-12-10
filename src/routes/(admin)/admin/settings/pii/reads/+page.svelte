@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Badge, Button, EmptyState, PageShell, Pagination, SearchInput, Stat, Table } from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
-	import { Eye } from '@lucide/svelte';
+	import Eye from '@lucide/svelte/icons/eye';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import PiiTabs from '#lib/components/PiiTabs.svelte';

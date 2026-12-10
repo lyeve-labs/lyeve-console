@@ -15,6 +15,11 @@ function said(c: HTMLElement): string {
 
 const ok = { state: 'ok' };
 
+const engineLimit = { scope: 'global', endpoint: '*', rate: 100, burst: 200, source: 'default', setting: 'RATE_LIMIT_RPS' };
+const installGlobal = { id: 'g', endpoint: '*', rate: 50, burst: 100, enabled: true, kind: 'global', key_by: 'ip', enforced: true };
+// An engine before engine_global answers with the plugin's global rule alone.
+const olderEngine = { limit: { ok: true, value: { licensed: true, tenant_global: null, install_global: installGlobal } } };
+
 const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 	data: {
 		gate: ok,
@@ -23,7 +28,8 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 			value: {
 				licensed: true,
 				tenant_global: null,
-				install_global: { id: 'g', endpoint: '*', rate: 50, burst: 100, enabled: true, kind: 'global', key_by: 'ip', enforced: true },
+				engine_global: engineLimit,
+				install_global: installGlobal,
 			},
 		},
 		addresses: {
@@ -49,12 +55,48 @@ describe('tenant rate limits', () => {
 		expect(screen.getByRole('tab', { name: 'Tenant controls' }).getAttribute('aria-selected')).toBe('true');
 	});
 
-	it('says the global limit applies beside the tenant one', () => {
+	it("says the tenant runs on the engine's limit until it has its own", () => {
 		const { container } = render(TenantPage, { props: props() });
 		expect(said(container)).toContain('This tenant has no limit of its own');
-		expect(said(container)).toContain('50/second');
-		expect(said(container)).toContain('The global limit of');
-		expect(said(container)).toContain('can only make it stricter');
+		expect(said(container)).toContain(
+			"Without one, this tenant's requests use the engine limit of 100/second with bursts of 200. A tenant limit replaces it and can never be higher.",
+		);
+		expect(said(container)).not.toContain('global limit of 50/second');
+	});
+
+	it('says a tenant limit applies as set when the engine sets no limit, and ignores the global rule', () => {
+		const none = { limit: { ok: true, value: { licensed: true, tenant_global: null, engine_global: null, install_global: installGlobal } } };
+		const { container } = render(TenantPage, { props: props(none) });
+		expect(said(container)).toContain('No engine limit is set, so a tenant limit applies as you set it.');
+		expect(said(container)).not.toContain('global limit of 50/second');
+	});
+
+	it('says a tenant limit replaces the global limit and the engine limit on an older engine', () => {
+		const { container } = render(TenantPage, { props: props(olderEngine) });
+		expect(said(container)).toContain('This tenant has no limit of its own');
+		expect(said(container)).toContain(
+			"A tenant limit replaces the global limit of 50/second with bursts of 100 and the engine limit for this tenant's requests.",
+		);
+		expect(said(container)).toContain('It can never be higher than the engine limit.');
+		expect(said(container)).not.toContain('stricter');
+	});
+
+	it('says a tenant limit replaces the engine limit when no global limit is on', () => {
+		const off = {
+			limit: {
+				ok: true,
+				value: {
+					licensed: true,
+					tenant_global: null,
+					install_global: { id: 'g', endpoint: '*', rate: 50, burst: 100, enabled: false, kind: 'global', key_by: 'ip', enforced: false },
+				},
+			},
+		};
+		const { container } = render(TenantPage, { props: props(off) });
+		expect(said(container)).toContain('No global limit is set.');
+		expect(said(container)).toContain(
+			"A tenant limit replaces the engine limit for this tenant's requests and can never be higher than it.",
+		);
 	});
 
 	it('lists each address on its list and counts them against the stated ceiling', () => {
@@ -102,6 +144,23 @@ describe('tenant rate limits', () => {
 
 describe('tenant rate limit drawers', () => {
 	const drawerText = (id: string) => document.body.querySelector(`form#${id}`)?.textContent ?? '';
+
+	it("starts a new limit at the engine's limit and states it as the most it can be", async () => {
+		render(TenantPage, { props: props() });
+		await fireEvent.click(screen.getByRole('button', { name: 'Set a limit' }));
+		expect((document.getElementById('tenant-rate') as HTMLInputElement).value).toBe('100');
+		expect((document.getElementById('tenant-burst') as HTMLInputElement).value).toBe('200');
+		expect(drawerText('tenant-limit-form')).toContain('At most 100, the engine rate.');
+		expect(drawerText('tenant-limit-form')).toContain('At most 200, the engine burst.');
+	});
+
+	it('starts a new limit at the global rule on an older engine', async () => {
+		render(TenantPage, { props: props(olderEngine) });
+		await fireEvent.click(screen.getByRole('button', { name: 'Set a limit' }));
+		expect((document.getElementById('tenant-rate') as HTMLInputElement).value).toBe('50');
+		expect(drawerText('tenant-limit-form')).toContain('At most 50, the global rate.');
+		expect(drawerText('tenant-limit-form')).toContain('At most 100, the global burst.');
+	});
 
 	it('shows a refused limit save inside the limit drawer', async () => {
 		const { rerender } = render(TenantPage, { props: props() });

@@ -6,7 +6,7 @@
 	 */
 	import { Alert, Button, SectionHeading } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { submitter } from '#lib/forms.svelte.ts';
+	import { submitter, tracked } from '#lib/forms.svelte.ts';
 	import { focalAt, type FocalPoint } from '#lib/api/media.ts';
 
 	interface Props {
@@ -36,6 +36,7 @@
 	);
 	const changed = $derived(!stored || stored.x !== point.x || stored.y !== point.y);
 	const save = submitter();
+	const reset = tracked(() => {});
 
 	// The point is a share of the picture, so a click is measured against the
 	// image and not against the frame around it. The frame is wider than a
@@ -98,10 +99,10 @@
 			<Button variant="secondary" size="sm" type="submit" disabled={!changed} loading={save.pending}>Save focal point</Button>
 		</form>
 		{#if stored}
-			<form method="POST" action="?/focal" use:enhance class="contents">
+			<form method="POST" action="?/focal" use:enhance={reset.enhance} class="contents">
 				<input type="hidden" name="id" value={id} />
 				<input type="hidden" name="clear" value="true" />
-				<Button variant="ghost" size="sm" type="submit">Reset to center</Button>
+				<Button variant="ghost" size="sm" type="submit" loading={reset.pending}>Reset to center</Button>
 			</form>
 		{/if}
 		<span class="font-mono text-xs text-faint">{point.x.toFixed(2)}, {point.y.toFixed(2)}</span>

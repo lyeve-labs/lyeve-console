@@ -261,7 +261,7 @@ export const load: PageServerLoad = async (event) => {
 	// A has_one or has_many shows the entries that point back, not a picker,
 	// so its other content type is read for those entries alone.
 	const [relations, inverse] = await Promise.all([
-		readRelationChoices(client, (def.fields ?? []).filter((f) => !isInverse(f))),
+		readRelationChoices(client, (def.fields ?? []).filter((f) => !isInverse(f)), { linked: item.data }),
 		readInverseEntries(client, def.name || params.schema, params.id, def.fields ?? []),
 	]);
 
