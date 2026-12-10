@@ -247,6 +247,18 @@ describe('a license without paid quotas', () => {
 	});
 });
 
+describe('Usage this month', () => {
+	it('lists a tenant that has no quota with what it used', () => {
+		const used = { tenant_id: 'default', billing_period: '2026-12', api_calls: 1234, storage_bytes: 2048, bandwidth_bytes: 0, content_count: 3, media_count: 0 };
+		const { container, getByRole } = render(UsagePage, { props: props({ usage: { ok: true, value: [used] } }) });
+		expect(said(container)).toContain('No quotas yet');
+		const row = said(getByRole('region', { name: 'Usage this month' }).querySelector('tbody tr')!);
+		expect(row).toContain('default');
+		expect(row).toContain('1,234');
+		expect(row).toContain('2.0 KB');
+	});
+});
+
 describe('What the usage figures count', () => {
 	it('says the request counts cover API-key traffic only', () => {
 		const { getByTestId } = render(UsagePage, { props: props() });
