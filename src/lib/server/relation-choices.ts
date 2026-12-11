@@ -97,19 +97,24 @@ function lacksIdFilter(err: unknown): boolean {
 export async function readEntries(client: HttpClient, schema: string, ids: string[]): Promise<ListedRow[]> {
 	const wanted = ids.filter((id) => ENTRY_ID.test(id));
 	if (wanted.length === 0) return ids.map((id) => ({ id }));
+	// Keyed in lower case: the engine answers its ids that way, and a held id
+	// may be stored in upper case.
 	const found = new Map<string, ListedRow>();
 	try {
 		for (let i = 0; i < wanted.length; i += RELATION_PAGE) {
 			const query = new URLSearchParams({ schema, limit: String(RELATION_PAGE), offset: '0' });
 			for (const id of wanted.slice(i, i + RELATION_PAGE)) query.append('filters[id][in]', id);
 			const body = await client.get<{ data?: ListedRow[] }>(`/api/admin/content?${query}`);
-			for (const row of body.data ?? []) found.set(row.id, row);
+			for (const row of body.data ?? []) found.set(row.id.toLowerCase(), row);
 		}
 	} catch (err) {
 		if (!lacksIdFilter(err)) throw err;
-		return readEach(client, ids);
+		for (const row of await readEach(client, wanted)) found.set(row.id.toLowerCase(), row);
 	}
-	return ids.map((id) => found.get(id) ?? { id });
+	return ids.map((id) => {
+		const row = found.get(id.toLowerCase());
+		return row ? { ...row, id } : { id };
+	});
 }
 
 async function readOne(client: HttpClient, schema: string, labels: boolean, linked: string[]): Promise<RelationChoices> {

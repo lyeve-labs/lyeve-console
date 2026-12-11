@@ -318,9 +318,11 @@ function heldEngine(
 			const wanted = ids(url.searchParams);
 			if (wanted.length === 0) return json(first[url.searchParams.get('schema') ?? '']);
 			if (filter) return filter.clone();
-			return json({ data: wanted.filter((id) => id in titles).map((id) => ({ id, title: titles[id] })) });
+			// The engine answers its ids in lower case, whatever case they were asked in.
+			const found = wanted.map((id) => id.toLowerCase()).filter((id) => id in titles);
+			return json({ data: found.map((id) => ({ id, title: titles[id] })) });
 		}
-		const one = /^\/api\/admin\/content\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+		const one = /^\/api\/admin\/content\/([0-9a-fA-F-]{36}|legacy-\d+)$/.exec(url.pathname)?.[1];
 		if (!one) return undefined;
 		read.push(one);
 		open++;
@@ -440,6 +442,54 @@ describe('content editor load, relation pickers', () => {
 		expect(engine.byId()).toEqual([]);
 	});
 
+	it('draws the choices as failed when the id filter refuses the ids for another reason, and reads none by id', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+		const engine = heldEngine({}, { filter: json({ error: 'filters[id][in] takes at most 50 values' }, 400) });
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: [uid(8)] }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, { items: unknown[]; failed: boolean }> };
+
+		expect(result.relations.tag).toEqual({ items: [], total: 0, failed: true });
+		expect(engine.byId()).toEqual([]);
+	});
+
+	it('never sends a held id that is not an entry id, and names it by its id', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+		const engine = heldEngine({ [uid(7)]: 'Seven' });
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: ['legacy-7', uid(7)] }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, { items: { id: string; data: { title: string } }[] }> };
+
+		expect(engine.lists().filter((q) => q.has('filters[id][in]')).map(ids)).toEqual([[uid(7)]]);
+		expect(engine.byId()).toEqual([]);
+		expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], ['legacy-7', ''], [uid(7), 'Seven']]);
+	});
+
+	it('keeps the title of a held id stored in upper case', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+		const lower = 'abcdef00-0000-4000-8000-00000000000a';
+		const engine = heldEngine({ [lower]: 'Ten' });
+		const held = lower.toUpperCase();
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: [held] }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, { items: { id: string; data: { title: string } }[] }> };
+
+		expect(engine.lists().filter((q) => q.has('filters[id][in]')).map(ids)).toEqual([[held]]);
+		expect(result.relations.tag.items.find((e) => e.id === held)?.data.title).toBe('Ten');
+	});
+
 	describe('on an engine whose content list has no id filter', () => {
 		const lacking = () => json({ error: 'unknown filter key: id' }, 400);
 
@@ -448,7 +498,7 @@ describe('content editor load, relation pickers', () => {
 			vi.mocked(getSchema).mockResolvedValueOnce(authorAndTags);
 			const engine = heldEngine({ [uid(9)]: 'Grace', [uid(7)]: 'Seven' }, { filter: lacking() });
 			const result = (await load({
-				fetch: linkedFetch(engine, { author: uid(9), tags: [uid(7), 't1', uid(8)] }),
+				fetch: linkedFetch(engine, { author: uid(9), tags: [uid(7), 't1', uid(8), 'legacy-7'] }),
 				cookies: mockCookies(),
 				params: { schema: 'article', id: 'e1' },
 				parent: async () => ({ plugins: none })
@@ -458,7 +508,12 @@ describe('content editor load, relation pickers', () => {
 
 			expect(engine.byId().sort()).toEqual([uid(7), uid(8), uid(9)].sort());
 			expect(result.relations.author.items.map((e) => [e.id, e.data.title])).toEqual([['a1', 'Ada'], [uid(9), 'Grace']]);
-			expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], [uid(7), 'Seven'], [uid(8), '']]);
+			expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([
+				['t1', 'One'],
+				[uid(7), 'Seven'],
+				[uid(8), ''],
+				['legacy-7', ''],
+			]);
 		});
 
 		it('reads at most 50 of them, a few at a time', async () => {
