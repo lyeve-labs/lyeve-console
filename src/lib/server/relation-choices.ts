@@ -4,14 +4,14 @@
  * The picker is fed one page of the related collection. A collection larger
  * than that page is cut, and a picker that says nothing about it reads as the
  * whole collection. A read that failed is not a collection with no entries, so
- * each read says which of the three it was. An entry the edited entry already
- * links to is read by id when the page does not hold it, so the picker shows
- * its title rather than nothing.
+ * each read says which of the three it was. The entries the edited entry
+ * already links to are read by id when the page does not hold them, so the
+ * picker shows their titles rather than nothing.
  */
 import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import type { RelationChoices } from '#lib/components/content/relation-choices.ts';
-import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
+import { ENTRY_ID, entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 import { fieldKey } from '#lib/utils/content-form.ts';
 
 /**
@@ -20,6 +20,9 @@ import { fieldKey } from '#lib/utils/content-form.ts';
  * entry past it by its ID.
  */
 export const RELATION_PAGE = 50;
+
+/** The longest search a picker sends, in characters. */
+export const MAX_QUERY = 100;
 
 type ListedRow = { id: string; title?: string; body?: Record<string, unknown> };
 
@@ -51,13 +54,13 @@ function assistantLabel(row: ListedRow, fields: SchemaField[]): string {
 const LINKED_BATCH = 8;
 
 /**
- * Entries by id, for the ones a first page did not hold. At most a page of
- * them is read, a few at a time, so an entry with hundreds of links does not
- * open with hundreds of requests at once. One past that cap, and one that no
- * longer exists, keeps its id with no title, so the picker names it by its
- * short id. Any other failure throws, so the picker is drawn as failed.
+ * Entries by id, one request each, for an engine whose list has no id
+ * filter. At most a page of them is read, a few at a time, so an entry with
+ * hundreds of links does not open with hundreds of requests at once. One
+ * past that cap, and one that no longer exists, keeps its id with no title.
+ * Any other failure throws.
  */
-export async function readEntries(client: HttpClient, ids: string[]): Promise<ListedRow[]> {
+async function readEach(client: HttpClient, ids: string[]): Promise<ListedRow[]> {
 	const rows: ListedRow[] = [];
 	const read = ids.slice(0, RELATION_PAGE);
 	for (let i = 0; i < read.length; i += LINKED_BATCH) {
@@ -75,6 +78,40 @@ export async function readEntries(client: HttpClient, ids: string[]): Promise<Li
 	return [...rows, ...ids.slice(RELATION_PAGE).map((id) => ({ id }))];
 }
 
+/**
+ * The refusal of an engine whose content list predates the id filter. It
+ * refuses every filter key it does not know by name.
+ */
+function lacksIdFilter(err: unknown): boolean {
+	return err instanceof ApiError && err.status === 400 && err.message === 'unknown filter key: id';
+}
+
+/**
+ * Entries of `schema` by id, for the ones a first page did not hold: one
+ * list request per page of ids. An id the list does not return no longer
+ * exists, and an id that is not an entry ID is never sent, so each keeps its
+ * id with no title and the picker names it by its short id. On an engine
+ * without the id filter they are read one by one instead. Any other failure
+ * throws, so the picker is drawn as failed.
+ */
+export async function readEntries(client: HttpClient, schema: string, ids: string[]): Promise<ListedRow[]> {
+	const wanted = ids.filter((id) => ENTRY_ID.test(id));
+	if (wanted.length === 0) return ids.map((id) => ({ id }));
+	const found = new Map<string, ListedRow>();
+	try {
+		for (let i = 0; i < wanted.length; i += RELATION_PAGE) {
+			const query = new URLSearchParams({ schema, limit: String(RELATION_PAGE), offset: '0' });
+			for (const id of wanted.slice(i, i + RELATION_PAGE)) query.append('filters[id][in]', id);
+			const body = await client.get<{ data?: ListedRow[] }>(`/api/admin/content?${query}`);
+			for (const row of body.data ?? []) found.set(row.id, row);
+		}
+	} catch (err) {
+		if (!lacksIdFilter(err)) throw err;
+		return readEach(client, ids);
+	}
+	return ids.map((id) => found.get(id) ?? { id });
+}
+
 async function readOne(client: HttpClient, schema: string, labels: boolean, linked: string[]): Promise<RelationChoices> {
 	try {
 		const query = new URLSearchParams({ schema, limit: String(RELATION_PAGE), offset: '0' });
@@ -84,7 +121,7 @@ async function readOne(client: HttpClient, schema: string, labels: boolean, link
 		]);
 		const page = body.data ?? [];
 		const missing = linked.filter((id) => !page.some((e) => e.id === id));
-		const rows = [...page, ...(await readEntries(client, missing))];
+		const rows = [...page, ...(await readEntries(client, schema, missing))];
 		const items = rows.map((e) => ({
 			id: e.id,
 			schema_name: schema,

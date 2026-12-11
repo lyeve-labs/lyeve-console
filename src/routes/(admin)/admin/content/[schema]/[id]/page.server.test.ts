@@ -275,6 +275,81 @@ describe('content editor load, the entry read', () => {
 	});
 });
 
+/** An entry id, the nth of a run. */
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const authorAndTags = {
+	name: 'article',
+	fields: [
+		{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+		{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+	],
+} as never;
+
+const tagsOnly = {
+	name: 'article',
+	fields: [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }],
+} as never;
+
+const ids = (q: URLSearchParams) => q.getAll('filters[id][in]');
+
+/**
+ * The content engine for the pickers: a first page of one entry per related
+ * type, the entries in `titles` found by the id filter or by id, and every
+ * other id gone. `filter` and `byId` replace the answer of those reads, to
+ * refuse them.
+ */
+function heldEngine(
+	titles: Record<string, string>,
+	{ filter, byId, delay = 0 }: { filter?: Response; byId?: Response; delay?: number } = {},
+) {
+	const lists: URLSearchParams[] = [];
+	const read: string[] = [];
+	let open = 0;
+	let most = 0;
+	const first: Record<string, { data: { id: string; title: string }[]; total_count: number }> = {
+		author: { data: [{ id: 'a1', title: 'Ada' }], total_count: 900 },
+		tag: { data: [{ id: 't1', title: 'One' }], total_count: 300 },
+	};
+	async function answer(path: string): Promise<Response | undefined> {
+		const url = new URL(path, 'http://localhost');
+		if (url.pathname === '/api/admin/content') {
+			lists.push(url.searchParams);
+			const wanted = ids(url.searchParams);
+			if (wanted.length === 0) return json(first[url.searchParams.get('schema') ?? '']);
+			if (filter) return filter.clone();
+			return json({ data: wanted.filter((id) => id in titles).map((id) => ({ id, title: titles[id] })) });
+		}
+		const one = /^\/api\/admin\/content\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+		if (!one) return undefined;
+		read.push(one);
+		open++;
+		most = Math.max(most, open);
+		if (delay) await new Promise((settle) => setTimeout(settle, delay));
+		open--;
+		if (byId) return byId.clone();
+		return one in titles ? json({ id: one, title: titles[one] }) : json({ error: 'x' }, 404);
+	}
+	return { answer, lists: () => lists, byId: () => read, most: () => most };
+}
+
+/** The editor's fetch: the entry holds `links`, the to-one ones in its body and the rest as relationships. */
+function linkedFetch(engine: ReturnType<typeof heldEngine>, links: Record<string, string | string[]>) {
+	const body = Object.fromEntries(
+		Object.entries(links).flatMap(([name, held]) => (typeof held === 'string' ? [[`${name}_id`, held]] : [])),
+	);
+	const related = Object.values(links)
+		.flatMap((held) => (Array.isArray(held) ? held : []))
+		.map((target_id, i) => ({ id: `r${i}`, target_id }));
+	return vi.fn(async (path: string) => {
+		const engineAnswer = await engine.answer(path);
+		if (engineAnswer) return engineAnswer;
+		if (path.includes('/relationships?')) return json({ data: related });
+		if (path.includes('/revisions')) return json({ data: [] });
+		return json({ ...entry, body });
+	}) as unknown as typeof globalThis.fetch;
+}
+
 describe('content editor load, relation pickers', () => {
 	it('says when a related collection is larger than the picker, and when its read failed', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
@@ -303,25 +378,11 @@ describe('content editor load, relation pickers', () => {
 		expect(result.relations.tag.failed).toBe(true);
 	});
 
-	it('reads a first page of 50 per related type, and the stored relations past it by id', async () => {
+	it('reads a first page of 50 per related type, and the stored relations past it in one id-filtered read per type', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
-		vi.mocked(getSchema).mockResolvedValueOnce({
-			name: 'article',
-			fields: [
-				{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
-				{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
-			],
-		} as never);
-		const fetchFn = vi.fn(async (path: string) => {
-			if (path.includes('schema=author')) return json({ data: [{ id: 'a1', title: 'Ada' }], total_count: 900 });
-			if (path.includes('schema=tag')) return json({ data: [{ id: 't1', title: 'One' }], total_count: 300 });
-			if (path.includes('/relationships?')) return json({ data: [{ id: 'r1', target_id: 't7' }, { id: 'r2', target_id: 't1' }, { id: 'r3', target_id: 't8' }] });
-			if (path.includes('/revisions')) return json({ data: [] });
-			if (path.endsWith('/api/admin/content/a9')) return json({ id: 'a9', title: 'Grace' });
-			if (path.endsWith('/api/admin/content/t7')) return json({ id: 't7', title: 'Seven' });
-			if (path.endsWith('/api/admin/content/t8')) return json({ error: 'x' }, 404);
-			return json({ ...entry, body: { author_id: 'a9' } });
-		}) as unknown as typeof globalThis.fetch;
+		vi.mocked(getSchema).mockResolvedValueOnce(authorAndTags);
+		const engine = heldEngine({ [uid(9)]: 'Grace', [uid(7)]: 'Seven' });
+		const fetchFn = linkedFetch(engine, { author: uid(9), tags: [uid(7), 't1', uid(8)] });
 		const result = (await load({
 			fetch: fetchFn,
 			cookies: mockCookies(),
@@ -331,84 +392,114 @@ describe('content editor load, relation pickers', () => {
 			relations: Record<string, { items: { id: string; data: { title: string } }[]; total: number }>;
 		};
 
-		const paths = (fetchFn as unknown as { mock: { calls: [string][] } }).mock.calls.map((c) => c[0]);
-		const limits = paths
-			.filter((p) => p.includes('/api/admin/content?'))
-			.map((p) => Number(new URL(p, 'http://localhost').searchParams.get('limit')));
-		expect(limits).toHaveLength(2);
-		expect(limits.every((n) => n <= 50)).toBe(true);
+		const lists = engine.lists();
+		expect(lists.filter((q) => !q.has('filters[id][in]')).map((q) => Number(q.get('limit')))).toEqual([50, 50]);
+		// One read per type for the links past the page, and none by id.
+		expect(lists.filter((q) => q.get('schema') === 'author' && q.has('filters[id][in]')).map(ids)).toEqual([[uid(9)]]);
+		expect(lists.filter((q) => q.get('schema') === 'tag' && q.has('filters[id][in]')).map(ids)).toEqual([[uid(7), uid(8)]]);
+		expect(engine.byId()).toEqual([]);
 		// The stored author and the stored tag outside the page keep their titles.
-		expect(result.relations.author.items.map((e) => [e.id, e.data.title])).toEqual([['a1', 'Ada'], ['a9', 'Grace']]);
+		expect(result.relations.author.items.map((e) => [e.id, e.data.title])).toEqual([['a1', 'Ada'], [uid(9), 'Grace']]);
 		// One that no longer exists keeps its id, so the picker names it by its short id.
-		expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], ['t7', 'Seven'], ['t8', '']]);
-		// The link already in the page is not read again.
-		expect(paths.some((p) => p.endsWith('/api/admin/content/t1'))).toBe(false);
+		expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], [uid(7), 'Seven'], [uid(8), '']]);
 		expect(result.relations.author.total).toBe(900);
 	});
 
-	it('draws the choices as failed when a linked entry past the page could not be read', async () => {
+	it('reads the links past the page in chunks of 50 ids', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
-		vi.mocked(getSchema).mockResolvedValueOnce({
-			name: 'article',
-			fields: [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }],
-		} as never);
-		const fetchFn = vi.fn(async (path: string) => {
-			if (path.includes('schema=tag')) return json({ data: [{ id: 't1', title: 'One' }], total_count: 300 });
-			if (path.includes('/relationships?')) return json({ data: [{ id: 'r1', target_id: 't8' }] });
-			if (path.includes('/revisions')) return json({ data: [] });
-			if (path.endsWith('/api/admin/content/t8')) return json({ error: 'x' }, 503);
-			return json(entry);
-		}) as unknown as typeof globalThis.fetch;
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+		const held = Array.from({ length: 120 }, (_, i) => uid(i));
+		const engine = heldEngine(Object.fromEntries(held.map((id) => [id, `Tag ${id.slice(-3)}`])));
 		const result = (await load({
-			fetch: fetchFn,
+			fetch: linkedFetch(engine, { tags: held }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, { items: { id: string; data: { title: string } }[] }> };
+
+		const chunks = engine.lists().filter((q) => q.has('filters[id][in]'));
+		expect(chunks.map((q) => ids(q).length)).toEqual([50, 50, 20]);
+		expect(chunks.every((q) => q.get('limit') === '50')).toBe(true);
+		expect(engine.byId()).toEqual([]);
+		expect(result.relations.tag.items).toHaveLength(121);
+		expect(result.relations.tag.items.find((e) => e.id === uid(119))?.data.title).toBe('Tag 119');
+	});
+
+	it('draws the choices as failed when the id-filtered read failed', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+		const engine = heldEngine({}, { filter: json({ error: 'x' }, 503) });
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: [uid(8)] }),
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: none })
 		} as never)) as unknown as { relations: Record<string, { items: unknown[]; failed: boolean }> };
 
 		expect(result.relations.tag).toEqual({ items: [], total: 0, failed: true });
+		expect(engine.byId()).toEqual([]);
 	});
 
-	it('reads at most 50 linked entries past the page by id, a few at a time', async () => {
-		const { getSchema } = await import('@lyeve-labs/client-rest');
-		vi.mocked(getSchema).mockResolvedValueOnce({
-			name: 'article',
-			fields: [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }],
-		} as never);
-		const held = Array.from({ length: 120 }, (_, i) => ({ id: `r${i}`, target_id: `x${i}` }));
-		let open = 0;
-		let most = 0;
-		const fetchFn = vi.fn(async (path: string) => {
-			if (path.includes('schema=tag')) return json({ data: [{ id: 't1', title: 'One' }], total_count: 300 });
-			if (path.includes('/relationships?')) return json({ data: held });
-			if (path.includes('/revisions')) return json({ data: [] });
-			const linked = /\/api\/admin\/content\/(x\d+)$/.exec(path)?.[1];
-			if (linked) {
-				open++;
-				most = Math.max(most, open);
-				await new Promise((settle) => setTimeout(settle, 1));
-				open--;
-				return json({ id: linked, title: `Tag ${linked}` });
-			}
-			return json(entry);
-		}) as unknown as typeof globalThis.fetch;
-		const result = (await load({
-			fetch: fetchFn,
-			cookies: mockCookies(),
-			params: { schema: 'article', id: 'e1' },
-			parent: async () => ({ plugins: none })
-		} as never)) as unknown as {
-			relations: Record<string, { items: { id: string; data: { title: string } }[]; failed: boolean }>;
-		};
+	describe('on an engine whose content list has no id filter', () => {
+		const lacking = () => json({ error: 'unknown filter key: id' }, 400);
 
-		const paths = (fetchFn as unknown as { mock: { calls: [string][] } }).mock.calls.map((c) => c[0]);
-		expect(paths.filter((p) => /\/api\/admin\/content\/x\d+$/.test(p))).toHaveLength(50);
-		expect(most).toBeLessThanOrEqual(8);
-		// Every link still has an option, and the ones past the cap are named by id.
-		const items = result.relations.tag.items;
-		expect(items).toHaveLength(121);
-		expect(items.find((e) => e.id === 'x0')?.data.title).toBe('Tag x0');
-		expect(items.find((e) => e.id === 'x119')?.data.title).toBe('');
+		it('reads the links past the page by id instead', async () => {
+			const { getSchema } = await import('@lyeve-labs/client-rest');
+			vi.mocked(getSchema).mockResolvedValueOnce(authorAndTags);
+			const engine = heldEngine({ [uid(9)]: 'Grace', [uid(7)]: 'Seven' }, { filter: lacking() });
+			const result = (await load({
+				fetch: linkedFetch(engine, { author: uid(9), tags: [uid(7), 't1', uid(8)] }),
+				cookies: mockCookies(),
+				params: { schema: 'article', id: 'e1' },
+				parent: async () => ({ plugins: none })
+			} as never)) as unknown as {
+				relations: Record<string, { items: { id: string; data: { title: string } }[] }>;
+			};
+
+			expect(engine.byId().sort()).toEqual([uid(7), uid(8), uid(9)].sort());
+			expect(result.relations.author.items.map((e) => [e.id, e.data.title])).toEqual([['a1', 'Ada'], [uid(9), 'Grace']]);
+			expect(result.relations.tag.items.map((e) => [e.id, e.data.title])).toEqual([['t1', 'One'], [uid(7), 'Seven'], [uid(8), '']]);
+		});
+
+		it('reads at most 50 of them, a few at a time', async () => {
+			const { getSchema } = await import('@lyeve-labs/client-rest');
+			vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+			const held = Array.from({ length: 120 }, (_, i) => uid(i));
+			const engine = heldEngine(Object.fromEntries(held.map((id) => [id, `Tag ${id.slice(-3)}`])), {
+				filter: lacking(),
+				delay: 1,
+			});
+			const result = (await load({
+				fetch: linkedFetch(engine, { tags: held }),
+				cookies: mockCookies(),
+				params: { schema: 'article', id: 'e1' },
+				parent: async () => ({ plugins: none })
+			} as never)) as unknown as {
+				relations: Record<string, { items: { id: string; data: { title: string } }[] }>;
+			};
+
+			expect(engine.byId()).toHaveLength(50);
+			expect(engine.most()).toBeLessThanOrEqual(8);
+			// Every link still has an option, and the ones past the cap are named by id.
+			const items = result.relations.tag.items;
+			expect(items).toHaveLength(121);
+			expect(items.find((e) => e.id === uid(0))?.data.title).toBe('Tag 000');
+			expect(items.find((e) => e.id === uid(119))?.data.title).toBe('');
+		});
+
+		it('draws the choices as failed when a read by id failed', async () => {
+			const { getSchema } = await import('@lyeve-labs/client-rest');
+			vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
+			const engine = heldEngine({}, { filter: lacking(), byId: json({ error: 'x' }, 503) });
+			const result = (await load({
+				fetch: linkedFetch(engine, { tags: [uid(8)] }),
+				cookies: mockCookies(),
+				params: { schema: 'article', id: 'e1' },
+				parent: async () => ({ plugins: none })
+			} as never)) as unknown as { relations: Record<string, { items: unknown[]; failed: boolean }> };
+
+			expect(result.relations.tag).toEqual({ items: [], total: 0, failed: true });
+		});
 	});
 
 	it('hands the media picker null when the library could not be read', async () => {

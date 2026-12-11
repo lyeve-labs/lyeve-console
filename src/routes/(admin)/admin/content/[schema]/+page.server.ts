@@ -232,7 +232,7 @@ async function heldTitles(
 		[...byType].map(async ([type, ids]) => {
 			const known = new Set((listed?.[type]?.items ?? []).map((e) => e.id));
 			try {
-				for (const e of await readEntries(client, [...ids].filter((id) => !known.has(id)))) {
+				for (const e of await readEntries(client, type, [...ids].filter((id) => !known.has(id)))) {
 					if (e.title) held.titles[e.id] = e.title;
 				}
 			} catch {
