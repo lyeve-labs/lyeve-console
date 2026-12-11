@@ -68,12 +68,16 @@ export class RelationSearch {
 			this.failed = false;
 			return;
 		}
+		// Marked running from the keystroke, so the last answer's rows cannot be
+		// chosen while the typing pauses.
+		this.loading = true;
 		this.#timer = setTimeout(() => void this.#run(ticket, q), this.#delay);
 	}
 
 	/** Drops the waiting search and the one in flight. */
 	stop(): void {
 		this.#cancel();
+		this.loading = false;
 	}
 
 	#cancel(): void {
@@ -84,7 +88,6 @@ export class RelationSearch {
 	}
 
 	async #run(ticket: number, q: string): Promise<void> {
-		this.loading = true;
 		const abort = new AbortController();
 		this.#abort = abort;
 		let matches: Match[] | null = null;

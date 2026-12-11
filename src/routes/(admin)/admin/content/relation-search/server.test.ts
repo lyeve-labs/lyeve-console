@@ -52,6 +52,20 @@ describe('relation search route', () => {
 		expect(new Headers(init.headers).get('authorization')).toBe('Bearer tok');
 	});
 
+	it('hands the browser request signal to the engine call, so a canceled search stops there too', async () => {
+		const fetch = engine(200, { data: [] });
+		const e = event(fetch, '?type=author&q=ad') as unknown as { request: Request };
+		await GET(e as never);
+		const signal = fetch.mock.calls[0][1].signal as AbortSignal;
+		expect(signal).toBeDefined();
+		expect(signal.aborted).toBe(false);
+		const abort = new AbortController();
+		const canceled = { ...e, request: new Request(e.request.url, { signal: abort.signal }) };
+		abort.abort();
+		await Promise.resolve(GET(canceled as never)).catch(() => undefined);
+		expect((fetch.mock.calls[1][1].signal as AbortSignal).aborted).toBe(true);
+	});
+
 	it('refuses a request with no session before asking the engine', async () => {
 		const fetch = engine(200, { data: [] });
 		expect(await statusOf(GET(event(fetch, '?type=author&q=ad', false)))).toMatchObject({ status: 401 });

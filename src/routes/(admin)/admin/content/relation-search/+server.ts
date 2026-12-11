@@ -17,7 +17,8 @@ type ListedRow = { id: string; title?: string };
  * the session cookie and calls the engine as the person, and returns one page
  * of matches with only the id and the title the picker draws. A failure
  * answers a status and a sentence of the console's own, never the engine's
- * text. A GET changes nothing, so it needs no CSRF token.
+ * text. A GET changes nothing, so it needs no CSRF token. A search the
+ * picker cancels cancels the engine call with it.
  */
 export const GET: RequestHandler = async (event) => {
 	const type = event.url.searchParams.get('type') ?? '';
@@ -29,7 +30,7 @@ export const GET: RequestHandler = async (event) => {
 	const query = new URLSearchParams({ schema: type, q, limit: String(RELATION_PAGE), offset: '0' });
 	let rows: ListedRow[];
 	try {
-		rows = (await client.get<{ data?: ListedRow[] }>(`/api/admin/content?${query}`)).data ?? [];
+		rows = (await client.get<{ data?: ListedRow[] }>(`/api/admin/content?${query}`, { signal: event.request.signal })).data ?? [];
 	} catch (err) {
 		readError(err, 'This content type no longer exists.');
 	}

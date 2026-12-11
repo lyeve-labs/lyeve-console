@@ -6,9 +6,10 @@ const found = (items: { id: string; title: string }[]) =>
 
 /** A fetch whose answers the test releases one by one, in any order. */
 function heldFetch() {
-	const pending: { url: string; release: (res: Response) => void }[] = [];
+	const pending: { url: string; signal?: AbortSignal | null; release: (res: Response) => void }[] = [];
 	const fetch = vi.fn(
-		(url: string) => new Promise<Response>((release) => pending.push({ url: String(url), release })),
+		(url: string, init?: RequestInit) =>
+			new Promise<Response>((release) => pending.push({ url: String(url), signal: init?.signal, release })),
 	) as unknown as typeof globalThis.fetch & { mock: { calls: [string, RequestInit][] } };
 	return { fetch, pending };
 }
@@ -31,7 +32,6 @@ describe('relation search', () => {
 		search.query('ada');
 		await vi.advanceTimersByTimeAsync(SEARCH_DELAY - 1);
 		expect(fetch).not.toHaveBeenCalled();
-		expect(search.loading).toBe(false);
 
 		await vi.advanceTimersByTimeAsync(1);
 		expect(fetch).toHaveBeenCalledTimes(1);
@@ -45,6 +45,34 @@ describe('relation search', () => {
 		expect(search.loading).toBe(false);
 		expect(search.results).toEqual([{ value: 'a1', label: 'Ada' }]);
 		expect(search.failed).toBe(false);
+	});
+
+	it('marks the search running from the first keystroke, so the last answer cannot be chosen during the wait', async () => {
+		const { fetch, pending } = heldFetch();
+		const search = new RelationSearch(() => 'author', { fetch });
+
+		search.query('ad');
+		await vi.advanceTimersByTimeAsync(SEARCH_DELAY);
+		pending[0].release(found([{ id: 'a1', title: 'Ada' }]));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(search.loading).toBe(false);
+
+		search.query('ada');
+		expect(search.loading).toBe(true);
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('aborts the request a newer query replaced', async () => {
+		const { fetch, pending } = heldFetch();
+		const search = new RelationSearch(() => 'author', { fetch });
+
+		search.query('ad');
+		await vi.advanceTimersByTimeAsync(SEARCH_DELAY);
+		expect(pending[0].signal?.aborted).toBe(false);
+		search.query('gr');
+		expect(pending[0].signal?.aborted).toBe(true);
+		await vi.advanceTimersByTimeAsync(SEARCH_DELAY);
+		expect(pending[1].signal?.aborted).toBe(false);
 	});
 
 	it('drops an answer that arrives after a newer query', async () => {
