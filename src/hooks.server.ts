@@ -57,7 +57,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 };
 
 function setSecurityHeaders(headers: Headers): void {
-	headers.set('X-Frame-Options', 'DENY');
+	// A response that may be framed says so itself, as the email template
+	// preview does for the console's own page. Every other one is DENY.
+	if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'DENY');
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');

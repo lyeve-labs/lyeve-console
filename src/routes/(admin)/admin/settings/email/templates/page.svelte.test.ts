@@ -169,3 +169,18 @@ describe('a failed preview', () => {
 		expect(document.body.querySelector('[data-testid="template-preview"]')).toBeNull();
 	});
 });
+
+describe('a rendered preview', () => {
+	// A frame built from srcdoc takes the console's policy, which refuses the
+	// style element a mail carries. The route sets a policy of its own.
+	it('frames the preview route in an empty sandbox', async () => {
+		render(TemplatesPage, { props: { data: data(), form: { preview: { key: 'spring sale', subject: 'Sale' } } as never } });
+		const entry = forms.submits.find((f) => f.node.getAttribute('action') === '?/preview' && f.node.isConnected);
+		const submit = entry?.submit as () => Promise<(input: { result: unknown; update: () => Promise<void> }) => Promise<void>>;
+		await (await submit())({ result: { type: 'success', status: 200, data: {} }, update: async () => {} });
+		const frame = document.body.querySelector('[data-testid="template-preview"]') as HTMLIFrameElement;
+		expect(frame.getAttribute('src')).toBe('/admin/settings/email/templates/preview/spring%20sale');
+		expect(frame.getAttribute('sandbox')).toBe('');
+		expect(frame.hasAttribute('srcdoc')).toBe(false);
+	});
+});

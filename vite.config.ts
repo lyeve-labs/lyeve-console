@@ -74,10 +74,10 @@ export default defineConfig({
 			//
 			// Styles are split by where they come from. Pages render style
 			// attributes from the server, such as canvas node positions, so
-			// style-src-attr keeps 'unsafe-inline'. style-src has none, so a style
-			// element applies only when it carries the nonce SvelteKit puts on its
-			// own, and an injected one is refused. An injected style element is what
-			// a selector-based exfiltration of page content needs.
+			// style-src-attr keeps 'unsafe-inline'. style-src has no keyword, hash or
+			// nonce, so no style element applies: the console inlines none of its
+			// CSS, and one injected into a page is refused. An injected style element
+			// is what a selector-based exfiltration of page content needs.
 			csp: {
 				mode: 'auto',
 				directives: {
@@ -88,7 +88,10 @@ export default defineConfig({
 					'font-src': ['self', 'data:'],
 					'img-src': ['self', 'data:'],
 					'connect-src': ['self', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
-					'frame-src': [...CAPTCHA_FRAME_ORIGINS],
+					// 'self' for the email template preview, which the templates page
+					// frames from its own route. Every other console response refuses
+					// to be framed.
+					'frame-src': ['self', ...CAPTCHA_FRAME_ORIGINS],
 					'frame-ancestors': ['none'],
 					'form-action': ['self'],
 					'base-uri': ['self'],

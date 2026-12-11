@@ -17,10 +17,17 @@ describe('console style policy', () => {
 		expect(directive('style-src-attr')).toBe("'unsafe-inline'");
 	});
 
-	// Without the keyword SvelteKit puts a nonce on style-src, and a style
-	// element that carries none is refused.
-	it('refuses a style element that carries no nonce', () => {
+	// The console inlines none of its CSS, so no style element is meant to
+	// apply, and one injected into a page is refused.
+	it('refuses every style element', () => {
 		expect(directive('style-src')).not.toContain('unsafe-inline');
+		expect(directive('style-src')).not.toMatch(/nonce-|sha\d+-/);
 		expect(viteConfig).not.toMatch(/'style-src-elem'/);
+	});
+
+	// The email template preview is framed from the console's own route, so
+	// its style element applies under that route's policy and not this one.
+	it('lets the console frame its own preview route', () => {
+		expect(directive('frame-src')).toMatch(/^'self'/);
 	});
 });
