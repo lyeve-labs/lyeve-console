@@ -53,11 +53,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// load, so no session check in a layout comes first.
 	const refused = await limitBody(event);
 
-	return withSecurityHeaders(refused ?? (await resolve(event)));
+	return withSecurityHeaders(refused ?? (await resolve(event)), event.route.id === FRAMED_ROUTE);
 };
 
-function setSecurityHeaders(headers: Headers): void {
-	headers.set('X-Frame-Options', 'DENY');
+/**
+ * The one route whose framing header is its own: the email template preview,
+ * which the templates page frames. Any other route that sets the header, such
+ * as one passing an engine response through, still answers DENY.
+ */
+const FRAMED_ROUTE = '/(admin)/admin/settings/email/templates/preview/[key]';
+
+function setSecurityHeaders(headers: Headers, framed: boolean): void {
+	if (!(framed && headers.has('X-Frame-Options'))) headers.set('X-Frame-Options', 'DENY');
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -78,13 +85,13 @@ function setSecurityHeaders(headers: Headers): void {
  * response passed through from fetch, or built by Response.redirect, has
  * immutable headers, and the first set throws before any header is written.
  */
-function withSecurityHeaders(response: Response): Response {
+function withSecurityHeaders(response: Response, framed: boolean): Response {
 	try {
-		setSecurityHeaders(response.headers);
+		setSecurityHeaders(response.headers, framed);
 		return response;
 	} catch {
 		const copy = new Response(response.body, response);
-		setSecurityHeaders(copy.headers);
+		setSecurityHeaders(copy.headers, framed);
 		return copy;
 	}
 }
