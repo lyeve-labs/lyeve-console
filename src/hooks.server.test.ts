@@ -74,10 +74,18 @@ describe('every response', () => {
 		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
 	});
 
-	it('keeps the framing a response states for itself', async () => {
+	it('keeps the framing the email template preview states for itself', async () => {
 		const resolve = stubResolve(new Response('ok', { headers: { 'X-Frame-Options': 'SAMEORIGIN' } }));
-		const response = await handle({ event: stubEvent() as never, resolve });
+		const event = { ...stubEvent('/admin/settings/email/templates/preview/welcome'), route: { id: '/(admin)/admin/settings/email/templates/preview/[key]' } };
+		const response = await handle({ event: event as never, resolve });
 		expect(response.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+	});
+
+	it('answers DENY for any other route that states its own framing', async () => {
+		const resolve = stubResolve(new Response('ok', { headers: { 'X-Frame-Options': 'SAMEORIGIN' } }));
+		const event = { ...stubEvent('/admin/schema/export'), route: { id: '/(admin)/admin/schema/export' } };
+		const response = await handle({ event: event as never, resolve });
+		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
 	});
 
 	it('sets X-Content-Type-Options to nosniff', async () => {
