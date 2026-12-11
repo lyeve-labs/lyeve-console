@@ -14,6 +14,7 @@ import {
 import { relayEngineCookies } from '#lib/server/engine-cookies.ts';
 import { ensureCsrfCookie, sessionToken } from '#lib/server/session-cookie.ts';
 import { refreshSession } from '#lib/server/session-refresh.ts';
+import { fillThemeBoot } from '#lib/theme-boot.ts';
 
 // A production server that cannot reach the Content API refuses to start.
 // The fallback address is this console's own port in the official image, so
@@ -53,7 +54,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// load, so no session check in a layout comes first.
 	const refused = await limitBody(event);
 
-	return withSecurityHeaders(refused ?? (await resolve(event)), event.route.id === FRAMED_ROUTE);
+	return withSecurityHeaders(refused ?? (await resolve(event, { transformPageChunk: fillThemeBoot })), event.route.id === FRAMED_ROUTE);
 };
 
 /**

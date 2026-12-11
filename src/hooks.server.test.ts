@@ -7,6 +7,7 @@ const env = vi.hoisted(() => ({ dev: true, building: false }));
 
 vi.mock('$app/env', () => env);
 
+import { themeBootScript } from '@lyeve-labs/ui-kit';
 import { authedHeaders } from '#lib/server/authz.ts';
 import { actions as magicLink } from './routes/auth/magic-link/verify/+page.server';
 // SvelteKit's own request cookie jar, so a cookie set in handle is read back
@@ -137,7 +138,7 @@ describe('every response', () => {
 		const event = stubEvent();
 		const resolve = stubResolve();
 		const response = await handle({ event: event as never, resolve });
-		expect(resolve).toHaveBeenCalledWith(event);
+		expect(resolve).toHaveBeenCalledWith(event, expect.anything());
 		expect(response).toBeInstanceOf(Response);
 	});
 
@@ -157,6 +158,20 @@ describe('every response', () => {
 				'max-age=63072000; includeSubDomains; preload'
 			);
 		});
+	});
+});
+
+// The pre-paint theme script is the kit's, and the hook writes it into the
+// nonced tag app.html leaves for it. A page without it flashes dark.
+describe('the theme script in the hook', () => {
+	it('writes the kit script into every page', async () => {
+		let page = '';
+		const resolve = vi.fn(async (_event: unknown, opts?: { transformPageChunk?: (input: { html: string; done: boolean }) => string }) => {
+			page = opts?.transformPageChunk?.({ html: '<script>%lyeve.theme-boot%</script>', done: true }) ?? '';
+			return new Response('ok');
+		});
+		await handle({ event: stubEvent() as never, resolve: resolve as never });
+		expect(page).toBe(`<script>${themeBootScript()}</script>`);
 	});
 });
 
