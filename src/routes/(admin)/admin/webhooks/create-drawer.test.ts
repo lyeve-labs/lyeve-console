@@ -22,7 +22,9 @@ describe('webhooks create drawer posts a real event list', () => {
 		await fireEvent.click(getAllByText("New webhook")[0]);
 
 		const events = container.querySelectorAll('input[type="checkbox"][name="events"]');
-		expect(events).toHaveLength(6);
+		// Only the events the webhook plugin sends are offered. The plugin refuses
+		// any other name, because a webhook naming one would never fire.
+		expect([...events].map((e) => (e as HTMLInputElement).value)).toEqual(['after_create', 'after_update', 'after_delete']);
 		// The schemas are a searchable pick list. Nothing picked posts no schema,
 		// which the plugin reads as every schema.
 		expect(container.querySelector('#webhook-schemas')).toBeTruthy();
