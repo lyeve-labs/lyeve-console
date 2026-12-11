@@ -19,6 +19,7 @@
 	import { formatCount } from '#lib/format.ts';
 	import { registerOptionLabels } from '#lib/assistant/option-labels.ts';
 	import type { InverseEntries } from './content/inverse-entries';
+	import { RelationSearch } from './content/relation-search.svelte';
 
 	type TextareaEv = Event & { currentTarget: HTMLTextAreaElement };
 
@@ -92,12 +93,14 @@
 	// A relation option's name, resolved the same way a listing row's is. An ID
 	// entered by hand for an entry the list does not hold is its own option,
 	// so the picker still shows what the form posts.
+	// While the reader searches, the options are the matches alone.
 	let relationOptions = $derived.by(() => {
+		if (search.results) return search.results;
 		const known = relationItems.map((item) => ({ value: item.id, label: entryLabel(item) }));
 		const held = (Array.isArray(value) ? (value as unknown[]) : [value])
 			.map((v) => String(v ?? ''))
 			.filter((v) => v !== '' && !known.some((o) => o.value === v));
-		return [...known, ...held.map((v) => ({ value: v, label: v }))];
+		return [...known, ...held.map((v) => ({ value: v, label: search.labels[v] ?? v }))];
 	});
 
 	// The person reads each entry by its name. When that name may be a value
@@ -115,6 +118,15 @@
 			? `Showing ${formatCount(relationItems.length)} of ${formatCount(relationTotal ?? 0)} entries in ${field.relation_to}.`
 			: undefined,
 	);
+
+	// Past the first page the to-one picker searches the whole related type as
+	// the reader types. A failed search falls back to the first page and says so.
+	const search = new RelationSearch(() => field.relation_to ?? '');
+	$effect(() => () => search.stop());
+	const searchNote = $derived(
+		search.failed ? `Could not search the entries in ${field.relation_to}. Change the search to try again.` : relationCutNote,
+	);
+
 	let typedId = $state('');
 	let typedError = $state('');
 
@@ -306,8 +318,12 @@
 			bind:value={() => String(value ?? ''), (next: string) => { value = next || null; }}
 			options={relationOptions}
 			placeholder="Search {field.relation_to ?? 'entries'}"
-			hint={withHelp(relationCutNote)}
+			hint={withHelp(searchNote)}
 			required={field.required}
+			onquery={relationCut ? (q: string) => search.query(q) : undefined}
+			filter={search.results ? false : undefined}
+			loading={search.loading}
+			noun="entries"
 		/>
 		{#if relationCut}{@render entryId('Use ID')}{/if}
 	{:else}

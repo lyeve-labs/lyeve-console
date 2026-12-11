@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import FieldInput from './FieldInput.svelte';
 import type { Content, FieldType, SchemaField } from '@lyeve-labs/client';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 const field = (field_type: FieldType, extra: Partial<SchemaField> = {}): SchemaField => ({
 	name: 'f',
@@ -276,6 +279,83 @@ describe('FieldInput', () => {
 		});
 		expect(queryByText(/Showing 1 of/)).toBeNull();
 		expect(queryByLabelText('Entry ID')).toBeNull();
+	});
+
+	describe('a cut to-one picker', () => {
+		const cut = {
+			field: field('relation', { relation_type: 'belongs_to', relation_to: 'posts' }),
+			value: '',
+			relationItems: [content('id-1', { title: 'One' })],
+			relationTotal: 1200,
+		};
+
+		/** Answers the picker's search with `answer`, recording each address it asked. */
+		function searching(answer: () => Response) {
+			const fetch = vi.fn(async () => answer());
+			vi.stubGlobal('fetch', fetch);
+			return fetch;
+		}
+
+		const matches = (items: { id: string; title: string }[]) => () =>
+			new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+		it('searches the related type as the reader types, and offers an entry past the first page', async () => {
+			const fetch = searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const { getByRole, queryByRole, container } = render(FieldInput, { props: cut });
+			const box = getByRole('combobox') as HTMLInputElement;
+			await fireEvent.focus(box);
+			await fireEvent.input(box, { target: { value: 'Gr' } });
+
+			await waitFor(() => expect(getByRole('option', { name: 'Grace' })).toBeTruthy());
+			expect(fetch).toHaveBeenCalledTimes(1);
+			const sent = new URL(String((fetch.mock.calls[0] as unknown[])[0]), 'http://localhost');
+			expect(Object.fromEntries(sent.searchParams)).toEqual({ type: 'posts', q: 'Gr' });
+			expect(queryByRole('option', { name: 'One' })).toBeNull();
+
+			await fireEvent.click(getByRole('option', { name: 'Grace' }));
+			expect((container.querySelector('input[type="hidden"][name="f"]') as HTMLInputElement).value).toBe(OTHER);
+			// The query is put away and the first page comes back, and the choice keeps its title.
+			expect(box.value).toBe('Grace');
+			await fireEvent.focus(box);
+			expect(getByRole('option', { name: 'One' })).toBeTruthy();
+		});
+
+		it('says the search failed rather than that nothing matched', async () => {
+			searching(() => new Response(JSON.stringify({ message: 'x' }), { status: 503 }));
+			const { getByRole, getByText, queryByText } = render(FieldInput, { props: cut });
+			const box = getByRole('combobox');
+			await fireEvent.focus(box);
+			await fireEvent.input(box, { target: { value: 'Gr' } });
+
+			await waitFor(() => expect(getByText('Could not search the entries in posts. Change the search to try again.')).toBeTruthy());
+			expect(queryByText('Showing 1 of 1,200 entries in posts.')).toBeNull();
+		});
+
+		it('keeps the cut note and the Entry ID field', () => {
+			const { getByText, getByLabelText } = render(FieldInput, { props: cut });
+			expect(getByText('Showing 1 of 1,200 entries in posts.')).toBeTruthy();
+			expect(getByLabelText('Entry ID')).toBeTruthy();
+		});
+	});
+
+	it('filters a picker that holds the whole collection without a search', async () => {
+		const fetch = vi.fn();
+		vi.stubGlobal('fetch', fetch);
+		const { getByRole, queryByRole } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'belongs_to', relation_to: 'posts' }),
+				value: '',
+				relationItems: [content('id-1', { title: 'One' }), content('id-2', { title: 'Two' })],
+				relationTotal: 2,
+			},
+		});
+		const box = getByRole('combobox');
+		await fireEvent.focus(box);
+		await fireEvent.input(box, { target: { value: 'Tw' } });
+		await new Promise((settle) => setTimeout(settle, 400));
+
+		expect(fetch).not.toHaveBeenCalled();
+		expect(queryByRole('option', { name: 'One' })).toBeNull();
 	});
 
 	it('takes the ID of an entry the cut list does not show, and posts it', async () => {
