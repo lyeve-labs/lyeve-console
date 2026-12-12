@@ -397,6 +397,41 @@ describe('SchemaEditor', () => {
 		expect(screen.getByRole('button', { name: /How relations work/ })).toBeTruthy();
 	});
 
+	it('turns on draft and publish for a new content type', async () => {
+		const { props } = setup({ schema: { name: 'notes', display_name: 'Notes', fields: [] }, saved: null, isNewSchema: true });
+		const box = screen.getByRole('checkbox', { name: 'Draft and publish' });
+		expect((box as HTMLInputElement).checked).toBe(false);
+		expect(box.getAttribute('aria-describedby')).toBeTruthy();
+		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
+		expect(hint.textContent).toBe('Entries can be saved as drafts. Only published entries are served.');
+		await fireEvent.click(box);
+		expect(props.schema.with_draft_publish).toBe(true);
+	});
+
+	// The engine adds the status column with a default of published, so the
+	// entries a type already holds stay served when drafts are turned on.
+	it('says entries already saved stay published when drafts are turned on later', async () => {
+		const { props } = setup();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', { name: 'Draft and publish' });
+		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
+		expect(hint.textContent).toBe('Entries can be saved as drafts. Only published entries are served. Entries already saved stay published.');
+		await fireEvent.click(box);
+		expect(props.schema.with_draft_publish).toBe(true);
+	});
+
+	// Turning drafts off drops the status column, and every draft is served.
+	it('keeps draft and publish on for a saved type that has it', async () => {
+		const withDrafts = { ...posts(), with_draft_publish: true };
+		setup({ schema: withDrafts, saved: { ...withDrafts } });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', { name: 'Draft and publish' }) as HTMLInputElement;
+		expect(box.checked).toBe(true);
+		expect(box.disabled).toBe(true);
+		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
+		expect(hint.textContent).toBe('Turning this off would serve every draft.');
+	});
+
 	// The row shows a route and the button copies a curl command built from
 	// it, so the button's own words say what it copies, and its description
 	// names the route that sets it apart from the other rows.
