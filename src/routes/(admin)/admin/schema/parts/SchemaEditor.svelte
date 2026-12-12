@@ -517,16 +517,28 @@
 					onchange={(checked) => toggleSystemColumn('with_soft_delete', checked)}
 				/>
 				<!-- Turned on for a saved type, the engine adds the status column
-				     with a default of published, so the entries it holds stay served. -->
-				<Checkbox
-					size="sm"
-					label="Draft and publish"
-					checked={schema.with_draft_publish ?? false}
-					onchange={(checked) => toggleSystemColumn('with_draft_publish', checked)}
-					hint={saved && !saved.with_draft_publish
-						? 'Entries start as drafts. Only published entries are served. Entries already saved stay published.'
-						: 'Entries start as drafts. Only published entries are served.'}
-				/>
+				     with a default of published, so the entries it holds stay served.
+				     Turned off, it drops that column and serves every draft, so a
+				     saved type that has it keeps it, as localization does below. -->
+				{#if saved?.with_draft_publish}
+					<Checkbox
+						size="sm"
+						label="Draft and publish"
+						checked={true}
+						disabled
+						hint="Turning this off would serve every draft."
+					/>
+				{:else}
+					<Checkbox
+						size="sm"
+						label="Draft and publish"
+						checked={schema.with_draft_publish ?? false}
+						onchange={(checked) => toggleSystemColumn('with_draft_publish', checked)}
+						hint={saved
+							? 'Entries can be saved as drafts. Only published entries are served. Entries already saved stay published.'
+							: 'Entries can be saved as drafts. Only published entries are served.'}
+					/>
+				{/if}
 				{#if saved && schema.with_localization}
 					<!-- Translations live per entry and per locale in the
 					     localization plugin, and the _locale column this flag adds is
