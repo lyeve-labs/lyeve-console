@@ -6,6 +6,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		PasswordInput,
 		SearchInput,
@@ -24,7 +25,6 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';

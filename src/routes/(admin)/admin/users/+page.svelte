@@ -6,6 +6,7 @@
 		Checkbox,
 		CheckboxGroup,
 		Drawer,
+		ListToolbar,
 		Select,
 		EmptyState,
 		FilterChips,
@@ -29,7 +30,6 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { ROLE_OPTIONS, roleTone } from '#lib/roles.ts';
 	import { passkeysRemovedText } from '#lib/api/users.ts';

@@ -5,6 +5,7 @@
 		Button,
 		Card,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -17,7 +18,6 @@
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { settingForms, settingMatches } from '#lib/config-forms.ts';
 

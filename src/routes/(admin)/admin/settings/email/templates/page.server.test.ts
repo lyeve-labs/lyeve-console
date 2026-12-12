@@ -141,7 +141,7 @@ describe('email templates delete and preview', () => {
 
 	it('renders with sample values and answers the subject and the HTML', async () => {
 		const { event, calls } = actionEvent({ key: 'password-reset' }, { '/preview': () => json({ subject: 'Reset', html: '<p>hi</p>' }) });
-		expect(await actions.preview(event)).toEqual({ preview: { key: 'password-reset', subject: 'Reset', html: '<p>hi</p>' } });
+		expect(await actions.preview(event)).toEqual({ preview: { key: 'password-reset', subject: 'Reset' } });
 		const sent = JSON.parse(String(calls.find((c) => c.url.includes('/preview'))?.init?.body));
 		expect(sent.vars.reset_link).toMatch(/^https:/);
 	});

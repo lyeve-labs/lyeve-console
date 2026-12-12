@@ -11,6 +11,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		MultiSelect,
 		PageShell,
@@ -44,7 +45,6 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Skull from '@lucide/svelte/icons/skull';
 	import { duplicateRow } from '#lib/duplicate.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -93,14 +93,12 @@
 	// and the action's getAll('events') sees a list. One hidden field holding
 	// the joined selection would arrive as a single comma-joined string and be
 	// stored as one event named "after_create,after_update".
-	const EVENT_OPTIONS: ChoiceOption[] = [
-		'before_create',
-		'after_create',
-		'before_update',
-		'after_update',
-		'before_delete',
-		'after_delete'
-	].map((value) => ({ value, label: value }));
+	// Only the events the webhook plugin sends. It refuses any other name,
+	// because a webhook naming one would never fire.
+	const EVENT_OPTIONS: ChoiceOption[] = ['after_create', 'after_update', 'after_delete'].map((value) => ({
+		value,
+		label: value
+	}));
 
 	const rows = $derived(data.webhooks.ok ? data.webhooks.value : []);
 

@@ -133,6 +133,9 @@
 			if (!mounted) return;
 			instance = new Editor({
 				element: editorEl,
+				// The base rules live in app.css. TipTap's own copy arrives as a
+				// style element, which the policy's style-src refuses.
+				injectCSS: false,
 				extensions: [
 					StarterKit,
 					LinkExt.configure({ openOnClick: false }),

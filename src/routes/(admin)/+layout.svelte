@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
 	import {
 		AccountMenu,
@@ -10,6 +10,7 @@
 		DialogContainer,
 		Logo,
 		PageShell,
+		RouteProgress,
 		SidebarNav,
 		ThemeToggle,
 		Toaster,
@@ -27,7 +28,6 @@
 	import { ICON } from '#lib/icon.ts';
 	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
 	import DbStatus from '#lib/components/DbStatus.svelte';
-	import RouteProgress from '#lib/components/RouteProgress.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
 	import { appName, brandOf } from '#lib/brand.ts';
 	import { adminNav, adminSection, customizeNav, pageLabel, pagePlugin } from '#lib/nav.ts';
@@ -174,7 +174,7 @@
      mode brings back whatever the reader had. The rail keeps every section
      one hover or one Tab away, where a hidden sidebar would leave only the
      browser. -->
-<RouteProgress />
+<RouteProgress active={!!navigating.to} />
 
 {#snippet assistantPanel()}
 	<AssistantPanel

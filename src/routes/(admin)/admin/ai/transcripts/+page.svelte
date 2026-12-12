@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { Alert, Badge, Button, EmptyState, Input, PageShell, Pagination, Select, Table } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, Input, ListToolbar, PageShell, Pagination, Select, Table } from '@lyeve-labs/ui-kit';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import Search from '@lucide/svelte/icons/search';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import type { PageData } from './$types';
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';

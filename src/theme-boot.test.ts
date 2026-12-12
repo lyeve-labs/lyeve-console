@@ -3,17 +3,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getThemePreference, resolveTheme, type ThemePreference } from '@lyeve-labs/ui-kit';
+import { fillThemeBoot } from '#lib/theme-boot.ts';
 
 /**
  * The palette on the first paint.
  *
  * app.html resolves the palette in an inline script before anything renders,
- * so the dark default never flashes past a reader who chose light. That script
- * cannot import, so it restates the storage key and the resolution rule that
- * the kit's theme utilities apply at runtime. Restating them is what lets the
- * two drift, and drift here is the flash the script exists to prevent, so the
- * cases below run the shipped script and compare what it paints against what
- * the kit reads back from the same storage.
+ * so the dark default never flashes past a reader who chose light. The script
+ * is the kit's, which the server hook writes into the nonced tag. It cannot
+ * import, so it restates the storage key and the resolution rule that the
+ * kit's theme utilities apply at runtime. Restating them is what lets the two
+ * drift, and drift here is the flash the script exists to prevent, so the
+ * cases below run the script as served and compare what it paints against
+ * what the kit reads back from the same storage.
  *
  * The script is executed rather than pattern-matched. A test asserting that a
  * key appears in the file passes on a script that reads the key and then throws
@@ -27,7 +29,7 @@ const appHtml = readFileSync(resolve(process.cwd(), 'src/app.html'), 'utf8');
 const CURRENT_KEY = 'lyeve-theme';
 
 function bootScript(): string {
-	const found = appHtml.match(/<script nonce="%sveltekit\.nonce%">([\s\S]*?)<\/script>/);
+	const found = fillThemeBoot({ html: appHtml }).match(/<script nonce="%sveltekit\.nonce%">([\s\S]*?)<\/script>/);
 	if (!found) throw new Error('app.html ships no nonced pre-paint script');
 	return found[1];
 }

@@ -4,6 +4,25 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.31.0] - 2026-12-14
+
+### Added
+
+- A relation field searches the whole related content type as you type once that content type holds more entries than the field shows. This covers a relation to one entry, a relation to many entries, and the content list's filter that compares a relation to one entry. A search that a newer one replaced is dropped, a failed search says so and offers the first page again, and an entry chosen from the results keeps its title. The note that says how many entries the field shows and the Entry ID box stay.
+
+### Changed
+
+- The console runs on version 0.67.0 of its component kit. Every list draws the kit's toolbar, so on a phone a wide row of filters scrolls inside itself and the page never scrolls sideways. The script that picks the light or dark theme before the first paint and the bar shown while a page loads also come from the kit.
+
+### Fixed
+
+- Signing out says so when the engine could not end the session, and offers to try again. Only an answer that the session is already over signs you out, so a failed sign out no longer leaves a working session behind the sign-in page. The session cookies stay on a failure, because the engine needs them to end the session.
+- The webhook form offers only the events sent after an entry is created, updated or deleted. A webhook saved with one of the before events it also offered never fired.
+
+### Security
+
+- The content security policy refuses every style element and allows inline style attributes only, so a style element injected into a page no longer applies. The rich text editor's base rules moved into the console's stylesheet, and the email template preview loads in its frame from its own address under a sandboxed policy that allows the template's styles.
+
 ## [0.30.0] - 2026-12-10
 
 ### Changed
