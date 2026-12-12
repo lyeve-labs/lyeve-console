@@ -8,6 +8,11 @@ import { DdlHistory } from './ddl-history.svelte';
 import SchemaEditor from './SchemaEditor.svelte';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
+// The console is served from the origin that routes the engine's API, so a
+// copied request names this one rather than the engine's development port.
+const state = vi.hoisted(() => ({ page: { url: new URL('https://cms.example.com/admin/schema') } }));
+vi.mock('$app/state', () => state);
+
 let teardown: (() => void) | undefined;
 afterEach(() => {
 	cleanup();
@@ -442,6 +447,24 @@ describe('SchemaEditor', () => {
 		expect(copies.length).toBeGreaterThan(1);
 		for (const b of copies) expect(b.textContent).toContain('curl');
 		expect(screen.getByRole('button', { name: 'curl', description: /^Copy a curl request for POST / })).toBeTruthy();
+	});
+
+	it('copies a request to the page origin that sends an API key', async () => {
+		const writeText = vi.fn(async (_text: string) => {});
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+		setup();
+		await fireEvent.click(screen.getByRole('tab', { name: 'API' }));
+		expect(screen.getByRole('tabpanel', { name: 'API' }).textContent).toContain('Reads need an API key');
+		expect(screen.getByRole('tabpanel', { name: 'API' }).textContent?.replace(/\s+/g, ' ')).toContain(
+			'An editor key also needs an access rule on the Permissions page.',
+		);
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'curl', description: 'Copy a curl request for GET /api/v1/content/posts/{id}' }),
+		);
+		await tick();
+		const curl = writeText.mock.calls[0][0];
+		expect(curl).toContain(`'https://cms.example.com/api/v1/content/posts/<id>'`);
+		expect(curl).toContain(`-H "X-API-Key: $LYEVE_API_KEY"`);
 	});
 });
 

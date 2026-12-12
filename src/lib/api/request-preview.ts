@@ -22,16 +22,26 @@ export function placeholderPath(path: string): string {
 	return path.replace(/\{([^}]+)\}/g, '<$1>');
 }
 
+/**
+ * The content API reads an API key from X-API-Key only, and takes a bearer
+ * token as a session JWT. The admin port refuses a key that holds an admin
+ * role and takes an admin token or a JWT as its bearer credential instead.
+ */
+function takesApiKey(ep: EndpointDoc): boolean {
+	return ep.auth === 'bearer' && ep.path.startsWith('/api/v1/');
+}
+
 export function curlFor(ep: EndpointDoc, opts: PreviewOptions = {}): string {
 	const origin = (opts.origin ?? DEFAULT_ORIGIN).replace(/\/$/, '');
 	const lines: string[] = [`curl -X ${ep.method} ${shellQuote(origin + placeholderPath(ep.path))}`];
+	// Double quotes, so the shell expands the variable a reader exported.
 	switch (ep.auth) {
 		case 'bearer':
 		case 'bearer-or-cookie':
-			lines.push(`-H 'Authorization: Bearer $LYEVE_TOKEN'`);
+			lines.push(takesApiKey(ep) ? `-H "X-API-Key: $LYEVE_API_KEY"` : `-H "Authorization: Bearer $LYEVE_TOKEN"`);
 			break;
 		case 'cookie':
-			lines.push(`-b '__Host-sys_session=$SESSION'`);
+			lines.push(`-b "__Host-sys_session=$SESSION"`);
 			break;
 		case 'none':
 			break;
@@ -56,6 +66,7 @@ export function gateSentence(ep: EndpointDoc): string {
 		case 'none':
 			return 'No credentials. Anyone who can reach the engine can call it.';
 		case 'bearer':
+			if (takesApiKey(ep)) return `An API key, or a bearer token from POST /api/v1/auth/token${who ? `,${who}` : ''}.`;
 			return `A bearer token from POST /api/v1/auth/token${who}.`;
 		case 'cookie':
 			return `The admin session cookie${who}.`;
