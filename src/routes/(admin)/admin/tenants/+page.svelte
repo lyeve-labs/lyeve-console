@@ -5,6 +5,7 @@
 		EmptyState,
 		Drawer,
 		Input,
+		ListToolbar,
 		PageShell,
 		SegmentedControl,
 		Pagination,
@@ -21,7 +22,6 @@
 	import PowerOff from '@lucide/svelte/icons/power-off';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';

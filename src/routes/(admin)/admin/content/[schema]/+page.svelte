@@ -10,6 +10,7 @@
 		DateTimePicker,
 		EmptyState,
 		Input,
+		ListToolbar,
 		MultiSelect,
 		PageShell,
 		Pagination,
@@ -30,7 +31,6 @@
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';

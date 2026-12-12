@@ -15,6 +15,7 @@
 		Card,
 		CheckboxGroup,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -44,7 +45,6 @@
 		type PluginRow,
 		type PluginState
 	} from '#lib/plugin-rows.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { hasLicenseModule } from '#lib/entitlements.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { plural } from '#lib/format.ts';

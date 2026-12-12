@@ -6,6 +6,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		NumberInput,
 		PageShell,
@@ -30,7 +31,6 @@
 	import XCircle from '@lucide/svelte/icons/x-circle';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import type { Job } from './+page.server';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

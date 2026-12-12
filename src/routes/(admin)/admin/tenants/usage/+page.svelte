@@ -6,6 +6,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		NumberInput,
 		PageShell,
 		SectionHeading,
@@ -17,7 +18,6 @@
 		Pagination,
 		SearchInput,
 	} from '@lyeve-labs/ui-kit';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
