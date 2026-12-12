@@ -20,6 +20,8 @@ const field = (field_type: FieldType, extra: Partial<SchemaField> = {}): SchemaF
 
 /** An entry id the cut list does not hold. */
 const OTHER = '3f2b1c9a-7d4e-4a11-9c3d-0b1e5c6a7f80';
+/** An entry id added by hand, which no list or search has named. */
+const ADDED = '0b9a1c2d-3e4f-4a5b-8c6d-7e8f9a0b6666';
 
 const content = (id: string, data: Record<string, unknown>): Content => ({
 	id,
@@ -423,6 +425,35 @@ describe('FieldInput', () => {
 			await fireEvent.keyDown(searchBox(view.container), { key: 'Escape' });
 			expect(chips(view.container)).toEqual(['One', 'Grace']);
 			expect(posted(view.container)).toEqual(['id-1', OTHER]);
+		});
+
+		it('keeps the chip of an entry added by ID while the matches replace the options', async () => {
+			searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const view = render(FieldInput, { props: cut() });
+			await fireEvent.input(view.getByLabelText('Entry ID'), { target: { value: ADDED } });
+			await fireEvent.click(view.getByRole('button', { name: 'Add ID' }));
+			expect(chips(view.container)).toEqual(['One', ADDED]);
+
+			await typed(view.container, 'Gr');
+			await view.findByRole('option', { name: 'Grace' });
+			expect(chips(view.container)).toEqual(['One', ADDED]);
+			expect(posted(view.container)).toEqual(['id-1', ADDED]);
+		});
+
+		it('holds the rows on screen from the first keystroke until the search answers', async () => {
+			vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Tw');
+
+			expect(view.getByRole('option', { name: 'Two' }).getAttribute('aria-disabled')).toBe('true');
+		});
+
+		it('offers a match whose title does not hold the query', async () => {
+			searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'hopper');
+
+			await waitFor(() => expect(view.getByRole('option', { name: 'Grace' })).toBeTruthy());
 		});
 
 		it('keeps the cut note and the Entry ID field', () => {

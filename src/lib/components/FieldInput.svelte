@@ -126,11 +126,11 @@
 	const searchNote = $derived(
 		search.failed ? `Could not search the entries in ${field.relation_to}. Change the search to try again.` : relationCutNote,
 	);
-	// The title of every entry the picker has shown, so a chip picked from the
-	// first page or from a search keeps it while other results replace the options.
-	const relationLabels = $derived({
-		...Object.fromEntries(relationItems.map((item) => [item.id, entryLabel(item)])),
-		...search.labels,
+	// The title of every linked entry, so its chip stays while search results
+	// replace the options. An entry added by ID that no list has named shows its ID.
+	const relationLabels = $derived.by(() => {
+		const known = new Map(relationItems.map((item) => [item.id, entryLabel(item)]));
+		return Object.fromEntries(selectedIds.map((v) => [v, known.get(v) ?? search.labels[v] ?? v]));
 	});
 
 	let typedId = $state('');
