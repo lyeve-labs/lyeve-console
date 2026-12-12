@@ -397,6 +397,29 @@ describe('SchemaEditor', () => {
 		expect(screen.getByRole('button', { name: /How relations work/ })).toBeTruthy();
 	});
 
+	it('turns on draft and publish for a new content type', async () => {
+		const { props } = setup({ schema: { name: 'notes', display_name: 'Notes', fields: [] }, saved: null, isNewSchema: true });
+		const box = screen.getByRole('checkbox', { name: 'Draft and publish' });
+		expect((box as HTMLInputElement).checked).toBe(false);
+		expect(box.getAttribute('aria-describedby')).toBeTruthy();
+		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
+		expect(hint.textContent).toBe('Entries start as drafts. Only published entries are served.');
+		await fireEvent.click(box);
+		expect(props.schema.with_draft_publish).toBe(true);
+	});
+
+	// The engine adds the status column with a default of published, so the
+	// entries a type already holds stay served when drafts are turned on.
+	it('says entries already saved stay published when drafts are turned on later', async () => {
+		const { props } = setup();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', { name: 'Draft and publish' });
+		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
+		expect(hint.textContent).toBe('Entries start as drafts. Only published entries are served. Entries already saved stay published.');
+		await fireEvent.click(box);
+		expect(props.schema.with_draft_publish).toBe(true);
+	});
+
 	// The row shows a route and the button copies a curl command built from
 	// it, so the button's own words say what it copies, and its description
 	// names the route that sets it apart from the other rows.

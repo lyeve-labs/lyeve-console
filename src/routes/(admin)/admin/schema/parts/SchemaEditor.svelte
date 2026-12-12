@@ -95,7 +95,7 @@
 		ddl.open = tab === 'history';
 	}
 
-	type SystemColumn = 'with_created_at' | 'with_updated_at' | 'with_soft_delete' | 'with_localization';
+	type SystemColumn = 'with_created_at' | 'with_updated_at' | 'with_soft_delete' | 'with_draft_publish' | 'with_localization';
 
 	/**
 	 * The field types, grouped and searchable.
@@ -515,6 +515,17 @@
 					label="soft_delete"
 					checked={schema.with_soft_delete ?? false}
 					onchange={(checked) => toggleSystemColumn('with_soft_delete', checked)}
+				/>
+				<!-- Turned on for a saved type, the engine adds the status column
+				     with a default of published, so the entries it holds stay served. -->
+				<Checkbox
+					size="sm"
+					label="Draft and publish"
+					checked={schema.with_draft_publish ?? false}
+					onchange={(checked) => toggleSystemColumn('with_draft_publish', checked)}
+					hint={saved && !saved.with_draft_publish
+						? 'Entries start as drafts. Only published entries are served. Entries already saved stay published.'
+						: 'Entries start as drafts. Only published entries are served.'}
 				/>
 				{#if saved && schema.with_localization}
 					<!-- Translations live per entry and per locale in the
