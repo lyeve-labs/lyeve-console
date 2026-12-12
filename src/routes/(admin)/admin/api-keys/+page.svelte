@@ -448,7 +448,15 @@
 				error={errors.name}
 			/>
 
-			<CheckboxGroup name="roles" label="Roles" options={ROLE_OPTIONS} bind:value={createRoles} error={errors.roles ?? (roleProblem || undefined)} />
+			<div class="flex flex-col gap-1.5">
+				<CheckboxGroup name="roles" label="Roles" options={ROLE_OPTIONS} bind:value={createRoles} error={errors.roles ?? (roleProblem || undefined)} />
+				<!-- The content API refuses a viewer or an editor every content type
+				     no access rule allows, so a first key reads nothing without one. -->
+				<p class="text-xs text-muted">
+					A viewer or editor key reads only the content types that a rule on the
+					<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions page</a> allows.
+				</p>
+			</div>
 
 			<KeyAccess
 				bind:access={createAccess}
