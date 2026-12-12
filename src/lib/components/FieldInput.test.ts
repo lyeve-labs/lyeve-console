@@ -28,6 +28,16 @@ const content = (id: string, data: Record<string, unknown>): Content => ({
 	updated_at: '',
 });
 
+/** Answers a picker's search with `answer`, recording each address it asked. */
+function searching(answer: () => Response) {
+	const fetch = vi.fn(async () => answer());
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
+
+const matches = (items: { id: string; title: string }[]) => () =>
+	new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
 describe('FieldInput', () => {
 	it('renders a text input for a text field', () => {
 		const { getByRole } = render(FieldInput, {
@@ -289,15 +299,6 @@ describe('FieldInput', () => {
 			relationTotal: 1200,
 		};
 
-		/** Answers the picker's search with `answer`, recording each address it asked. */
-		function searching(answer: () => Response) {
-			const fetch = vi.fn(async () => answer());
-			vi.stubGlobal('fetch', fetch);
-			return fetch;
-		}
-
-		const matches = (items: { id: string; title: string }[]) => () =>
-			new Response(JSON.stringify({ items }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
 		it('searches the related type as the reader types, and offers an entry past the first page', async () => {
 			const fetch = searching(matches([{ id: OTHER, title: 'Grace' }]));
@@ -334,6 +335,99 @@ describe('FieldInput', () => {
 		it('keeps the cut note and the Entry ID field', () => {
 			const { getByText, getByLabelText } = render(FieldInput, { props: cut });
 			expect(getByText('Showing 1 of 1,200 entries in posts.')).toBeTruthy();
+			expect(getByLabelText('Entry ID')).toBeTruthy();
+		});
+	});
+
+	describe('a cut many_to_many picker', () => {
+		const cut = () => ({
+			field: field('relation', { relation_type: 'many_to_many', relation_to: 'posts' }),
+			value: ['id-1'],
+			relationItems: [content('id-1', { title: 'One' }), content('id-2', { title: 'Two' })],
+			relationTotal: 1200,
+		});
+
+		const searchBox = (container: HTMLElement) => container.querySelector('input[role="combobox"]') as HTMLInputElement;
+		const chips = (container: HTMLElement) =>
+			[...container.querySelectorAll('button[aria-label^="Remove "]')].map((b) => b.getAttribute('aria-label')?.replace(/^Remove /, ''));
+		const posted = (container: HTMLElement) =>
+			[...container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="f"]')].map((i) => i.value);
+
+		/** Opens the picker and types `text` in its search box. */
+		async function typed(container: HTMLElement, text: string) {
+			if (!searchBox(container)) await fireEvent.click(container.querySelector('div[role="combobox"]') as HTMLElement);
+			await fireEvent.input(searchBox(container), { target: { value: text } });
+		}
+
+		it('sends the query to the search route', async () => {
+			const fetch = searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Gr');
+
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+			const sent = new URL(String((fetch.mock.calls[0] as unknown[])[0]), 'http://localhost');
+			expect(sent.pathname).toBe('/admin/content/relation-search');
+			expect(Object.fromEntries(sent.searchParams)).toEqual({ type: 'posts', q: 'Gr' });
+		});
+
+		it('offers the matches in place of the first page', async () => {
+			searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Gr');
+
+			await waitFor(() => expect(view.getByRole('option', { name: 'Grace' })).toBeTruthy());
+			expect(view.queryByRole('option', { name: 'Two' })).toBeNull();
+		});
+
+		it('aborts a search a newer query replaced', async () => {
+			const signals: AbortSignal[] = [];
+			const fetch = vi.fn(
+				(_url: string, init: RequestInit) =>
+					new Promise<Response>((_resolve, reject) => {
+						signals.push(init.signal as AbortSignal);
+						init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+					}),
+			);
+			vi.stubGlobal('fetch', fetch);
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Gr');
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+			await typed(view.container, 'Gra');
+
+			expect(signals[0].aborted).toBe(true);
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+			expect(new URL(String(fetch.mock.calls[1][0]), 'http://localhost').searchParams.get('q')).toBe('Gra');
+		});
+
+		it('falls back to the first page when the search fails, and says so', async () => {
+			searching(() => new Response(JSON.stringify({ message: 'x' }), { status: 503 }));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Tw');
+
+			await waitFor(() =>
+				expect(view.getByText('Could not search the entries in posts. Change the search to try again.')).toBeTruthy(),
+			);
+			expect(view.queryByText('Showing 2 of 1,200 entries in posts.')).toBeNull();
+			// The first page, narrowed by the query on screen.
+			expect(view.getByRole('option', { name: 'Two' })).toBeTruthy();
+		});
+
+		it('keeps the title of every picked entry while the options change', async () => {
+			searching(matches([{ id: OTHER, title: 'Grace' }]));
+			const view = render(FieldInput, { props: cut() });
+			await typed(view.container, 'Gr');
+			await fireEvent.click(await view.findByRole('option', { name: 'Grace' }));
+
+			// The results hold neither the first page's entry nor, once put away, the match.
+			expect(chips(view.container)).toEqual(['One', 'Grace']);
+			await fireEvent.keyDown(searchBox(view.container), { key: 'Escape' });
+			expect(chips(view.container)).toEqual(['One', 'Grace']);
+			expect(posted(view.container)).toEqual(['id-1', OTHER]);
+		});
+
+		it('keeps the cut note and the Entry ID field', () => {
+			const { getByText, getByLabelText } = render(FieldInput, { props: cut() });
+			expect(getByText('Showing 2 of 1,200 entries in posts.')).toBeTruthy();
 			expect(getByLabelText('Entry ID')).toBeTruthy();
 		});
 	});
