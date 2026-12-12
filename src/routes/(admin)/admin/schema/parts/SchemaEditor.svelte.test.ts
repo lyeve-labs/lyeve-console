@@ -455,6 +455,9 @@ describe('SchemaEditor', () => {
 		setup();
 		await fireEvent.click(screen.getByRole('tab', { name: 'API' }));
 		expect(screen.getByRole('tabpanel', { name: 'API' }).textContent).toContain('Reads need an API key');
+		expect(screen.getByRole('tabpanel', { name: 'API' }).textContent?.replace(/\s+/g, ' ')).toContain(
+			'An editor key also needs an access rule on the Permissions page.',
+		);
 		await fireEvent.click(
 			screen.getByRole('button', { name: 'curl', description: 'Copy a curl request for GET /api/v1/content/posts/{id}' }),
 		);

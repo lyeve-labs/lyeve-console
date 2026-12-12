@@ -24,7 +24,8 @@ export function placeholderPath(path: string): string {
 
 /**
  * The content API reads an API key from X-API-Key only, and takes a bearer
- * token as a session JWT. The admin port takes a bearer token and no key.
+ * token as a session JWT. The admin port refuses a key that holds an admin
+ * role and takes an admin token or a JWT as its bearer credential instead.
  */
 function takesApiKey(ep: EndpointDoc): boolean {
 	return ep.auth === 'bearer' && ep.path.startsWith('/api/v1/');

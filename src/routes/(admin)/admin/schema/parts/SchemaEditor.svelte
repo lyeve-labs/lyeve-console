@@ -1069,7 +1069,8 @@
 	<div class="flex min-w-0 flex-col gap-3 text-sm text-muted" role="tabpanel" aria-label="API">
 		<p>
 			Read and write this content type's entries through these routes. Reads need an API key in the X-API-Key
-			header. Writes need a key with the editor, admin or super admin role. See the
+			header. Writes need a key with the editor, admin or super admin role. An editor key also needs an access rule on the
+			<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page. See the
 			<a href="/admin/api-reference" class="text-brand hover:underline">API reference</a>
 			for every parameter.
 		</p>
