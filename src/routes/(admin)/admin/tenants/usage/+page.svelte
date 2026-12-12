@@ -241,11 +241,41 @@
 		{/if}
 
 		<section class="flex flex-col gap-4">
-			<SectionHeading level={2}>Quotas</SectionHeading>
+			<SectionHeading level={2}>Usage this month</SectionHeading>
 			<p class="text-xs text-muted" data-testid="usage-scope">
 				API calls and bandwidth count requests made with an API key only. Requests from a signed-in
 				session are not counted.
 			</p>
+			{#if !data.usage.ok}
+				<GateNotice gate={data.usage.gate} title="what each tenant used" absent="Usage per tenant is not included in this build. The quotas below show their limits only." />
+			{:else if data.usage.value.length === 0}
+				<p class="text-sm text-muted">No usage recorded this month.</p>
+			{:else}
+				<Table label="Usage this month">
+					<thead>
+						<tr>
+							<th scope="col">Tenant</th>
+							<th scope="col">API calls</th>
+							<th scope="col">Storage</th>
+							<th scope="col">Bandwidth</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.usage.value as u (u.tenant_id)}
+							<tr>
+								<td data-cell="nowrap"><span class="font-medium text-fg">{u.tenant_id}</span></td>
+								<td data-cell="nowrap">{formatCount(u.api_calls)}</td>
+								<td data-cell="nowrap">{formatBytes(u.storage_bytes)}</td>
+								<td data-cell="nowrap">{formatBytes(u.bandwidth_bytes)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</Table>
+			{/if}
+		</section>
+
+		<section class="flex flex-col gap-4">
+			<SectionHeading level={2}>Quotas</SectionHeading>
 			{#if isSuperAdmin && (data.quotas.length > 0 || data.q)}
 				<form method="GET" {@attach live.form}>
 					<ListToolbar label="Filter quotas">
@@ -285,9 +315,6 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				{#if !data.usage.ok}
-					<GateNotice gate={data.usage.gate} title="what each tenant used" absent="Usage per tenant is not included in this build. The quotas below show their limits only." />
-				{/if}
 				<Table label="Quotas">
 					<thead>
 						<tr>

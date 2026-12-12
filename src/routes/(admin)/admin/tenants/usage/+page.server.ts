@@ -1,6 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { sessionTenant } from '#lib/server/session-refresh.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
@@ -60,8 +61,8 @@ export const load: PageServerLoad = async (event) => {
 	// The endpoint pages at 50 by default, so a read that names no window
 	// shows the first 50 quotas and calls them every tenant's.
 	const { limit, offset } = pageWindow(event.url, 50, 500);
-	// An admin's list holds their own tenant's quota alone, and the usage read
-	// below names that tenant from it, so only a super admin searches.
+	// An admin's list holds their own tenant's quota alone, so only a super
+	// admin searches.
 	const q = superAdmin ? searchOf(event.url) : '';
 	let quotas: Quota[] = [];
 	let quotaTotal = 0;
@@ -86,12 +87,12 @@ export const load: PageServerLoad = async (event) => {
 	// A request names its requester by account id, so the directory turns the
 	// ids into emails.
 	const ok = gate.state === 'ok';
-	// A quota row draws its usage beside its limit. Every tenant's usage is a
-	// super admin's read, and an admin reads their own tenant's. The session
-	// does not carry the tenant, but an admin's quota list holds only their
-	// own tenant's row, so that row names it. With no row there is nothing to
-	// draw the usage beside, so nothing is asked.
-	const ownTenant = superAdmin ? '' : (quotas[0]?.tenant_id ?? '');
+	// Usage is listed whether or not a quota is set, because a tenant with no
+	// quota is the one an operator reads before setting one. Every tenant's
+	// usage is a super admin's read, and an admin reads their own tenant's,
+	// which the session token names. A token that names no tenant asks for
+	// nothing.
+	const ownTenant = superAdmin ? '' : (sessionTenant(event) ?? '');
 	const NO_USAGE: Section<TenantUsage[]> = { ok: true, value: [] };
 	const usageRead = !ok
 		? Promise.resolve(UNREAD)
