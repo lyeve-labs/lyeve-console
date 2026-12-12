@@ -298,6 +298,13 @@
 	}
 	$effect(() => () => searches.forEach((search) => search.stop()));
 
+	/** Stops the search of a row that is removed or given another field. */
+	function dropSearch(row: Row) {
+		const at = `${row.id}:${row.key}`;
+		searches.get(at)?.stop();
+		searches.delete(at);
+	}
+
 	/** Whether a relation row chooses from a list: while the entries load, and once some arrived. */
 	function listsEntries(key: FilterKey): boolean {
 		const read = choicesOf(key);
@@ -479,6 +486,7 @@
 	 */
 	async function removeRow(row: Row) {
 		const at = rows.findIndex((r) => r.id === row.id);
+		dropSearch(row);
 		rows = rows.filter((r) => r.id !== row.id);
 		changed();
 		const next = rows[Math.max(0, at - 1)];
@@ -488,6 +496,7 @@
 
 	function setKey(row: Row, key: string) {
 		const family = keyOf.get(key)?.family;
+		dropSearch(row);
 		row.key = key;
 		const next = keyOf.get(key);
 		row.choice = next ? choicesFor(next, '')[0].value : '';
