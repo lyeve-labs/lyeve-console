@@ -8,6 +8,7 @@
 		DateTimePicker,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -26,7 +27,6 @@
 	import Rss from '@lucide/svelte/icons/rss';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { didFire, failedOnly, progressOf } from '#lib/api/events.ts';
 	import { jobTone } from '#lib/tones.ts';
 	import { NO_VALUE, formatDateTime } from '#lib/format.ts';

@@ -119,13 +119,19 @@
 			: undefined,
 	);
 
-	// Past the first page the to-one picker searches the whole related type as
-	// the reader types. A failed search falls back to the first page and says so.
+	// Past the first page either picker searches the whole related type as the
+	// reader types. A failed search falls back to the first page and says so.
 	const search = new RelationSearch(() => field.relation_to ?? '');
 	$effect(() => () => search.stop());
 	const searchNote = $derived(
 		search.failed ? `Could not search the entries in ${field.relation_to}. Change the search to try again.` : relationCutNote,
 	);
+	// The title of every linked entry, so its chip stays while search results
+	// replace the options. An entry added by ID that no list has named shows its ID.
+	const relationLabels = $derived.by(() => {
+		const known = new Map(relationItems.map((item) => [item.id, entryLabel(item)]));
+		return Object.fromEntries(selectedIds.map((v) => [v, known.get(v) ?? search.labels[v] ?? v]));
+	});
 
 	let typedId = $state('');
 	let typedError = $state('');
@@ -294,9 +300,14 @@
 				bind:value={() => selectedIds, (ids: string[]) => { value = ids; }}
 				options={relationOptions}
 				placeholder="Select {field.relation_to ?? 'entries'}"
-				hint={withHelp(relationCutNote)}
+				hint={withHelp(searchNote)}
 				searchable
 				required={field.required}
+				onquery={relationCut ? (q: string) => search.query(q) : undefined}
+				filter={search.results ? false : undefined}
+				loading={search.loading}
+				noun="entries"
+				valueLabels={relationLabels}
 			/>
 			{#if relationCut}{@render entryId('Add ID')}{/if}
 		{:else if relationTotal === 0}

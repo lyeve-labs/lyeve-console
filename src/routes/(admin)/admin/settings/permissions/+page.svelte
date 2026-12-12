@@ -6,6 +6,7 @@
 		Badge,
 		Button,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -23,7 +24,6 @@
 	import type { SubmitFunction } from '$app/forms';
 	import type { Permission } from '@lyeve-labs/client';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ALL_FLOWS, isFlowResource } from '#lib/flow/permissions.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { drawerFailure } from '#lib/forms.svelte.ts';

@@ -6,6 +6,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		Pagination,
 		SearchInput,
@@ -38,7 +39,6 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { plural } from '#lib/format.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';

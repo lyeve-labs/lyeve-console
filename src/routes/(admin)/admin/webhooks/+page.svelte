@@ -11,6 +11,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		MultiSelect,
 		PageShell,
@@ -44,7 +45,6 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Skull from '@lucide/svelte/icons/skull';
 	import { duplicateRow } from '#lib/duplicate.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';

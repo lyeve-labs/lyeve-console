@@ -5,6 +5,7 @@
 		Button,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		PageShell,
 		SectionHeading,
@@ -17,7 +18,6 @@
 	} from '@lyeve-labs/ui-kit';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import OlderHidden from '#lib/components/OlderHidden.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
