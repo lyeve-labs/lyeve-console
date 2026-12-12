@@ -453,7 +453,7 @@
 				<!-- The content API refuses a viewer or an editor every content type
 				     no access rule allows, so a first key reads nothing without one. -->
 				<p class="text-xs text-muted">
-					A viewer or editor key reads only the content types that a rule on the
+					A viewer or editor key uses only the content types that a rule on the
 					<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions page</a> allows.
 				</p>
 			</div>

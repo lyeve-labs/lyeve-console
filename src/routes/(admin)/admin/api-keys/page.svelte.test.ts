@@ -145,7 +145,7 @@ describe('API keys page', () => {
 		const note = getByRole('link', { name: 'Permissions page' });
 		expect(note.getAttribute('href')).toBe('/admin/settings/permissions');
 		expect(note.closest('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'A viewer or editor key reads only the content types that a rule on the Permissions page allows.',
+			'A viewer or editor key uses only the content types that a rule on the Permissions page allows.',
 		);
 	});
 
