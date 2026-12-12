@@ -25,6 +25,7 @@
 	import type { Schema, SchemaField } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
 	import type { HeldTitles, RelationChoices } from '#lib/components/content/relation-choices.ts';
+	import { RelationSearch } from '#lib/components/content/relation-search.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -248,14 +249,18 @@
 		return read && !read.failed ? read : null;
 	}
 
-	/** The entries a relation row chooses from, with any value it already holds that the read did not reach. */
+	/**
+	 * The entries a relation row chooses from, with any value it already holds
+	 * that the read did not reach, named by the search that found it.
+	 */
 	function relationOptions(key: FilterKey, row: Row): { value: string; label: string }[] {
 		const known = (choicesOf(key)?.items ?? []).map((e) => ({
 			value: e.id,
 			label: String(e.data.title ?? '') || shortId(e.id),
 		}));
 		const held = [...row.values, row.value].filter((v) => v !== '' && !known.some((o) => o.value === v));
-		return [...known, ...held.map((v) => ({ value: v, label: heldTitles.titles[v] || v }))];
+		const found = searches.get(`${row.id}:${row.key}`)?.labels ?? {};
+		return [...known, ...held.map((v) => ({ value: v, label: heldTitles.titles[v] || found[v] || v }))];
 	}
 
 	/** Says when a relation's entries are cut, missing or could not be read, the way the entry editor's picker does. */
@@ -270,6 +275,28 @@
 		}
 		return undefined;
 	}
+
+	/** Whether a relation's list holds only the first page of its content type. */
+	function relationCut(key: FilterKey): boolean {
+		const read = choicesOf(key);
+		return !!read && read.total > read.items.length;
+	}
+
+	// Past the first page an "is" row searches the whole related type as the
+	// reader types, as the entry editor's picker does. Each row keeps its own
+	// search, and a row given another field starts a new one.
+	const searches = new Map<string, RelationSearch>();
+	function searchOf(row: Row, key: FilterKey): RelationSearch {
+		const at = `${row.id}:${row.key}`;
+		let search = searches.get(at);
+		if (!search) {
+			const type = key.field?.relation_to ?? '';
+			search = new RelationSearch(() => type);
+			searches.set(at, search);
+		}
+		return search;
+	}
+	$effect(() => () => searches.forEach((search) => search.stop()));
 
 	/** Whether a relation row chooses from a list: while the entries load, and once some arrived. */
 	function listsEntries(key: FilterKey): boolean {
@@ -814,16 +841,26 @@
 											oninput={() => changed(true)}
 										/>
 									{:else if key.family === 'relation' && listsEntries(key)}
+										{@const search = searchOf(row, key)}
 										{@const entries = relationOptions(key, row)}
 										<div class="flex min-w-0 flex-col gap-2">
 											<Select
 												label="Value"
 												value={row.value || null}
-												options={entries}
-												searchable={entries.length > 10}
+												options={search.results ?? entries}
+												searchable={entries.length > 10 || relationCut(key)}
 												disabled={choicesOf(key) === undefined}
-												hint={relationHint(key)}
+												hint={search.failed
+													? `Could not search the entries in ${key.field?.relation_to}. Change the search to try again.`
+													: relationHint(key)}
 												placeholder={choicesOf(key) === undefined ? 'Loading entries' : 'Choose an entry'}
+												onquery={relationCut(key) ? (q: string) => search.query(q) : undefined}
+												filter={search.results ? false : undefined}
+												loading={search.loading}
+												noun="entries"
+												valueLabel={row.value
+													? (search.labels[row.value] ?? entries.find((o) => o.value === row.value)?.label)
+													: undefined}
 												onvaluechange={(v) => {
 													row.value = v;
 													changed();
