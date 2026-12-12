@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // does not implement, so each case installs a writer it can read.
 const writeText = vi.fn(async (_text: string) => {});
 
+const state = vi.hoisted(() => ({ page: { url: new URL('https://cms.example.com/admin/api-reference') } }));
+vi.mock('$app/state', () => state);
+
 import ApiReferencePage from './+page.svelte';
 import type { EndpointGroup } from '#lib/api/reference.ts';
 import type { PageData } from './$types';
@@ -102,7 +105,7 @@ describe('api reference rows', () => {
 		const panel = document.getElementById(first.getAttribute('aria-controls')!)!;
 		expect(panel.textContent).toContain('A bearer token or the admin session cookie');
 		const pres = [...panel.querySelectorAll('pre')];
-		expect(pres.at(-1)?.textContent).toContain(`curl -X GET 'http://localhost:3002/api/admin/media'`);
+		expect(pres.at(-1)?.textContent).toContain(`curl -X GET 'https://cms.example.com/api/admin/media'`);
 	});
 
 	it('shows no summary for a route the document only echoed, and folds the plugins in the rail', () => {

@@ -8,6 +8,7 @@
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import { tick } from 'svelte';
 	import type { Action } from 'svelte/action';
+	import { page } from '$app/state';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -1067,14 +1068,14 @@
 	{:else if activeTab === 'api' && saved}
 	<div class="flex min-w-0 flex-col gap-3 text-sm text-muted" role="tabpanel" aria-label="API">
 		<p>
-			Read and write this content type's entries through these routes. Reads need a bearer token. Writes need the
-			editor, admin or super admin role. See the
+			Read and write this content type's entries through these routes. Reads need an API key in the X-API-Key
+			header. Writes need a key with the editor, admin or super admin role. See the
 			<a href="/admin/api-reference" class="text-brand hover:underline">API reference</a>
 			for every parameter.
 		</p>
 		<ul class="space-y-2">
 			{#each collectionRoutes(schema.name) as route (route.method + route.path)}
-				{@const preview = curlFor(route)}
+				{@const preview = curlFor(route, { origin: page.url.origin })}
 				<li class="rounded-lg border border-line bg-surface p-3">
 					<div class="flex flex-wrap items-center gap-2">
 						<Badge tone={methodTone(route.method)} class="font-mono">{route.method}</Badge>
