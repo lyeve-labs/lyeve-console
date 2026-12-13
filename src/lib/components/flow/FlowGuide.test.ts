@@ -11,7 +11,8 @@ describe('FlowGuide', () => {
 		render(FlowGuide, { props: {} });
 		const table = screen.getByRole('table');
 		const names = [...table.querySelectorAll('tbody tr td:first-child')].map((c) => c.textContent);
-		expect(names).toEqual(['trigger', 'input', 'inputs', 'nodes', 'vars', 'run', 'now()']);
+		expect(names).toEqual(['trigger', 'input', 'inputs', 'nodes', 'vars', 'run', 'item', 'index', 'now()']);
+		expect(table.textContent).toContain('toJSON');
 	});
 
 	it('describes the templates the engine offers, with the guide note where one is written', () => {

@@ -12,6 +12,13 @@ const query = fixtureCatalog.find((s) => s.type === 'content.query')!;
 const join = fixtureCatalog.find((s) => s.type === 'data.join')!;
 const respond = fixtureCatalog.find((s) => s.type === 'response')!;
 const call = fixtureCatalog.find((s) => s.type === 'flow.call')!;
+
+describe('NodeConfigForm expression hint', () => {
+	it('shows an example of an expression', () => {
+		const { container } = render(NodeConfigForm, { props: { schema: respond.config_schema, value: {}, onchange: vi.fn() } });
+		expect(container.textContent).toContain('such as {{ input.email }}');
+	});
+});
 const event = fixtureCatalog.find((s) => s.type === 'trigger.event')!;
 
 describe('NodeConfigForm', () => {

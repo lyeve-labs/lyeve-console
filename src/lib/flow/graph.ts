@@ -71,6 +71,30 @@ export function nodeById(def: FlowDefinition, id: string): FlowNode | undefined 
 	return def.nodes.find((n) => n.id === id);
 }
 
+/**
+ * The nodes whose output a node can read, nearest first: every node with a
+ * path of edges into it. A config may name `nodes.<id>` only for these.
+ */
+export function upstreamOf(def: FlowDefinition, id: string): FlowNode[] {
+	const seen = new Set<string>([id]);
+	const out: FlowNode[] = [];
+	let frontier = [id];
+	while (frontier.length > 0) {
+		const next: string[] = [];
+		for (const to of frontier) {
+			for (const e of def.edges) {
+				if (e.to !== to || seen.has(e.from)) continue;
+				seen.add(e.from);
+				const node = nodeById(def, e.from);
+				if (node) out.push(node);
+				next.push(e.from);
+			}
+		}
+		frontier = next;
+	}
+	return out;
+}
+
 export function specFor(catalog: NodeSpec[], type: string): NodeSpec | undefined {
 	return catalog.find((s) => s.type === type);
 }

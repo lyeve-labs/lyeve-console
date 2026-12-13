@@ -15,7 +15,9 @@
 		{ name: 'nodes', value: 'nodes.<id>.output for every node that has completed and sits upstream of this one.' },
 		{ name: 'vars', value: 'Tenant variables, secrets included. A secret\'s value never appears in a run record.' },
 		{ name: 'run', value: 'id, flow, version, started_at, is_test.' },
-		{ name: 'now()', value: 'Time helpers plus map, filter, first, last, len, keys, values, get, join, split, lower, upper, trim, json, fromJSON and uuid.' },
+		{ name: 'item', value: 'The current item inside a loop body, and in the expression of a node that works item by item, such as a map or a filter.' },
+		{ name: 'index', value: 'The position of item in its list, starting at 0.' },
+		{ name: 'now()', value: 'Time helpers plus map, filter, first, last, len, keys, values, get, join, split, lower, upper, trim, json, fromJSON, toJSON and uuid.' },
 	];
 
 	const TEMPLATE_NOTES: Record<string, string> = {

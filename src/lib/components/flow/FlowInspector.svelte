@@ -8,7 +8,7 @@
 	import InlineDataEditor from './InlineDataEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
 	import { isLocked, type DatasourceOption, type EventTypes, type FlowDefinition, type FlowOption, type NodeSpec, type SchemaOption, type Selection } from '#lib/flow/types.ts';
-	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode } from '#lib/flow/graph.ts';
+	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode, upstreamOf } from '#lib/flow/graph.ts';
 	import { categoryIcon, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { hasKnownKey, isLockedOption } from '#lib/flow/schema.ts';
@@ -85,6 +85,7 @@
 
 	const node = $derived(selected?.kind === 'node' ? nodeById(definition, selected.id) : undefined);
 	const nodeSpec = $derived(node ? specFor(catalog, node.type) : undefined);
+	const upstream = $derived(node ? upstreamOf(definition, node.id) : []);
 	const edge = $derived(selected?.kind === 'edge' ? findEdge(definition, selected.id) : undefined);
 	const note = $derived(selected?.kind === 'note' ? (definition.notes ?? []).find((n) => n.id === selected?.id) : undefined);
 
@@ -240,6 +241,18 @@
 			/>
 		{:else}
 			<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
+		{/if}
+		{#if upstream.length > 0}
+			<!-- What an expression in the form above can name, so the reader
+			     does not have to look up each id on the canvas. -->
+			<div class="flex flex-col gap-1" data-testid="upstream-outputs">
+				<SectionHeading level={3} variant="eyebrow">Upstream outputs</SectionHeading>
+				<ul class="flex flex-col gap-1 text-xs">
+					{#each upstream as u (u.id)}
+						<li><code class="font-mono text-fg">nodes.{u.id}.output</code>{#if u.name}<span class="ml-2 text-faint">{u.name}</span>{/if}</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 		<!-- The id is what expressions and edges name the node by. It is set
 		     once and read everywhere, so it folds away under the settings the
