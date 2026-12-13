@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { passkeysRemovedText, setUserPassword } from './users';
+import { accountCreatedText, passkeysRemovedText, setUserPassword } from './users';
 
 describe('setUserPassword', () => {
 	it('puts the password to the account under the admin users routes', async () => {
@@ -55,5 +55,13 @@ describe('passkeysRemovedText', () => {
 		expect(passkeysRemovedText(undefined)).toBe('');
 		expect(passkeysRemovedText(1)).toBe('1 passkey was removed.');
 		expect(passkeysRemovedText(3)).toBe('3 passkeys were removed.');
+	});
+});
+
+describe('accountCreatedText', () => {
+	it('names the account and the address it signs in at', () => {
+		expect(accountCreatedText('ada@example.com', 'https://cms.example.com')).toBe(
+			'Created ada@example.com. They sign in at https://cms.example.com/login.'
+		);
 	});
 });

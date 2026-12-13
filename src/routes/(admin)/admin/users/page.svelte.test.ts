@@ -132,6 +132,15 @@ describe('Users create', () => {
 		expect(roles).toEqual(['viewer', 'editor', 'admin', 'super_admin']);
 	});
 
+	it('says that no email is sent, under the password', async () => {
+		const { container, getAllByRole } = render(UsersPage, { props: props() });
+
+		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
+
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent).toContain('No email is sent, so give them this password yourself.');
+	});
+
 	it('describes each role and offers the custom roles after the built-in four', async () => {
 		const { container, getAllByRole } = render(UsersPage, { props: props({ customRoles: ['reviewer'] }) });
 

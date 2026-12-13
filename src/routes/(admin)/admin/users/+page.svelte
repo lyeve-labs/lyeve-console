@@ -32,7 +32,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
-	import { passkeysRemovedText } from '#lib/api/users.ts';
+	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -162,12 +162,12 @@
 	/** Closes the drawer and reloads the list once the write lands. A failure keeps it open beside the message. */
 	const saveAccount: SubmitFunction = () => {
 		const subject = email;
-		const verb = editing ? 'Updated roles for' : 'Created';
+		const created = !editing;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
 				await refreshAll();
-				toast.success(`${verb} ${subject}`);
+				toast.success(created ? accountCreatedText(subject, page.url.origin) : `Updated roles for ${subject}`);
 			} else {
 				await update();
 			}
@@ -388,7 +388,7 @@
 				bind:value={password}
 				required
 				autocomplete="new-password"
-				hint="The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
+				hint="No email is sent, so give them this password yourself. The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
 				error={errors.password}
 			/>
 			{#if !data.tenants.ok}

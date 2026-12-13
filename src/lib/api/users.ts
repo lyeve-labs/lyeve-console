@@ -40,6 +40,14 @@ export function passkeysRemovedText(count: number | undefined): string {
 	return `${count} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
 }
 
+/**
+ * The toast for a new account. The engine sends the person nothing, so the
+ * address they sign in at is in the sentence the super admin passes on.
+ */
+export function accountCreatedText(email: string, origin: string): string {
+	return `Created ${email}. They sign in at ${origin}/login.`;
+}
+
 /** The longest password the engine's default hasher reads, in UTF-8 bytes. */
 export const MAX_PASSWORD_BYTES = 72;
 
