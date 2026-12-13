@@ -214,7 +214,7 @@ describe('FlowInspector event trigger', () => {
 		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['example', 'flow']);
 		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('example.opened')) as HTMLElement);
 		expect(onchange.mock.calls[0][0].trigger.config).toEqual({ kind: 'system', name: 'example.opened' });
-		await fireEvent.input(getByLabelText(/^filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
+		await fireEvent.input(getByLabelText(/^Filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
 		expect(onchange.mock.calls[1][0].trigger.config).toEqual({ kind: 'system', name: 'flow.run_failed', filter: '{{ trigger.data.error != "" }}' });
 	});
 

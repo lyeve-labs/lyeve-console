@@ -73,14 +73,22 @@ describe('propertyList', () => {
 describe('labelFor', () => {
 	it('prefers the title and falls back to the key with spaces', () => {
 		expect(labelFor('left_key', { title: 'Left key' })).toBe('Left key');
-		expect(labelFor('left_key', {})).toBe('left key');
-		expect(labelFor('left_key', { title: '' })).toBe('left key');
+		expect(labelFor('left_key', {})).toBe('Left key');
+		expect(labelFor('left_key', { title: '' })).toBe('Left key');
+	});
+
+	it('writes a key in sentence case, with an abbreviation in capitals', () => {
+		expect(labelFor('body', {})).toBe('Body');
+		expect(labelFor('ttl', {})).toBe('TTL');
+		expect(labelFor('cache_ttl', {})).toBe('Cache TTL');
+		expect(labelFor('url', {})).toBe('URL');
+		expect(labelFor('json_path', {})).toBe('JSON path');
 	});
 
 	it('names an untitled content type picker a content type, not by its key', () => {
-		expect(labelFor('schema', { type: 'string', 'x-source': 'content-schemas' })).toBe('content type');
+		expect(labelFor('schema', { type: 'string', 'x-source': 'content-schemas' })).toBe('Content type');
 		expect(labelFor('schema', { type: 'string', title: 'Target', 'x-source': 'content-schemas' })).toBe('Target');
-		expect(labelFor('schema', { type: 'string' })).toBe('schema');
+		expect(labelFor('schema', { type: 'string' })).toBe('Schema');
 	});
 });
 
