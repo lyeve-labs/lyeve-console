@@ -4,6 +4,7 @@
 	import RunViewer from './RunViewer.svelte';
 	import type { FlowRun } from '#lib/api/flows.ts';
 	import { ICON } from '#lib/icon.ts';
+	import type { FlowDefinition } from '#lib/flow/types.ts';
 
 	interface Props {
 		/** The trigger payload as the reader edits it. */
@@ -17,6 +18,8 @@
 		testing: boolean;
 		run: FlowRun | null;
 		focus: string | null;
+		/** The nodes on the canvas, so the run names each step as the canvas does. */
+		nodes?: FlowDefinition['nodes'];
 		onrun: () => void;
 	}
 
@@ -30,6 +33,7 @@
 		testing,
 		run,
 		focus,
+		nodes = [],
 		onrun,
 	}: Props = $props();
 </script>
@@ -61,6 +65,6 @@
 		</Button>
 	</div>
 	<div class="min-w-0 flex-1">
-		<RunViewer {run} {focus} onrerun={onrun} rerunning={testing} />
+		<RunViewer {run} {focus} {nodes} onrerun={onrun} rerunning={testing} />
 	</div>
 </div>

@@ -27,6 +27,23 @@ describe('RunViewer', () => {
 		expect(container.textContent).not.toContain('join: right_key missing on 3 rows');
 	});
 
+	it('names each step by the node name the canvas shows, with the id beneath it', () => {
+		const nodes = [
+			{ id: 'join', type: 'data.join', name: 'Match shipments', position: { x: 0, y: 0 }, config: {} },
+			{ id: 'orders', type: 'content.query', name: '', position: { x: 0, y: 0 }, config: {} },
+		];
+		const { container } = render(RunViewer, { props: { run: fixtureRun, nodes } });
+		expect(container.textContent).toContain('Run failed at Match shipments');
+		expect(screen.getByText('Match shipments failed')).toBeTruthy();
+		const step = stepButton('Match shipments');
+		expect(step.querySelector('[data-testid="step-name"]')?.textContent).toBe('Match shipments');
+		expect(step.querySelector('[data-testid="step-id"]')?.textContent).toBe('join');
+		// A node with no name is named by its id, once.
+		const unnamed = stepButton('orders');
+		expect(unnamed.querySelector('[data-testid="step-name"]')?.textContent).toBe('orders');
+		expect(unnamed.querySelector('[data-testid="step-id"]')).toBeNull();
+	});
+
 	// The plugin serves a run whose values the reader may not see with
 	// withheld set and every input, output and error emptied.
 	it('says the values are withheld and still shows that the run failed', () => {
