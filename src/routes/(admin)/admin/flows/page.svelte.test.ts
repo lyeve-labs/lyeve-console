@@ -94,6 +94,7 @@ describe('flows list page', () => {
 	it('offers no templates on an empty list: the editor asks that once there is a canvas', () => {
 		const { getByText, container } = setup();
 		expect(getByText('No flows yet')).toBeTruthy();
+		expect(getByText('A flow runs steps for you when something happens, such as a request, a schedule or a content change. Create one to open the editor.')).toBeTruthy();
 		expect(container.querySelector('[data-testid="flow-templates"]')).toBeNull();
 		expect(container.textContent).not.toContain('Nightly sheet export');
 	});

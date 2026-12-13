@@ -15,6 +15,13 @@ describe('FlowGuide', () => {
 		expect(table.textContent).toContain('toJSON');
 	});
 
+	it('says what a flow does in plain words before it names its parts', () => {
+		const { container } = render(FlowGuide, { props: {} });
+		const first = container.querySelector('section p')?.textContent ?? '';
+		expect(first).toContain('A flow runs a series of steps for you');
+		expect(container.textContent).not.toContain('a graph the tenant owns');
+	});
+
 	it('describes the templates the engine offers, with the guide note where one is written', () => {
 		const templates = [
 			{ id: 'nightly-sheet-export', name: 'Nightly sheet export', description: 'unused' },

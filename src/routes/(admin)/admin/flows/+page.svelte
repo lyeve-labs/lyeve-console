@@ -299,7 +299,7 @@
 		{:else if data.flows.length === 0}
 			<EmptyState
 				title="No flows yet"
-				description="Create a flow to open the editor. Start from the palette, a template or an import."
+				description="A flow runs steps for you when something happens, such as a request, a schedule or a content change. Create one to open the editor."
 			>
 				{#snippet iconSnippet()}<Workflow size={ICON.lg} />{/snippet}
 				{#snippet action()}
