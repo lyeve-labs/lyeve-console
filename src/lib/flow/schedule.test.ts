@@ -33,6 +33,17 @@ describe('describeSchedule', () => {
 		expect(describeSchedule(expr)).toBe(words);
 	});
 
+	it('reads two day fields neither written as * as either one, so a field that covers every day wins', () => {
+		expect(describeSchedule('0 9 1 * 0-6')).toBe('Every day at 09:00');
+		expect(describeSchedule('0 9 1-31 * 1-5')).toBe('Every day at 09:00');
+	});
+
+	it('matches a descriptor in lower case only, as the engine does, while names of days and months take any case', () => {
+		expect(describeSchedule('@DAILY')).toBeNull();
+		expect(nextRun('@Daily', 'UTC', new Date('2026-12-13T14:05:30Z'))).toBeNull();
+		expect(describeSchedule('0 9 * * mon-FRI')).toBe('At 09:00, Monday to Friday');
+	});
+
 	it('gives no reading for a shape it cannot say in one sentence, or for what the engine refuses', () => {
 		expect(describeSchedule('0 9 1 * 1')).toBeNull();
 		expect(describeSchedule('15 2-6 * * *')).toBeNull();
@@ -60,6 +71,16 @@ describe('nextRun', () => {
 		expect(nextRun('0 2 * * *', 'Europe/Amsterdam', from)?.toISOString()).toBe('2026-12-14T01:00:00.000Z');
 		// 09:00 in New York is 14:00 UTC in winter, which has passed today.
 		expect(nextRun('0 9 * * *', 'America/New_York', from)?.toISOString()).toBe('2026-12-14T14:00:00.000Z');
+	});
+
+	it('skips a day whose time the clocks jump over in spring, as the engine does', () => {
+		// 02:30 does not exist in Amsterdam on 2027-03-28, so the next run is 02:30 CEST the day after.
+		expect(nextRun('30 2 * * *', 'Europe/Amsterdam', new Date('2027-03-27T12:00:00Z'))?.toISOString()).toBe('2027-03-29T00:30:00.000Z');
+	});
+
+	it('runs a time the clocks repeat in autumn at its first instant', () => {
+		// 02:30 happens twice in Amsterdam on 2026-10-25: 00:30 UTC in summer time, then 01:30 UTC.
+		expect(nextRun('30 2 * * *', 'Europe/Amsterdam', new Date('2026-10-24T12:00:00Z'))?.toISOString()).toBe('2026-10-25T00:30:00.000Z');
 	});
 
 	it('matches either day field when both are set, as the engine does', () => {

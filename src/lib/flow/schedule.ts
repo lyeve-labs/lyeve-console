@@ -95,7 +95,8 @@ function parse(expr: string): Parsed | null {
 		const duration = text.slice('@every '.length).trim();
 		return /^(\d+h)?(\d+m)?(\d+s)?$/.test(duration) && duration !== '' ? { kind: 'every', duration } : null;
 	}
-	const fields = (DESCRIPTORS[text.toLowerCase()] ?? text).split(/\s+/);
+	// The engine matches a descriptor in lower case only, so @DAILY is refused.
+	const fields = (DESCRIPTORS[text] ?? text).split(/\s+/);
 	if (fields.length !== 5 && fields.length !== 6) return null;
 	const [sec, min, hour, dom, month, dow] = fields.length === 6 ? fields : ['0', ...fields];
 	const spec = {
@@ -184,11 +185,22 @@ export function describeSchedule(expr: string): string | null {
 	return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
-/** The days a schedule runs on, joined to the time before it. Null when both day fields are set. */
+/**
+ * The days a schedule runs on, joined to the time before it. As in nextRun,
+ * when either day field is written `*` a day must match both, and otherwise a
+ * day matching either one runs, so `0 9 1 * 0-6` runs every day. Null when
+ * the two fields restrict the days in a way one phrase cannot say.
+ */
 function dayPhrase(dom: Field, dow: Field): { text: string; joined: string } | null {
 	const allDom = isAll(dom, BOUNDS.dom);
 	const allDow = isAll(dow, BOUNDS.dow);
-	if (allDom && allDow) return { text: '', joined: '' };
+	const everyDay = { text: '', joined: '' };
+	if (!dom.star && !dow.star) {
+		// Either field matching is enough, so one that matches every day wins.
+		if (allDom || allDow) return everyDay;
+		return null;
+	}
+	if (allDom && allDow) return everyDay;
 	if (!allDom && !allDow) return null;
 	if (!allDow) {
 		if (isRun(dow.values)) return { text: `${DAY_NAMES[dow.values[0]]} to ${DAY_NAMES[dow.values[dow.values.length - 1]]}`, joined: ', ' };
@@ -223,10 +235,21 @@ function wallOf(fmt: Intl.DateTimeFormat, ms: number): number {
 	return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
-/** The instant a wall clock time names in the formatter's zone. */
-function instantOf(fmt: Intl.DateTimeFormat, wall: number): number {
-	const first = wall - (wallOf(fmt, wall) - wall);
-	return wall - (wallOf(fmt, first) - first);
+const DAY = 86_400_000;
+
+/**
+ * Every instant that reads as this wall clock time in the formatter's zone,
+ * earliest first. A time the clocks skip in spring has none, and a time they
+ * repeat in autumn has two. The candidates come from the offsets a day before
+ * and a day after, which straddle any one change of the clocks.
+ */
+function instantsOf(fmt: Intl.DateTimeFormat, wall: number): number[] {
+	const found = new Set<number>();
+	for (const probe of [wall - DAY, wall + DAY]) {
+		const at = wall - (wallOf(fmt, probe) - probe);
+		if (wallOf(fmt, at) === wall) found.add(at);
+	}
+	return [...found].sort((a, b) => a - b);
 }
 
 /** The longest gap between two runs: a 29 February comes within eight years. */
@@ -245,12 +268,12 @@ export function nextRun(expr: string, timezone: string, from: Date): Date | null
 	const { second, minute, hour, dom, month, dow } = parsed.spec;
 	const after = from.getTime();
 	const start = Math.floor(wallOf(fmt, after) / 1000) * 1000 + 1000;
-	const firstDay = Math.floor(start / 86_400_000) * 86_400_000;
+	const firstDay = Math.floor(start / DAY) * DAY;
 	const months = new Set(month.values);
 	const doms = new Set(dom.values);
 	const dows = new Set(dow.values);
 	for (let i = 0; i < SEARCH_DAYS; i++) {
-		const day = firstDay + i * 86_400_000;
+		const day = firstDay + i * DAY;
 		const date = new Date(day);
 		if (!months.has(date.getUTCMonth() + 1)) continue;
 		const domMatch = doms.has(date.getUTCDate());
@@ -261,8 +284,10 @@ export function nextRun(expr: string, timezone: string, from: Date): Date | null
 				for (const s of second.values) {
 					const wall = day + h * 3_600_000 + m * 60_000 + s * 1000;
 					if (wall < start) continue;
-					const at = instantOf(fmt, wall);
-					if (at > after) return new Date(at);
+					// A time the clocks skip has no instant, and the engine skips
+					// that day. A repeated time runs at its first instant.
+					const at = instantsOf(fmt, wall).find((t) => t > after);
+					if (at !== undefined) return new Date(at);
 				}
 			}
 		}
