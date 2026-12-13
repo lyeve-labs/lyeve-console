@@ -30,7 +30,7 @@ describe('event trigger shape', () => {
 		expect(system.required).toEqual(['name']);
 		expect(system.properties!.schema.title).toBe('Scope (content type or publisher key)');
 		expect(system.properties!.schema.description).toContain('flow slug');
-		expect(labelFor('schema', content.properties!.schema)).toBe('content type');
+		expect(labelFor('schema', content.properties!.schema)).toBe('Content type');
 	});
 
 	it('keeps a key no kind claims under both, with the schema\'s own required list', () => {

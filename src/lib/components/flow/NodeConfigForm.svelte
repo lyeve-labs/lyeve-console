@@ -168,7 +168,7 @@
 	}
 
 	const EXPRESSION_HINT =
-		'Use {{ }} for expressions. Trigger, input, nodes.<id>.output, vars are available';
+		'Use {{ }} for an expression, such as {{ input.email }}. You can read trigger, input, nodes.<id>.output and vars.';
 
 	const fields = $derived(propertyList(schema));
 

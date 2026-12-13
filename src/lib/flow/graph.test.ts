@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { addEdge, addNode, canConnect, cleanJSON, configSummary, freshId, inputsOf, moveNodes, normalizeDefinition, outputsOf, removeNodes, rootNodes, topoDepths, wouldCycle } from './graph';
+import { addEdge, addNode, canConnect, cleanJSON, configSummary, freshId, upstreamOf, inputsOf, moveNodes, normalizeDefinition, outputsOf, removeNodes, rootNodes, topoDepths, wouldCycle } from './graph';
 import { TRIGGER_ID } from './types';
 import type { FlowDefinition } from './types';
 import { fixtureCatalog, joinFlow } from './fixtures';
 
 const querySpec = fixtureCatalog.find((s) => s.type === 'content.query')!;
+
+describe('upstreamOf', () => {
+	it('lists every node a node can read, nearest first, and none for a root', () => {
+		const def = { ...joinFlow, edges: [{ from: 'orders', to: 'shipments' }, { from: 'shipments', to: 'join' }] };
+		expect(upstreamOf(def, 'join').map((n) => n.id)).toEqual(['shipments', 'orders']);
+		expect(upstreamOf(def, 'orders')).toEqual([]);
+	});
+});
 
 describe('canConnect', () => {
 	it('accepts an edge between declared ports', () => {

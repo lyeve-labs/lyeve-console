@@ -27,6 +27,21 @@ describe('FlowInspector node header', () => {
 	});
 });
 
+describe('FlowInspector upstream outputs', () => {
+	it('lists the outputs the selected node can read, under its settings', () => {
+		const { getByTestId } = setup({ kind: 'node', id: 'join' }, []);
+		const list = getByTestId('upstream-outputs');
+		expect(list.textContent).toContain('nodes.orders.output');
+		expect(list.textContent).toContain('Load orders');
+		expect(list.textContent).toContain('nodes.shipments.output');
+	});
+
+	it('shows none for a node nothing feeds', () => {
+		const { queryByTestId } = setup({ kind: 'node', id: 'orders' }, []);
+		expect(queryByTestId('upstream-outputs')).toBeNull();
+	});
+});
+
 describe('FlowInspector validation errors', () => {
 	it('shows a config error under its field and not in the list at the bottom', () => {
 		const { container, queryByTestId } = setup({ kind: 'node', id: 'join' }, [
@@ -214,7 +229,7 @@ describe('FlowInspector event trigger', () => {
 		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['example', 'flow']);
 		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('example.opened')) as HTMLElement);
 		expect(onchange.mock.calls[0][0].trigger.config).toEqual({ kind: 'system', name: 'example.opened' });
-		await fireEvent.input(getByLabelText(/^filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
+		await fireEvent.input(getByLabelText(/^Filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
 		expect(onchange.mock.calls[1][0].trigger.config).toEqual({ kind: 'system', name: 'flow.run_failed', filter: '{{ trigger.data.error != "" }}' });
 	});
 

@@ -258,7 +258,7 @@ describe('flow editor page', () => {
 		const steps = viewer.querySelectorAll('li');
 		expect(steps).toHaveLength(3);
 		expect(steps[2].textContent).toContain('join');
-		expect(steps[2].textContent).toContain('failed');
+		expect(steps[2].textContent).toContain('Failed');
 		expect(viewer.textContent).toContain('right_key missing on 3 rows');
 		expect(viewer.querySelector('[aria-pressed="true"]')?.textContent).toContain('join');
 		expect([...viewer.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual(['Input', 'Output']);
@@ -613,8 +613,10 @@ describe('flow editor page', () => {
 		await fireEvent.click(getByRole('tab', { name: /Runs/ }));
 		const rows = container.querySelectorAll('[data-testid="editor-drawer"] tbody tr');
 		expect(rows).toHaveLength(1);
-		expect(rows[0].textContent).toContain('failed');
-		expect(rows[0].textContent).toContain('test');
+		// The status and the kind in words, as the run viewer shows them.
+		expect(rows[0].textContent).toContain('Failed');
+		expect(rows[0].textContent).toContain('Test');
+		expect(rows[0].textContent).not.toMatch(/\btest\b/);
 		expect(rows[0].querySelector('form[action="?/run"] input[name="run_id"]')?.getAttribute('value')).toBe('r1');
 	});
 

@@ -22,7 +22,7 @@
 	import { fromFlow } from '#lib/flow/back.ts';
 	import type { FlowAction } from '#lib/flow/permissions.ts';
 	import type { WriteButtons } from '#lib/flow/publish.ts';
-	import { statusTone } from '#lib/flow/triggers.ts';
+	import { statusTone, statusWord } from '#lib/flow/triggers.ts';
 	import type { FlowStatus } from '#lib/flow/types.ts';
 	import { ICON } from '#lib/icon.ts';
 
@@ -101,9 +101,8 @@
 	// Draft, published and disabled are the states an editor sets. Blocked
 	// is the engine's, for a published flow whose version names a node type
 	// that no started plugin contributes.
-	const STATUS_WORD: Record<FlowStatus, string> = { draft: 'Draft', active: 'Published', disabled: 'Disabled', blocked: 'Blocked' };
 	const statusLabel = $derived.by(() => {
-		const word = STATUS_WORD[status] ?? 'Draft';
+		const word = statusWord(status) || 'Draft';
 		return version > 0 ? `${word} v${version}` : word;
 	});
 </script>

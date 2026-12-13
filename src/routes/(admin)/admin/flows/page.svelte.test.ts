@@ -81,12 +81,13 @@ describe('flows list page', () => {
 		expect(getByText('Beta')).toBeTruthy();
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
-		expect(rows[0].textContent).toContain('draft');
-		expect(rows[0].textContent).toContain('API');
+		expect(rows[0].textContent).toContain('Draft');
+		expect(rows[0].textContent).toContain('API request');
 		expect(rows[0].textContent).toContain('unpublished');
 		expect(rows[0].textContent).toContain('never');
 		expect(rows[1].textContent).toContain('v3');
-		expect(rows[1].textContent).toContain('succeeded');
+		expect(rows[1].textContent).toContain('Published');
+		expect(rows[1].textContent).toContain('Succeeded');
 		expect(rows[1].textContent).toContain('2 minutes ago');
 		expect((getByText('Active one') as HTMLAnchorElement).getAttribute('href')).toBe('/admin/flows/f2');
 	});
@@ -94,6 +95,7 @@ describe('flows list page', () => {
 	it('offers no templates on an empty list: the editor asks that once there is a canvas', () => {
 		const { getByText, container } = setup();
 		expect(getByText('No flows yet')).toBeTruthy();
+		expect(getByText('A flow runs steps for you when something happens, such as a request, a schedule or a content change. Create one to open the editor.')).toBeTruthy();
 		expect(container.querySelector('[data-testid="flow-templates"]')).toBeNull();
 		expect(container.textContent).not.toContain('Nightly sheet export');
 	});
@@ -127,6 +129,8 @@ describe('flows list page', () => {
 		await fireEvent.input(name, { target: { value: 'Orders With Shipments' } });
 		const slug = container.querySelector('#create-slug') as HTMLInputElement;
 		expect(slug.value).toBe('orders-with-shipments');
+		// The hint names the hyphens the derived slug is written with.
+		expect(container.textContent).toContain('Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter.');
 	});
 
 	it('asks before deleting and names the flow', async () => {
@@ -196,7 +200,7 @@ describe('flows list page', () => {
 		expect(form.getAttribute('method')).toBe('GET');
 		expect((form.querySelector('input[name="status"]') as HTMLInputElement).value).toBe('active');
 		expect((form.querySelector('input[name="q"]') as HTMLInputElement).value).toBe('orders');
-		expect(getByRole('link', { name: 'Active' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Published' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('has no Search button and no Clear link beside the search', () => {
@@ -218,7 +222,7 @@ describe('flows list page', () => {
 		const { getByRole } = setup({ status: 'draft', q: 'sync', flows: [fixtureFlow] });
 		const href = (name: string) => getByRole('link', { name }).getAttribute('href');
 		expect(href('All')).toBe('/admin/flows?q=sync');
-		expect(href('Active')).toBe('/admin/flows?status=active&q=sync');
+		expect(href('Published')).toBe('/admin/flows?status=active&q=sync');
 		expect(href('Disabled')).toBe('/admin/flows?status=disabled&q=sync');
 		expect(getByRole('link', { name: 'Draft' }).getAttribute('aria-current')).toBe('page');
 	});
@@ -228,7 +232,7 @@ describe('flows list page', () => {
 		expect(getByRole('link', { name: 'Blocked' })).toBeTruthy();
 		const rows = container.querySelectorAll('tbody tr');
 		const pill = rows[1].querySelector('td:nth-child(3) [class*="rounded-full"]') as HTMLElement;
-		expect(pill.textContent?.trim()).toBe('blocked');
+		expect(pill.textContent?.trim()).toBe('Blocked');
 		expect(pill.className).toContain('warn');
 		expect(pill.className).not.toContain('danger');
 		expect(rows[1].querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(BLOCKED_TEXT);
