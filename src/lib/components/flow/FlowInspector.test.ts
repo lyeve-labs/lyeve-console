@@ -16,6 +16,17 @@ function setup(selected: Selection, errors: ValidationError[]) {
 	});
 }
 
+describe('FlowInspector node header', () => {
+	it('shows the node id and what the node does as text, not only on hover', () => {
+		const { getByTestId } = setup({ kind: 'node', id: 'orders' }, []);
+		const header = getByTestId('inspector-header');
+		expect(header.querySelector('[data-testid="node-id"]')?.textContent).toBe('orders');
+		const spec = fixtureCatalog.find((s) => s.type === 'content.query');
+		expect(getByTestId('node-description').textContent).toBe(spec?.description);
+		expect(header.querySelector('[title]')).toBeNull();
+	});
+});
+
 describe('FlowInspector validation errors', () => {
 	it('shows a config error under its field and not in the list at the bottom', () => {
 		const { container, queryByTestId } = setup({ kind: 'node', id: 'join' }, [

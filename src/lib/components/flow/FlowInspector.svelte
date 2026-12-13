@@ -182,7 +182,10 @@
 			<div class="min-w-0 flex-1">
 				<SectionHeading level={2}>{nodeSpec?.label ?? node.type}</SectionHeading>
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<p class="min-w-0 truncate font-mono text-xs text-muted" title={nodeSpec?.description}>{node.type}</p>
+					<p class="min-w-0 truncate font-mono text-xs text-muted">{node.type}</p>
+					<!-- The id is what the run viewer and expressions name the node by,
+					     so it shows here and not only under Advanced. -->
+					<p class="min-w-0 truncate text-xs text-faint">Id <span class="font-mono" data-testid="node-id">{node.id}</span></p>
 					{#if nodeSpec?.side_effects}<Badge tone="warn" size="sm">side effects</Badge>{/if}
 				</div>
 			</div>
@@ -201,6 +204,9 @@
 				</div>
 			{/if}
 		</div>
+		{#if nodeSpec?.description}
+			<p class="text-xs text-muted" data-testid="node-description">{nodeSpec.description}</p>
+		{/if}
 		<Input
 			id="node-name"
 			label="Name"
