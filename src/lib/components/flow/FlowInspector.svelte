@@ -16,6 +16,7 @@
 	import { isEventTriggerSchema } from '#lib/flow/events.ts';
 	import { flowEndpoints, slugError, type FlowEndpoint } from '#lib/flow/endpoints.ts';
 	import { FILL_NODE } from '#lib/flow/fill.ts';
+	import { describeSchedule, formatNextRun, nextRun } from '#lib/flow/schedule.ts';
 	import { ICON } from '#lib/icon.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
@@ -80,6 +81,29 @@
 	const LOCKED = 'Not enabled on this engine';
 
 	const endpoints = $derived(flowEndpoints(origin, flowId ?? '', definition));
+
+	// The clock the next run is read against. It moves each minute while a
+	// schedule is on screen, so a panel left open never shows a past run.
+	let now = $state(Date.now());
+	const scheduled = $derived(definition.trigger.type === 'trigger.cron');
+	$effect(() => {
+		if (!scheduled) return;
+		const timer = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(timer);
+	});
+
+	// A schedule trigger says when it runs in words and when it runs next, so
+	// the reader need not read the cron expression.
+	const schedule = $derived.by(() => {
+		if (!scheduled) return null;
+		const config = definition.trigger.config ?? {};
+		const expr = typeof config.schedule === 'string' ? config.schedule : '';
+		const tz = typeof config.timezone === 'string' ? config.timezone.trim() : '';
+		const words = describeSchedule(expr);
+		const next = nextRun(expr, tz, new Date(now));
+		if (!words && !next) return null;
+		return { words: words ? `Runs ${words.charAt(0).toLowerCase()}${words.slice(1)}.` : '', next: next ? formatNextRun(next, tz) : '' };
+	});
 	const slugProblem = $derived(slugError(definition.slug ?? ''));
 	const slugMoved = $derived(!!savedSlug && definition.slug !== savedSlug && !slugProblem);
 
@@ -347,6 +371,12 @@
 				{events}
 				onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
 			/>
+			{#if schedule}
+				<p class="flex flex-col gap-1 text-xs text-muted" data-testid="flow-schedule">
+					{#if schedule.words}<span>{schedule.words}</span>{/if}
+					{#if schedule.next}<span>Next run: {schedule.next}</span>{/if}
+				</p>
+			{/if}
 		{/if}
 		{#if endpoints.length > 0}
 			<div class="flex flex-col gap-3" data-testid="flow-endpoints">
