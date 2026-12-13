@@ -112,6 +112,24 @@ async function openPosts(overrides: Record<string, unknown> = {}) {
 	return view;
 }
 
+describe('schema builder opened for a new content type', () => {
+	afterEach(() => {
+		state.page.url = new URL('http://localhost/admin/schema');
+	});
+
+	it('opens the editor for a new content type when the link asks for one', () => {
+		state.page.url = new URL('http://localhost/admin/schema?new=1');
+		render(SchemaPage, { props: { data: data(), form: null } });
+		expect(screen.getByLabelText('Machine name')).toBeTruthy();
+	});
+
+	it('opens no editor for a reader who cannot write', () => {
+		state.page.url = new URL('http://localhost/admin/schema?new=1');
+		render(SchemaPage, { props: { data: data({ canWrite: false }), form: null } });
+		expect(screen.queryByLabelText('Machine name')).toBeNull();
+	});
+});
+
 describe('schema builder field rows', () => {
 	it('names each row box by its column heading and its field', async () => {
 		await openPosts();
