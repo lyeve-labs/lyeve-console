@@ -252,3 +252,42 @@ export function transformRequestFrom(form: FormData): TransformRequest {
 	if (form.get('use_focal') === 'true' && Number.isFinite(fx) && Number.isFinite(fy)) body.focal = focalAt(fx, fy);
 	return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined)) as TransformRequest;
 }
+
+/**
+ * The upload ceiling on an engine that sets none of its own: the engine
+ * refuses a request body over 10 MiB (MAX_BODY_BYTES) before the media
+ * plugin, whose own ceiling is 100 MiB, reads it. Either can be raised, and
+ * neither is readable from here, so the page states this one as a default.
+ */
+export const DEFAULT_UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;
+
+/**
+ * The file types the picker offers. SVG is refused on every upload, so the
+ * images are named one by one rather than as image/*, which would offer it.
+ */
+export const UPLOAD_ACCEPT = [
+	'image/avif',
+	'image/bmp',
+	'image/gif',
+	'image/heic',
+	'image/jpeg',
+	'image/png',
+	'image/tiff',
+	'image/webp',
+	'application/pdf',
+	'video/*',
+	'audio/*',
+	'text/*',
+].join(',');
+
+/**
+ * The limit a too-large refusal states, in bytes, or null. The engine's 413
+ * reads "Request body exceeds the N byte limit." and the media plugin's 422
+ * reads "file too large: X bytes (max N)". A proxy's 413 states none.
+ */
+export function refusedUploadLimit(status: number, message: string): number | null {
+	const engine = status === 413 ? /exceeds the (\d+) byte limit/.exec(message) : null;
+	const plugin = /^file too large: \d+ bytes \(max (\d+)\)/.exec(message);
+	const found = engine ?? plugin;
+	return found ? Number(found[1]) : null;
+}
