@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import OlderHidden from '#lib/components/OlderHidden.svelte';
-	import { Alert, Badge, Breadcrumb, Button, Card, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Breadcrumb, Button, Card, CopyField, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
@@ -323,6 +323,17 @@
 					/>
 				</div>
 			{/if}
+
+			<!-- The console's origin routes the engine's API, so the address a
+			     reader copies here is one their client can call. -->
+			<div class="mb-5">
+				<CopyField
+					id="entry-api-address"
+					label="API address"
+					value="{page.url.origin}/api/v1/content/{schemaName}/{encodeURIComponent(entryId)}"
+					mono
+				/>
+			</div>
 
 			{#if !canUpdate}
 				<div class="flex flex-col gap-5" data-testid="entry-read-only">

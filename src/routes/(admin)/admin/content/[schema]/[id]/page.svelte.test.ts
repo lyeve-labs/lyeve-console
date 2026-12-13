@@ -685,3 +685,11 @@ describe('content entry editor, a rich text field stored as a document', () => {
 		expect(posted(container).doc).toBe('<h2>Pasted heading</h2><p>added</p>');
 	});
 });
+
+describe('content entry editor, API address', () => {
+	it('offers the address that reads this entry from the content API', () => {
+		render(EntryPage, { props: { data: data(), form: null } });
+		const field = screen.getByLabelText('API address') as HTMLInputElement;
+		expect(field.value).toBe('http://localhost/api/v1/content/article/e1');
+	});
+});

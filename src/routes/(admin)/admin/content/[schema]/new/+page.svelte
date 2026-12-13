@@ -145,10 +145,15 @@
 			/>
 		</Card>
 
-		<div class="mt-5 flex justify-end">
+		<div class="mt-5 flex items-center justify-end gap-3">
 			{#if created}
 				<Button href={`/admin/content/${schemaName}/${encodeURIComponent(created)}`}>Open the entry</Button>
 			{:else}
+				<!-- The engine opens every new entry as a draft, and with drafts on
+				     the reader publishes it as a step of its own. -->
+				{#if data.schemaDef?.with_draft_publish}
+					<p class="text-sm text-muted">You create a draft. Publish it from the entry page.</p>
+				{/if}
 				<Button type="submit" loading={create.pending}>Create</Button>
 			{/if}
 		</div>

@@ -100,3 +100,19 @@ describe('new entry created without read', () => {
 		expect((container.querySelector('input[name="title"], input#title, input[type="text"]') as HTMLInputElement).value).toBe('');
 	});
 });
+
+describe('new entry, drafts', () => {
+	const DRAFT = 'You create a draft. Publish it from the entry page.';
+
+	it('says the entry is created as a draft when the content type has drafts', () => {
+		const { container } = render(NewEntryPage, {
+			props: { data: { schemaDef: { ...schemaDef, with_draft_publish: true }, relations: {}, locales: { ok: true, value: [] }, mediaChoices: [] } as never, form: null },
+		});
+		expect(container.textContent).toContain(DRAFT);
+	});
+
+	it('says nothing of drafts when the content type has none', () => {
+		const { container } = render(NewEntryPage, { props: { data: data({ ok: true, value: [] }), form: null } });
+		expect(container.textContent).not.toContain(DRAFT);
+	});
+});
