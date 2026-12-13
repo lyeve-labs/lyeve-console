@@ -23,6 +23,13 @@ describe('Forgot password page', () => {
 		expect(region?.textContent).toContain('a reset link is on its way');
 	});
 
+	// An engine with no mail set up sends nothing, and the page cannot tell.
+	it('says who can help when no email arrives', async () => {
+		const { findByText } = render(ForgotPage, { props: { form: { sent: true, email: 'a@b.co' }, data: { organization: true, carried: '' } } as never });
+
+		expect(await findByText(/If no email arrives, ask a super admin to set a new password for you\./)).toBeTruthy();
+	});
+
 	it('keeps the address and states the refusal', () => {
 		const { container } = render(ForgotPage, {
 			props: { form: { error: 'Enter a valid email address.', email: 'nope' }, data: { organization: true, carried: '' } } as never,

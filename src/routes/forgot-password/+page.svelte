@@ -24,7 +24,7 @@
 		<div class="space-y-5">
 			<Alert tone="success" announce>
 				If an account exists for {form.email}, a reset link is on its way. It works once and expires in
-				an hour.
+				an hour. If no email arrives, ask a super admin to set a new password for you.
 			</Alert>
 			<Button href={withOrganization('/login', data.carried)} variant="ghost" size="sm" full>
 				<ArrowLeft size={ICON.sm} aria-hidden="true" />
