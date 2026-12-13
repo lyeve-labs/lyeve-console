@@ -31,7 +31,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, roleTone } from '#lib/roles.ts';
+	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
 	import { passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -85,6 +85,10 @@
 		{ value: '', label: 'Choose a tenant' },
 		...tenants.map((t) => ({ value: t.slug, label: t.name && t.name !== t.slug ? `${t.name} (${t.slug})` : t.slug })),
 	]);
+
+	// The custom roles the rules name, and any other role the account being
+	// edited holds, so saving the drawer never drops a role it did not show.
+	const roleOptions = $derived(accountRoleOptions([...(data.customRoles ?? []), ...(editing?.roles ?? [])]));
 
 	function openCreate() {
 		accountOpenedOver = form;
@@ -413,10 +417,13 @@
 		<CheckboxGroup
 			name="roles"
 			label="Roles"
-			options={ROLE_OPTIONS}
+			options={roleOptions}
 			bind:value={roles}
-			orientation="horizontal"
+			hint="Only an admin or a super admin can open Content and Media. To let someone edit entries in the console, give them the admin role."
 		/>
+		{#if data.customRolesFailed}
+			<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>

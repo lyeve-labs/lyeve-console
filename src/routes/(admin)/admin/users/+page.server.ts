@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { ApiError } from '@lyeve-labs/client';
-import { createUser, updateUserRoles, deleteUser, listTenants, type Tenant } from '@lyeve-labs/client-rest';
+import { createUser, updateUserRoles, deleteUser, listPermissions, listTenants, type Tenant } from '@lyeve-labs/client-rest';
 import { fail, error, redirect } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
@@ -13,7 +13,7 @@ import { refusalText } from '#lib/api/refusal.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
-import { ROLES, rolesInWords } from '#lib/roles.ts';
+import { ROLES, customRolesOf, rolesInWords } from '#lib/roles.ts';
 import { asked } from '#lib/server/asked.ts';
 
 /** The engine's own page size when a request names none. */
@@ -48,7 +48,7 @@ export const load: PageServerLoad = async (event) => {
 	 * honest thing available: it says whether a next page exists and nothing
 	 * more. Without it, a page that ends at the engine's default looks complete.
 	 */
-	const [rows, tenants] = await Promise.all([
+	const [rows, tenants, rules] = await Promise.all([
 		section(
 			client.get<ListedUser[]>(`/api/admin/users${query({ limit: limit + 1, offset, q, role })}`),
 			couldNotLoad('the accounts')
@@ -61,6 +61,12 @@ export const load: PageServerLoad = async (event) => {
 					listTenants(client, 500, 0).then((r) => (Array.isArray(r?.items) ? r.items : [])),
 					couldNotLoad('the tenants')
 				),
+		// A custom role is one the permission rules name beyond the built-in
+		// four. The form offers each, so an account can be given one. An engine
+		// without the permissions plugin has none to offer.
+		notRunning(plugins, PLUGIN.permissions)
+			? Promise.resolve<Section<string[]>>({ ok: true, value: [] })
+			: section(listPermissions(client).then((r) => customRolesOf(Array.isArray(r) ? r : [])), couldNotLoad('the custom roles')),
 	]);
 	const page = rows.ok && Array.isArray(rows.value) ? rows.value : [];
 	const hasMore = page.length > limit;
@@ -73,7 +79,9 @@ export const load: PageServerLoad = async (event) => {
 	const choices: Section<{ slug: string; name: string }[]> = tenants.ok
 		? { ok: true, value: tenants.value.filter((t) => !t.archived).map((t) => ({ slug: t.slug, name: t.name })) }
 		: tenants;
-	return { users, limit, offset, q, role, hasMore, tenants: choices };
+	const customRoles = rules.ok ? rules.value : [];
+	const customRolesFailed = !rules.ok && rules.gate.state !== 'absent';
+	return { users, limit, offset, q, role, hasMore, tenants: choices, customRoles, customRolesFailed };
 };
 
 export const actions: Actions = {

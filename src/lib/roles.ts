@@ -42,6 +42,47 @@ export const ROLE_OPTIONS: { value: string; label: string }[] = ROLES.map((role)
 }));
 
 /**
+ * What an account holding each built-in role can do, as the user form says it.
+ *
+ * The content and media screens call admin routes the engine opens to admin
+ * and super_admin alone, whatever the permission rules say. Below admin, a
+ * role gets nothing from the engine until a rule names it, and then only
+ * through the content API: a viewer may read, and an editor may also write.
+ */
+const ACCOUNT_ROLES: Record<Role, { label: string; description: string }> = {
+	viewer: { label: 'Viewer', description: 'Reads entries through the API, only where a permission rule allows it.' },
+	editor: {
+		label: 'Editor',
+		description: 'Reads and writes entries through the API, only where a permission rule allows it.',
+	},
+	admin: {
+		label: 'Admin',
+		description: 'Opens Content and Media and edits every content type, unless a permission rule limits admins.',
+	},
+	super_admin: { label: 'Super admin', description: 'Does everything an admin does, and manages users and permissions.' },
+};
+
+/**
+ * The roles the user form offers: the built-in four, then each custom role
+ * once, sorted, under its own name.
+ */
+export function accountRoleOptions(custom: readonly string[]): { value: string; label: string; description: string }[] {
+	const builtIn = ROLES.map((role) => ({ value: role, ...ACCOUNT_ROLES[role] }));
+	const extra = customRolesOf(custom.map((role) => ({ role }))).map((role) => ({
+		value: role,
+		label: role,
+		description: 'Custom role. Gets only what its permission rules allow.',
+	}));
+	return [...builtIn, ...extra];
+}
+
+/** The roles a set of permission rules names beyond the built-in four, once each, sorted. */
+export function customRolesOf(rules: readonly { role?: unknown }[]): string[] {
+	const named = rules.map((rule) => (typeof rule.role === 'string' ? rule.role.trim() : ''));
+	return [...new Set(named.filter((role) => role && !(ROLES as readonly string[]).includes(role)))].sort();
+}
+
+/**
  * Badge tone for a role.
  *
  * One function for both pages, so a role reads the same on each. An unknown
