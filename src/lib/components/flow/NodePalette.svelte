@@ -5,6 +5,7 @@
 	import { isLocked, type NodeSpec } from '#lib/flow/types.ts';
 	import { CATEGORY_ORDER, categoryIcon, categoryLabel, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
 
 	interface Props {
 		catalog: NodeSpec[];
@@ -19,7 +20,7 @@
 	// explanation than a row that will not move.
 	let { catalog, unread = false, onadd }: Props = $props();
 
-	const LOCKED = 'Your license does not include this node';
+	const LOCKED = NOT_IN_LICENSE;
 
 	let filter = $state('');
 

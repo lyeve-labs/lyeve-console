@@ -57,7 +57,7 @@
 	import { tick, untrack } from 'svelte';
 	import { formatDuration } from '#lib/flow/time.ts';
 	import { defaultTriggerJSON, statusTone, statusWord, triggerLabel } from '#lib/flow/triggers.ts';
-	import { blockedText, missingPluginOf, notEnabledText } from '#lib/flow/blocked.ts';
+	import { NOT_IN_LICENSE, blockedText, missingPluginOf, notEnabledText } from '#lib/flow/blocked.ts';
 	import { LICENSE_PAGE } from '#lib/api/refusal.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
@@ -97,9 +97,14 @@
 	// A ceiling refusal can name where a license allowing more is bought,
 	// and that link goes first when it is safe to follow.
 	const enableLink = $derived(instance.upgradeLink(refusal?.upgradeUrl || null));
-	// The license page is where a refusal always leads when nothing else
-	// says where the feature is turned on.
-	const refusalLink = $derived(enableLink ?? { href: LICENSE_PAGE, label: 'View the license' });
+	// The license page exists only on an engine that links a license module,
+	// and opens only for an admin or a super admin. Anyone else reads the
+	// sentence alone.
+	const canOpenLicense = $derived(instance.licenseModule() && isAdmin);
+	const refusalLink = $derived.by(() => {
+		if (enableLink && (enableLink.href !== LICENSE_PAGE || canOpenLicense)) return enableLink;
+		return canOpenLicense ? { href: LICENSE_PAGE, label: 'View the license' } : null;
+	});
 	/** A node's name as the canvas shows it, for a sentence that names it. */
 	const nodeName = (id: string) => nodeById(definition, id)?.name;
 
@@ -741,12 +746,14 @@
 				     are in the problems list and on the canvas, and this says
 				     what they have in common and where the feature is turned on. -->
 				<div class="shrink-0 px-3 pt-2" data-testid="flow-refusal">
-					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : 'Not enabled on this engine'} dismissible>
+					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : NOT_IN_LICENSE} dismissible>
 						{#snippet children()}
 							<!-- The engine names the nodes by id. The sentence is said
 							     again here with the names the canvas shows. -->
 							{refusal.limit === null && refusal.nodeIds.length > 0 ? notEnabledText(refusal.nodeIds, nodeName) : form && 'error' in form ? form.error : ''}
-							<InlineUpgradeLink link={refusalLink} raises={refusal.limit !== null} />
+							{#if refusalLink}
+								<InlineUpgradeLink link={refusalLink} raises={refusal.limit !== null} />
+							{/if}
 						{/snippet}
 					</Alert>
 				</div>

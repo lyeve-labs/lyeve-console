@@ -24,13 +24,18 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // The instance the layout provides, so a refusal has a way to enable to name.
-// A case that needs an engine linking no license module clears the flag.
-const module = vi.hoisted(() => ({ linked: true }));
+// The engine links a license module that serves an upgrade link by default.
+// A case sets `bare` for a module with no link, or `none` for no module.
+const module = vi.hoisted(() => ({ linked: 'served' as 'served' | 'bare' | 'none' }));
 vi.mock('#lib/instance.svelte.ts', async (importOriginal) => {
 	const real = await importOriginal<typeof import('#lib/instance.svelte.ts')>();
 	const { licensingOf } = await import('#lib/api/license.ts');
 	const licensing = licensingOf({ links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }], renew: true });
-	return { ...real, useInstance: () => real.instanceFrom(() => (module.linked ? { licensing } : {})) };
+	const entitlements = { plan: 'example', state: 'active', features: ['flow'], tenant_quota: 1, license_module: true } as never;
+	return {
+		...real,
+		useInstance: () => real.instanceFrom(() => (module.linked === 'served' ? { licensing, entitlements } : module.linked === 'bare' ? { entitlements } : {})),
+	};
 });
 
 // The kit's confirm renders through a container the layout mounts and this
@@ -1043,19 +1048,34 @@ describe('flow editor run', () => {
 
 describe('flow editor refusal', () => {
 	afterEach(() => {
-		module.linked = true;
+		module.linked = 'served';
 	});
 
-	it('offers the license page when nothing else says where the feature is turned on', () => {
-		module.linked = false;
-		const form = {
-			error: 'orders uses a feature your license does not include.',
-			refusal: { nodeIds: ['orders'], limit: null, current: null, upgradeUrl: '' },
-			errors: [{ node_id: 'orders', path: '/type', message: 'not enabled here' }],
-		};
-		const { getByTestId, getByRole } = setup(form);
+	const nodeRefusal = {
+		error: 'orders uses a feature your license does not include.',
+		refusal: { nodeIds: ['orders'], limit: null, current: null, upgradeUrl: '' },
+		errors: [{ node_id: 'orders', path: '/type', message: 'not enabled here' }],
+	};
+
+	it('offers the license page to an administrator when a license module serves it', () => {
+		module.linked = 'bare';
+		const { getByTestId, getByRole } = setup(nodeRefusal);
 		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
 		expect(getByRole('link', { name: 'View the license' }).getAttribute('href')).toBe('/admin/settings/license');
+	});
+
+	it('shows the sentence alone on an engine with no license module, where the page does not exist', () => {
+		module.linked = 'none';
+		const { getByTestId, queryByRole } = setup(nodeRefusal);
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(queryByRole('link', { name: 'View the license' })).toBeNull();
+	});
+
+	it('shows the sentence alone to a role that cannot open the license page', () => {
+		const { getByTestId, queryByRole } = setup(nodeRefusal, { user: { roles: ['editor'] } });
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(queryByRole('link', { name: 'Turn it on' })).toBeNull();
+		expect(queryByRole('link', { name: 'View the license' })).toBeNull();
 	});
 
 	it('renders a refusal inline with the node ids, and marks the nodes as problems', () => {
@@ -1069,7 +1089,7 @@ describe('flow editor refusal', () => {
 		};
 		const { getByTestId, getByRole, container } = setup(form);
 		const alert = getByTestId('flow-refusal');
-		expect(alert.textContent).toContain('Not enabled on this engine');
+		expect(alert.textContent).toContain('Not included in your license');
 		// The nodes by the names the canvas shows, not the ids the engine sent.
 		expect(alert.textContent).toContain('2 nodes use a feature your license does not include: the trigger, Load orders.');
 		expect(getByRole('link', { name: 'Turn it on' }).getAttribute('href')).toBe('/admin/settings/license');

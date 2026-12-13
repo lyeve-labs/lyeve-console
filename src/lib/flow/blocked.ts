@@ -17,6 +17,13 @@ export const BLOCKED_MESSAGE = 'flow is blocked: a node type it uses is not avai
 /** The same message from a flow plugin released before the API said "engine". */
 export const BLOCKED_MESSAGE_BEFORE = 'flow is blocked: a node type it uses is not available on this instance';
 
+/**
+ * The marker every surface puts on what the license does not cover: a node
+ * type, a trigger, a trigger option, a template and the refusal's heading.
+ * It names no plan or product.
+ */
+export const NOT_IN_LICENSE = 'Not included in your license';
+
 /** What every blocked surface says, before the plugin is known. */
 export const BLOCKED_TEXT = 'A node type this flow uses is not available on this engine.';
 

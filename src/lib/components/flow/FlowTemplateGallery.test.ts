@@ -63,6 +63,11 @@ describe('FlowTemplateGallery', () => {
 		expect(onuse).toHaveBeenCalledWith(fixtureTemplates[1]);
 	});
 
+	it('marks a template the license does not cover in the words every lock uses', () => {
+		const { getByTestId } = setup({ templates: [{ ...fixtureTemplates[0], enabled: false }] });
+		expect(getByTestId('template-locked').textContent?.trim()).toBe('Not included in your license');
+	});
+
 	it('says the engine offered none when the list is empty', () => {
 		const { queryByTestId } = setup({ templates: [] });
 		expect(queryByTestId('template-gallery')).toBeNull();
