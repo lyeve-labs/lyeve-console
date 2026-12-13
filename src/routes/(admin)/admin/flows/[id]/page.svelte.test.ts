@@ -24,11 +24,13 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // The instance the layout provides, so a refusal has a way to enable to name.
+// A case that needs an engine linking no license module clears the flag.
+const module = vi.hoisted(() => ({ linked: true }));
 vi.mock('#lib/instance.svelte.ts', async (importOriginal) => {
 	const real = await importOriginal<typeof import('#lib/instance.svelte.ts')>();
 	const { licensingOf } = await import('#lib/api/license.ts');
 	const licensing = licensingOf({ links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }], renew: true });
-	return { ...real, useInstance: () => real.instanceFrom(() => ({ licensing })) };
+	return { ...real, useInstance: () => real.instanceFrom(() => (module.linked ? { licensing } : {})) };
 });
 
 // The kit's confirm renders through a container the layout mounts and this
@@ -797,7 +799,7 @@ describe('flow editor page', () => {
 		const { getByRole, getByTestId, container, queryByText } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 1 } });
 		await fireEvent.click(getByRole('button', { name: 'Test' }));
 		await vi.waitFor(() => expect(getByTestId('flow-problems')).toBeTruthy());
-		expect(container.textContent).toContain('One element uses a feature that is not enabled on this engine: orders.');
+		expect(container.textContent).toContain('Load orders uses a feature your license does not include.');
 		expect(container.querySelector('[data-node-id="orders"]')?.className).toContain('border-danger');
 		expect(queryByText('payment_required')).toBeNull();
 	});
@@ -1040,6 +1042,22 @@ describe('flow editor run', () => {
 });
 
 describe('flow editor refusal', () => {
+	afterEach(() => {
+		module.linked = true;
+	});
+
+	it('offers the license page when nothing else says where the feature is turned on', () => {
+		module.linked = false;
+		const form = {
+			error: 'orders uses a feature your license does not include.',
+			refusal: { nodeIds: ['orders'], limit: null, current: null, upgradeUrl: '' },
+			errors: [{ node_id: 'orders', path: '/type', message: 'not enabled here' }],
+		};
+		const { getByTestId, getByRole } = setup(form);
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(getByRole('link', { name: 'View the license' }).getAttribute('href')).toBe('/admin/settings/license');
+	});
+
 	it('renders a refusal inline with the node ids, and marks the nodes as problems', () => {
 		const form = {
 			error: '2 elements use what this instance does not enable: the trigger, orders.',
@@ -1052,7 +1070,9 @@ describe('flow editor refusal', () => {
 		const { getByTestId, getByRole, container } = setup(form);
 		const alert = getByTestId('flow-refusal');
 		expect(alert.textContent).toContain('Not enabled on this engine');
-		expect(alert.textContent).toContain('the trigger, orders');
+		// The nodes by the names the canvas shows, not the ids the engine sent.
+		expect(alert.textContent).toContain('2 nodes use a feature your license does not include: the trigger, Load orders.');
+		expect(getByRole('link', { name: 'Turn it on' }).getAttribute('href')).toBe('/admin/settings/license');
 		expect(getByRole('button', { name: /2 problems/ })).toBeTruthy();
 		// One notice, not the warn alert and the danger one both saying it.
 		expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);

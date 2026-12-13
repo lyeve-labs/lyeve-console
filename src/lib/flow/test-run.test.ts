@@ -40,8 +40,8 @@ describe('parseTrigger', () => {
 
 describe('testFailure', () => {
 	it('names the nodes a 402 refused', () => {
-		const out = testFailure(new FlowRefusal([{ node_id: 'orders', path: '/type', message: 'x' }]));
-		expect(out).toMatchObject({ kind: 'refused', text: 'One element uses a feature that is not enabled on this engine: orders.' });
+		const out = testFailure(new FlowRefusal([{ node_id: 'orders', path: '/type', message: 'x' }]), (id) => (id === 'orders' ? 'Load orders' : undefined));
+		expect(out).toMatchObject({ kind: 'refused', text: 'Load orders uses a feature your license does not include.' });
 	});
 
 	it('reads the blocked message as the blocked state and a 422 list as problems', () => {

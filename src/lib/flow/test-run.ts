@@ -63,15 +63,15 @@ export type TestFailure =
 	  };
 
 /**
- * Reads a failed test run. A 402 names the nodes this instance does not
- * enable, or none when flows are not enabled at all, and either is said in
+ * Reads a failed test run. A 402 names the nodes the license does not
+ * cover, by the names `nameOf` gives, or none when flows are not enabled at all, and either is said in
  * the save's words. The engine refuses a blocked flow with one static
  * message, and a definition naming a type no started plugin contributes with
  * the validation list. Neither is a run that failed: the first is the
  * banner, the second lands on the node it names.
  */
-export function testFailure(err: unknown): TestFailure {
-	if (err instanceof FlowRefusal) return { kind: 'refused', errors: err.errors, text: notEnabledText(err.nodeIds) };
+export function testFailure(err: unknown, nameOf?: (id: string) => string | undefined): TestFailure {
+	if (err instanceof FlowRefusal) return { kind: 'refused', errors: err.errors, text: notEnabledText(err.nodeIds, nameOf) };
 	// The run was sent again after a renewal, so a 401 here is a session that ended.
 	if (err instanceof ApiError && err.status === 401) return { kind: 'refused', errors: [], text: SIGN_IN_AGAIN };
 	if (isOutage(err)) return { kind: 'refused', errors: [], text: outageFor('the test run did not finish') };

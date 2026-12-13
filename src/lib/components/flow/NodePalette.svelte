@@ -19,7 +19,7 @@
 	// explanation than a row that will not move.
 	let { catalog, unread = false, onadd }: Props = $props();
 
-	const LOCKED = 'Not enabled on this engine';
+	const LOCKED = 'Your license does not include this node';
 
 	let filter = $state('');
 

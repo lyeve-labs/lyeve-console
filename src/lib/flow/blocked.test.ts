@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCKED_MESSAGE, BLOCKED_MESSAGE_BEFORE, BLOCKED_TEXT, blockedText, isBlockedMessage, missingPlugin, missingPluginOf } from './blocked';
+import { BLOCKED_MESSAGE, BLOCKED_MESSAGE_BEFORE, BLOCKED_TEXT, blockedText, isBlockedMessage, missingPlugin, missingPluginOf, notEnabledText } from './blocked';
 import { blockedRunError, missingTypeErrors } from './fixtures';
+
+describe('notEnabledText', () => {
+	const names: Record<string, string> = { orders: 'Load orders' };
+	const nameOf = (id: string) => names[id];
+
+	it('names a refused node by its name and says the license does not include it', () => {
+		expect(notEnabledText(['orders'], nameOf)).toBe('Load orders uses a feature your license does not include.');
+		expect(notEnabledText(['trigger'], nameOf)).toBe('The trigger uses a feature your license does not include.');
+	});
+
+	it('lists several, and falls back to the id for a node with no name', () => {
+		expect(notEnabledText(['trigger', 'orders', 'rows'], nameOf)).toBe('3 nodes use a feature your license does not include: the trigger, Load orders, rows.');
+		expect(notEnabledText(['rows'])).toBe('rows uses a feature your license does not include.');
+	});
+
+	it('says flows are not enabled when the refusal names no node', () => {
+		expect(notEnabledText([])).toBe('Flows are not enabled on this engine.');
+	});
+});
 
 describe('blocked', () => {
 	it('recognizes the run refusal by its exact message', () => {
