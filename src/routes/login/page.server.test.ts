@@ -439,6 +439,28 @@ describe('signing in', () => {
 		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
 	});
 
+	// The engine asks for a challenge after three failures and pauses sign-in
+	// after five, so a locked account behind a captcha is refused here.
+	it('says sign-in pauses on a wrong password that asks for a security check', async () => {
+		const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+			json({ error: 'Incorrect email or password.', captcha_required: true, captcha_site_key: 'site-key', captcha_provider: 'turnstile' }, 401)
+		) as unknown as typeof globalThis.fetch;
+		const formData = new FormData();
+		formData.set('email', 'a@b.co');
+		formData.set('password', 'wrong');
+
+		const result = await actions.default(mockEvent({
+			request: { formData: () => Promise.resolve(formData) } as never,
+			fetch,
+			cookies: mockCookies(),
+		}) as never) as { status: number; data: { error: string } };
+
+		expect(result.status).toBe(401);
+		expect(result.data.error).toBe(
+			'Incorrect email or password. After several failed attempts, sign-in pauses for a while. Complete the security check to try again.'
+		);
+	});
+
 	// MFA lockout and challenge exhaustion both return 429. Calling either an
 	// invalid code tells the user to keep retrying the one thing that cannot work.
 	it('MFA step: reports lockout as lockout, not an invalid code', async () => {

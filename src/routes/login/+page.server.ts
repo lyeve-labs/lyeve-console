@@ -129,6 +129,13 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/**
+ * The engine answers a locked account exactly as a wrong password, so a
+ * lockout cannot confirm that an address exists. The one sentence covers both
+ * and says that sign-in pauses, with or without a security check after it.
+ */
+const WRONG_CREDENTIALS = 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.';
+
 export const actions: Actions = {
 	default: async (event) => {
 		const { request, fetch, cookies } = event;
@@ -215,7 +222,7 @@ export const actions: Actions = {
 					return fail(e.status === 401 ? 401 : 400, {
 						error:
 							e.status === 401
-								? 'Incorrect email or password. Complete the security check to try again.'
+								? `${WRONG_CREDENTIALS} Complete the security check to try again.`
 								: 'Complete the security check to sign in.',
 						captcha,
 						email,
@@ -233,10 +240,7 @@ export const actions: Actions = {
 			} else {
 				return fail(503, { error: SIGN_IN_UNAVAILABLE });
 			}
-			// The engine answers a locked account exactly as a wrong password,
-			// so a lockout cannot confirm that an address exists. The one
-			// sentence covers both and says that sign-in pauses.
-			return { error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: typed };
+			return { error: WRONG_CREDENTIALS, tenant: typed };
 		}
 
 		redirect(302, returnTo(event.url));
