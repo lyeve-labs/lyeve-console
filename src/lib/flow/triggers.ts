@@ -49,6 +49,16 @@ export function defaultTriggerJSON(type: string, config: Record<string, unknown>
 		const scope = typeof config.schema === 'string' && config.schema ? { schema: config.schema } : {};
 		return JSON.stringify({ kind: 'system', name: typeof config.name === 'string' ? config.name : '', ...scope, data: {} }, null, 2);
 	}
+	if (type === 'trigger.event') {
+		// A content trigger names the content type and the change it starts on,
+		// so the sample carries the same two. Every content type is no one
+		// name, so a wildcard keeps the sample's own.
+		const named = (v: unknown) => typeof v === 'string' && v !== '' && v !== '*';
+		const sample = { ...(TRIGGER_DEFAULTS[type] as Record<string, unknown>) };
+		if (named(config.schema)) sample.schema = config.schema;
+		if (named(config.event)) sample.event = config.event;
+		return JSON.stringify(sample, null, 2);
+	}
 	return JSON.stringify(TRIGGER_DEFAULTS[type] ?? {}, null, 2);
 }
 

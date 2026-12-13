@@ -27,6 +27,15 @@ describe('defaultTriggerJSON', () => {
 		expect(JSON.parse(defaultTriggerJSON('trigger.event', { kind: 'content', schema: 'x' }))).toHaveProperty('record_id');
 	});
 
+	it('starts a content event from the content type and the event the trigger names', () => {
+		const sample = JSON.parse(defaultTriggerJSON('trigger.event', { kind: 'content', schema: 'customers', event: 'after_update' }));
+		expect(sample).toMatchObject({ kind: 'content', schema: 'customers', event: 'after_update', record_id: 'rec_1' });
+		// No kind is a content trigger, the engine's default.
+		expect(JSON.parse(defaultTriggerJSON('trigger.event', { schema: 'customers' }))).toMatchObject({ schema: 'customers', event: 'after_create' });
+		// Every content type is no one name, so the sample keeps its own.
+		expect(JSON.parse(defaultTriggerJSON('trigger.event', { schema: '*', event: 'after_delete' }))).toMatchObject({ schema: 'orders', event: 'after_delete' });
+	});
+
 	it('is an empty object for a type it does not know, pretty printed', () => {
 		expect(defaultTriggerJSON('trigger.future')).toBe('{}');
 		expect(defaultTriggerJSON('trigger.webhook')).toContain('\n');

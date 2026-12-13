@@ -14,14 +14,16 @@ import type { FlowDefinition } from './types';
 
 /**
  * What the sample trigger follows. The kind of an event trigger changes the
- * payload shape as much as the type does, and a system event's name and scope
- * are part of it, so the sample follows those and nothing else in the config.
+ * payload shape as much as the type does. A system event's name and scope are
+ * part of it, and so are a content event's content type and change, so the
+ * sample follows those and nothing else in the config.
  */
 export function sampleKey(trigger: FlowDefinition['trigger']): string {
 	const { type, config } = trigger;
-	return type === 'trigger.event' && config.kind === 'system'
+	if (type !== 'trigger.event') return `${type}:${String(config.kind ?? '')}`;
+	return config.kind === 'system'
 		? `${type}:system:${String(config.name ?? '')}:${String(config.schema ?? '')}`
-		: `${type}:${String(config.kind ?? '')}`;
+		: `${type}:content:${String(config.schema ?? '')}:${String(config.event ?? '')}`;
 }
 
 /** The nodes a test run may stop after, the whole run first. */
