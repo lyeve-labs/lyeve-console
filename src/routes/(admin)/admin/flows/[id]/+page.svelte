@@ -818,6 +818,7 @@
 						{testing}
 						run={lastRun}
 						focus={focusStep}
+						nodes={definition.nodes}
 						onrun={runTest}
 					/>
 				{:else if tab === 'runs'}

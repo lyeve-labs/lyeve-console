@@ -422,7 +422,7 @@ describe('flow editor page', () => {
 		const message = (fixtureRun.steps ?? []).find((s) => s.status === 'failed')?.error ?? '';
 		expect(message).not.toBe('');
 		expect(viewer.textContent?.split(message)).toHaveLength(2);
-		expect(getByTestId('run-failure').textContent).toContain('Run failed at join');
+		expect(getByTestId('run-failure').textContent).toContain('Run failed at Join (join).');
 		expect(getByTestId('run-failure').textContent).not.toContain(message);
 	});
 
