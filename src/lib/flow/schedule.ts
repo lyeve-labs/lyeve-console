@@ -283,9 +283,11 @@ export function nextRun(expr: string, timezone: string, from: Date): Date | null
 			for (const m of minute.values) {
 				for (const s of second.values) {
 					const wall = day + h * 3_600_000 + m * 60_000 + s * 1000;
-					if (wall < start) continue;
-					// A time the clocks skip has no instant, and the engine skips
-					// that day. A repeated time runs at its first instant.
+					// The clocks repeat an hour in autumn, and the engine runs its
+					// times at both instants, so a time up to an hour behind the
+					// wall clock may still come. One the clocks skip has no
+					// instant, and the engine skips that day.
+					if (wall < start - 3_600_000) continue;
 					const at = instantsOf(fmt, wall).find((t) => t > after);
 					if (at !== undefined) return new Date(at);
 				}

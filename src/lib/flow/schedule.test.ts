@@ -78,9 +78,12 @@ describe('nextRun', () => {
 		expect(nextRun('30 2 * * *', 'Europe/Amsterdam', new Date('2027-03-27T12:00:00Z'))?.toISOString()).toBe('2027-03-29T00:30:00.000Z');
 	});
 
-	it('runs a time the clocks repeat in autumn at its first instant', () => {
+	it('runs a time the clocks repeat in autumn at both instants, as the engine does', () => {
 		// 02:30 happens twice in Amsterdam on 2026-10-25: 00:30 UTC in summer time, then 01:30 UTC.
 		expect(nextRun('30 2 * * *', 'Europe/Amsterdam', new Date('2026-10-24T12:00:00Z'))?.toISOString()).toBe('2026-10-25T00:30:00.000Z');
+		expect(nextRun('30 2 * * *', 'Europe/Amsterdam', new Date('2026-10-25T00:45:00Z'))?.toISOString()).toBe('2026-10-25T01:30:00.000Z');
+		// 02:50 summer time is followed by 02:00 winter time, which is 01:00 UTC.
+		expect(nextRun('*/15 * * * *', 'Europe/Amsterdam', new Date('2026-10-25T00:50:00Z'))?.toISOString()).toBe('2026-10-25T01:00:00.000Z');
 	});
 
 	it('matches either day field when both are set, as the engine does', () => {
