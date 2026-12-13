@@ -102,7 +102,7 @@ describe('new entry created without read', () => {
 });
 
 describe('new entry, drafts', () => {
-	const DRAFT = 'You create a draft. Publish it from the entry page.';
+	const DRAFT = 'A new entry starts as a draft, which you publish from its page.';
 
 	it('says the entry is created as a draft when the content type has drafts', () => {
 		const { container } = render(NewEntryPage, {

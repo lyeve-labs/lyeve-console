@@ -15,10 +15,10 @@
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
 	import { enhance } from '#lib/enhance.ts';
-	import { beforeNavigate, goto, invalidate, refreshAll } from '$app/navigation';
+	import { beforeNavigate, goto, invalidate, refreshAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { Schema } from '@lyeve-labs/client';
 	import Download from '@lucide/svelte/icons/download';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -503,9 +503,17 @@
 	}
 
 	// The dashboard's New content type links here with ?new=1, so the
-	// editor opens on a blank type rather than on the list.
+	// editor opens on a blank type rather than on the list. The flag leaves
+	// the address once the router can take it, or a reload would open a
+	// blank editor again.
 	// svelte-ignore state_referenced_locally
 	if (page.url.searchParams.has('new') && data.canWrite) open(blankSchema(), false);
+	onMount(() => {
+		if (!page.url.searchParams.has('new')) return;
+		const rest = new URL(page.url.href);
+		rest.searchParams.delete('new');
+		replaceState(`${rest.pathname}${rest.search}`, {});
+	});
 
 	const isSuperAdmin = $derived(data.isSuperAdmin === true);
 	const ddl = new DdlHistory({

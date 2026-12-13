@@ -152,7 +152,7 @@
 				<!-- The engine opens every new entry as a draft, and with drafts on
 				     the reader publishes it as a step of its own. -->
 				{#if data.schemaDef?.with_draft_publish}
-					<p class="text-sm text-muted">You create a draft. Publish it from the entry page.</p>
+					<p class="text-sm text-muted">A new entry starts as a draft, which you publish from its page.</p>
 				{/if}
 				<Button type="submit" loading={create.pending}>Create</Button>
 			{/if}
