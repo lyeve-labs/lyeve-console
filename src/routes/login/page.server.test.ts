@@ -436,7 +436,7 @@ describe('signing in', () => {
 			cookies: mockCookies(),
 		}) as never);
 
-		expect(result).toEqual({ error: 'Incorrect email or password.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
 	});
 
 	// MFA lockout and challenge exhaustion both return 429. Calling either an
@@ -673,7 +673,7 @@ describe('a sign-in the engine challenges', () => {
 
 		const result = await submit({ email: 'a@b.co', password: 'wrong' }, fetch);
 
-		expect(result).toEqual({ error: 'Incorrect email or password.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
 	});
 });
 
@@ -720,7 +720,7 @@ describe('naming the organization at sign-in', () => {
 
 		const result = await submit({ email: 'a@b.co', password: 'wrong', tenant: 'acme' }, fetch);
 
-		expect(result).toEqual({ error: 'Incorrect email or password.', tenant: 'acme' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: 'acme' });
 	});
 
 	it('refuses a name the engine would not read, without calling it', async () => {
@@ -816,7 +816,7 @@ describe('a sign-in refused for too many attempts', () => {
 		const result = await refused(() =>
 			json({ error: 'Incorrect email or password.', code: 'AUTH_INVALID_CREDENTIALS', request_id: 'r1' }, 401)
 		);
-		expect(result).toEqual({ error: 'Incorrect email or password.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
 	});
 
 	it('names the minutes left on the console limit', async () => {

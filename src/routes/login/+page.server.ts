@@ -233,7 +233,10 @@ export const actions: Actions = {
 			} else {
 				return fail(503, { error: SIGN_IN_UNAVAILABLE });
 			}
-			return { error: 'Incorrect email or password.', tenant: typed };
+			// The engine answers a locked account exactly as a wrong password,
+			// so a lockout cannot confirm that an address exists. The one
+			// sentence covers both and says that sign-in pauses.
+			return { error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: typed };
 		}
 
 		redirect(302, returnTo(event.url));
