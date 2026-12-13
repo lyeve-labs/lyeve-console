@@ -39,6 +39,7 @@
 	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
 	import { csrfHeaders } from '#lib/api/csrf.ts';
 	import { submitter } from '#lib/forms.svelte.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { TablesState } from '#lib/components/flow/TablesPanel.svelte';
 	import {
 		exportFlow,
@@ -64,7 +65,7 @@
 	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
 	import { focusMode } from '#lib/flow/focus.svelte.ts';
-	import { parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
+	import { RUN_QUESTION, parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
 	import { renewingOnce } from '#lib/renew.ts';
 	import { ICON } from '#lib/icon.ts';
 
@@ -368,6 +369,36 @@
 	}
 	let disableForm = $state<HTMLFormElement | undefined>();
 
+	// Run posts the Test tab's trigger to the published version through a
+	// form action, after the kit's confirm, so it is a write like any other.
+	let runForm = $state<HTMLFormElement | undefined>();
+	let running = $state(false);
+	function runPublished() {
+		const trigger = parseTrigger(triggerJSON);
+		if (!trigger.ok) {
+			testError = trigger.error;
+			tab = 'test';
+			drawerOpen = true;
+			return;
+		}
+		runForm?.requestSubmit();
+	}
+	const runEnhance: SubmitFunction = async ({ cancel, formData }) => {
+		if (!(await confirm(RUN_QUESTION.question, RUN_QUESTION.detail, { confirmLabel: RUN_QUESTION.label }))) {
+			cancel();
+			return;
+		}
+		formData.set(CONFIRM_FIELD, CONFIRMED);
+		running = true;
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				running = false;
+			}
+		};
+	};
+
 	// Drawer
 	let drawerOpen = $state(true);
 	// A page of runs is a link, so an address that names one opens on the
@@ -487,6 +518,11 @@
 		if ('run' in form && form.run) {
 			lastRun = form.run;
 			focusStep = null;
+			if ('ran' in form && form.ran) {
+				testError = '';
+				tab = 'test';
+				drawerOpen = true;
+			}
 		}
 		if ('errors' in form && Array.isArray(form.errors)) {
 			validation = { ok: false, errors: form.errors };
@@ -621,6 +657,9 @@
 				<input type="hidden" name="definition" value={definitionJSON} />
 			</form>
 			<form method="POST" action="?/disable" use:enhance={disableFlow.enhance} id="flow-disable" class="hidden" bind:this={disableForm}></form>
+			<form method="POST" action="?/runPublished" use:enhance={runEnhance} id="flow-run" class="hidden" bind:this={runForm}>
+				<input type="hidden" name="trigger" value={triggerJSON} />
+			</form>
 			{#if assistantOn}
 				<form method="POST" action="?/explain" use:enhance={assistant.explainSubmit} bind:this={explainForm} id="flow-explain" class="hidden">
 					<input type="hidden" name="definition" value={definitionJSON} />
@@ -666,6 +705,8 @@
 				ondelete={askDelete}
 				ontest={runTest}
 				{testing}
+				onrun={runPublished}
+				{running}
 				{writes}
 				saving={saveFlow.pending}
 				publishing={publishFlow.pending}

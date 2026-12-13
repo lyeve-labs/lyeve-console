@@ -1020,6 +1020,25 @@ describe('flow editor page', () => {
 	});
 });
 
+describe('flow editor run', () => {
+	it('offers Run on a published flow the reader may activate, and posts the Test tab trigger to the run action', () => {
+		const { getByRole, container } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+		expect(getByRole('button', { name: 'Run' })).toBeTruthy();
+		const form = container.querySelector('form#flow-run') as HTMLFormElement;
+		expect(form.getAttribute('action')).toBe('?/runPublished');
+		const trigger = (container.querySelector('#test-trigger') as HTMLTextAreaElement).value;
+		expect((form.querySelector('input[name="trigger"]') as HTMLInputElement).value).toBe(trigger);
+	});
+
+	it('offers no Run on a draft or to a role that cannot activate the flow', () => {
+		const draft = setup(null, { flow: { ...fixtureFlow, status: 'draft', version: 0 } });
+		expect(draft.queryByRole('button', { name: 'Run' })).toBeNull();
+		cleanup();
+		const viewer = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2, actions: ['read', 'update'] } });
+		expect(viewer.queryByRole('button', { name: 'Run' })).toBeNull();
+	});
+});
+
 describe('flow editor refusal', () => {
 	it('renders a refusal inline with the node ids, and marks the nodes as problems', () => {
 		const form = {
