@@ -423,6 +423,50 @@ describe('admin/flows/[id] actions', () => {
 		expect(locked.catalog.find((s: NodeSpec) => s.type === 'content.query')?.enabled).not.toBe(false);
 	});
 
+	describe('runPublished', () => {
+		const runRoutes: Record<string, Route> = { '/api/admin/flows/f1/run': () => json({ ...fixtureRun, id: 'r9', is_test: false }), ...everything };
+		function runEvent(fields: Record<string, string>) {
+			const form = new FormData();
+			for (const [k, v] of Object.entries(fields)) form.set(k, v);
+			const { fetch, calls } = fetchFor(runRoutes);
+			const event = {
+				fetch,
+				cookies: mockCookies(),
+				params: { id: 'f1' },
+				request: { formData: async () => form, clone: () => ({ formData: async () => form }) },
+				url: new URL('http://localhost/admin/flows/f1'),
+			} as never;
+			return { event, calls };
+		}
+
+		it('asks first, and runs nothing on a post that carries no answer', async () => {
+			const { event, calls } = runEvent({ trigger: '{}' });
+			const result = (await actions.runPublished(event)) as { unconfirmed?: { label: string; detail: string } };
+			expect(result.unconfirmed?.label).toBe('Run');
+			// The question names what happens, because the nodes act for real.
+			expect(result.unconfirmed?.detail).toContain('every node acts for real: email is sent, webhooks and services are called, and content is written');
+			expect(calls.some((c) => c.url.includes('/run'))).toBe(false);
+		});
+
+		it('runs the published version with the trigger from the Test tab and answers with the run', async () => {
+			const { event, calls } = runEvent({ trigger: '{"order": 7}', confirmed: 'yes' });
+			const result = (await actions.runPublished(event)) as { run: { id: string }; ran: boolean };
+			expect(result.run.id).toBe('r9');
+			expect(result.ran).toBe(true);
+			const call = calls.find((c) => c.url.endsWith('/api/admin/flows/f1/run'))!;
+			expect(call.init?.method).toBe('POST');
+			expect(JSON.parse(String(call.init?.body))).toEqual({ trigger: { order: 7 } });
+		});
+
+		it('refuses a trigger that is not JSON before it calls the engine', async () => {
+			const { event, calls } = runEvent({ trigger: '{order', confirmed: 'yes' });
+			const result = (await actions.runPublished(event)) as { status: number; data: { error: string } };
+			expect(result.status).toBe(400);
+			expect(result.data.error).toBe('The trigger is not valid JSON.');
+			expect(calls.some((c) => c.url.includes('/run'))).toBe(false);
+		});
+	});
+
 	it('disable reports the new status', async () => {
 		const { event } = actionEvent(new FormData());
 		const result = (await actions.disable(event)) as { disabled: { status: string } };

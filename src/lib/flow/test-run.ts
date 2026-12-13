@@ -31,6 +31,17 @@ export function untilOptions(nodes: FlowDefinition['nodes']): { value: string; l
 	return [{ value: '', label: 'Run to the end' }, ...nodes.map((n) => ({ value: n.id, label: n.name ? `${n.name} (${n.id})` : n.id }))];
 }
 
+/**
+ * What the editor asks before it runs the published version for real, from
+ * the page and again from the action when a post arrives unanswered.
+ */
+export const RUN_QUESTION = {
+	question: 'Run the published flow?',
+	detail:
+		'The published version runs with the trigger from the Test tab, and every node acts for real: email is sent, webhooks and services are called, and content is written. Unpublished changes are not part of the run.',
+	label: 'Run',
+};
+
 /** The trigger payload the reader typed, or why it cannot be sent. An empty field is an empty object. */
 export function parseTrigger(text: string): { ok: true; value: unknown } | { ok: false; error: string } {
 	try {

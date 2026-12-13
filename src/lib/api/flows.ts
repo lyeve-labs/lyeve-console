@@ -273,6 +273,14 @@ export function testFlow(client: HttpClient, id: string, body: TestRequest): Pro
 	return client.post<FlowRun>(`${BASE}/${encodeURIComponent(id)}/test`, body);
 }
 
+/**
+ * Runs the published version once, for real, with the trigger input given.
+ * Every node acts: nothing runs as a dry run.
+ */
+export function runFlow(client: HttpClient, id: string, trigger: unknown): Promise<FlowRun> {
+	return client.post<FlowRun>(`${BASE}/${encodeURIComponent(id)}/run`, { trigger });
+}
+
 export async function listRuns(
 	client: HttpClient,
 	id: string,
