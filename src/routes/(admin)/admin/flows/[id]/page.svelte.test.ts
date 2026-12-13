@@ -258,7 +258,7 @@ describe('flow editor page', () => {
 		const steps = viewer.querySelectorAll('li');
 		expect(steps).toHaveLength(3);
 		expect(steps[2].textContent).toContain('join');
-		expect(steps[2].textContent).toContain('failed');
+		expect(steps[2].textContent).toContain('Failed');
 		expect(viewer.textContent).toContain('right_key missing on 3 rows');
 		expect(viewer.querySelector('[aria-pressed="true"]')?.textContent).toContain('join');
 		expect([...viewer.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual(['Input', 'Output']);

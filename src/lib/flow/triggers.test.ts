@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultTriggerJSON, slugify, statusTone, triggerLabel } from './triggers';
+import { defaultTriggerJSON, slugify, statusTone, statusWord, triggerLabel } from './triggers';
 import { fixtureCatalog } from './fixtures';
 
 describe('defaultTriggerJSON', () => {
@@ -44,8 +44,9 @@ describe('defaultTriggerJSON', () => {
 
 describe('triggerLabel', () => {
 	it('names the known triggers and strips the prefix from the rest', () => {
-		expect(triggerLabel('trigger.http')).toBe('API');
-		expect(triggerLabel('trigger.cron')).toBe('Cron');
+		// The words the trigger picker uses, from the catalog.
+		expect(triggerLabel('trigger.http')).toBe('API request');
+		expect(triggerLabel('trigger.cron')).toBe('Schedule');
 		expect(triggerLabel('trigger.future')).toBe('future');
 		expect(triggerLabel('manual')).toBe('manual');
 	});
@@ -70,6 +71,16 @@ describe('statusTone', () => {
 		[undefined, 'neutral'],
 	])('maps %s to %s', (status, tone) => {
 		expect(statusTone(status)).toBe(tone);
+	});
+});
+
+describe('statusWord', () => {
+	it('writes a status as a word in sentence case', () => {
+		expect(statusWord('succeeded')).toBe('Succeeded');
+		expect(statusWord('active')).toBe('Active');
+		expect(statusWord('dry-run')).toBe('Dry run');
+		expect(statusWord('')).toBe('');
+		expect(statusWord(null)).toBe('');
 	});
 });
 

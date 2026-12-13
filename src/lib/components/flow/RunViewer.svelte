@@ -4,7 +4,7 @@
 	import JsonTree from './JsonTree.svelte';
 	import type { FlowRun, RunStep } from '#lib/api/flows.ts';
 	import { formatDuration } from '#lib/flow/time.ts';
-	import { statusTone } from '#lib/flow/triggers.ts';
+	import { statusTone, statusWord } from '#lib/flow/triggers.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { FlowDefinition } from '#lib/flow/types.ts';
 
@@ -58,7 +58,7 @@
 	}
 
 	function stepLabel(step: RunStep): string {
-		return step.dry_run ? 'dry-run' : step.status;
+		return statusWord(step.dry_run ? 'dry-run' : step.status);
 	}
 
 	function pretty(v: unknown): string {
@@ -72,7 +72,7 @@
 {:else}
 	<div class="flex h-full min-h-0 flex-col" data-testid="run-viewer">
 		<div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-muted">
-			<Badge tone={statusTone(run.status)} dot>{run.status}</Badge>
+			<Badge tone={statusTone(run.status)} dot>{statusWord(run.status)}</Badge>
 			<span>{run.is_test ? 'Test run' : 'Live run'}</span>
 			<span>{formatDuration(run.duration_ms)}</span>
 			<span class="font-mono">{run.id}</span>

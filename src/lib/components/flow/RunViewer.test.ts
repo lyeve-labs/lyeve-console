@@ -97,7 +97,7 @@ describe('RunViewer', () => {
 	it('marks a step that only pretended to act as a dry run', () => {
 		const run: FlowRun = { ...fixtureRun, error: '', status: 'succeeded', steps: [{ ...steps[0], dry_run: true }] };
 		render(RunViewer, { props: { run } });
-		expect(stepButton('orders').textContent).toContain('dry-run');
+		expect(stepButton('orders').textContent).toContain('Dry run');
 	});
 
 	it('shows raw JSON once asked, and runs the test again', async () => {

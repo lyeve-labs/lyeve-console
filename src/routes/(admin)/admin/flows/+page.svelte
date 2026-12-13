@@ -31,7 +31,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { confirmed, submitter } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
-	import { slugify, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
+	import { slugify, statusTone, statusWord, triggerLabel } from '#lib/flow/triggers.ts';
 	import { blockedText } from '#lib/flow/blocked.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import type { RefusalNotice } from '#lib/flow/types.ts';
@@ -335,10 +335,10 @@
 								{#if flow.status === 'blocked'}
 									<!-- The list has no validation to name the plugin. The editor does. -->
 									<Tooltip text={blockedText()} position="bottom">
-										<Badge tone={statusTone(flow.status)} dot>{flow.status}</Badge>
+										<Badge tone={statusTone(flow.status)} dot>{statusWord(flow.status)}</Badge>
 									</Tooltip>
 								{:else}
-									<Badge tone={statusTone(flow.status)} dot>{flow.status}</Badge>
+									<Badge tone={statusTone(flow.status)} dot>{statusWord(flow.status)}</Badge>
 								{/if}
 							</td>
 							<td data-cell="nowrap" class="text-muted">{triggerLabel(flow.trigger_type)}</td>
@@ -346,7 +346,7 @@
 							<td data-cell="nowrap">
 								{#if flow.last_run}
 									<span class="flex items-center gap-2">
-										<Badge tone={statusTone(flow.last_run.status)} size="sm">{flow.last_run.status}</Badge>
+										<Badge tone={statusTone(flow.last_run.status)} size="sm">{statusWord(flow.last_run.status)}</Badge>
 										<span class="text-xs text-muted" title={formatDateTime(flow.last_run.started_at)}>{relativeTime(flow.last_run.started_at)}</span>
 									</span>
 								{:else}
@@ -425,7 +425,7 @@
 				id="create-slug"
 				name="slug"
 				label="Slug"
-				hint="Used in the flow URL. Use lower case letters, digits and underscores."
+				hint="Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter."
 				error={createFailure?.field === 'slug' ? createFailure.error : undefined}
 				bind:value={createSlug}
 				oninput={() => (slugTouched = true)}

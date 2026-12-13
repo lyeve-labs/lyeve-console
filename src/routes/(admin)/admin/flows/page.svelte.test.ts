@@ -81,12 +81,12 @@ describe('flows list page', () => {
 		expect(getByText('Beta')).toBeTruthy();
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
-		expect(rows[0].textContent).toContain('draft');
-		expect(rows[0].textContent).toContain('API');
+		expect(rows[0].textContent).toContain('Draft');
+		expect(rows[0].textContent).toContain('API request');
 		expect(rows[0].textContent).toContain('unpublished');
 		expect(rows[0].textContent).toContain('never');
 		expect(rows[1].textContent).toContain('v3');
-		expect(rows[1].textContent).toContain('succeeded');
+		expect(rows[1].textContent).toContain('Succeeded');
 		expect(rows[1].textContent).toContain('2 minutes ago');
 		expect((getByText('Active one') as HTMLAnchorElement).getAttribute('href')).toBe('/admin/flows/f2');
 	});
@@ -128,6 +128,8 @@ describe('flows list page', () => {
 		await fireEvent.input(name, { target: { value: 'Orders With Shipments' } });
 		const slug = container.querySelector('#create-slug') as HTMLInputElement;
 		expect(slug.value).toBe('orders-with-shipments');
+		// The hint names the hyphens the derived slug is written with.
+		expect(container.textContent).toContain('Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter.');
 	});
 
 	it('asks before deleting and names the flow', async () => {
@@ -229,7 +231,7 @@ describe('flows list page', () => {
 		expect(getByRole('link', { name: 'Blocked' })).toBeTruthy();
 		const rows = container.querySelectorAll('tbody tr');
 		const pill = rows[1].querySelector('td:nth-child(3) [class*="rounded-full"]') as HTMLElement;
-		expect(pill.textContent?.trim()).toBe('blocked');
+		expect(pill.textContent?.trim()).toBe('Blocked');
 		expect(pill.className).toContain('warn');
 		expect(pill.className).not.toContain('danger');
 		expect(rows[1].querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(BLOCKED_TEXT);
