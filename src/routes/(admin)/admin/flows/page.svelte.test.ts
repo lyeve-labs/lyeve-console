@@ -86,6 +86,7 @@ describe('flows list page', () => {
 		expect(rows[0].textContent).toContain('unpublished');
 		expect(rows[0].textContent).toContain('never');
 		expect(rows[1].textContent).toContain('v3');
+		expect(rows[1].textContent).toContain('Published');
 		expect(rows[1].textContent).toContain('Succeeded');
 		expect(rows[1].textContent).toContain('2 minutes ago');
 		expect((getByText('Active one') as HTMLAnchorElement).getAttribute('href')).toBe('/admin/flows/f2');
@@ -199,7 +200,7 @@ describe('flows list page', () => {
 		expect(form.getAttribute('method')).toBe('GET');
 		expect((form.querySelector('input[name="status"]') as HTMLInputElement).value).toBe('active');
 		expect((form.querySelector('input[name="q"]') as HTMLInputElement).value).toBe('orders');
-		expect(getByRole('link', { name: 'Active' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Published' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('has no Search button and no Clear link beside the search', () => {
@@ -221,7 +222,7 @@ describe('flows list page', () => {
 		const { getByRole } = setup({ status: 'draft', q: 'sync', flows: [fixtureFlow] });
 		const href = (name: string) => getByRole('link', { name }).getAttribute('href');
 		expect(href('All')).toBe('/admin/flows?q=sync');
-		expect(href('Active')).toBe('/admin/flows?status=active&q=sync');
+		expect(href('Published')).toBe('/admin/flows?status=active&q=sync');
 		expect(href('Disabled')).toBe('/admin/flows?status=disabled&q=sync');
 		expect(getByRole('link', { name: 'Draft' }).getAttribute('aria-current')).toBe('page');
 	});

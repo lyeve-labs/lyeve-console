@@ -55,7 +55,7 @@
 	import { emptyDefinition, type FlowDefinition, type FlowStatus, type RefusalNotice, type Selection } from '#lib/flow/types.ts';
 	import { tick, untrack } from 'svelte';
 	import { formatDuration } from '#lib/flow/time.ts';
-	import { defaultTriggerJSON, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
+	import { defaultTriggerJSON, statusTone, statusWord, triggerLabel } from '#lib/flow/triggers.ts';
 	import { blockedText, missingPluginOf } from '#lib/flow/blocked.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
@@ -842,9 +842,9 @@
 								<tbody>
 									{#each data.runs.value.rows as run (run.id)}
 										<tr>
-											<td><Badge tone={statusTone(run.status)} dot>{run.status}</Badge></td>
+											<td><Badge tone={statusTone(run.status)} dot>{statusWord(run.status)}</Badge></td>
 											<td data-cell="nowrap" class="text-muted">{triggerLabel(run.trigger_type)}</td>
-											<td data-cell="nowrap" class="text-muted">{run.is_test ? 'test' : 'live'}</td>
+											<td data-cell="nowrap" class="text-muted">{statusWord(run.is_test ? 'test' : 'live')}</td>
 											<td data-cell="nowrap" class="tabular-nums text-muted">{formatDuration(run.duration_ms)}</td>
 											<td data-cell="nowrap" class="text-muted" title={formatDateTime(run.started_at)}>{formatDateTime(run.started_at)}</td>
 											<td>

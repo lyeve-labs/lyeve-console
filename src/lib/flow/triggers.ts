@@ -77,8 +77,17 @@ export function triggerLabel(type: string | null | undefined): string {
 	return TRIGGER_LABELS[type] ?? type.replace(/^trigger\./, '');
 }
 
+/**
+ * The words a status is shown in where they differ from the value itself. A
+ * published flow is `active` on the wire and Published on every screen, as
+ * the Publish button and the docs say.
+ */
+const STATUS_WORDS: Record<string, string> = { active: 'Published' };
+
 /** A flow, run or step status as a badge says it: one word in sentence case. */
 export function statusWord(status: string | null | undefined): string {
+	const named = STATUS_WORDS[status ?? ''];
+	if (named) return named;
 	const words = (status ?? '').replace(/[-_]+/g, ' ').trim();
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }

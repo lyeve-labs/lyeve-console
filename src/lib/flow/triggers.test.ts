@@ -77,7 +77,11 @@ describe('statusTone', () => {
 describe('statusWord', () => {
 	it('writes a status as a word in sentence case', () => {
 		expect(statusWord('succeeded')).toBe('Succeeded');
-		expect(statusWord('active')).toBe('Active');
+		// A published flow reads Published everywhere, as the toolbar and the Publish button say.
+		expect(statusWord('active')).toBe('Published');
+		expect(statusWord('draft')).toBe('Draft');
+		expect(statusWord('test')).toBe('Test');
+		expect(statusWord('live')).toBe('Live');
 		expect(statusWord('dry-run')).toBe('Dry run');
 		expect(statusWord('')).toBe('');
 		expect(statusWord(null)).toBe('');

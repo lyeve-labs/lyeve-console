@@ -613,8 +613,10 @@ describe('flow editor page', () => {
 		await fireEvent.click(getByRole('tab', { name: /Runs/ }));
 		const rows = container.querySelectorAll('[data-testid="editor-drawer"] tbody tr');
 		expect(rows).toHaveLength(1);
-		expect(rows[0].textContent).toContain('failed');
-		expect(rows[0].textContent).toContain('test');
+		// The status and the kind in words, as the run viewer shows them.
+		expect(rows[0].textContent).toContain('Failed');
+		expect(rows[0].textContent).toContain('Test');
+		expect(rows[0].textContent).not.toMatch(/\btest\b/);
 		expect(rows[0].querySelector('form[action="?/run"] input[name="run_id"]')?.getAttribute('value')).toBe('r1');
 	});
 

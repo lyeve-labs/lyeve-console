@@ -161,7 +161,7 @@
 	const STATUSES = [
 		{ value: '', label: 'All' },
 		{ value: 'draft', label: 'Draft' },
-		{ value: 'active', label: 'Active' },
+		{ value: 'active', label: statusWord('active') },
 		{ value: 'disabled', label: 'Disabled' },
 		{ value: 'blocked', label: 'Blocked' },
 	];
