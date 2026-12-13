@@ -241,6 +241,24 @@ describe('flow editor page', () => {
 		expect(form.querySelector('a[href="/admin/settings/license"]')?.textContent).toContain('Turn it on');
 	});
 
+	it('offers no license page link from the import drawer where the page does not open', async () => {
+		const refused = { action: 'import', error: '7 of 7 flows are in use, the most this instance keeps.', refusal: { nodeIds: [], limit: 7, current: 7 } };
+		for (const [linked, roles] of [['none', ['admin']], ['served', ['editor']]] as const) {
+			module.linked = linked;
+			try {
+				const { container, getByRole, rerender } = setup(null, { user: { roles } });
+				await pickOverflow(getByRole, 'Import');
+				await rerender({ form: refused } as never);
+				const form = container.querySelector('#flow-import-form') as HTMLFormElement;
+				expect(form.textContent).toContain('7 of 7 flows are in use');
+				expect(form.querySelector('a[href="/admin/settings/license"]')).toBeNull();
+			} finally {
+				module.linked = 'served';
+				cleanup();
+			}
+		}
+	});
+
 	it('validates the draft 500 ms after a change through the flow endpoint', async () => {
 		vi.useFakeTimers();
 		try {

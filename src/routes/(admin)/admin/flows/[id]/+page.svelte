@@ -101,10 +101,8 @@
 	// and opens only for an admin or a super admin. Anyone else reads the
 	// sentence alone.
 	const canOpenLicense = $derived(instance.licenseModule() && isAdmin);
-	const refusalLink = $derived.by(() => {
-		if (enableLink && (enableLink.href !== LICENSE_PAGE || canOpenLicense)) return enableLink;
-		return canOpenLicense ? { href: LICENSE_PAGE, label: 'View the license' } : null;
-	});
+	const openableLink = $derived(enableLink && (enableLink.href !== LICENSE_PAGE || canOpenLicense) ? enableLink : null);
+	const refusalLink = $derived(openableLink ?? (canOpenLicense ? { href: LICENSE_PAGE, label: 'View the license' } : null));
 	/** A node's name as the canvas shows it, for a sentence that names it. */
 	const nodeName = (id: string) => nodeById(definition, id)?.name;
 
@@ -962,7 +960,7 @@
 		onuse={(t) => void startFromTemplate(t)}
 	/>
 
-	<FlowImportDrawer bind:open={showImport} slug={data.flow.slug} failure={importFailure} {enableLink} />
+	<FlowImportDrawer bind:open={showImport} slug={data.flow.slug} failure={importFailure} enableLink={openableLink} />
 
 	<form
 		method="POST"
