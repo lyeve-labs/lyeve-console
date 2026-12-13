@@ -82,15 +82,25 @@
 
 	const endpoints = $derived(flowEndpoints(origin, flowId ?? '', definition));
 
+	// The clock the next run is read against. It moves each minute while a
+	// schedule is on screen, so a panel left open never shows a past run.
+	let now = $state(Date.now());
+	const scheduled = $derived(definition.trigger.type === 'trigger.cron');
+	$effect(() => {
+		if (!scheduled) return;
+		const timer = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(timer);
+	});
+
 	// A schedule trigger says when it runs in words and when it runs next, so
 	// the reader need not read the cron expression.
 	const schedule = $derived.by(() => {
-		if (definition.trigger.type !== 'trigger.cron') return null;
+		if (!scheduled) return null;
 		const config = definition.trigger.config ?? {};
 		const expr = typeof config.schedule === 'string' ? config.schedule : '';
 		const tz = typeof config.timezone === 'string' ? config.timezone.trim() : '';
 		const words = describeSchedule(expr);
-		const next = nextRun(expr, tz, new Date());
+		const next = nextRun(expr, tz, new Date(now));
 		if (!words && !next) return null;
 		return { words: words ? `Runs ${words.charAt(0).toLowerCase()}${words.slice(1)}.` : '', next: next ? formatNextRun(next, tz) : '' };
 	});

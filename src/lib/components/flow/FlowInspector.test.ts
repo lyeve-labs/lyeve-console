@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FlowInspector from './FlowInspector.svelte';
+import { tick } from 'svelte';
 import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '#lib/flow/fixtures.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
@@ -361,6 +362,15 @@ describe('FlowInspector schedule', () => {
 		const line = getByTestId('flow-schedule');
 		expect(line.textContent).toContain('Runs every day at 02:00.');
 		expect(line.textContent).toContain('Next run: Mon, Dec 14, 2026, 02:00 GMT+1');
+	});
+
+	it('moves the next run on while the panel stays open', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-13T14:05:00Z') });
+		const { getByTestId } = scheduled({ schedule: '*/15 * * * *', timezone: 'UTC' });
+		expect(getByTestId('flow-schedule').textContent).toContain('Next run: Sun, Dec 13, 2026, 14:15 UTC');
+		vi.advanceTimersByTime(11 * 60_000);
+		await tick();
+		expect(getByTestId('flow-schedule').textContent).toContain('Next run: Sun, Dec 13, 2026, 14:30 UTC');
 	});
 
 	it('shows only the next run for a shape with no plain reading, and nothing for an expression it cannot read', () => {
