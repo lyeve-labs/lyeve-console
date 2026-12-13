@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entitlements } from '#lib/entitlements.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import { blockedFlow, fixtureFlow } from '#lib/flow/fixtures.ts';
-import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
+import { BLOCKED_TEXT, NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
 
 // enhance keeps each form's submit handler, so a case can run the one a
 // delete would run and read the question it asks.
@@ -30,6 +30,21 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	confirm: kit.confirm,
 }));
+
+// The instance the layout provides. The engine links a license module that
+// serves the license page as its upgrade link by default, and a case sets
+// `none` for an engine with no module, where that page does not exist.
+const module = vi.hoisted(() => ({ linked: 'served' as 'served' | 'none' }));
+vi.mock('#lib/instance.svelte.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('#lib/instance.svelte.ts')>();
+	const { licensingOf } = await import('#lib/api/license.ts');
+	const licensing = licensingOf({ links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }], renew: true });
+	const entitlements = { plan: 'example', state: 'active', features: ['flow'], tenant_quota: 1, license_module: true } as never;
+	return {
+		...real,
+		useInstance: () => real.instanceFrom(() => (module.linked === 'served' ? { licensing, entitlements } : {})),
+	};
+});
 
 import FlowsPage from './+page.svelte';
 import { hoverSnaps } from '#lib/transitions.test-support.ts';
@@ -383,6 +398,50 @@ describe('flows list page ceiling', () => {
 		expect(a.getAttribute('rel')).toBe('noopener noreferrer');
 		// One line of small text, so it takes the touch hit area.
 		expect(a.classList.contains('hit-area') && a.classList.contains('relative')).toBe(true);
+	});
+});
+
+describe('flows list page refusal', () => {
+	afterEach(() => {
+		module.linked = 'served';
+	});
+
+	const nodeRefusal = {
+		action: 'delete',
+		error: 'orders uses a feature your license does not include.',
+		refusal: { nodeIds: ['orders'], limit: null, current: null, upgradeUrl: '' },
+	};
+
+	it('titles a node refusal with the license sentence and links the license page for an administrator', () => {
+		const { getByRole } = setup({}, licensed, nodeRefusal);
+		const alert = getByRole('alert');
+		expect(alert.textContent).toContain(NOT_IN_LICENSE);
+		expect(alert.textContent).not.toContain('Not enabled on this engine');
+		expect(getByRole('link', { name: 'Turn it on' }).getAttribute('href')).toBe('/admin/settings/license');
+	});
+
+	it('shows the sentence alone to a role that cannot open the license page', () => {
+		const { getByRole, queryByRole } = setup({ user: { roles: ['editor'] } }, licensed, nodeRefusal);
+		expect(getByRole('alert').textContent).toContain(NOT_IN_LICENSE);
+		expect(queryByRole('link', { name: 'Turn it on' })).toBeNull();
+	});
+
+	it('shows the sentence alone on an engine with no license module, where the page does not exist', () => {
+		module.linked = 'none';
+		const { getByRole, queryByRole } = setup({}, licensed, nodeRefusal);
+		expect(getByRole('alert').textContent).toContain(NOT_IN_LICENSE);
+		expect(queryByRole('link', { name: 'Turn it on' })).toBeNull();
+	});
+
+	it('offers no license page link from the import drawer to a role that cannot open it', async () => {
+		const { container, getAllByText, rerender } = setup({ user: { roles: ['editor'] } });
+		await fireEvent.click(getAllByText('Import')[0]);
+		await rerender({
+			data: { flows: [], limit: 50, offset: 0, total: null, hasMore: false, status: '', q: '', locked: false, gate: { state: 'ok' }, user: { roles: ['editor'] }, entitlements: licensed },
+			form: { ...nodeRefusal, action: 'import' },
+		} as never);
+		expect(container.ownerDocument.body.textContent).toContain('your license does not include');
+		expect(container.ownerDocument.querySelector('a[href="/admin/settings/license"]')).toBeNull();
 	});
 });
 
