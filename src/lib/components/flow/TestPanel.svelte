@@ -65,6 +65,8 @@
 		</Button>
 	</div>
 	<div class="min-w-0 flex-1">
-		<RunViewer {run} {focus} {nodes} onrerun={onrun} rerunning={testing} />
+		<!-- Run again repeats a test of the draft, so a live run of the
+		     published version does not offer it. -->
+		<RunViewer {run} {focus} {nodes} onrerun={run?.is_test ? onrun : undefined} rerunning={testing} />
 	</div>
 </div>
