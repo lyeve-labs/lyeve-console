@@ -150,7 +150,9 @@ describe('Users create', () => {
 		const roles = [...dialog.querySelectorAll('input[name="roles"]')].map((el) => (el as HTMLInputElement).value);
 		expect(roles).toEqual(['viewer', 'editor', 'admin', 'super_admin', 'reviewer']);
 		expect(dialog.textContent).toContain('Super admin');
-		expect(dialog.textContent).toContain('Only an admin or a super admin can open Content and Media.');
+		expect(dialog.textContent).toContain(
+			'Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console.'
+		);
 	});
 
 	it('keeps a custom role the account holds on offer, so saving does not drop it', async () => {

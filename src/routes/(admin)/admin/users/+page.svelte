@@ -163,11 +163,12 @@
 	const saveAccount: SubmitFunction = () => {
 		const subject = email;
 		const created = !editing;
+		const chosenTenant = tenant;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
 				await refreshAll();
-				toast.success(created ? accountCreatedText(subject, page.url.origin) : `Updated roles for ${subject}`);
+				toast.success(created ? accountCreatedText(subject, page.url.origin, chosenTenant) : `Updated roles for ${subject}`);
 			} else {
 				await update();
 			}
@@ -419,7 +420,7 @@
 			label="Roles"
 			options={roleOptions}
 			bind:value={roles}
-			hint="Only an admin or a super admin can open Content and Media. To let someone edit entries in the console, give them the admin role."
+			hint="Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console."
 		/>
 		{#if data.customRolesFailed}
 			<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>

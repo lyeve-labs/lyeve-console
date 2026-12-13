@@ -64,4 +64,13 @@ describe('accountCreatedText', () => {
 			'Created ada@example.com. They sign in at https://cms.example.com/login.'
 		);
 	});
+
+	it('carries the tenant in the address when it is not the default one', () => {
+		expect(accountCreatedText('ada@example.com', 'https://cms.example.com', 'acme')).toBe(
+			'Created ada@example.com. They sign in at https://cms.example.com/login?tenant=acme.'
+		);
+		expect(accountCreatedText('ada@example.com', 'https://cms.example.com', 'default')).toBe(
+			'Created ada@example.com. They sign in at https://cms.example.com/login.'
+		);
+	});
 });
