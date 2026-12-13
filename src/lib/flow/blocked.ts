@@ -17,6 +17,13 @@ export const BLOCKED_MESSAGE = 'flow is blocked: a node type it uses is not avai
 /** The same message from a flow plugin released before the API said "engine". */
 export const BLOCKED_MESSAGE_BEFORE = 'flow is blocked: a node type it uses is not available on this instance';
 
+/**
+ * The marker every surface puts on what the license does not cover: a node
+ * type, a trigger, a trigger option, a template and the refusal's heading.
+ * It names no plan or product.
+ */
+export const NOT_IN_LICENSE = 'Not included in your license';
+
 /** What every blocked surface says, before the plugin is known. */
 export const BLOCKED_TEXT = 'A node type this flow uses is not available on this engine.';
 
@@ -53,12 +60,19 @@ export function blockedText(plugin: string | null = null): string {
 }
 
 /**
- * The sentence for a 402 that names the elements this instance does not
- * enable, or the routes as a whole when it names none. A save, a publish and
- * a test run each say it in these words.
+ * The sentence for a 402 that names the nodes the license does not cover, or
+ * the routes as a whole when it names none. A save, a publish and a test run
+ * each say it in these words. `nameOf` gives a node's name as the canvas
+ * shows it, and a node without one is named by its id. The sentence names no
+ * plan or product, only the license the reader already has.
  */
-export function notEnabledText(nodeIds: readonly string[]): string {
+export function notEnabledText(nodeIds: readonly string[], nameOf: (id: string) => string | undefined = () => undefined): string {
 	if (nodeIds.length === 0) return 'Flows are not enabled on this engine.';
-	const named = nodeIds.map((id) => (id === 'trigger' ? 'the trigger' : id)).join(', ');
-	return `${nodeIds.length === 1 ? 'One element uses' : `${nodeIds.length} elements use`} a feature that is not enabled on this engine: ${named}.`;
+	const named = nodeIds.map((id) => (id === 'trigger' ? 'the trigger' : nameOf(id)?.trim() || id));
+	if (named.length === 1) {
+		const [one] = named;
+		const subject = one === 'the trigger' ? 'The trigger' : one;
+		return `${subject} uses a feature your license does not include.`;
+	}
+	return `${named.length} nodes use a feature your license does not include: ${named.join(', ')}.`;
 }

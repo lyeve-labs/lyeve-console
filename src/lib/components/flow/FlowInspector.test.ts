@@ -314,11 +314,11 @@ describe('FlowInspector locked triggers', () => {
 		const { container, getByTestId } = render(FlowInspector, {
 			props: { definition: joinFlow, catalog: withLocked(fixtureCatalog, ['trigger.http']), selected: null, onchange: vi.fn(), onselect: vi.fn() },
 		});
-		expect(getByTestId('trigger-locked').textContent).toContain('not enabled on this engine');
+		expect(getByTestId('trigger-locked').textContent).toContain('Not included in your license. A flow that uses this trigger cannot be saved.');
 		await fireEvent.click(container.querySelector('#trigger-type') as HTMLElement);
 		const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim());
 		expect(options.slice(0, 3)).toEqual(['Schedule', 'Event', 'HTTP request']);
-		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not enabled on this engine', 'Email']);
+		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not included in your license', 'Email']);
 	});
 
 	it('marks nothing when the trigger is enabled', () => {
@@ -338,7 +338,7 @@ describe('FlowInspector locked triggers', () => {
 		const { queryByTestId } = render(FlowInspector, {
 			props: { definition, catalog, selected: null, flowId: 'f1', origin: 'https://cms.example.com', onchange: vi.fn(), onselect: vi.fn() },
 		});
-		expect(queryByTestId('endpoint-locked-path')).not.toBeNull();
+		expect(queryByTestId('endpoint-locked-path')?.textContent?.trim()).toBe('Not included in your license.');
 		expect(queryByTestId('endpoint-locked-grpc')).toBeNull();
 		expect(queryByTestId('endpoint-locked-rest')).toBeNull();
 		expect(queryByTestId('option-locked-path')).not.toBeNull();

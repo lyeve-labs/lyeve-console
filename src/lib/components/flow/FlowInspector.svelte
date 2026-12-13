@@ -18,6 +18,7 @@
 	import { FILL_NODE } from '#lib/flow/fill.ts';
 	import { describeSchedule, formatNextRun, nextRun } from '#lib/flow/schedule.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
 
@@ -78,7 +79,7 @@
 		origin = '',
 	}: Props = $props();
 
-	const LOCKED = 'Not enabled on this engine';
+	const LOCKED = NOT_IN_LICENSE;
 
 	const endpoints = $derived(flowEndpoints(origin, flowId ?? '', definition));
 
@@ -330,7 +331,7 @@
 		{#if triggerLocked}
 			<p class="flex items-center gap-2 text-xs text-muted" data-testid="trigger-locked">
 				<Lock size={ICON.xs} aria-hidden="true" class="shrink-0" />
-				<span>This trigger is not enabled on this engine. A flow that uses it cannot be saved.</span>
+				<span>{LOCKED}. A flow that uses this trigger cannot be saved.</span>
 			</p>
 		{/if}
 		{#if triggerSpec && isEventTriggerSchema(triggerSpec.config_schema)}

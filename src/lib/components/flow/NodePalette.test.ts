@@ -13,6 +13,11 @@ describe('NodePalette', () => {
 		expect(getByRole('button', { name: /^Data/ }).textContent).toContain('3');
 	});
 
+	it('says a locked type is not in the license, for the hover and for a screen reader', () => {
+		const { getByTestId } = render(NodePalette, { props: { catalog: withLocked(fixtureCatalog, ['data.join']), onadd: vi.fn() } });
+		expect(getByTestId('node-locked').textContent?.trim()).toBe('Not included in your license');
+	});
+
 	it('names the dragged type on its own ghost', async () => {
 		const { getByTestId, container } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
 		const card = container.querySelector('[data-node-type="data.join"]') as HTMLElement;
@@ -90,7 +95,7 @@ describe('NodePalette lock marker', () => {
 		const onadd = vi.fn();
 		const { container } = render(NodePalette, { props: { catalog: withLocked(fixtureCatalog, ['content.query']), onadd } });
 		const row = container.querySelector('[data-node-type="content.query"]') as HTMLElement;
-		expect(row.querySelector('[data-testid="node-locked"]')?.textContent).toContain('Not enabled on this engine');
+		expect(row.querySelector('[data-testid="node-locked"]')?.textContent).toContain('Not included in your license');
 		expect(row.getAttribute('draggable')).toBe('true');
 		await fireEvent.click(row);
 		expect(onadd).toHaveBeenCalledWith('content.query');
