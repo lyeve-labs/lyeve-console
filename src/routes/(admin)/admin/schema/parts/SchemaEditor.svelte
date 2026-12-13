@@ -26,7 +26,7 @@
 	import { methodTone } from '#lib/tones.ts';
 	import SchemaHistory from './SchemaHistory.svelte';
 	import type { DdlHistory } from './ddl-history.svelte';
-	import { addField, addRelation, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
+	import { FIELD_TYPE_DESCRIPTIONS, addField, addRelation, contentApiPath, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
 
 	/**
 	 * The editor for one schema. The list view shows it beside the rail and the
@@ -490,6 +490,11 @@
 				bind:value={schema.name}
 				error={schemaNameProblem}
 			/>
+			<!-- A saved table lists its routes on the API tab. A new one has no
+			     tab yet, so the path it will answer on shows as it is typed. -->
+			{#if schema.name}
+				<p class="text-xs text-muted @xl:col-start-2">API path: <code class="font-mono text-fg">{contentApiPath(schema.name)}</code></p>
+			{/if}
 		{/if}
 	</div>
 
@@ -788,6 +793,9 @@
 					{/if}
 				</div>
 			</div>
+			{#if FIELD_TYPE_DESCRIPTIONS[field.field_type]}
+				<p class="-mt-2 px-3 pb-2 pl-9 text-xs text-muted">{FIELD_TYPE_DESCRIPTIONS[field.field_type]}</p>
+			{/if}
 
 			{#if helpOpen[rowId]}
 				<!-- Its own band under the row, as the relation's is: on the row's
