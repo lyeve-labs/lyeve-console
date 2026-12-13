@@ -344,6 +344,34 @@ describe('FlowInspector locked triggers', () => {
 	});
 });
 
+describe('FlowInspector schedule', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	function scheduled(config: Record<string, unknown>) {
+		return render(FlowInspector, {
+			props: { definition: { ...joinFlow, trigger: { type: 'trigger.cron', config } }, catalog: fixtureCatalog, selected: null, onchange: vi.fn(), onselect: vi.fn() },
+		});
+	}
+
+	it('says when a schedule runs, in plain words, and when it runs next in its timezone', () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T14:05:00Z') });
+		const { getByTestId } = scheduled({ schedule: '0 2 * * *', timezone: 'Europe/Amsterdam' });
+		const line = getByTestId('flow-schedule');
+		expect(line.textContent).toContain('Runs every day at 02:00.');
+		expect(line.textContent).toContain('Next run: Mon, Dec 14, 2026, 02:00 GMT+1');
+	});
+
+	it('shows only the next run for a shape with no plain reading, and nothing for an expression it cannot read', () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T14:05:00Z') });
+		const odd = scheduled({ schedule: '15 2-6 * * *', timezone: 'UTC' });
+		expect(odd.getByTestId('flow-schedule').textContent?.trim()).toBe('Next run: Mon, Dec 14, 2026, 02:15 UTC');
+		cleanup();
+		expect(scheduled({ schedule: 'not cron' }).queryByTestId('flow-schedule')).toBeNull();
+	});
+});
+
 describe('FlowInspector slug and endpoints', () => {
 	const origin = 'https://cms.example.com';
 
