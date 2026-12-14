@@ -44,9 +44,8 @@
 		problems: ProblemItem[];
 		showProblems: boolean;
 		onjump: (problem: ProblemItem) => void;
-		/** Asks the assistant about a problem. Absent while the assistant is off. */
+		/** Opens the assistant with a question about a problem. Absent while the assistant is off. */
 		onask?: (problem: ProblemItem) => void;
-		askBusy: boolean;
 		showPalette: boolean;
 		showInspector: boolean;
 		history: { canUndo: boolean; canRedo: boolean };
@@ -83,7 +82,6 @@
 		showProblems = $bindable(),
 		onjump,
 		onask,
-		askBusy,
 		showPalette = $bindable(),
 		showInspector = $bindable(),
 		history,
@@ -162,7 +160,7 @@
 		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} bind:open={showProblems} {onjump}>
 			{#snippet action(p)}
 				{#if onask}
-					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" disabled={askBusy} onclick={() => onask(p)}>
+					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" onclick={() => onask(p)}>
 						<WandSparkles size={ICON.sm} />
 					</Button>
 				{/if}

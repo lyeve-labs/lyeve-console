@@ -10,8 +10,6 @@ import { readImportForm } from '#lib/server/flow-import.ts';
 import { flowClient } from '#lib/server/flow-client.ts';
 import { forbiddenFailure } from '#lib/server/flow-forbidden.ts';
 import { refusalFailure } from '#lib/server/flow-refusal.ts';
-import { assistRefusal, catalogFor, refusalStatus } from '#lib/server/flow-assist.ts';
-import { CatalogError, assistFlow, explainFlow, getLLMCatalog, type AssistProblem } from '#lib/api/assist.ts';
 import { clearSessionCookie } from '#lib/server/session-cookie.ts';
 import { readError } from '#lib/server/read-error.ts';
 import {
@@ -77,11 +75,10 @@ const LOCKED = {
 	runs: { ok: true, value: { rows: [], limit: RUNS_PER_PAGE, offset: 0, total: 0, hasMore: false } } as Section<PagedList<FlowRun>>,
 	versions: { ok: true, value: [] } as Section<FlowVersion[]>,
 	templates: { ok: true, value: [] } as Section<FlowTemplate[]>,
-	assistant: 'hidden' as const,
 };
 
 export const load: PageServerLoad = async (event) => {
-	const { fetch, cookies, params, url } = event;
+	const { cookies, params, url } = event;
 	const client = authedClient(event);
 
 	let flow: Flow;
@@ -144,18 +141,11 @@ export const load: PageServerLoad = async (event) => {
 			),
 			section(listVersions(client, flow.id), 'Could not load versions.'),
 			section(getTemplates(client), 'Could not load templates.'),
-			// The assistant's catalog decides whether the tab exists at all: a
-			// 402 there means the assistant is not enabled, and a tab that could
-			// only say so is better left out. Any other refusal is reported when
-			// the reader asks, not on every load.
-			getLLMCatalog(fetch, authedHeaders(event))
-				.then(() => 'ready' as const)
-				.catch((err: unknown) => (err instanceof CatalogError && err.status === 402 ? ('hidden' as const) : ('ready' as const))),
 		]);
 	} catch {
 		return LOCKED;
 	}
-	const [read, datasources, variables, schemas, flows, eventTypes, runs, versions, templates, assistant] = loaded;
+	const [read, datasources, variables, schemas, flows, eventTypes, runs, versions, templates] = loaded;
 
 	if (runs.ok) {
 		const back = pastEndOffset(runs.value.rows.length, RUNS_PER_PAGE, runsOffset, runs.value.total);
@@ -184,18 +174,8 @@ export const load: PageServerLoad = async (event) => {
 		runs,
 		versions,
 		templates,
-		assistant,
 	};
 };
-
-/** The definition a form carries, or null when it is not JSON. */
-function definitionField(data: FormData): FlowDefinition | null {
-	try {
-		return JSON.parse(String(data.get('definition') ?? '')) as FlowDefinition;
-	} catch {
-		return null;
-	}
-}
 
 /**
  * An import's failure, tagged so the import drawer shows it and the notice
@@ -447,80 +427,6 @@ export const actions: Actions = {
 		}
 		// Back to the list the flow was opened from, as the page's way back is.
 		redirect(303, listBack('/admin/flows', 'Flows', event.url, FLOW_LIST_KEYS).href);
-	},
-
-	/**
-	 * Asks the assistant for a draft. The catalog is read here rather than
-	 * carried by the form: it is the engine's to write and the browser has no
-	 * reason to hold it. The draft comes back validated with what the
-	 * validator still refuses, and nothing is written until the reader
-	 * accepts it on the canvas and saves.
-	 */
-	assist: async (event) => {
-		await requireUser(event);
-		const client = authedClient(event);
-		const data = await event.request.formData();
-		const prompt = String(data.get('prompt') ?? '').trim();
-		if (!prompt) return fail(400, { assistRefused: { state: 'error' as const, message: 'Describe what the flow should do.' } });
-		const current = definitionField(data);
-		if (!current) return fail(400, { assistRefused: { state: 'error' as const, message: 'The definition is not valid JSON.' } });
-		const conversation = String(data.get('conversation_id') ?? '').trim();
-		try {
-			const catalog = await catalogFor(event);
-			const draft = await assistFlow(client, {
-				prompt,
-				catalog,
-				current,
-				...(conversation ? { conversation_id: conversation } : {}),
-			});
-			return { assist: { prompt, draft } };
-		} catch (err) {
-			const refusal = assistRefusal(err);
-			return fail(refusalStatus(refusal), { assistRefused: refusal });
-		}
-	},
-
-	/**
-	 * Asks the assistant about the flow on the canvas: a node, one of the
-	 * validator's problems, or a question. Answers with Markdown the tab
-	 * renders as elements, never as HTML.
-	 */
-	explain: async (event) => {
-		await requireUser(event);
-		const client = authedClient(event);
-		const data = await event.request.formData();
-		const definition = definitionField(data);
-		if (!definition) return fail(400, { assistRefused: { state: 'error' as const, message: 'The definition is not valid JSON.' } });
-		const nodeId = String(data.get('node_id') ?? '').trim();
-		const question = String(data.get('question') ?? '').trim();
-		const conversation = String(data.get('conversation_id') ?? '').trim();
-		let problem: AssistProblem | undefined;
-		const rawProblem = String(data.get('problem') ?? '').trim();
-		if (rawProblem) {
-			try {
-				problem = JSON.parse(rawProblem) as AssistProblem;
-			} catch {
-				return fail(400, { assistRefused: { state: 'error' as const, message: 'The problem is not valid JSON.' } });
-			}
-		}
-		if (!nodeId && !problem && !question) {
-			return fail(400, { assistRefused: { state: 'error' as const, message: 'Choose a node or a problem to ask about.' } });
-		}
-		try {
-			const catalog = await catalogFor(event);
-			const answer = await explainFlow(client, {
-				catalog,
-				definition,
-				...(nodeId ? { node_id: nodeId } : {}),
-				...(problem ? { problem } : {}),
-				...(question ? { question } : {}),
-				...(conversation ? { conversation_id: conversation } : {}),
-			});
-			return { explain: { subject: nodeId || problem?.message || question, answer } };
-		} catch (err) {
-			const refusal = assistRefusal(err);
-			return fail(refusalStatus(refusal), { assistRefused: refusal });
-		}
 	},
 
 	/**

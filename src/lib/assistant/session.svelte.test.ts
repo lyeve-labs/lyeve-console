@@ -7,6 +7,7 @@ import type { FieldType, SchemaField } from '@lyeve-labs/client';
 import ContentForm from '#lib/components/ContentForm.svelte';
 import { ASK_URL, AssistantSession, RUN_URL, pageContext } from './session.svelte';
 import { fakeFetch, frame, refusedWith, sse } from './test-support';
+import type { FlowScreen } from './screen.svelte';
 
 afterEach(cleanup);
 
@@ -150,5 +151,114 @@ describe('AssistantSession', () => {
 		expect(sent).toHaveLength(2);
 		expect(sent[1]).toEqual({ url: RUN_URL, body: { method: 'DELETE', path: '/api/admin/webhooks/w1' } });
 		expect(session.turns.filter((t) => t.kind === 'proposal').map((t) => (t.kind === 'proposal' ? t.state : ''))).toEqual(['done', 'rejected']);
+	});
+});
+
+describe('AssistantSession on a flow', () => {
+	const flowPage = { path: '/admin/flows/f1', title: '/(admin)/admin/flows/[id]' };
+	const clean = { id: 'c1', kind: 'flow', definition: { name: 'Welcome', nodes: [] }, yaml: 'name: Welcome\n', problems: [] };
+
+	function flowScreen(id = 'f1') {
+		const put: Record<string, unknown>[] = [];
+		const revealed: string[] = [];
+		const screen: FlowScreen = {
+			id,
+			context: () => ({ definition: { name: 'Orders', nodes: [{ id: 'join' }] }, node_id: 'join', problems: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] }),
+			put: (d) => put.push(d),
+			reveal: (n) => revealed.push(n),
+		};
+		return { screen, put, revealed };
+	}
+
+	it('sends the definition on the canvas, the selected node and the problems with the prompt', async () => {
+		const { screen } = flowScreen();
+		const { fn, sent } = fakeFetch(sse(frame('done', {})));
+		await new AssistantSession({ fetch: fn, flow: () => screen }).ask('Fix the join', flowPage);
+		expect(sent[0].body.flow).toEqual({
+			definition: { name: 'Orders', nodes: [{ id: 'join' }] },
+			node_id: 'join',
+			problems: [{ node_id: 'join', path: '/config/left_key', message: 'required' }],
+		});
+	});
+
+	it('sends no flow away from the flow editor', async () => {
+		const { fn, sent } = fakeFetch(sse(frame('done', {})));
+		await new AssistantSession({ fetch: fn, flow: () => null }).ask('Hi', page);
+		expect(sent[0].body).not.toHaveProperty('flow');
+	});
+
+	it('puts a clean draft on the canvas once, and marks it placed', async () => {
+		const { screen, put } = flowScreen();
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('proposal', clean), frame('done', {}))).fn, flow: () => screen });
+		await session.ask('Draft a welcome flow', flowPage);
+		const turn = session.turns.find((t) => t.kind === 'flow')!;
+		session.place(turn.id);
+		session.place(turn.id);
+		expect(put).toEqual([{ name: 'Welcome', nodes: [] }]);
+		expect(session.turns.find((t) => t.id === turn.id)).toMatchObject({ state: 'placed' });
+	});
+
+	it('holds a draft with a problem, one that could not be read, and one asked about another flow', async () => {
+		const open = flowScreen();
+		let current: FlowScreen | null = open.screen;
+		const session = new AssistantSession({
+			fetch: fakeFetch(
+				sse(
+					frame('proposal', { ...clean, id: 'c2', problems: [{ node_id: 'mail', path: '/config/to', message: 'required' }] }),
+					frame('proposal', { ...clean, id: 'c3', definition: null }),
+					frame('proposal', { ...clean, id: 'c4' }),
+					frame('done', {}),
+				),
+			).fn,
+			flow: () => current,
+		});
+		await session.ask('Draft it', flowPage);
+		current = flowScreen('f2').screen;
+		for (const t of session.turns) session.place(t.id);
+		expect(open.put).toEqual([]);
+		expect(session.turns.filter((t) => t.kind === 'flow').map((t) => t.kind === 'flow' && t.state)).toEqual(['waiting', 'waiting', 'waiting']);
+		expect(session.flowOpen('f1')).toBe(false);
+	});
+
+	it('discards a draft without touching the canvas, and selects the node a problem names', async () => {
+		const { screen, put, revealed } = flowScreen();
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('proposal', clean), frame('done', {}))).fn, flow: () => screen });
+		await session.ask('Draft it', flowPage);
+		const turn = session.turns.find((t) => t.kind === 'flow')!;
+		session.discard(turn.id);
+		session.place(turn.id);
+		session.reveal('f1', 'mail');
+		expect(put).toEqual([]);
+		expect(session.turns.find((t) => t.id === turn.id)).toMatchObject({ state: 'discarded' });
+		expect(revealed).toEqual(['mail']);
+	});
+
+	it('selects no node on another flow from a draft asked about this one', async () => {
+		const a = flowScreen('f1');
+		const b = flowScreen('f2');
+		let current = a.screen;
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('done', {}))).fn, flow: () => current });
+		current = b.screen;
+		session.reveal('f1', 'mail');
+		expect(b.revealed).toEqual([]);
+		expect(a.revealed).toEqual([]);
+	});
+
+	it('sends the prompt without a flow past 256 KiB, says so, and holds what it drafts', async () => {
+		const { screen, put } = flowScreen();
+		const big: FlowScreen = { ...screen, context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }) };
+		const { fn, sent } = fakeFetch(sse(frame('proposal', clean), frame('done', {})), sse(frame('done', {})));
+		let current: FlowScreen = big;
+		const session = new AssistantSession({ fetch: fn, flow: () => current });
+		await session.ask('Fix it', flowPage);
+		expect(sent[0].body).not.toHaveProperty('flow');
+		expect(sent[0].body.prompt).toBe('Fix it');
+		expect(session.flowTooLarge).toBe(true);
+		const turn = session.turns.find((t) => t.kind === 'flow')!;
+		session.place(turn.id);
+		expect(put).toEqual([]);
+		current = screen;
+		await session.ask('Again', flowPage);
+		expect(session.flowTooLarge).toBe(false);
 	});
 });

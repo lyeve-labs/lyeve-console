@@ -37,6 +37,7 @@ import { licensingOf, NO_LICENSING } from '#lib/api/license.ts';
 import EmptyChildren from './layout-empty-children.test.svelte';
 import UnderRoot from './layout-under-root.test.svelte';
 import FocusChild from './layout-focus-child.test.svelte';
+import AssistantChild from './layout-assistant-child.test.svelte';
 
 const EDITOR = ['editor'];
 const ADMIN = ['admin'];
@@ -370,6 +371,46 @@ describe('admin shell focus mode', () => {
 		await fireEvent.click(screen.getByTestId('ask-focus'));
 		expect(headerAway()).toBe(false);
 		expect(screen.getByRole('button', { name: /open navigation/i })).toBeTruthy();
+	});
+});
+
+describe('admin shell assistant', () => {
+	function mountAsking(running: string[]) {
+		setViewport(false);
+		state.page.url = new URL('http://localhost/admin/flows/f1');
+		render(AdminLayout, {
+			props: { data: { ...data, plugins: { state: 'named', running, withheld: [] } }, children: AssistantChild } as never,
+		});
+	}
+
+	it('opens the panel with the question a page asks, in the message box and not sent', async () => {
+		mountAsking(['ai', 'flow']);
+		await tick();
+		expect(screen.getByTestId('assistant-available').textContent).toBe('yes');
+		expect(screen.queryByTestId('assistant-panel')).toBeNull();
+		await fireEvent.click(screen.getByTestId('ask-assistant'));
+		await tick();
+		const message = within(screen.getByTestId('assistant-panel')).getByLabelText('Message') as HTMLTextAreaElement;
+		expect(message.value).toBe('Explain the join node.');
+		expect(screen.queryByText('Explain the join node.', { selector: '[data-turn="person"]' })).toBeNull();
+	});
+
+	it('keeps what the reader had typed and adds the question after it', async () => {
+		mountAsking(['ai', 'flow']);
+		await tick();
+		await fireEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+		await tick();
+		const message = within(screen.getByTestId('assistant-panel')).getByLabelText('Message') as HTMLTextAreaElement;
+		await fireEvent.input(message, { target: { value: 'Draft a welcome flow' } });
+		await fireEvent.click(screen.getByTestId('ask-assistant'));
+		await tick();
+		expect(message.value).toBe('Draft a welcome flow\n\nExplain the join node.');
+	});
+
+	it('tells a page there is no panel while the AI plugin does not run', async () => {
+		mountAsking(['flow']);
+		await tick();
+		expect(screen.getByTestId('assistant-available').textContent).toBe('no');
 	});
 });
 

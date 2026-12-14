@@ -38,4 +38,29 @@ describe('EventReader', () => {
 		const [event] = new EventReader().push(frame('proposal', { id: 'c', kind: 'api', method: 'DELETE', path: '/api/admin/x' }));
 		expect(event).toMatchObject({ proposal: { effect: 'write' } });
 	});
+
+	it('reads a flow draft with its YAML and problems, and a draft that could not be read as no definition', () => {
+		const events = new EventReader().push(
+			frame('proposal', {
+				id: 'c4',
+				kind: 'flow',
+				definition: { name: 'Welcome', nodes: [] },
+				yaml: 'name: Welcome\n',
+				problems: [{ node_id: 'mail', path: '/config/to', message: 'required' }, { path: '/settings', message: 'too long' }, { path: '/x' }],
+			}) + frame('proposal', { id: 'c5', kind: 'flow', definition: null, yaml: 'name: [' }),
+		);
+		expect(events).toEqual([
+			{
+				type: 'proposal',
+				proposal: {
+					id: 'c4',
+					kind: 'flow',
+					definition: { name: 'Welcome', nodes: [] },
+					yaml: 'name: Welcome\n',
+					problems: [{ node_id: 'mail', path: '/config/to', message: 'required' }, { path: '/settings', message: 'too long' }],
+				},
+			},
+			{ type: 'proposal', proposal: { id: 'c5', kind: 'flow', definition: null, yaml: 'name: [', problems: [] } },
+		]);
+	});
 });
