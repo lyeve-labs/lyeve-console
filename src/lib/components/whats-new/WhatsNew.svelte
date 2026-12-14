@@ -5,7 +5,9 @@
 	 * It sits with the header actions rather than inside the account menu,
 	 * where Documentation and Support are: the dot that marks an unseen release
 	 * has to show without the reader opening anything, and a closed menu would
-	 * hide it.
+	 * hide it. A phone's header has no room for it beside the page title, so
+	 * below sm the button is put away, the account menu opens the panel and
+	 * the avatar carries the dot. The panel itself stays at every width.
 	 *
 	 * The dot waits for the browser, because the server cannot read what this
 	 * reader has seen. It is drawn over the button's corner, so it arrives
@@ -23,39 +25,23 @@
 		KIND_LABEL,
 		PRODUCT_LABEL,
 		docsUrl,
-		hasUnseen,
-		newestKey,
-		readSeen,
 		releaseKey,
-		writeSeen,
-		type Release,
 		type ReleaseItemKind,
 	} from '#lib/whats-new/notes.ts';
+	import type { WhatsNewReader } from '#lib/whats-new/reader.svelte.ts';
 
 	interface Props {
-		/** Newest first. */
-		releases: Release[];
+		/** The state the account menu's row and the avatar's dot share. */
+		reader: WhatsNewReader;
 	}
 
-	let { releases }: Props = $props();
+	let { reader }: Props = $props();
 
-	let open = $state(false);
-	// Undefined until the browser has read storage, so the server draws no dot.
-	let seen = $state<string | null | undefined>(undefined);
-	const unseen = $derived(seen !== undefined && hasUnseen(releases, seen));
+	const releases = $derived(reader.releases);
 
 	onMount(() => {
-		seen = readSeen();
+		reader.load();
 	});
-
-	function show() {
-		open = true;
-		const newest = newestKey(releases);
-		if (newest) {
-			writeSeen(newest);
-			seen = newest;
-		}
-	}
 
 	const KIND_TONE: Record<ReleaseItemKind, AccentTone> = {
 		new: 'brand',
@@ -69,21 +55,23 @@
 	const external = { target: '_blank', rel: 'noreferrer noopener' };
 </script>
 
-<Button
-	variant={open ? 'secondary' : 'ghost'}
-	size="icon"
-	class="relative"
-	aria-label={unseen ? "What's new, unread releases" : "What's new"}
-	hint="What's new"
-	aria-haspopup="dialog"
-	aria-expanded={open}
-	onclick={show}
->
-	<Megaphone size={ICON.sm} aria-hidden="true" />
-	{#if unseen}
-		<Indicator tone="brand" size="xs" class="absolute top-1.5 right-1.5" />
-	{/if}
-</Button>
+<span class="hidden sm:contents">
+	<Button
+		variant={reader.open ? 'secondary' : 'ghost'}
+		size="icon"
+		class="relative"
+		aria-label={reader.unseen ? "What's new, unread releases" : "What's new"}
+		hint="What's new"
+		aria-haspopup="dialog"
+		aria-expanded={reader.open}
+		onclick={() => reader.show()}
+	>
+		<Megaphone size={ICON.sm} aria-hidden="true" />
+		{#if reader.unseen}
+			<Indicator tone="brand" size="xs" class="absolute top-1.5 right-1.5" />
+		{/if}
+	</Button>
+</span>
 
 {#snippet allReleases()}
 	<Button variant="secondary" href={CHANGELOG_URL} {...external}>
@@ -95,7 +83,7 @@
 <!-- A list to read, not a form, so the rung is named rather than measured. The
      empty state carries its own link, so the footer would repeat it. -->
 <Drawer
-	bind:open
+	bind:open={reader.open}
 	title="What's new"
 	description="See what changed in each release of the engine and the console."
 	size="md"

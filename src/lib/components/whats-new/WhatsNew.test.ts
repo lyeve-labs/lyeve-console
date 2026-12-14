@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WhatsNew from './WhatsNew.svelte';
 import { WHATS_NEW_KEY, type Release } from '#lib/whats-new/notes.ts';
+import { WhatsNewReader } from '#lib/whats-new/reader.svelte.ts';
 
 const ENGINE: Release = {
 	product: 'engine',
@@ -43,7 +44,7 @@ afterEach(() => {
 
 describe('WhatsNew', () => {
 	it('draws no dot and an empty state that links to the changelog when there are no notes', async () => {
-		render(WhatsNew, { props: { releases: [] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([]) } });
 		expect(trigger().getAttribute('aria-label')).toBe("What's new");
 		await fireEvent.click(trigger());
 		const dialog = screen.getByRole('dialog');
@@ -56,7 +57,7 @@ describe('WhatsNew', () => {
 	});
 
 	it('marks an unseen release and stores the newest once opened', async () => {
-		render(WhatsNew, { props: { releases: [ENGINE, CONSOLE] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		expect(trigger().getAttribute('aria-label')).toBe("What's new, unread releases");
 		await fireEvent.click(trigger());
 		expect(localStorage.getItem(WHATS_NEW_KEY)).toBe('engine@0.66.0');
@@ -65,18 +66,18 @@ describe('WhatsNew', () => {
 
 	it('draws no dot for a release already seen', () => {
 		localStorage.setItem(WHATS_NEW_KEY, 'engine@0.66.0');
-		render(WhatsNew, { props: { releases: [ENGINE, CONSOLE] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		expect(trigger().getAttribute('aria-label')).toBe("What's new");
 	});
 
 	it('marks a newer release after the last one seen', () => {
 		localStorage.setItem(WHATS_NEW_KEY, 'console@0.32.0');
-		render(WhatsNew, { props: { releases: [ENGINE, CONSOLE] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		expect(trigger().getAttribute('aria-label')).toBe("What's new, unread releases");
 	});
 
 	it('lists releases newest first with each kind, upgrade notes and docs links', async () => {
-		render(WhatsNew, { props: { releases: [ENGINE, CONSOLE] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		await fireEvent.click(trigger());
 		const releases = screen.getAllByTestId('release');
 		expect(releases).toHaveLength(2);
@@ -104,7 +105,7 @@ describe('WhatsNew', () => {
 	});
 
 	it('makes no network call', async () => {
-		render(WhatsNew, { props: { releases: [ENGINE, CONSOLE] } });
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		await fireEvent.click(trigger());
 		expect(fetchSpy).not.toHaveBeenCalled();
 		const source = readFileSync('src/lib/components/whats-new/WhatsNew.svelte', 'utf8');
