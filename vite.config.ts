@@ -71,16 +71,27 @@ export default defineConfig({
 			// reCAPTCHA), so those origins are allowed for scripts and frames. The list
 			// matches captchaScriptURL in src/lib/captcha.ts. Everything else is locked
 			// to 'self'.
+			//
+			// Styles are split by where they come from. Pages render style
+			// attributes from the server, such as canvas node positions, so
+			// style-src-attr keeps 'unsafe-inline'. style-src has no keyword, hash or
+			// nonce, so no style element applies: the console inlines none of its
+			// CSS, and one injected into a page is refused. An injected style element
+			// is what a selector-based exfiltration of page content needs.
 			csp: {
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
 					'script-src': ['self', ...CAPTCHA_SCRIPT_ORIGINS],
-					'style-src': ['self', 'unsafe-inline', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
+					'style-src': ['self', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
+					'style-src-attr': ['unsafe-inline'],
 					'font-src': ['self', 'data:'],
 					'img-src': ['self', 'data:'],
 					'connect-src': ['self', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
-					'frame-src': [...CAPTCHA_FRAME_ORIGINS],
+					// 'self' for the email template preview, which the templates page
+					// frames from its own route. Every other console response refuses
+					// to be framed.
+					'frame-src': ['self', ...CAPTCHA_FRAME_ORIGINS],
 					'frame-ancestors': ['none'],
 					'form-action': ['self'],
 					'base-uri': ['self'],

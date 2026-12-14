@@ -4,6 +4,7 @@
 		Badge,
 		Button,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SegmentedControl,
 		SectionHeading,
@@ -13,7 +14,6 @@
 		SearchInput,
 	} from '@lyeve-labs/ui-kit';
 	import { confirmed } from '#lib/forms.svelte.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';

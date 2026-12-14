@@ -622,20 +622,29 @@ describe('content listing reads its view', () => {
 		const listedHeld = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 		type Held = { titles: Record<string, string>; failed: string[] };
 
-		/** A load whose read of each held entry answers `status`, beside the layout's first page. */
-		async function heldLoad(status: number) {
+		/**
+		 * A load beside the layout's first page. The id-filtered read answers
+		 * `filtered`, or finds the held entry when it is unset, and a read by id
+		 * answers `status`.
+		 */
+		async function heldLoad(status: number, filtered?: { status: number; body: unknown }) {
 			const fetch = vi.fn(async (input: string | URL | Request) => {
-				const path = new URL(String(input), 'http://localhost').pathname;
-				const body =
-					path === '/api/admin/content'
-						? { data: rows(1), total_count: 1 }
-						: status === 200
-							? { id: path.split('/').pop(), title: 'Grace' }
-							: { error: 'x' };
-				return new Response(JSON.stringify(body), {
-					status: path === '/api/admin/content' ? 200 : status,
-					headers: { 'content-type': 'application/json' },
-				});
+				const url = new URL(String(input), 'http://localhost');
+				const wanted = url.searchParams.getAll('filters[id][in]');
+				let body: unknown;
+				let answered = 200;
+				if (url.pathname !== '/api/admin/content') {
+					body = status === 200 ? { id: url.pathname.split('/').pop(), title: 'Grace' } : { error: 'x' };
+					answered = status;
+				} else if (wanted.length === 0) {
+					body = { data: rows(1), total_count: 1 };
+				} else if (filtered) {
+					body = filtered.body;
+					answered = filtered.status;
+				} else {
+					body = { data: wanted.filter((id) => id === held).map((id) => ({ id, title: 'Grace' })) };
+				}
+				return new Response(JSON.stringify(body), { status: answered, headers: { 'content-type': 'application/json' } });
 			});
 			const firstPage = { author: { items: [{ id: listedHeld, data: { title: 'Ada' } }], total: 900, failed: false } };
 			const outcome = (await load({
@@ -646,26 +655,53 @@ describe('content listing reads its view', () => {
 				url: new URL(`http://localhost/admin/content/posts?filters[author][in]=${held}&filters[author][in]=${listedHeld}`),
 				request: new Request('http://localhost/admin/content/posts'),
 			} as never)) as unknown as { filterTitles: Promise<Held> };
-			const paths = () => fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost').pathname);
-			return { outcome, paths };
+			await outcome.filterTitles;
+			const urls = () => fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost'));
+			const byId = () => urls().filter((u) => u.pathname !== '/api/admin/content').map((u) => u.pathname);
+			const filters = () =>
+				urls()
+					.map((u) => u.searchParams.getAll('filters[id][in]'))
+					.filter((wanted) => wanted.length > 0);
+			return { outcome, byId, filters };
 		}
 
-		it('streams them, and reads only the ids the first page does not hold', async () => {
-			const { outcome, paths } = await heldLoad(200);
+		it('streams them, and reads only the ids the first page does not hold, in one id-filtered read', async () => {
+			const { outcome, byId, filters } = await heldLoad(200);
 			expect(outcome.filterTitles).toBeInstanceOf(Promise);
 			expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
-			expect(paths()).toContain(`/api/admin/content/${held}`);
-			expect(paths()).not.toContain(`/api/admin/content/${listedHeld}`);
+			expect(filters()).toEqual([[held]]);
+			expect(byId()).toEqual([]);
 		});
 
-		it('leaves an entry that no longer exists as a bare id', async () => {
-			const { outcome } = await heldLoad(404);
+		it('leaves an entry the id filter does not find as a bare id', async () => {
+			const { outcome } = await heldLoad(200, { status: 200, body: { data: [] } });
 			expect(await outcome.filterTitles).toEqual({ titles: {}, failed: [] });
 		});
 
 		it('names the content type whose entries could not be read', async () => {
-			const { outcome } = await heldLoad(503);
+			const { outcome, byId } = await heldLoad(200, { status: 503, body: { error: 'x' } });
 			expect(await outcome.filterTitles).toEqual({ titles: {}, failed: ['author'] });
+			expect(byId()).toEqual([]);
+		});
+
+		describe('on an engine whose content list has no id filter', () => {
+			const lacking = { status: 400, body: { error: 'unknown filter key: id' } };
+
+			it('reads the held entry by id instead', async () => {
+				const { outcome, byId } = await heldLoad(200, lacking);
+				expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
+				expect(byId()).toEqual([`/api/admin/content/${held}`]);
+			});
+
+			it('leaves an entry that no longer exists as a bare id', async () => {
+				const { outcome } = await heldLoad(404, lacking);
+				expect(await outcome.filterTitles).toEqual({ titles: {}, failed: [] });
+			});
+
+			it('names the content type whose entries could not be read', async () => {
+				const { outcome } = await heldLoad(503, lacking);
+				expect(await outcome.filterTitles).toEqual({ titles: {}, failed: ['author'] });
+			});
 		});
 	});
 

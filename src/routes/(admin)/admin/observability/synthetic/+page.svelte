@@ -8,6 +8,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		PageShell,
 		SegmentedControl,
@@ -21,7 +22,6 @@
 		SearchInput,
 		motion,
 	} from '@lyeve-labs/ui-kit';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { goto } from '$app/navigation';
 	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';

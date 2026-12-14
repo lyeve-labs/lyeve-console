@@ -109,7 +109,7 @@ export const actions: Actions = {
 		if (!key) return fail(400, { action: 'preview', error: 'This form is missing its template. Reload the page and try again.' });
 		try {
 			const out = await previewTemplate(authedClient(event), key, SAMPLE_VARS);
-			return { preview: { key, subject: out.subject, html: out.html } };
+			return { preview: { key, subject: out.subject } };
 		} catch (err) {
 			return tagged('preview', actionFailure(err, 'Could not render the template. Check the body for an unclosed tag or a misspelled variable.'));
 		}

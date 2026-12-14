@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { Badge, Button, Drawer, EmptyState, Input, PageShell, PasswordInput, SearchInput, Table, Toggle, Pagination } from '@lyeve-labs/ui-kit';
+	import { Badge, Button, Drawer, EmptyState, Input, ListToolbar, PageShell, PasswordInput, SearchInput, Table, Toggle, Pagination } from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';

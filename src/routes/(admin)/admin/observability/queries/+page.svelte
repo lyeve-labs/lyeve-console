@@ -5,6 +5,7 @@
 		Button,
 		Card,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -20,7 +21,6 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { page } from '$app/state';
 	import { OUTAGE } from '#lib/outage.ts';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import {
 		ANALYZABLE,
 		callerOf,

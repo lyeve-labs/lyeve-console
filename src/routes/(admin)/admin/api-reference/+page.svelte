@@ -17,6 +17,7 @@
 		CopyButton,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
@@ -28,7 +29,6 @@
 		type AccentTone,
 	} from '@lyeve-labs/ui-kit';
 	import ResizableAside from '#lib/components/ResizableAside.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { methodTone } from '#lib/tones.ts';
 

@@ -6,6 +6,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		PasswordInput,
 		RadioGroup,
@@ -28,7 +29,6 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import {
 		MIN_TOKEN_LENGTH,
 		SCIM_BASE_PATH,

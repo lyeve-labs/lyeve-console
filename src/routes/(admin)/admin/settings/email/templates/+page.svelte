@@ -276,9 +276,9 @@
 <Modal bind:open={previewOpen} title={preview ? `Preview of ${preview.key}` : 'Preview'} size="xl">
 	{#if preview}
 		<p class="mb-3 text-sm text-muted">Subject: <span class="text-fg">{preview.subject}</span></p>
-		<!-- An empty sandbox runs no script and reaches nothing of the admin's. -->
+		<!-- An empty sandbox runs no script and reaches nothing of the admin's. The preview route sets its own policy, which allows the mail's style element. -->
 		<!-- ui-consistency: allow raw-color - a mail client draws a message on white, so its preview is drawn on white in either theme -->
-		<iframe title="Rendered {preview.key}" sandbox="" srcdoc={preview.html} class="h-[60vh] w-full rounded border border-line bg-white" data-testid="template-preview"></iframe>
+		<iframe title="Rendered {preview.key}" sandbox="" src="/admin/settings/email/templates/preview/{encodeURIComponent(preview.key)}" class="h-[60vh] w-full rounded border border-line bg-white" data-testid="template-preview"></iframe>
 		<p class="mt-2 text-xs text-faint">Rendered with sample values. Images from other sites are not loaded here.</p>
 	{/if}
 </Modal>

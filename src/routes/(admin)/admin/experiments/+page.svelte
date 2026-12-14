@@ -5,6 +5,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		Table,
@@ -26,7 +27,6 @@
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import {
 		STATUS_LABELS,
 		TRANSITION_LABELS,

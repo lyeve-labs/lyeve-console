@@ -11,52 +11,10 @@
 		<meta name="theme-color" content="#0b1422" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<!-- Resolves the stored palette before first paint so a light-theme user
-		     never sees the dark default flash past. Nonced because script-src is
-		     locked to 'self'.
-
-		     It resolves the way the kit's theme utilities resolve at runtime: a
-		     stored light or dark wins, anything else follows the desktop, and
-		     dark is the answer where the desktop states no preference. The two
-		     have to agree, or the palette this paints is repainted a moment
-		     later by the first control that reads the preference back. -->
-		<script nonce="%sveltekit.nonce%">
-			(function () {
-				var root = document.documentElement;
-				// The browser chrome takes the same ink the page does.
-				function paintChrome(theme) {
-					var meta = document.querySelector('meta[name="theme-color"]');
-					if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7f9' : '#0b1422');
-				}
-				var stored = null;
-				try {
-					stored = localStorage.getItem('lyeve-theme');
-				} catch (e) {
-					/* private mode or storage disabled: follow the desktop */
-				}
-				try {
-					var t =
-						stored === 'light' || stored === 'dark'
-							? stored
-							: matchMedia('(prefers-color-scheme: light)').matches
-								? 'light'
-								: 'dark';
-					root.setAttribute('data-theme', t);
-					paintChrome(t);
-				} catch (e) {
-					/* no matchMedia either: the dark markup default stands */
-				}
-				// The theme control switches the palette by writing data-theme, and
-				// the chrome follows each write. Painted only here, it kept the old
-				// color until the next page load.
-				try {
-					new MutationObserver(function () {
-						paintChrome(root.getAttribute('data-theme'));
-					}).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-				} catch (e) {
-					/* no MutationObserver: the chrome keeps the color of the load */
-				}
-			})();
-		</script>
+		     never sees the dark default flash past, and moves the theme-color
+		     above with each later switch. The script is the kit's, written in by
+		     the server hook. Nonced because script-src is locked to 'self'. -->
+		<script nonce="%sveltekit.nonce%">%lyeve.theme-boot%</script>
 		%sveltekit.head%
 	</head>
 	<body class="bg-ink text-fg min-h-screen font-sans antialiased" data-sveltekit-preload-data="hover">

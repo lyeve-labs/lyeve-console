@@ -7,6 +7,7 @@
 		EmptyState,
 		FileInput,
 		Input,
+		ListToolbar,
 		PageShell,
 		FilterChips,
 		Pagination,
@@ -25,7 +26,6 @@
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';

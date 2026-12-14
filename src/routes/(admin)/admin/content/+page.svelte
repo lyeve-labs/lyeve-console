@@ -6,6 +6,7 @@
 		Button,
 		EmptyState,
 		FilterChips,
+		ListToolbar,
 		PageShell,
 		Pagination,
 		SearchInput,
@@ -20,7 +21,6 @@
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import Plus from '@lucide/svelte/icons/plus';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { planSchemaRelations } from '#lib/relations.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';

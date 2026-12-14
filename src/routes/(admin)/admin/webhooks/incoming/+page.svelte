@@ -9,6 +9,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		PageShell,
 		SegmentedControl,
 		Pagination,
@@ -26,7 +27,6 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';

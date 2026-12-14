@@ -10,6 +10,7 @@
 		EmptyState,
 		FilterChips,
 		Input,
+		ListToolbar,
 		Modal,
 		PageShell,
 		Pagination,
@@ -35,7 +36,6 @@
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import TokenExpiryField from '#lib/components/admin-tokens/TokenExpiryField.svelte';
 	import { tracked } from '#lib/forms.svelte.ts';

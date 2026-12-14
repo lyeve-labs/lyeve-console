@@ -7,6 +7,7 @@
 		EmptyState,
 		Field,
 		Input,
+		ListToolbar,
 		PageShell,
 		SectionHeading,
 		Table,
@@ -20,7 +21,6 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { deviceLabel, deviceName, looksLikeThisDevice, type Device } from '#lib/api/devices.ts';
 	import { formatDateTime } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';

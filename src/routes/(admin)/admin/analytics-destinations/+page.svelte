@@ -7,6 +7,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		ListToolbar,
 		Modal,
 		NumberInput,
 		PageShell,
@@ -28,7 +29,6 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { confirmed, submitter } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';

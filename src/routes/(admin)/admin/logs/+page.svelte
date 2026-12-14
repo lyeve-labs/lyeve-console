@@ -3,6 +3,7 @@
 		Badge,
 		Button,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		Pagination,
 		SearchInput,
@@ -20,7 +21,6 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import BellRing from '@lucide/svelte/icons/bell-ring';
-	import ListToolbar from '#lib/components/ListToolbar.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 

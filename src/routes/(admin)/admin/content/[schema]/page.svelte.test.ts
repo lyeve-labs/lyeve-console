@@ -898,6 +898,171 @@ describe('content listing filter rows, as a person uses them', () => {
 		);
 		expect((screen.getByRole('textbox', { name: 'Value' }) as HTMLInputElement).value).toBe('t1');
 	});
+	describe('the "is" row of a cut relation', () => {
+		/** The first page of 50 tags, of 900. */
+		const firstPage = () =>
+			choices(
+				Array.from({ length: 50 }, (_, i): [string, string] => (i === 0 ? ['t1', 'Urgent'] : [`t${i + 1}`, `Tag ${i + 1}`])),
+				900,
+			);
+		const cut = () =>
+			viewed('limit=100&filters[tags][eq]=t1', { relationChoices: Promise.resolve({ tag: firstPage() }) });
+		const sent = () => document.querySelector<HTMLInputElement>('input[type="hidden"][name="filters[tags][eq]"]')?.value;
+
+		afterEach(() => vi.unstubAllGlobals());
+
+		/** Answers the row's search with `answer`, recording each address it asked. */
+		function searching(answer: () => Response) {
+			const fetch = vi.fn(async (_url: string, _init?: RequestInit) => answer());
+			vi.stubGlobal('fetch', fetch);
+			return fetch;
+		}
+		const matches = (rows: { id: string; title: string }[]) => () =>
+			new Response(JSON.stringify({ items: rows }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+		/** Opens a row's list once the entries arrived, and types `text` in its search box. */
+		async function typed(text: string, row = 0) {
+			if (!screen.queryByRole('combobox', { name: 'Search Value' })) {
+				const trigger = await waitFor(() => {
+					const box = screen.getAllByRole('combobox', { name: 'Value' })[row];
+					expect(box.getAttribute('aria-disabled')).not.toBe('true');
+					return box;
+				});
+				await waitFor(() => expect(screen.getAllByText('Showing 50 of 900 entries in tag.').length).toBeGreaterThan(0));
+				await fireEvent.click(trigger);
+			}
+			await fireEvent.input(screen.getByRole('combobox', { name: 'Search Value' }), { target: { value: text } });
+		}
+
+		it('sends the query to the search route', async () => {
+			const fetch = searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Old');
+
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+			const url = new URL(String(fetch.mock.calls[0][0]), 'http://localhost');
+			expect(url.pathname).toBe('/admin/content/relation-search');
+			expect(Object.fromEntries(url.searchParams)).toEqual({ type: 'tag', q: 'Old' });
+		});
+
+		it('offers the matches in place of the first page', async () => {
+			searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Old');
+
+			await waitFor(() => expect(screen.getByRole('option', { name: 'Old news' })).toBeTruthy());
+			expect(screen.queryByRole('option', { name: 'Tag 2' })).toBeNull();
+			// The chosen entry is not among the matches and still shows its title.
+			expect(screen.getByRole('combobox', { name: 'Value' }).textContent).toContain('Urgent');
+		});
+
+		it('aborts a search a newer query replaced', async () => {
+			const signals: AbortSignal[] = [];
+			const fetch = vi.fn(
+				(_url: string, init: RequestInit) =>
+					new Promise<Response>((_resolve, reject) => {
+						signals.push(init.signal as AbortSignal);
+						init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+					}),
+			);
+			vi.stubGlobal('fetch', fetch);
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Ol');
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+			await typed('Old');
+
+			expect(signals[0].aborted).toBe(true);
+			await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+			expect(new URL(String(fetch.mock.calls[1][0]), 'http://localhost').searchParams.get('q')).toBe('Old');
+		});
+
+		it('falls back to the first page when the search fails, and says so', async () => {
+			searching(() => new Response(JSON.stringify({ message: 'x' }), { status: 503 }));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Tag 2');
+
+			await waitFor(() =>
+				expect(screen.getByText('Could not search the entries in tag. Change the search to try again.')).toBeTruthy(),
+			);
+			expect(screen.queryByText('Showing 50 of 900 entries in tag.')).toBeNull();
+			// The first page, narrowed by the query on screen.
+			expect(screen.getByRole('option', { name: 'Tag 2' })).toBeTruthy();
+		});
+
+		it('keeps the title of a picked match once the first page is back, and filters by its id', async () => {
+			searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Old');
+			await fireEvent.click(await screen.findByRole('option', { name: 'Old news' }));
+
+			expect(sent()).toBe(OLD);
+			expect(screen.getByRole('combobox', { name: 'Value' }).textContent).toContain('Old news');
+			await fireEvent.click(screen.getByRole('combobox', { name: 'Value' }));
+			expect(screen.getByRole('option', { name: 'Urgent' })).toBeTruthy();
+			expect(screen.getByRole('option', { name: 'Old news' })).toBeTruthy();
+		});
+
+		it('holds the rows on screen from the first keystroke until the search answers', async () => {
+			vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Tag 2');
+
+			expect(screen.getByRole('option', { name: 'Tag 2' }).getAttribute('aria-disabled')).toBe('true');
+		});
+
+		it('offers a match whose title does not hold the query', async () => {
+			searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('archive');
+
+			await waitFor(() => expect(screen.getByRole('option', { name: 'Old news' })).toBeTruthy());
+		});
+
+		it('gives each row on the same relation its own search', async () => {
+			searching(() => new Response(JSON.stringify({ message: 'x' }), { status: 503 }));
+			render(ContentListPage, {
+				props: {
+					data: viewed('limit=100&filters[tags][eq]=t1&filters[tags][ne]=t2', {
+						relationChoices: Promise.resolve({ tag: firstPage() }),
+					}),
+					form: null,
+				},
+			});
+			await typed('Tag 3', 0);
+
+			await waitFor(() =>
+				expect(screen.getAllByText('Could not search the entries in tag. Change the search to try again.')).toHaveLength(1),
+			);
+			expect(screen.getAllByText('Showing 50 of 900 entries in tag.')).toHaveLength(1);
+		});
+
+		it('stops the search of a row that is removed', async () => {
+			const fetch = searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Old');
+			await fireEvent.click(screen.getByRole('button', { name: 'Remove filter 1' }));
+			await new Promise((settle) => setTimeout(settle, 400));
+
+			expect(fetch).not.toHaveBeenCalled();
+		});
+
+		it('stops the search of a row given another field', async () => {
+			const fetch = searching(matches([{ id: OLD, title: 'Old news' }]));
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await typed('Old');
+			await fireEvent.click(screen.getByRole('combobox', { name: 'Field' }));
+			await fireEvent.click(screen.getByRole('option', { name: 'Headline' }));
+			await new Promise((settle) => setTimeout(settle, 400));
+
+			expect(fetch).not.toHaveBeenCalled();
+		});
+
+		it('keeps the cut note and the Entry ID field', async () => {
+			render(ContentListPage, { props: { data: cut(), form: null } });
+			await waitFor(() => expect(screen.getByText('Showing 50 of 900 entries in tag.')).toBeTruthy());
+			expect(screen.getByRole('textbox', { name: 'Entry ID' })).toBeTruthy();
+		});
+	});
 });
 
 describe('content listing search form', () => {
