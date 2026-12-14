@@ -27,7 +27,6 @@
 	import FlowVersions from '#lib/components/flow/FlowVersions.svelte';
 	import TestPanel from '#lib/components/flow/TestPanel.svelte';
 	import FlowGuide from '#lib/components/flow/FlowGuide.svelte';
-	import AssistantPanel from '#lib/components/flow/AssistantPanel.svelte';
 	import FlowExportModal from '#lib/components/flow/FlowExportModal.svelte';
 	import FlowTemplateGallery from '#lib/components/flow/FlowTemplateGallery.svelte';
 	import FlowImportDrawer, { type ImportFailure } from '#lib/components/flow/FlowImportDrawer.svelte';
@@ -51,8 +50,7 @@
 		type ValidationResult,
 	} from '#lib/api/flows.ts';
 	import { cleanJSON, cloneDefinition, nodeById, normalizeDefinition, specFor } from '#lib/flow/graph.ts';
-	import { AssistantState } from '#lib/flow/assistant.svelte.ts';
-	import type { AssistProblem } from '#lib/api/assist.ts';
+	import { useAssistantScreen, type FlowScreen } from '#lib/assistant/screen.svelte.ts';
 	import { emptyDefinition, type FlowDefinition, type FlowStatus, type RefusalNotice, type Selection } from '#lib/flow/types.ts';
 	import { tick, untrack } from 'svelte';
 	import { formatDuration } from '#lib/flow/time.ts';
@@ -424,54 +422,62 @@
 			Object.fromEntries(FLOW_LIST_KEYS.flatMap((k) => (page.url.searchParams.get(k) ? [[k, page.url.searchParams.get(k) ?? '']] : []))),
 		),
 	);
-	// The Assistant tab exists only when the engine offers the assistant's
-	// catalog. A tab that could only say it is not enabled is left out rather
-	// than shown locked.
-	const assistantOn = $derived(data.assistant === 'ready');
 	const tabs = $derived([
 		{ id: 'test', label: 'Test' },
 		{ id: 'runs', label: 'Runs', count: runs ? (runs.total ?? runs.rows.length) : undefined },
-		...(assistantOn ? [{ id: 'assistant', label: 'Assistant' }] : []),
 		{ id: 'guide', label: 'Guide' },
 	]);
 
-	const assistant = new AssistantState(() => {
-		tab = 'assistant';
-		drawerOpen = true;
-	});
-	let explainForm = $state<HTMLFormElement>();
-
-	/** Asks about a node or a problem through the hidden explain form. */
-	async function ask(target: { node_id?: string; problem?: ValidationError }) {
-		assistant.explainTarget = { node_id: target.node_id ?? '', problem: target.problem ? JSON.stringify(target.problem) : '' };
-		await tick();
-		explainForm?.requestSubmit();
-	}
+	// The assistant is the shell's panel. While this page is open for a role
+	// that may edit the flow, the panel reads the definition on the canvas,
+	// the selected node and the problems when a prompt is sent, and puts a
+	// draft back through this page. A role that may not edit the flow gets
+	// neither, nor the ways in from a node and a problem.
+	const assistantScreen = useAssistantScreen();
+	const assistantOn = $derived(!!assistantScreen?.available && can.update);
 
 	/**
-	 * Puts the draft on the canvas. It goes through the same door a read
+	 * Puts a draft on the canvas. It goes through the same door a read
 	 * from the engine does, and the canvas records it as one undo step, so
 	 * Ctrl+Z is the way back. The flow keeps its slug: the draft is this
 	 * flow's next version, not a new flow.
 	 */
-	async function acceptDraft() {
-		const draft = assistant.draft?.draft;
-		if (!draft?.definition || draft.problems.length > 0) return;
+	async function putDraft(draft: FlowDefinition) {
 		definition = normalizeDefinition({
-			...draft.definition,
-			name: draft.definition.name || definition.name,
+			...draft,
+			name: draft.name || definition.name,
 			slug: definition.slug,
 		});
 		selected = null;
-		assistant.draft = null;
 		await tick();
 		canvas?.fit();
-		toast.success('Draft accepted. Save to keep it.');
 	}
 
-	/** A draft problem names a node. When the canvas has one by that id it is selected. */
-	function focusDraftProblem(p: AssistProblem) {
-		if (p.node_id && nodeById(definition, p.node_id)) selected = { kind: 'node', id: p.node_id };
+	const flowScreen: FlowScreen = {
+		id: flowId,
+		context: () => ({
+			definition: JSON.parse(definitionJSON) as Record<string, unknown>,
+			...(selected?.kind === 'node' ? { node_id: selected.id } : {}),
+			problems: errors.map((e) => ({ ...(e.node_id ? { node_id: e.node_id } : {}), path: e.path, message: e.message })),
+		}),
+		put: (draft) => void putDraft(draft as unknown as FlowDefinition),
+		reveal: (id) => {
+			if (nodeById(definition, id)) focusProblem({ node_id: id, path: '', message: '' });
+		},
+	};
+	$effect(() => {
+		if (!assistantScreen || !enabled || !flowId || !can.update) return;
+		assistantScreen.flow = flowScreen;
+		return () => {
+			if (assistantScreen.flow === flowScreen) assistantScreen.flow = null;
+		};
+	});
+
+	/** Opens the assistant with a question about a node, to send or change. */
+	function askAboutNode(id: string) {
+		const node = nodeById(definition, id);
+		const name = node ? node.name || specFor(data.catalog, node.type)?.label || node.id : id;
+		assistantScreen?.ask(`Explain the ${name} node.`);
 	}
 
 	/** Loads a past run into the viewer without leaving the page. */
@@ -537,11 +543,6 @@
 		if ('errors' in form && Array.isArray(form.errors)) {
 			validation = { ok: false, errors: form.errors };
 		}
-		assistant.apply({
-			assist: 'assist' in form ? form.assist : null,
-			explain: 'explain' in form ? form.explain : null,
-			assistRefused: 'assistRefused' in form ? form.assistRefused : null,
-		});
 	}
 
 	function onKey(e: KeyboardEvent) {
@@ -670,14 +671,6 @@
 			<form method="POST" action="?/runPublished" use:enhance={runEnhance} id="flow-run" class="hidden" bind:this={runForm}>
 				<input type="hidden" name="trigger" value={triggerJSON} />
 			</form>
-			{#if assistantOn}
-				<form method="POST" action="?/explain" use:enhance={assistant.explainSubmit} bind:this={explainForm} id="flow-explain" class="hidden">
-					<input type="hidden" name="definition" value={definitionJSON} />
-					<input type="hidden" name="node_id" value={assistant.explainTarget.node_id} />
-					<input type="hidden" name="problem" value={assistant.explainTarget.problem} />
-					<input type="hidden" name="conversation_id" value={assistant.conversationId} />
-				</form>
-			{/if}
 
 			<FlowToolbar
 				{back}
@@ -697,13 +690,7 @@
 					const err = errorOf(p);
 					if (err) focusProblem(err);
 				}}
-				onask={assistantOn
-					? (p) => {
-							const err = errorOf(p);
-							if (err) void ask({ problem: err });
-						}
-					: undefined}
-				askBusy={assistant.busy !== null}
+				onask={assistantOn ? (p) => assistantScreen?.ask(`How do I fix this problem? ${p.where}: ${p.what}`) : undefined}
 				bind:showPalette
 				bind:showInspector
 				{history}
@@ -850,7 +837,7 @@
 							tab = 'guide';
 							drawerOpen = true;
 						}}
-						onassist={assistantOn && selected?.kind === 'node' ? () => void ask({ node_id: selected?.kind === 'node' ? selected.id : '' }) : undefined}
+						onassist={assistantOn && selected?.kind === 'node' ? () => askAboutNode(selected?.kind === 'node' ? selected.id : '') : undefined}
 					/>
 					{#if !selected}
 						<div class="flex flex-col gap-3 border-t border-line p-4">
@@ -924,23 +911,6 @@
 							/>
 						{/if}
 					</div>
-				{:else if tab === 'assistant' && assistantOn}
-					<AssistantPanel
-						status={assistant.status}
-						message={assistant.message}
-						busy={assistant.busy}
-						{definitionJSON}
-						conversationId={assistant.conversationId}
-						bind:prompt={assistant.prompt}
-						draft={assistant.draft}
-						answer={assistant.answer}
-						onsubmit={assistant.submit}
-						onaccept={() => void acceptDraft()}
-						ondiscard={() => assistant.discard()}
-						onclose={() => (assistant.answer = null)}
-						onreset={() => assistant.reset()}
-						onproblem={focusDraftProblem}
-					/>
 				{:else}
 					<div class="h-full overflow-y-auto">
 						<FlowGuide templates={templates} />

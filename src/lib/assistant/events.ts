@@ -43,7 +43,28 @@ export interface FormProposal {
 	values: { name: string; value: unknown; reason?: string }[];
 }
 
-export type Proposal = ApiProposal | FormProposal;
+/** One thing the flow validator refuses in a flow. The node id is absent for a problem with the flow itself. */
+export interface FlowProblem {
+	node_id?: string;
+	path: string;
+	message: string;
+}
+
+/**
+ * A whole flow definition the assistant drafted for the flow editor open on
+ * the page. The definition is null when the draft could not be read, and the
+ * YAML then holds it as it was written. Problems are what the validator
+ * still refuses, empty when the draft is clean.
+ */
+export interface FlowProposal {
+	id: string;
+	kind: 'flow';
+	definition: Record<string, unknown> | null;
+	yaml: string;
+	problems: FlowProblem[];
+}
+
+export type Proposal = ApiProposal | FormProposal | FlowProposal;
 
 export interface Usage {
 	model: string;
@@ -115,6 +136,16 @@ export function readEvent(name: string, data: unknown): AssistantEvent | null {
 					.filter((v) => typeof v.name === 'string' && v.name !== '')
 					.map((v) => ({ name: str(v.name), value: v.value, ...(typeof v.reason === 'string' && v.reason ? { reason: v.reason } : {}) }));
 				return { type: 'proposal', proposal: { id: str(data.id), kind: 'form', values } };
+			}
+			if (data.kind === 'flow' && typeof data.yaml === 'string') {
+				const problems = (Array.isArray(data.problems) ? data.problems : [])
+					.filter(isObject)
+					.filter((p) => typeof p.message === 'string')
+					.map((p) => ({ ...(typeof p.node_id === 'string' && p.node_id ? { node_id: p.node_id } : {}), path: str(p.path), message: str(p.message) }));
+				return {
+					type: 'proposal',
+					proposal: { id: str(data.id), kind: 'flow', definition: isObject(data.definition) ? data.definition : null, yaml: data.yaml, problems },
+				};
 			}
 			return null;
 		case 'usage':

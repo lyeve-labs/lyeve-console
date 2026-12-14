@@ -25,6 +25,7 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from '#lib/components/assistant/AssistantPanel.svelte';
 	import { AssistantSession, pageContext } from '#lib/assistant/session.svelte.ts';
+	import { provideAssistantScreen } from '#lib/assistant/screen.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
 	import DbStatus from '#lib/components/DbStatus.svelte';
@@ -103,10 +104,20 @@
 
 	// The assistant answers every signed-in role, each within its own
 	// permissions, while the AI plugin runs. It works on the form the page has
-	// open, and the conversation stays while the reader moves between pages.
+	// open, or the flow the flow editor has open, and the conversation stays
+	// while the reader moves between pages.
 	const hasAssistant = $derived(runs(plugins, PLUGIN.ai));
 	let assistantOpen = $state(false);
-	const assistant = new AssistantSession({ form: activeAssistForm });
+	const assistantScreen = provideAssistantScreen(
+		() => hasAssistant,
+		// The question goes after anything the reader had typed, never over it.
+		(question) => {
+			const typed = assistant.composer.trim();
+			assistant.composer = typed ? `${typed}\n\n${question}` : question;
+			assistantOpen = true;
+		},
+	);
+	const assistant = new AssistantSession({ form: activeAssistForm, flow: () => assistantScreen.flow });
 	const assistantPage = () => pageContext(page);
 
 	let navOpen = $state(false);

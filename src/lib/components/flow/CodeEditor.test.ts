@@ -62,17 +62,6 @@ describe('CodeEditor', () => {
 		expect(oninput).toHaveBeenLastCalledWith('a  b');
 	});
 
-	it('read-only shows the text, keeps Tab as focus movement and reveals a line by its text', async () => {
-		const { textarea, oninput, component } = setup('name: x\nnodes:\n  - id: join\n    type: data.join\n', { readonly: true, language: 'yaml' });
-		expect(textarea.readOnly).toBe(true);
-		textarea.setSelectionRange(0, 0);
-		await fireEvent.keyDown(textarea, { key: 'Tab' });
-		expect(oninput).not.toHaveBeenCalled();
-		expect(textarea.value.startsWith('name')).toBe(true);
-		(component as unknown as { reveal: (s: string) => void }).reveal('id: join');
-		expect(textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)).toBe('  - id: join');
-	});
-
 	it('inserts a table name at the cursor from the tables panel', async () => {
 		const { textarea, oninput, getByRole } = setup('select * from ', {
 			tables: { status: 'ready', tables: fixtureIntrospection.tables },

@@ -18,15 +18,13 @@
 		error?: string;
 		required?: boolean;
 		placeholder?: string;
-		/** Shows text the reader cannot edit, such as a draft they accept or discard whole. */
-		readonly?: boolean;
 		/** The tables of the datasource the query names. Only a SQL editor shows them. */
 		tables?: TablesState;
 		onretry?: () => void;
 		oninput?: (value: string) => void;
 	}
 
-	let { id, label, value, language = 'text', hint, error, required = false, placeholder, readonly = false, tables, onretry, oninput }: Props = $props();
+	let { id, label, value, language = 'text', hint, error, required = false, placeholder, tables, onretry, oninput }: Props = $props();
 
 	const MIN_ROWS = 6;
 	const MAX_ROWS = 20;
@@ -64,24 +62,8 @@
 		replaceSelection(el, text);
 	}
 
-	/** Selects the first line holding `needle` and scrolls it into view, so a problem can point at its line. */
-	export function reveal(needle: string) {
-		const el = textarea();
-		if (!el) return;
-		const at = el.value.indexOf(needle);
-		if (at < 0) return;
-		const start = el.value.lastIndexOf('\n', at) + 1;
-		const lineEnd = el.value.indexOf('\n', at);
-		const end = lineEnd < 0 ? el.value.length : lineEnd;
-		el.focus();
-		el.setSelectionRange(start, end);
-		const line = el.value.slice(0, start).split('\n').length - 1;
-		el.scrollTop = Math.max(0, line * 20 - el.clientHeight / 2);
-		scrollTop = el.scrollTop;
-	}
-
 	function onKeyDown(e: KeyboardEvent) {
-		if (readonly || e.key !== 'Tab' || e.shiftKey) return;
+		if (e.key !== 'Tab' || e.shiftKey) return;
 		const el = e.target as HTMLElement;
 		if (el.tagName !== 'TEXTAREA') return;
 		e.preventDefault();
@@ -134,7 +116,6 @@
 				{placeholder}
 				{error}
 				{hint}
-				{readonly}
 				resize={false}
 				class="min-w-0 flex-1 [&_textarea]:overflow-auto [&_textarea]:whitespace-pre [&_textarea]:rounded-l-none [&_textarea]:leading-5"
 				oninput={(e) => oninput?.(e.currentTarget.value)}
