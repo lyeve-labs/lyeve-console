@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Lock from '@lucide/svelte/icons/lock';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
@@ -27,6 +27,8 @@
 		catalog: NodeSpec[];
 		selected: Selection;
 		errors?: ValidationError[];
+		/** What would fail a run but does not stop a save, such as a redirect to a host the flow may not use. */
+		warnings?: ValidationError[];
 		/** The tenant's content schemas, for the pickers. */
 		schemas?: SchemaOption[];
 		/** The tenant's datasources, for the pickers and the names list. */
@@ -61,6 +63,7 @@
 		catalog,
 		selected,
 		errors = [],
+		warnings = [],
 		schemas = [],
 		datasources = [],
 		datasourcesGate = GATE_OK,
@@ -145,6 +148,13 @@
 	const events = $derived(eventTypes?.system ?? []);
 
 	const nodeErrors = $derived(node ? errors.filter((e) => e.node_id === node.id) : []);
+	const nodeWarnings = $derived(node ? warnings.filter((w) => w.node_id === node.id) : []);
+
+	/** The engine writes a warning as a clause, and the inspector shows it as a sentence. */
+	function asSentence(message: string): string {
+		const s = message.charAt(0).toUpperCase() + message.slice(1);
+		return s.endsWith('.') ? s : `${s}.`;
+	}
 	const flowErrors = $derived(errors.filter((e) => !e.node_id || e.node_id === 'trigger'));
 
 	// What no field can show: a path outside the config, or a config key the
@@ -266,6 +276,15 @@
 			/>
 		{:else}
 			<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
+		{/if}
+		{#if nodeWarnings.length > 0}
+			<div data-testid="node-warnings">
+				<Alert tone="warn">
+					{#each nodeWarnings as w (w.path + w.message)}
+						<p>{asSentence(w.message)}</p>
+					{/each}
+				</Alert>
+			</div>
 		{/if}
 		{#if upstream.length > 0}
 			<!-- What an expression in the form above can name, so the reader

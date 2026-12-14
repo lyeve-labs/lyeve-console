@@ -64,6 +64,8 @@ export interface ValidationError {
 export interface ValidationResult {
 	ok: boolean;
 	errors: ValidationError[];
+	/** What does not stop a save but would fail a run. Absent when there is none. */
+	warnings?: ValidationError[];
 }
 
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'canceled';
