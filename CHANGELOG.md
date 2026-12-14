@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Added
+
+- What's new in the console header lists what shipped in each engine and console release, newest first, with links to the docs for each change and to the full changelog on lyeve.com. A dot marks it until you open a release you have not seen. The notes come with the console, so opening them contacts no server. A console with a custom brand shows no What's new.
+
 ## [0.32.0] - 2026-12-15
 
 ### Added
