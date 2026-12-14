@@ -26,9 +26,17 @@ describe('GateNotice', () => {
 	});
 
 	it('draws a refused read as not enabled, with the link the refusal names', () => {
-		const { getByTestId, getByRole } = mount({ state: 'locked', upgradeUrl: '/admin/settings/license?plugin=cache' });
+		const { getByTestId, getByRole } = mount({ state: 'locked', upgradeUrl: 'https://example.test/enable?plugin=cache' });
 		expect(getByTestId('not-enabled')).toBeTruthy();
-		expect(getByRole('link', { name: 'How to enable it' }).getAttribute('href')).toBe('/admin/settings/license?plugin=cache');
+		expect(getByRole('link', { name: 'How to enable it' }).getAttribute('href')).toBe('https://example.test/enable?plugin=cache');
+	});
+
+	it('offers a way forward from a ceiling', () => {
+		const linked = mount({ state: 'full', limit: 7, current: 7, upgradeUrl: 'https://example.test/more' });
+		expect(linked.getByRole('link', { name: 'How to raise the limit' }).getAttribute('href')).toBe('https://example.test/more');
+		cleanup();
+		const asked = mount({ state: 'full', limit: 7, current: 7, upgradeUrl: '' });
+		expect(asked.container.textContent).toContain('Ask a super admin for a license that allows more.');
 	});
 
 	it('states a ceiling with the numbers the refusal carried', () => {

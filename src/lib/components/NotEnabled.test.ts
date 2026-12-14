@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import NotEnabled from './NotEnabled.svelte';
 import Host from './not-enabled-host.test.svelte';
 import { licensingOf, NO_LICENSING } from '#lib/api/license.ts';
+import type { LicenseEntitlements } from '#lib/entitlements.ts';
 
 afterEach(cleanup);
 
@@ -11,6 +12,8 @@ const licensing = licensingOf({
 	links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }],
 	renew: true,
 });
+
+const MODULE = { plan: 'example', state: 'active', features: [], tenant_quota: 0, license_module: true } as LicenseEntitlements;
 
 describe('NotEnabled', () => {
 	it('names the feature in a heading and says it is not enabled on this engine', () => {
@@ -35,17 +38,30 @@ describe('NotEnabled', () => {
 		expect(told.getByText('A hash-chained record of every change.')).toBeTruthy();
 		cleanup();
 		const { getByTestId } = render(NotEnabled, { props: { title: 'Audit log' } });
-		expect(getByTestId('not-enabled').querySelectorAll('p')).toHaveLength(1);
+		const paragraphs = [...getByTestId('not-enabled').querySelectorAll('p')];
+		expect(paragraphs.every((p) => p.textContent?.trim())).toBe(true);
 	});
 
-	it('shows no link when nothing says where the feature is turned on', () => {
-		const { queryByRole } = render(NotEnabled, { props: { title: 'Audit log' } });
+	it('tells a reader with nowhere to go to ask a super admin', () => {
+		const { queryByRole, getByText } = render(NotEnabled, { props: { title: 'Audit log' } });
 		expect(queryByRole('link')).toBeNull();
+		expect(getByText('Ask a super admin to add it.')).toBeTruthy();
 	});
 
 	it('links where the engine said, in its own words when nothing names the link', () => {
-		const { getByRole } = render(NotEnabled, { props: { title: 'Audit log', url: '/admin/settings/license?plugin=audit' } });
-		expect(getByRole('link', { name: 'How to enable it' }).getAttribute('href')).toBe('/admin/settings/license?plugin=audit');
+		const { getByRole } = render(NotEnabled, { props: { title: 'Audit log', url: 'https://example.test/enable?plugin=audit' } });
+		expect(getByRole('link', { name: 'How to enable it' }).getAttribute('href')).toBe('https://example.test/enable?plugin=audit');
+	});
+
+	it('offers the license page to an admin on an engine with a license module', () => {
+		const { getByRole } = render(Host, { props: { licensing: NO_LICENSING, entitlements: MODULE, roles: ['admin'] } });
+		expect(getByRole('link', { name: 'View the license' }).getAttribute('href')).toBe('/admin/settings/license');
+	});
+
+	it('keeps the license page from a reader who cannot open it', () => {
+		const { queryByRole, getByText } = render(Host, { props: { licensing, entitlements: MODULE, roles: ['editor'] } });
+		expect(queryByRole('link')).toBeNull();
+		expect(getByText('Ask a super admin to add it.')).toBeTruthy();
 	});
 
 	it('opens a link to another origin in a tab of its own', () => {
@@ -56,13 +72,13 @@ describe('NotEnabled', () => {
 	});
 
 	it('follows the license module: its upgrade link and its words', () => {
-		const { getByRole } = render(Host, { props: { licensing } });
+		const { getByRole } = render(Host, { props: { licensing, entitlements: MODULE, roles: ['admin'] } });
 		expect(getByRole('link', { name: 'Turn it on' }).getAttribute('href')).toBe('/admin/settings/license');
 	});
 
 	// The module's words name its own page, and the engine's link may open another.
 	it('keeps the module\'s words off a link the engine sent', () => {
-		const { getByRole } = render(Host, { props: { licensing, url: '/admin/settings/license?plugin=audit' } });
+		const { getByRole } = render(Host, { props: { licensing, url: '/admin/settings/license?plugin=audit', entitlements: MODULE, roles: ['admin'] } });
 		const link = getByRole('link', { name: 'How to enable it' });
 		expect(link.getAttribute('href')).toBe('/admin/settings/license?plugin=audit');
 		expect(link.getAttribute('target')).toBeNull();
@@ -89,7 +105,7 @@ describe('NotEnabled', () => {
 	});
 
 	it('follows the engine: no link on an engine that serves no license module', () => {
-		const { queryByRole, getByTestId } = render(Host, { props: { licensing: NO_LICENSING } });
+		const { queryByRole, getByTestId } = render(Host, { props: { licensing: NO_LICENSING, roles: ['admin'] } });
 		expect(getByTestId('not-enabled')).toBeTruthy();
 		expect(queryByRole('link')).toBeNull();
 	});
@@ -99,20 +115,20 @@ describe('NotEnabled', () => {
 			props: {
 				title: 'Datasources',
 				description: 'Creating a datasource is not enabled.',
-				url: '/admin/settings/license',
+				url: 'https://example.test/enable',
 				compact: true,
 			},
 		});
 		const marker = getByTestId('not-enabled');
 		expect(marker.textContent?.trim()).toBe('Not enabled on this engine');
 		expect(marker.getAttribute('title')).toBe('Creating a datasource is not enabled.');
-		expect(getByRole('link').getAttribute('href')).toBe('/admin/settings/license');
+		expect(getByRole('link').getAttribute('href')).toBe('https://example.test/enable');
 	});
 
 	// The marker is 22px tall, under the 44px a finger needs.
 	it('gives the compact link a touch hit area', () => {
 		const { getByRole } = render(NotEnabled, {
-			props: { title: 'Datasources', url: '/admin/settings/license', compact: true },
+			props: { title: 'Datasources', url: 'https://example.test/enable', compact: true },
 		});
 		const link = getByRole('link');
 		expect(link.className).toContain('relative');
@@ -127,7 +143,7 @@ describe('NotEnabled', () => {
 
 	it('says only the name, the state, what the feature does and where to enable it', () => {
 		const { container } = render(NotEnabled, {
-			props: { title: 'Audit log', description: 'Every change.', url: '/admin/settings/license' },
+			props: { title: 'Audit log', description: 'Every change.', url: 'https://example.test/enable' },
 		});
 		expect(container.textContent?.replace(/\s+/g, ' ').trim()).toBe(
 			'Audit log Not enabled on this engine. Every change. How to enable it',

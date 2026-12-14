@@ -3,14 +3,16 @@
 	 * What a page shows for a feature this instance does not serve.
 	 *
 	 * The heading names the feature and the line under it says the feature is
-	 * not enabled on this instance, whatever the reason. A link appears only
-	 * when something says where the feature is turned on: the engine, beside
-	 * the refusal, or the license module.
+	 * not enabled on this instance, whatever the reason. A link appears where
+	 * the reader can follow it: where the engine or the license module says
+	 * the feature is turned on, or the license page for a reader who can open
+	 * it. Anyone else is told to ask a super admin, in words that hold for a
+	 * license and for a module missing from the build alike.
 	 */
 	import { Badge, EmptyState } from '@lyeve-labs/ui-kit';
 	import Lock from '@lucide/svelte/icons/lock';
 	import { ICON } from '#lib/icon.ts';
-	import { useInstance } from '#lib/instance.svelte.ts';
+	import { forwardFor, useInstance } from '#lib/instance.svelte.ts';
 	import { isExternalHref } from '#lib/links.ts';
 	import UpgradeLink from '#lib/components/UpgradeLink.svelte';
 	import { NOT_ENABLED as STATE, upgradeWords } from '#lib/api/refusal.ts';
@@ -39,9 +41,12 @@
 		class?: string;
 	} = $props();
 
+	const ASK = 'Ask a super admin to add it.';
 
 	const instance = useInstance();
-	const target = $derived(instance.upgradeLink(url));
+	const forward = $derived(forwardFor(instance, url));
+	const target = $derived(forward && 'link' in forward ? forward.link : null);
+	const ask = $derived(forward !== null && 'ask' in forward);
 	// Another origin opens in a tab of its own, so it cannot reach back into
 	// the admin session through window.opener.
 	const away = $derived(target !== null && isExternalHref(target.href));
@@ -55,7 +60,8 @@
 {/snippet}
 
 {#snippet detail()}
-	<p>{description}</p>
+	{#if description}<p>{description}</p>{/if}
+	{#if ask}<p>{ASK}</p>{/if}
 {/snippet}
 
 {#snippet enable()}
@@ -82,7 +88,7 @@
 			{@render marker()}
 		</a>
 	{:else}
-		<span data-testid="not-enabled" title={description || title} class="inline-flex {cls}">
+		<span data-testid="not-enabled" title={ask ? `${description || title} ${ASK}` : description || title} class="inline-flex {cls}">
 			{@render marker()}
 		</span>
 	{/if}
@@ -93,7 +99,7 @@
 			{level}
 			description="{STATE}."
 			iconSnippet={lock}
-			children={description ? detail : undefined}
+			children={description || ask ? detail : undefined}
 			action={target ? enable : undefined}
 		/>
 	</div>
