@@ -24,7 +24,31 @@ describe('webhooks create drawer posts a real event list', () => {
 		const events = container.querySelectorAll('input[type="checkbox"][name="events"]');
 		// Only the events the webhook plugin sends are offered. The plugin refuses
 		// any other name, because a webhook naming one would never fire.
-		expect([...events].map((e) => (e as HTMLInputElement).value)).toEqual(['after_create', 'after_update', 'after_delete']);
+		expect([...events].map((e) => (e as HTMLInputElement).value)).toEqual([
+			'after_create',
+			'after_update',
+			'after_delete',
+			'content.validation_refused',
+			'schema.created',
+			'schema.updated',
+			'schema.renamed',
+			'schema.deleted',
+			'schema.drop_queued',
+			'schema.drop_applied',
+			'schema.retype_refused'
+		]);
+		// Entry events and content type events are two groups, so neither list
+		// grows past a short set.
+		const legends = [...container.querySelectorAll('fieldset legend')].map((l) => l.textContent?.trim());
+		expect(legends).toEqual(expect.arrayContaining(['Entry events', 'Content type events']));
+		// The events whose name alone does not say when they fire carry a line
+		// that does.
+		const text = container.textContent ?? '';
+		expect(text).toContain('Sends a count of refused writes for each content type once a minute.');
+		expect(text).toContain('Fires when a content type is deleted.');
+		expect(text).toContain('Fires when a save removes a field, whose data stays until the drop is applied.');
+		expect(text).toContain('Fires when a super admin applies the pending drops and the columns are removed.');
+		expect(text).toContain("Fires when a save is refused because a field's values cannot change to its new type.");
 		// The schemas are a searchable pick list. Nothing picked posts no schema,
 		// which the plugin reads as every schema.
 		expect(container.querySelector('#webhook-schemas')).toBeTruthy();
@@ -73,6 +97,19 @@ describe('webhooks edit drawer posts the schemas it holds', () => {
 		const posted = [...container.querySelectorAll('form#webhook-form input[name="schemas"]')].map((i) => (i as HTMLInputElement).value);
 		expect(posted).toEqual(['orders', 'posts']);
 		expect(container.textContent).toContain('Could not load content types');
+	});
+
+	it('ticks the events the webhook holds in both groups', async () => {
+		const hook = { id: 'w1', name: 'Ship it', url: 'https://example.com/hook', events: ['after_update', 'schema.renamed'], schemas: [], enabled: true };
+		const { container, getByRole } = render(WebhooksPage, {
+			props: {
+				data: { q: '', status: '', webhooks: { ok: true, value: [hook] }, schemas: { ok: true, value: [] }, entitlements, user: { roles: ['super_admin'] } },
+				form: null,
+			} as never,
+		});
+		await fireEvent.click(getByRole('button', { name: 'Edit Ship it' }));
+		const ticked = [...container.querySelectorAll('input[type="checkbox"][name="events"]:checked')].map((i) => (i as HTMLInputElement).value);
+		expect(ticked).toEqual(['after_update', 'schema.renamed']);
 	});
 });
 
