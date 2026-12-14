@@ -28,6 +28,8 @@
 	import { provideAssistantScreen } from '#lib/assistant/screen.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
+	import WhatsNew from '#lib/components/whats-new/WhatsNew.svelte';
+	import { RELEASES } from '#lib/whats-new/notes.ts';
 	import DbStatus from '#lib/components/DbStatus.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
 	import { appName, brandOf } from '#lib/brand.ts';
@@ -277,6 +279,7 @@
 		{#if data.migrations}
 			<DbStatus pending={data.migrations.pending} items={data.migrations.items} redirectTo={here} />
 		{/if}
+		<WhatsNew releases={RELEASES} />
 		<ThemeToggle />
 		<AccountMenu name={data.user.email} secondary={rolesLabel(data.user.roles)}>
 			<AccountMenuItem href="/admin/settings/account" icon={Settings}>
