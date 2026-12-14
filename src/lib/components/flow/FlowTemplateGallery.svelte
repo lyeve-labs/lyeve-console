@@ -8,6 +8,7 @@
 	import type { FlowTemplate } from '#lib/api/flows.ts';
 	import { triggerLabel } from '#lib/flow/triggers.ts';
 	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
+	import { templateNeeds } from '#lib/flow/template-needs.ts';
 	import { ICON } from '#lib/icon.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
@@ -109,6 +110,12 @@
 								</Button>
 							{/if}
 						</div>
+						{@const needs = templateNeeds(t.needs)}
+						{#if needs.length > 0}
+							<p class="mt-2 text-xs text-muted" data-testid="template-needs">
+								Needs {#each needs as need, i (i)}{i === 0 ? '' : i === needs.length - 1 ? ' and ' : ', '}<a class="text-brand underline" href={need.href}>{need.text}</a>{/each}.
+							</p>
+						{/if}
 						{#snippet footer()}
 							<Button variant="primary" onclick={() => onuse(t)}>Use</Button>
 						{/snippet}
