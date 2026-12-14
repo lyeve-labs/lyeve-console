@@ -4,6 +4,41 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.32.0] - 2026-12-15
+
+### Added
+
+- A published flow has a Run button in the editor toolbar. It runs the published version once, for real, with the trigger input on the Test tab, after a confirmation that says every node acts. Run again in the run viewer now appears only after a test run, because it repeats a test of the draft.
+- A schedule trigger says when it runs in plain words and when it runs next, in the trigger's time zone, and the next run moves forward each minute while the editor is open. The next run follows the engine's rules for clock changes, day fields and schedule shortcuts, so a time the clocks skip moves to the next day and a repeated autumn hour runs at both instants.
+- The flow inspector shows the selected node's id and description in its header, lists the upstream outputs the node can read in an expression, and shows the engine's validation warnings for the node, such as a redirect to a host the flow may not use.
+- Each card in the flow template gallery lists the datasources, variables and secret variables its template needs, each with a link to the page that sets it up.
+- Table settings in the schema builder turn on draft and publish for a content type. Entries already saved stay published. Once a saved content type has it, the box stays on, because turning it off would serve every draft.
+- New content type on the dashboard opens the schema builder on a blank content type, and a reload no longer opens a blank one again. While your content types hold no entries, the dashboard points to two next steps: add an entry, and read your content through the API.
+- Each field in the schema builder carries one line on what its type holds, and a new content type shows the API path it will answer on as you type its machine name.
+- The new entry form says that a new entry starts as a draft, which you publish from its page. The entry page shows the entry's content API address with a copy button.
+- The user form names each built-in role in words with one line on what it can do, and says that only an admin or a super admin can open Content and Media. It also offers the custom roles your permission rules name, and saving an account no longer drops a custom role it holds.
+- The user form says that a new account gets no email, and the success message names the address the person signs in at, with their tenant filled in when it is not the default one.
+
+### Changed
+
+- The flow screens use the trigger names the trigger picker shows, such as API request and Schedule, and write every status as a word in sentence case. A published flow reads Published on the toolbar, the list, its filter, the run viewer and the Runs tab.
+- The run viewer names each step by its node's name, with the node id beneath it, and so does a failed run.
+- The flow list's empty state and the Guide say what a flow does in plain words. The Guide explains item, index and toJSON, the expression hint gives an example, node settings use sentence case labels, and the flow slug hint states the characters the engine accepts.
+- A feature your license does not include says so in those words across the console, where it said the feature was not enabled on this engine. A signed-out page names this engine's license instead of yours, a plugin outside the license reads Not included in your license, and a plugin withheld from a tenant reads as turned off for it.
+- A locked feature or a full limit always offers a way on. An admin or a super admin on an engine with a license module gets a link to the license page, and anyone else is told to ask a super admin. A full limit states the limit, where a full datasource list read as a license refusal.
+- In the flow editor and the flow list, a license refusal names the refused nodes as the canvas shows them, and the palette, the trigger picker, trigger options, templates and the refusal heading all say Not included in your license. The license page link shows only to a reader who can open it.
+
+### Fixed
+
+- A console that reaches the engine through its own public address, as the Kubernetes guide sets it up, can finish setup and sign in again. The console sent those calls back to itself instead of on to the engine, so setup said the engine could not be reached and sign-in failed.
+- The quotas and usage page lists each tenant's API calls, storage and bandwidth for this month, whether or not the tenant has a quota. A tenant with no quota showed no usage, and an admin whose tenant had no quota saw none at all.
+- A quota saved with a blank grace period gets the default of 24 hours, and a new quota opens at 24 hours, where both stored 0 and blocked a tenant the moment it went over a hard limit. A 0 you type still saves as 0.
+- A test run of a flow with a content trigger starts its sample from the content type and event the trigger names.
+- A curl request copied from the API reference or the schema builder runs as pasted. The credential now expands in the shell, an API key goes in the X-API-Key header the content API reads, and the request names the console's own address.
+- The API keys drawer and the API access table say that a viewer or editor key can use only the content types a permission rule allows, where the table marked those roles as reading and writing without a rule. The schema builder says that an editor key also needs a rule to write.
+- The media library states the default upload limit, and a file over a limit gets a sentence that names the file and the limit, where it showed raw text or a bare refusal. The file picker no longer offers SVG files, which every upload refuses.
+- A refused sign-in says that sign-in pauses for a while after several failed attempts, also when it asks for a security check, so a locked-out person stops retrying a correct password. The forgot password confirmation adds that a super admin can set a new password when no email arrives.
+
 ## [0.31.0] - 2026-12-14
 
 ### Added
