@@ -26,8 +26,11 @@ export const ADMIN_SEATS_CAP = 'admin.seats';
 /** Where an operator reads and changes what this instance is licensed for. */
 export const LICENSE_PAGE = '/admin/settings/license';
 
-/** The state of a feature this engine's build does not carry, or keeps from a tenant. */
+/** The state of a feature this engine's build does not carry. */
 export const NOT_ENABLED = 'Not enabled on this engine';
+
+/** The state of a plugin that runs on the engine and is withheld from this tenant. */
+export const TURNED_OFF = 'Turned off for this tenant';
 
 /**
  * The state of a feature the license does not cover, on every surface that

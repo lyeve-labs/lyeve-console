@@ -16,8 +16,8 @@ describe('notEnabledText', () => {
 		expect(notEnabledText(['rows'])).toBe('rows uses a feature your license does not include.');
 	});
 
-	it('says flows are not enabled when the refusal names no node', () => {
-		expect(notEnabledText([])).toBe('Flows are not enabled on this engine.');
+	it('says the license leaves flows out when the refusal names no node', () => {
+		expect(notEnabledText([])).toBe('Your license does not include flows.');
 	});
 });
 

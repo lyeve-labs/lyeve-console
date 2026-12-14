@@ -38,7 +38,7 @@ describe('AiSection', () => {
 		expect(goto).toHaveBeenCalledWith('/admin/ai/transcripts');
 	});
 
-	it('shows the not-enabled state when locked', () => {
+	it('shows the license refusal when locked', () => {
 		const { queryByTestId, getByText } = setup({ state: 'locked', upgradeUrl: '' });
 		expect(queryByTestId('body')).toBeNull();
 		expect(queryByTestId('not-enabled')).toBeTruthy();

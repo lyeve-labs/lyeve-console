@@ -100,7 +100,7 @@ export type NotRunningReason =
 	| { state: 'withheld' }
 	/** It stopped with an error when the engine started it. */
 	| { state: 'failed'; error: string }
-	/** It is in this build and not enabled on this instance. */
+	/** It is in this build and the license does not include it. */
 	| { state: 'not-enabled'; upgradeUrl: string }
 	/** It is in this build and enabled, and the engine did not start it. */
 	| { state: 'not-started'; reason: string }

@@ -3,6 +3,9 @@ import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import RefusalNotice from './RefusalNotice.svelte';
 import FormErrors from './FormErrors.svelte';
+import Host from './refusal-notice-host.test.svelte';
+
+const feature = { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } as const;
 
 afterEach(cleanup);
 
@@ -15,12 +18,18 @@ describe('RefusalNotice', () => {
 		expect(getByRole('link', { name: 'View the license' }).getAttribute('href')).toBe('/admin/settings/license');
 	});
 
-	it('says a feature refusal in the neutral locked state, without the capability', () => {
-		const { container } = render(RefusalNotice, {
-			props: { refusal: { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } },
-		});
+	it('names the license for a feature refusal, without the capability', () => {
+		const { container } = render(Host, { props: { refusal: feature, roles: ['admin'] } });
 		expect(container.textContent).toContain('Not included in your license');
+		expect(container.textContent).toContain('Your license does not include this. Nothing was changed.');
 		expect(container.textContent).not.toContain('example-feature');
+	});
+
+	// The layout reads entitlements for an admin and a super admin only.
+	it('names the license for a feature refusal to an editor with no entitlements', () => {
+		const { container } = render(Host, { props: { refusal: feature, roles: ['editor'] } });
+		expect(container.textContent).toContain('Not included in your license');
+		expect(container.textContent).toContain('Your license does not include this. Nothing was changed.');
 	});
 
 	it('names a license before removing one, and offers the link the engine sent for more', () => {

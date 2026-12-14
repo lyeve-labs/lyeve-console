@@ -34,7 +34,7 @@ describe('tenant cost prices page', () => {
 		expect(fieldsets().every((f) => !f.disabled)).toBe(true);
 	});
 
-	it('shows only that the feature is not enabled when the ledger refused, and no control', () => {
+	it('shows only that the license leaves the feature out when the ledger refused, and no control', () => {
 		render(PricesPage, {
 			props: { data: data({ enabled: false, prices: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});

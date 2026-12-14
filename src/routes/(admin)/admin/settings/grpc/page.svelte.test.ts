@@ -40,7 +40,7 @@ const props = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('the gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(GrpcPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, status: null }),
 		});

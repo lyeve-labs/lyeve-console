@@ -1118,14 +1118,14 @@ describe('flow editor refusal', () => {
 });
 
 describe('flow editor locked types', () => {
-	it('marks what the catalog says is not enabled in the palette and the trigger picker', () => {
+	it('marks what the license does not include in the palette and the trigger picker', () => {
 		const { container, getByTestId } = setup(null, { catalog: withLocked(fixtureCatalog, ['trigger.http', 'data.join']) });
 		expect(container.querySelector('[data-node-type="data.join"] [data-testid="node-locked"]')).not.toBeNull();
 		expect(container.querySelector('[data-node-type="content.query"] [data-testid="node-locked"]')).toBeNull();
 		expect(getByTestId('trigger-locked')).toBeTruthy();
 	});
 
-	it('marks a template the plugin says is not enabled, and still offers it', async () => {
+	it('marks a template the license does not include, and still offers it', async () => {
 		const templates = [{ ...fixtureTemplates[0], enabled: false }, { ...fixtureTemplates[1], enabled: true }];
 		const blank = { ...fixtureFlow, draft: { ...fixtureFlow.draft!, nodes: [], edges: [], notes: [] } };
 		const { getByRole, getByTestId, getAllByTestId } = setup(null, { flow: blank, templates: { ok: true, value: templates } });

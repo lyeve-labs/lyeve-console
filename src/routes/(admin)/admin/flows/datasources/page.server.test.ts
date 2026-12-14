@@ -121,7 +121,7 @@ describe('admin/flows/datasources load', () => {
 });
 
 describe('admin/flows/datasources actions', () => {
-	it('create renders a refusal as not enabled, and never names the capability the body carries', async () => {
+	it('create renders a refusal as outside the license, and never names the capability the body carries', async () => {
 		const form = new FormData();
 		form.set('name', 'warehouse');
 		form.set('kind', 'postgres');

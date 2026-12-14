@@ -66,7 +66,7 @@ export function blockedText(plugin: string | null = null): string {
  * plan or product, only the license the reader already has.
  */
 export function notEnabledText(nodeIds: readonly string[], nameOf: (id: string) => string | undefined = () => undefined): string {
-	if (nodeIds.length === 0) return 'Flows are not enabled on this engine.';
+	if (nodeIds.length === 0) return 'Your license does not include flows.';
 	const named = nodeIds.map((id) => (id === 'trigger' ? 'the trigger' : nameOf(id)?.trim() || id));
 	if (named.length === 1) {
 		const [one] = named;

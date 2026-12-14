@@ -39,7 +39,7 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 });
 
 describe('the gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(RecommendationsPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, stats: null }),
 		});
@@ -252,7 +252,7 @@ describe('heading outline', () => {
 		expect(outlineSkips(container)).toEqual([]);
 	});
 
-	it('steps its headings down one level at a time while the feature is not enabled', () => {
+	it('steps its headings down one level at a time while the license leaves the feature out', () => {
 		const { container } = render(RecommendationsPage, { props: props({ gate: { state: 'locked', upgradeUrl: '' }, stats: null }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);

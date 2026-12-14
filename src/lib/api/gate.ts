@@ -26,7 +26,7 @@ import { rolesInWords } from '#lib/roles.ts';
 export type Gate =
 	| { state: 'ok' }
 	| { state: 'absent' }
-	/** Not enabled on this instance. The link is where it is turned on, when the engine names one. */
+	/** Refused with a 402, so the license does not include it. The link is where it is turned on, when the engine names one. */
 	| { state: 'locked'; upgradeUrl: string }
 	/** At a capacity ceiling. Either number is null when the engine did not send it. */
 	| { state: 'full'; limit: number | null; current: number | null; upgradeUrl: string }

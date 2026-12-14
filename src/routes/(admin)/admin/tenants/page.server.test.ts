@@ -349,7 +349,7 @@ describe('admin/tenants load provisioning', () => {
 		});
 	});
 
-	it('reads a refusal as not enabled', async () => {
+	it('reads a refusal as outside the license', async () => {
 		expect(await run(eventFor(() => json({ error: 'payment_required' }, 402)))).toMatchObject({ canProvision: false, provisionGate: null });
 	});
 

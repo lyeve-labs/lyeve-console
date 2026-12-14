@@ -60,7 +60,7 @@ describe('refusal history', () => {
 		expect(screen.getByRole('region', { name: 'Refusals by rule' }).textContent).toContain('GET /api/v1/content');
 	});
 
-	it('shows a locked history as not enabled', () => {
+	it('shows a locked history as outside the license', () => {
 		const { container } = render(RefusalsPage, {
 			props: props({ history: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }),
 		});

@@ -195,7 +195,7 @@ describe('heading outline', () => {
 		expect(outlineSkips(container)).toEqual([]);
 	});
 
-	it('steps its headings down one level at a time while the feature is not enabled', () => {
+	it('steps its headings down one level at a time while the license leaves the feature out', () => {
 		const { container } = setup({ release: null, gate: { state: 'locked', upgradeUrl: '' } });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);

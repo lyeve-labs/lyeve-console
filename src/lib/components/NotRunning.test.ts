@@ -36,7 +36,7 @@ describe('NotRunning', () => {
 		expect(getByRole('link', { name: 'Plugin details' }).getAttribute('href')).toBe('/admin/plugins/search');
 	});
 
-	it('draws a plugin that is not enabled as the not-enabled state, with the link the engine named', () => {
+	it('draws a plugin the license does not include as the license refusal, with the link the engine named', () => {
 		const { getByTestId, getByRole } = mount({ state: 'not-enabled', upgradeUrl: 'https://example.test/enable' });
 		expect(getByTestId('not-enabled')).toBeTruthy();
 		expect(getByRole('link', { name: 'How to enable it' }).getAttribute('href')).toBe('https://example.test/enable');

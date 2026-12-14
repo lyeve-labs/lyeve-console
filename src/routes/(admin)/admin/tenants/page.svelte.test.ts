@@ -96,14 +96,14 @@ describe('Tenants provisioning gate', () => {
 	// The list is always drawn. Only a create is refused where the plugin does
 	// not enable it, so the create control is drawn only where creating is
 	// enabled.
-	it('draws the list where creating is not enabled', () => {
+	it('draws the list where the license leaves out creating tenants', () => {
 		const { container } = render(TenantsPage, { props: props({ canProvision: false }) });
 
 		expect(container.textContent).toContain('731 tenants on this engine');
 		expect(container.textContent).toContain('tenant-0');
 	});
 
-	it('draws no create control where creating is not enabled, and keeps the row actions', () => {
+	it('draws no create control where the license leaves out creating tenants, and keeps the row actions', () => {
 		const { container } = render(TenantsPage, { props: props({ canProvision: false }) });
 
 		expect(container.textContent).not.toContain('New tenant');
@@ -112,7 +112,7 @@ describe('Tenants provisioning gate', () => {
 		expect(container.querySelector('[aria-label^="Delete "]')).not.toBeNull();
 	});
 
-	it('says creating is not enabled rather than leaving the refusal to the form', () => {
+	it('says the license leaves out creating tenants rather than leaving the refusal to the form', () => {
 		const { container, getByTestId } = render(TenantsPage, { props: props({ canProvision: false }) });
 
 		expect(container.textContent).toContain('Tenant provisioning');
@@ -126,7 +126,7 @@ describe('Tenants provisioning gate', () => {
 		expect(container.querySelector('[aria-label^="Edit "]')).not.toBeNull();
 	});
 
-	it('offers no create action from the empty state where creating is not enabled', () => {
+	it('offers no create action from the empty state where the license leaves out creating tenants', () => {
 		const { container } = render(
 			TenantsPage,
 			{ props: props({ tenants: [], total: 0, canProvision: false }) },

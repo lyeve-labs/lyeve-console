@@ -16,10 +16,12 @@ const licensing = licensingOf({
 const MODULE = { plan: 'example', state: 'active', features: [], tenant_quota: 0, license_module: true } as LicenseEntitlements;
 
 describe('NotEnabled', () => {
-	it('names the feature in a heading and says the license does not include it', () => {
-		const { getByRole, getByTestId, getByText } = render(NotEnabled, { props: { title: 'Audit log' } });
+	// The layout reads entitlements for an admin and a super admin only.
+	it('names the feature in a heading and says the license does not include it, to an editor with no entitlements', () => {
+		const { getByRole, getByTestId, getByText } = render(Host, { props: { licensing: NO_LICENSING, roles: ['editor'] } });
 		expect(getByRole('heading', { name: 'Audit log' })).toBeTruthy();
 		expect(getByText('Not included in your license.')).toBeTruthy();
+		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
 		expect(getByTestId('not-enabled')).toBeTruthy();
 	});
 
@@ -42,7 +44,7 @@ describe('NotEnabled', () => {
 		expect(paragraphs.every((p) => p.textContent?.trim())).toBe(true);
 	});
 
-	it('tells a reader with nowhere to go to ask a super admin', () => {
+	it('tells a reader with nowhere to go to ask a super admin for a license', () => {
 		const { queryByRole, getByText } = render(NotEnabled, { props: { title: 'Audit log' } });
 		expect(queryByRole('link')).toBeNull();
 		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
@@ -65,7 +67,7 @@ describe('NotEnabled', () => {
 	});
 
 	it('keeps the license page from a reader who cannot open it', () => {
-		const { queryByRole, getByText } = render(Host, { props: { licensing, entitlements: MODULE, roles: ['editor'] } });
+		const { queryByRole, getByText } = render(Host, { props: { licensing, roles: ['editor'] } });
 		expect(queryByRole('link')).toBeNull();
 		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
 	});

@@ -3,8 +3,8 @@
 	 * What a page shows for a feature this instance does not serve.
 	 *
 	 * The heading names the feature and the line under it names the cause:
-	 * the license, for a 402 or a license gate, or the engine, for a module
-	 * missing from the build or kept from the tenant. A link appears where the
+	 * the license, for a 402 or a license gate, the engine, for a module
+	 * missing from the build, or the tenant a plugin is withheld from. A link appears where the
 	 * reader can follow it: where the engine or the license module says the
 	 * feature is turned on, or the license page for a reader who can open it.
 	 * Anyone else is told to ask a super admin.
@@ -15,7 +15,7 @@
 	import { forwardFor, useInstance } from '#lib/instance.svelte.ts';
 	import { isExternalHref } from '#lib/links.ts';
 	import UpgradeLink from '#lib/components/UpgradeLink.svelte';
-	import { NOT_ENABLED, NOT_IN_LICENSE, upgradeWords } from '#lib/api/refusal.ts';
+	import { NOT_ENABLED, NOT_IN_LICENSE, TURNED_OFF, upgradeWords } from '#lib/api/refusal.ts';
 
 	let {
 		title,
@@ -39,16 +39,20 @@
 		 * section. A caller placed straight under the page title passes 2.
 		 */
 		level?: 2 | 3;
-		/** Why the feature is missing: the license, or the engine that does not carry it. */
-		cause?: 'license' | 'engine';
+		/**
+		 * Why the feature is missing: the license, the engine that does not
+		 * carry it, or a tenant it is withheld from, whose description says
+		 * who turns it back on.
+		 */
+		cause?: 'license' | 'engine' | 'tenant';
 		class?: string;
 	} = $props();
 
-	const STATE = $derived(cause === 'license' ? NOT_IN_LICENSE : NOT_ENABLED);
-	const ASK = $derived(cause === 'license' ? 'Ask a super admin for a license that includes it.' : 'Ask a super admin to add it.');
-
 	const instance = useInstance();
-	const forward = $derived(forwardFor(instance, url));
+	const STATE = $derived(cause === 'tenant' ? TURNED_OFF : cause === 'license' ? NOT_IN_LICENSE : NOT_ENABLED);
+	const ASK = $derived(cause === 'license' ? 'Ask a super admin for a license that includes it.' : 'Ask a super admin to add it.');
+	// Neither a license nor a build turns a withheld plugin back on.
+	const forward = $derived(cause === 'tenant' ? null : forwardFor(instance, url));
 	const target = $derived(forward && 'link' in forward ? forward.link : null);
 	const ask = $derived(forward !== null && 'ask' in forward);
 	// Another origin opens in a tab of its own, so it cannot reach back into

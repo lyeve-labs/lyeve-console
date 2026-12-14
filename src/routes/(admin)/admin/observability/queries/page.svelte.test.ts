@@ -48,7 +48,7 @@ const props = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('Slow queries gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(QueriesPage, { props: props({ gate: { state: 'locked', upgradeUrl: '' } }) });
 
 		expect(container.textContent).toContain('Not included in your license');

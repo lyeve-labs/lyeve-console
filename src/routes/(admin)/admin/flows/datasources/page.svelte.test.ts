@@ -248,13 +248,13 @@ describe('datasources page', () => {
 		expect(queryByText('No datasources yet')).toBeNull();
 	});
 
-	it('renders the not-enabled state when locked', () => {
+	it('renders the license refusal when locked', () => {
 		const { getByTestId } = setup([], null, true);
 		expect(getByTestId('not-enabled')).toBeTruthy();
 	});
 });
 
-describe('datasources page when the plugin says they are not enabled', () => {
+describe('datasources page when the license leaves datasources out', () => {
 	function unavailable(datasources: Datasource[] = [], form: unknown = null) {
 		return render(DatasourcesPage, {
 			props: { data: { datasources, available: false, locked: false, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed }, form } as never,
