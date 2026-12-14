@@ -128,6 +128,11 @@ export interface FlowTemplate {
 	 * ids at fault. Absent when the plugin does not send it.
 	 */
 	enabled?: boolean;
+	/**
+	 * What the template expects the tenant to have set up, one kind:name entry
+	 * each. Empty for a saved template, and absent from an older plugin.
+	 */
+	needs?: string[];
 }
 
 export type DatasourceKind = 'postgres' | 'mysql' | 'mssql' | 'http' | 'google_sheets';
