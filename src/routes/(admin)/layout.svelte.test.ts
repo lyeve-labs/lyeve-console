@@ -600,3 +600,24 @@ describe('admin shell code preload', () => {
 		expect(screen.getByTestId('page').closest('[data-sveltekit-preload-code]')).toBeNull();
 	});
 });
+
+describe('admin shell release notes', () => {
+	const whatsNew = () => screen.queryByRole('button', { name: /^What's new/ });
+
+	it('offers What\'s new on the stock brand', async () => {
+		await mount(SUPER);
+		expect(whatsNew()).not.toBeNull();
+	});
+
+	it('hides What\'s new on a console carrying a custom brand', async () => {
+		setViewport(false);
+		state.page.url = new URL('http://localhost/admin');
+		const brand = { name: 'Acme Studio', logo_url: '', accent: '', favicon_url: '' };
+		render(AdminLayout, {
+			props: { data: { user: { email: 'a@b.c', roles: SUPER }, brand }, children: EmptyChildren } as never,
+		});
+		await tick();
+		expect(screen.getByText('Acme Studio')).toBeTruthy();
+		expect(whatsNew()).toBeNull();
+	});
+});

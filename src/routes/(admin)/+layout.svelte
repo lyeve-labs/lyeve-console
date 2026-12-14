@@ -279,7 +279,11 @@
 		{#if data.migrations}
 			<DbStatus pending={data.migrations.pending} items={data.migrations.items} redirectTo={here} />
 		{/if}
-		<WhatsNew releases={RELEASES} />
+		<!-- A console carrying a client's own brand stays theirs, so it shows no
+		     LyEve release notes and no link to lyeve.com. -->
+		{#if !brandName}
+			<WhatsNew releases={RELEASES} />
+		{/if}
 		<ThemeToggle />
 		<AccountMenu name={data.user.email} secondary={rolesLabel(data.user.roles)}>
 			<AccountMenuItem href="/admin/settings/account" icon={Settings}>
