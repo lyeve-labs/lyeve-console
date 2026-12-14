@@ -2,7 +2,7 @@
  * What a refused AI read means for the page, sorted by status.
  *
  * The plugin refuses in four distinct ways and each wants different words. A
- * 402 is the feature not enabled, which the locked state already paints, or a
+ * 402 is the license, which the locked state already paints, or a
  * spent monthly budget, which only a write can meet. A 403
  * is a role that may not read the resource. A 404 is the tenant's own switch:
  * every route but the settings pair answers it while the switch is off, and the
@@ -19,7 +19,7 @@ import type { AiGate } from '#lib/api/ai.ts';
 import { gateOf } from '#lib/api/gate.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { actionError } from './action-error';
-import { refusalOf, refusalText } from '#lib/api/refusal.ts';
+import { notInLicenseText, refusalOf, refusalText } from '#lib/api/refusal.ts';
 
 export type { AiGate };
 
@@ -93,7 +93,7 @@ export function aiActionError(err: unknown, fallback: string, lowest: AiWriteRol
 		if (aiBudgetSpent(err)) return AI_BUDGET_TEXT;
 		const refused = refusalOf(err);
 		if (refused?.kind === 'cap') return refusalText(refused);
-		if (err.status === 402) return 'AI is not enabled on this engine.';
+		if (err.status === 402) return notInLicenseText('AI');
 		if (err.status === 403) {
 			// The engine's role gate answers a bare "insufficient permissions".
 			// The plugin's own 403 is a sentence about the tenant, worth relaying.

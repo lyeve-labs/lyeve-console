@@ -38,6 +38,11 @@ export const TURNED_OFF = 'Turned off for this tenant';
  */
 export const NOT_IN_LICENSE = 'Not included in your license';
 
+/** The sentence for a feature the license does not cover, with what it is in the reader's words. */
+export function notInLicenseText(subject: string): string {
+	return `Your license does not include ${subject}.`;
+}
+
 /** The way forward from any limit, said first. */
 export const LIFTS = 'A license that allows more lifts the limit.';
 

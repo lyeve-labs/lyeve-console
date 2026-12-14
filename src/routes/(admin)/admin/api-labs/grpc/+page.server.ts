@@ -14,6 +14,7 @@ import {
 } from '#lib/api/labs.ts';
 import { MAX_BODY_BYTES, send } from '../labs.server';
 import { asked } from '#lib/server/asked.ts';
+import { notInLicenseText } from '#lib/api/refusal.ts';
 
 /** The roles that may read the listener's status and send through it. */
 const READERS = ['super_admin'];
@@ -68,7 +69,7 @@ async function readGrpcRoutes(client: HttpClient): Promise<{ listening: boolean;
  * own sentence.
  */
 function notRun(status: number, body: string): string {
-	if (status === 402) return 'gRPC is not enabled on this engine.';
+	if (status === 402) return notInLicenseText('gRPC');
 	if (status === 403) return 'Only a super admin can run a gRPC call.';
 	if (status >= 400 && status < 500) {
 		try {

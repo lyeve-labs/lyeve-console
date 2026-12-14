@@ -63,12 +63,12 @@ describe('the gate', () => {
 
 describe('why nothing is listening', () => {
 	// The two reasons send an operator to completely different places.
-	it('names a disabled plugin rather than blaming the port', () => {
+	it('names the license rather than blaming the port', () => {
 		const { container } = render(GrpcPage, {
 			props: props({ status: status({ degraded: true, listening: false, address: '' }) }),
 		});
 		const text = said(container);
-		expect(text).toContain('The gRPC plugin is not enabled on this engine, so no listener was started.');
+		expect(text).toContain('Your license does not include gRPC, so no listener was started.');
 	});
 
 	it('points at the start-up log when it is enabled and still down', () => {

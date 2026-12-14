@@ -76,7 +76,7 @@ describe('email triggers without the license for writes', () => {
 		expect(create.disabled).toBe(true);
 		expect((screen.getByRole('button', { name: 'Edit Order confirmation' }) as HTMLButtonElement).disabled).toBe(true);
 		expect((screen.getByRole('button', { name: 'Delete Order confirmation' }) as HTMLButtonElement).disabled).toBe(false);
-		expect(document.body.textContent).toContain('Creating or editing a trigger is not enabled on this engine.');
+		expect(document.body.textContent).toContain('Your license does not include creating or editing triggers.');
 		expect(document.body.textContent).not.toContain('Trigger Studio');
 	});
 

@@ -45,9 +45,9 @@ describe('tenant cost prices page', () => {
 
 	it('reports a refused price once', () => {
 		render(PricesPage, {
-			props: { data: data(), form: { form: 'price', error: 'The cost ledger is not enabled on this engine.', locked: true } as never },
+			props: { data: data(), form: { form: 'price', error: 'Your license does not include the cost ledger.', locked: true } as never },
 		});
-		expect(screen.getAllByText('The cost ledger is not enabled on this engine.')).toHaveLength(1);
+		expect(screen.getAllByText('Your license does not include the cost ledger.')).toHaveLength(1);
 	});
 });
 

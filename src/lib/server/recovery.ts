@@ -1,6 +1,7 @@
 import { ApiError } from '@lyeve-labs/client';
 import { inSentence } from '#lib/api/gate.ts';
 import { outageFor } from '#lib/outage.ts';
+import { notInLicenseText } from '#lib/api/refusal.ts';
 
 /**
  * The sentence a signed-out recovery page shows for an engine refusal that is
@@ -9,7 +10,7 @@ import { outageFor } from '#lib/outage.ts';
  *
  * Magic links and password reset are plugins. An instance that runs neither
  * has no route, so the engine answers 404 (or 405 when a neighboring method
- * exists), and a 402 means the plugin is loaded but not enabled to serve.
+ * exists), and a 402 means the plugin is loaded and the license does not include it.
  * Either way the visitor needs to hear that this way in is closed, not that
  * they typed something wrong.
  */
@@ -18,7 +19,7 @@ export function recoveryRefusal(e: unknown, feature: string): { status: number; 
 		return { status: 503, error: outageFor(`${inSentence(feature)} is not available`) };
 	}
 	if (e.status === 402) {
-		return { status: 404, error: `${feature} is not enabled on this engine. Ask a super admin to sign you in.` };
+		return { status: 404, error: `${notInLicenseText(inSentence(feature))} Ask a super admin to sign you in.` };
 	}
 	if (e.status === 404 || e.status === 405) {
 		return { status: 404, error: `${feature} is not included in this build. Ask a super admin to sign you in.` };

@@ -116,11 +116,11 @@ describe('admin/ai/providers create', () => {
 		});
 	});
 
-	it('says the feature is not enabled on a 402', async () => {
+	it('names the license on a 402', async () => {
 		const { event } = actionEvent(
 			{ '/api/admin/ai/providers': () => refused(402, 'payment_required') },
 			formOf({ name: 'x', kind: 'openai', api_key: 'k', modalities: 'text' })
 		);
-		expect(await actions.create(event)).toMatchObject({ status: 400, data: { error: 'AI is not enabled on this engine.' } });
+		expect(await actions.create(event)).toMatchObject({ status: 400, data: { error: 'Your license does not include AI.' } });
 	});
 });

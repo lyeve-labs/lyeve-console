@@ -78,7 +78,7 @@ describe('captcha settings', () => {
 		const { container } = render(CaptchaPage, {
 			props: props({ source: 'instance', tenant: null, instance, licensed: false }),
 		});
-		expect(said(container)).toContain('Tenant captcha settings are not enabled on this engine.');
+		expect(said(container)).toContain('Your license does not include tenant captcha settings.');
 	});
 
 	it('turns the save off on an unlicensed install and points it at the reason', () => {

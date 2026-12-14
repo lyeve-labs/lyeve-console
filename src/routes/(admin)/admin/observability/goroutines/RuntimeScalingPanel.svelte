@@ -222,7 +222,7 @@
 	{:else}
 		{#if !read.licensed}
 			<p class="text-xs text-muted" data-testid="runtime-license-note">
-				Tuning the runtime settings and seeing recommendations for them is not enabled on this engine. You can still see the values in force below.
+				Your license does not include tuning the runtime settings or seeing recommendations for them. You can still see the values in force below.
 			</p>
 		{/if}
 

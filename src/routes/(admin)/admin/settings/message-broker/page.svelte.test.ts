@@ -86,12 +86,12 @@ describe('what the numbers mean', () => {
 		expect(text).toContain("Check this engine's broker configuration.");
 	});
 
-	it('names a disabled plugin as the cause rather than the broker', () => {
+	it('names the license as the cause rather than the broker', () => {
 		const { container } = render(BrokerPage, {
 			props: props({ status: status({ degraded: true, dropped: 40, published: 0 }) }),
 		});
 		const text = said(container);
-		expect(text).toContain('The message broker plugin is not enabled on this engine, so events are dropped instead of published.');
+		expect(text).toContain('Your license does not include the message broker, so events are dropped instead of published.');
 	});
 
 	// A counter reset by a restart is not a quiet week, and a reader comparing

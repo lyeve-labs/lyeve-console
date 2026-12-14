@@ -42,11 +42,11 @@ describe('providers', () => {
 		expect(screen.getByTestId('provider-tier').textContent).toContain('with failover');
 	});
 
-	it('names a networked provider the engine cannot run', () => {
+	it('names the license for a networked provider it does not include', () => {
 		const { container } = render(CachePage, {
 			props: props({ inactive: [{ name: 'redis-0', kind: 'redis', priority: 0, reason: 'networked_unavailable' }] }),
 		});
-		expect(said(container)).toContain('Networked cache providers are not enabled on this engine');
+		expect(said(container)).toContain('Not running. Your license does not include networked cache providers.');
 	});
 
 	it('says a refused providers read with its gate', () => {

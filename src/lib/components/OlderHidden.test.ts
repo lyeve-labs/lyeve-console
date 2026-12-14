@@ -18,4 +18,9 @@ describe('OlderHidden', () => {
 		expect(container.textContent).not.toContain('1 older events');
 		expect(container.textContent).toContain('a recent window');
 	});
+
+	it('says the license does not include reading the older ones', () => {
+		const { container } = render(OlderHidden, { props: { count: 3, noun: 'events' } });
+		expect(container.textContent?.replace(/\s+/g, ' ')).toContain('The older ones are still stored, and your license does not include reading them.');
+	});
 });

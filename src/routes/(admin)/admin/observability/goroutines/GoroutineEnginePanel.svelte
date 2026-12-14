@@ -213,7 +213,7 @@
 		{/if}
 		{#if !ge.licensed}
 			<p class="text-xs text-muted" data-testid="goroutine-license-note">
-				Tuning the goroutine engine is not enabled on this engine. You can still see the readings above.
+				Your license does not include tuning the goroutine engine. You can still see the readings above.
 			</p>
 		{/if}
 

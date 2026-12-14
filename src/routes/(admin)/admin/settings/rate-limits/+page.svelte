@@ -231,7 +231,7 @@
 				<p class="text-xs text-muted">
 					These are built in and enforced on every engine.
 					{#if customEnabled === false}
-						Changing them is not enabled on this engine.
+						Your license does not include changing them.
 					{/if}
 				</p>
 				<Table label="Protections">
@@ -307,7 +307,7 @@
 					     live. -->
 					<Alert tone="warn">
 						{stored}
-						{plural(stored, 'saved rule is', 'saved rules are')} not enforced, because custom rules are not enabled on this engine. They apply again once custom rules are enabled. You can still delete them.
+						{plural(stored, 'saved rule is', 'saved rules are')} not enforced, because your license does not include custom rules. They apply again once your license includes them. You can still delete them.
 					</Alert>
 				{/if}
 			{/if}
