@@ -82,7 +82,7 @@ describe('FlowTemplateGallery', () => {
 		expect(getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/admin/flows/f1');
 	});
 
-	it('names the feature in a heading of its own when templates are not enabled', () => {
+	it('names the feature in a heading of its own when the license leaves templates out', () => {
 		const { getByRole } = setup({ templates: [], gate: { state: 'locked', upgradeUrl: '' } });
 		expect(getByRole('heading', { name: 'Flow templates' })).toBeTruthy();
 	});

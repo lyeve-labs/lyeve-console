@@ -54,11 +54,11 @@ describe('tenant cost budgets page', () => {
 		expect(screen.getByRole('button', { name: /New budget/ })).toHaveProperty('disabled', false);
 	});
 
-	it('shows only that the feature is not enabled when the ledger refused, and no control', () => {
+	it('shows only that the license leaves the feature out when the ledger refused, and no control', () => {
 		render(BudgetsPage, {
 			props: { data: data({ enabled: false, budgets: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(screen.queryByRole('region', { name: 'Budgets' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /New budget/ })).toBeNull();
 	});

@@ -213,9 +213,20 @@ describe('admin/flows create action', () => {
 		form.set('name', 'x');
 		form.set('slug', 'x');
 		const { event } = actionEvent({ '/api/admin/flows': () => json({ error: 'payment required' }, 402) }, form);
-		const result = (await actions.create(event)) as { status: number; data: { locked?: boolean } };
+		const result = (await actions.create(event)) as { status: number; data: { locked?: boolean; error?: string } };
 		expect(result.status).toBe(402);
 		expect(result.data.locked).toBe(true);
+		expect(result.data.error).toBe('Your license does not include flows.');
+	});
+
+	it('names the license when an import is refused for it', async () => {
+		const form = new FormData();
+		form.set('text', '{}');
+		const { event } = actionEvent({ '/api/admin/flows/import': () => json({ error: 'payment required' }, 402) }, form);
+		expect(await actions.import(event)).toMatchObject({
+			status: 402,
+			data: { action: 'import', error: 'Your license does not include flows.', locked: true },
+		});
 	});
 
 	it('renders a 403 as a role refusal with the engine message', async () => {

@@ -51,7 +51,7 @@ describe('CommentsPanel', () => {
 		const { getByTestId } = render(CommentsPanel, {
 			props: { threads: [], people, mentionable: people, refused: { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } },
 		});
-		expect(getByTestId('refusal-notice').textContent).toContain('Not enabled on this engine');
+		expect(getByTestId('refusal-notice').textContent).toContain('Not included in your license');
 	});
 
 	it('opens and closes the reply form on its row under the thread', async () => {

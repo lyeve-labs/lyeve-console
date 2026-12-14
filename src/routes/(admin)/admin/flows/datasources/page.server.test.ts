@@ -121,7 +121,7 @@ describe('admin/flows/datasources load', () => {
 });
 
 describe('admin/flows/datasources actions', () => {
-	it('create renders a refusal as not enabled, and never names the capability the body carries', async () => {
+	it('create renders a refusal as outside the license, and never names the capability the body carries', async () => {
 		const form = new FormData();
 		form.set('name', 'warehouse');
 		form.set('kind', 'postgres');
@@ -132,7 +132,7 @@ describe('admin/flows/datasources actions', () => {
 		const result = (await actions.create(event)) as { status: number; data: { error: string; refused: boolean } };
 		expect(result.status).toBe(402);
 		expect(result.data.refused).toBe(true);
-		expect(result.data.error).toBe('Datasources are not enabled on this engine.');
+		expect(result.data.error).toBe('Your license does not include datasources.');
 		expect(result.data.error).not.toContain('example-capability');
 	});
 

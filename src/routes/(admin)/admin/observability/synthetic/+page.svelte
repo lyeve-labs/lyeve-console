@@ -633,10 +633,9 @@
 			{#if target.gate.state === 'locked' || target.gate.state === 'absent'}
 				<NotEnabled
 					title="Notice channels"
-					description={target.gate.state === 'locked'
-						? 'Notice channels are not enabled on this engine.'
-						: 'Notice channels are not included in this build.'}
+					description={target.gate.state === 'locked' ? '' : 'Notice channels are not included in this build.'}
 					url={target.gate.state === 'locked' ? target.gate.upgradeUrl : null}
+					cause={target.gate.state === 'locked' ? 'license' : 'engine'}
 				/>
 			{:else}
 				<Alert tone="danger">Could not load notice channels. Reload the page to try again.</Alert>

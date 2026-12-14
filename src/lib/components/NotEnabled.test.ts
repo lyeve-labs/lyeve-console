@@ -16,10 +16,12 @@ const licensing = licensingOf({
 const MODULE = { plan: 'example', state: 'active', features: [], tenant_quota: 0, license_module: true } as LicenseEntitlements;
 
 describe('NotEnabled', () => {
-	it('names the feature in a heading and says it is not enabled on this engine', () => {
-		const { getByRole, getByTestId, getByText } = render(NotEnabled, { props: { title: 'Audit log' } });
+	// The layout reads entitlements for an admin and a super admin only.
+	it('names the feature in a heading and says the license does not include it, to an editor with no entitlements', () => {
+		const { getByRole, getByTestId, getByText } = render(Host, { props: { licensing: NO_LICENSING, roles: ['editor'] } });
 		expect(getByRole('heading', { name: 'Audit log' })).toBeTruthy();
-		expect(getByText('Not enabled on this engine.')).toBeTruthy();
+		expect(getByText('Not included in your license.')).toBeTruthy();
+		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
 		expect(getByTestId('not-enabled')).toBeTruthy();
 	});
 
@@ -42,9 +44,15 @@ describe('NotEnabled', () => {
 		expect(paragraphs.every((p) => p.textContent?.trim())).toBe(true);
 	});
 
-	it('tells a reader with nowhere to go to ask a super admin', () => {
+	it('tells a reader with nowhere to go to ask a super admin for a license', () => {
 		const { queryByRole, getByText } = render(NotEnabled, { props: { title: 'Audit log' } });
 		expect(queryByRole('link')).toBeNull();
+		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
+	});
+
+	it('says a feature missing from the engine is not enabled, and asks to add it', () => {
+		const { getByText } = render(NotEnabled, { props: { title: 'Audit log', cause: 'engine' } });
+		expect(getByText('Not enabled on this engine.')).toBeTruthy();
 		expect(getByText('Ask a super admin to add it.')).toBeTruthy();
 	});
 
@@ -59,9 +67,9 @@ describe('NotEnabled', () => {
 	});
 
 	it('keeps the license page from a reader who cannot open it', () => {
-		const { queryByRole, getByText } = render(Host, { props: { licensing, entitlements: MODULE, roles: ['editor'] } });
+		const { queryByRole, getByText } = render(Host, { props: { licensing, roles: ['editor'] } });
 		expect(queryByRole('link')).toBeNull();
-		expect(getByText('Ask a super admin to add it.')).toBeTruthy();
+		expect(getByText('Ask a super admin for a license that includes it.')).toBeTruthy();
 	});
 
 	it('opens a link to another origin in a tab of its own', () => {
@@ -120,7 +128,7 @@ describe('NotEnabled', () => {
 			},
 		});
 		const marker = getByTestId('not-enabled');
-		expect(marker.textContent?.trim()).toBe('Not enabled on this engine');
+		expect(marker.textContent?.trim()).toBe('Not included in your license');
 		expect(marker.getAttribute('title')).toBe('Creating a datasource is not enabled.');
 		expect(getByRole('link').getAttribute('href')).toBe('https://example.test/enable');
 	});
@@ -137,7 +145,7 @@ describe('NotEnabled', () => {
 
 	it('draws the compact form as plain text when no link is known', () => {
 		const { getByTestId, queryByRole } = render(Host, { props: { licensing: NO_LICENSING, compact: true } });
-		expect(getByTestId('not-enabled').textContent?.trim()).toBe('Not enabled on this engine');
+		expect(getByTestId('not-enabled').textContent?.trim()).toBe('Not included in your license');
 		expect(queryByRole('link')).toBeNull();
 	});
 
@@ -146,7 +154,7 @@ describe('NotEnabled', () => {
 			props: { title: 'Audit log', description: 'Every change.', url: 'https://example.test/enable' },
 		});
 		expect(container.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'Audit log Not enabled on this engine. Every change. How to enable it',
+			'Audit log Not included in your license. Every change. How to enable it',
 		);
 	});
 });

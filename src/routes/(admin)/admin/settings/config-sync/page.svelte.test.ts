@@ -110,7 +110,7 @@ describe('config sync page', () => {
 
 	it('renders a refused write as the refusal notice, with the forms still there', () => {
 		const { getByTestId } = setup({ scope: 'sync', mode: 'diff', error: 'x', refused: { kind: 'feature', feature: 'example-capability', plugin: 'example', upgradeUrl: '' } });
-		expect(getByTestId('refusal-notice').textContent).toContain('Not enabled on this engine');
+		expect(getByTestId('refusal-notice').textContent).toContain('Not included in your license');
 		expect(getByTestId('export-form')).toBeTruthy();
 		expect(getByTestId('sync-form')).toBeTruthy();
 	});

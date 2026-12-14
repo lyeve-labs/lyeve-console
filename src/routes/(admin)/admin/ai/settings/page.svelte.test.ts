@@ -99,7 +99,7 @@ describe('AI settings page', () => {
 
 	it('paints the locked and the absent states with no switch', () => {
 		const locked = setup({ aiSettings: null, aiLayoutGate: { state: 'locked' } });
-		expect(locked.getByText('Not enabled on this engine.')).toBeTruthy();
+		expect(locked.getByText('Not included in your license.')).toBeTruthy();
 		expect(locked.queryByLabelText('AI for this tenant')).toBeNull();
 		cleanup();
 		const absent = setup({ aiSettings: null, aiLayoutGate: { state: 'absent' } });

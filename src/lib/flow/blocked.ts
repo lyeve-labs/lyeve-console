@@ -18,11 +18,10 @@ export const BLOCKED_MESSAGE = 'flow is blocked: a node type it uses is not avai
 export const BLOCKED_MESSAGE_BEFORE = 'flow is blocked: a node type it uses is not available on this instance';
 
 /**
- * The marker every surface puts on what the license does not cover: a node
- * type, a trigger, a trigger option, a template and the refusal's heading.
- * It names no plan or product.
+ * The marker every flow surface puts on what the license does not cover: a
+ * node type, a trigger, a trigger option, a template and the refusal's heading.
  */
-export const NOT_IN_LICENSE = 'Not included in your license';
+export { NOT_IN_LICENSE } from '#lib/api/refusal.ts';
 
 /** What every blocked surface says, before the plugin is known. */
 export const BLOCKED_TEXT = 'A node type this flow uses is not available on this engine.';
@@ -67,7 +66,7 @@ export function blockedText(plugin: string | null = null): string {
  * plan or product, only the license the reader already has.
  */
 export function notEnabledText(nodeIds: readonly string[], nameOf: (id: string) => string | undefined = () => undefined): string {
-	if (nodeIds.length === 0) return 'Flows are not enabled on this engine.';
+	if (nodeIds.length === 0) return 'Your license does not include flows.';
 	const named = nodeIds.map((id) => (id === 'trigger' ? 'the trigger' : nameOf(id)?.trim() || id));
 	if (named.length === 1) {
 		const [one] = named;

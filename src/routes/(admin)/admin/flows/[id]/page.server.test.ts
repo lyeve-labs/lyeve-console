@@ -377,9 +377,10 @@ describe('admin/flows/[id] actions', () => {
 
 	it('publish maps a 402 to the locked state', async () => {
 		const { event } = actionEvent(new FormData(), { '/api/admin/flows/f1/publish': () => json({ error: 'nope' }, 402) });
-		const result = (await actions.publish(event)) as { status: number; data: { locked: boolean } };
+		const result = (await actions.publish(event)) as { status: number; data: { locked: boolean; error: string } };
 		expect(result.status).toBe(402);
 		expect(result.data.locked).toBe(true);
+		expect(result.data.error).toBe('Your license does not include flows.');
 	});
 
 	it('save renders a refusal with its node ids, as problems the canvas can mark', async () => {

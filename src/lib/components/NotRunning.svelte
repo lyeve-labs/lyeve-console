@@ -16,6 +16,7 @@
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import type { NotRunningReason } from '#lib/plugins.ts';
+	import { TURNED_OFF } from '#lib/api/refusal.ts';
 
 	let {
 		title,
@@ -50,7 +51,7 @@
 	{#if reason.state === 'withheld'}
 		<EmptyState
 			{level}
-			title="Turned off for this tenant"
+			title={TURNED_OFF}
 			description="{title} is turned off for this tenant. Ask a super admin to turn it back on."
 		>
 			{#snippet iconSnippet()}<Ban size={ICON.lg} />{/snippet}

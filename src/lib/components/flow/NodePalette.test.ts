@@ -91,7 +91,7 @@ describe('NodePalette', () => {
 });
 
 describe('NodePalette lock marker', () => {
-	it('marks a type the plugin says is not enabled, and keeps it draggable', async () => {
+	it('marks a type the license does not include, and keeps it draggable', async () => {
 		const onadd = vi.fn();
 		const { container } = render(NodePalette, { props: { catalog: withLocked(fixtureCatalog, ['content.query']), onadd } });
 		const row = container.querySelector('[data-node-type="content.query"]') as HTMLElement;

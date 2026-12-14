@@ -285,7 +285,7 @@ describe('admin/tenants/+page.server.ts actions.create', () => {
 			status: 402,
 			data: { refused: { kind: 'feature', feature: 'example-feature', upgradeUrl: link } },
 		});
-		expect((result as { data: { error: string } }).data.error).toBe('This is not enabled on this engine. Nothing was changed.');
+		expect((result as { data: { error: string } }).data.error).toBe('Your license does not include this. Nothing was changed.');
 	});
 
 	it('returns the tenant ceiling as a limit reached with the link the plugin sent', async () => {
@@ -349,7 +349,7 @@ describe('admin/tenants load provisioning', () => {
 		});
 	});
 
-	it('reads a refusal as not enabled', async () => {
+	it('reads a refusal as outside the license', async () => {
 		expect(await run(eventFor(() => json({ error: 'payment_required' }, 402)))).toMatchObject({ canProvision: false, provisionGate: null });
 	});
 
