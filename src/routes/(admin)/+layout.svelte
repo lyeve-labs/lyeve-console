@@ -8,6 +8,7 @@
 		Banner,
 		Button,
 		DialogContainer,
+		Indicator,
 		Logo,
 		PageShell,
 		RouteProgress,
@@ -19,6 +20,7 @@
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
 	import Settings from '@lucide/svelte/icons/settings';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
@@ -30,6 +32,7 @@
 	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
 	import WhatsNew from '#lib/components/whats-new/WhatsNew.svelte';
 	import { RELEASES } from '#lib/whats-new/notes.ts';
+	import { WhatsNewReader } from '#lib/whats-new/reader.svelte.ts';
 	import DbStatus from '#lib/components/DbStatus.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
 	import { appName, brandOf } from '#lib/brand.ts';
@@ -98,6 +101,10 @@
 	// while its plugin runs rather than leading to a page with nothing behind it.
 	const twoFactor = $derived(runs(plugins, PLUGIN.mfa));
 	const remembersDevices = $derived(runs(plugins, PLUGIN.deviceFingerprint));
+
+	// A console carrying a client's own brand stays theirs, so it shows no
+	// LyEve release notes and no link to lyeve.com.
+	const whatsNew = new WhatsNewReader(RELEASES);
 
 	// Where a header form sends the reader back to. The query is part of it: a
 	// list returned to without its filters and its offset is not the screen the
@@ -279,47 +286,74 @@
 		{#if data.migrations}
 			<DbStatus pending={data.migrations.pending} items={data.migrations.items} redirectTo={here} />
 		{/if}
-		<!-- A console carrying a client's own brand stays theirs, so it shows no
-		     LyEve release notes and no link to lyeve.com. -->
+		<!-- Below sm the page title needs the room. The release notes move into
+		     the account menu, and the theme toggle is put away because the
+		     menu's Account and appearance page offers the same three choices. -->
 		{#if !brandName}
-			<WhatsNew releases={RELEASES} />
+			<WhatsNew reader={whatsNew} />
 		{/if}
-		<ThemeToggle />
-		<AccountMenu name={data.user.email} secondary={rolesLabel(data.user.roles)}>
-			<AccountMenuItem href="/admin/settings/account" icon={Settings}>
-				Account and appearance
-			</AccountMenuItem>
-			<!-- The two surfaces that are the signed-in person's own rather than
-			     the instance's. Neither has a sidebar row, because the sidebar
-			     groups by role and these belong to everybody. Listed here, neither
-			     needs its URL typed to be reached. -->
-			{#if twoFactor}
-				<AccountMenuItem href="/admin/settings/mfa" icon={ShieldCheck}>
-					Two-factor authentication
+		<span class="hidden sm:contents"><ThemeToggle /></span>
+		<span class="relative flex">
+			<AccountMenu name={data.user.email} secondary={rolesLabel(data.user.roles)}>
+				<AccountMenuItem href="/admin/settings/account" icon={Settings}>
+					Account and appearance
 				</AccountMenuItem>
-			{/if}
-			{#if remembersDevices}
-				<AccountMenuItem href="/admin/settings/devices" icon={MonitorSmartphone}>
-					Trusted devices
+				<!-- The two surfaces that are the signed-in person's own rather than
+				     the instance's. Neither has a sidebar row, because the sidebar
+				     groups by role and these belong to everybody. Listed here, neither
+				     needs its URL typed to be reached. -->
+				{#if twoFactor}
+					<AccountMenuItem href="/admin/settings/mfa" icon={ShieldCheck}>
+						Two-factor authentication
+					</AccountMenuItem>
+				{/if}
+				{#if remembersDevices}
+					<AccountMenuItem href="/admin/settings/devices" icon={MonitorSmartphone}>
+						Trusted devices
+					</AccountMenuItem>
+				{/if}
+				<!-- The header's What's new button is put away below sm. A form
+				     submit closes the menu like any other row, and a dialog submit
+				     outside a dialog goes nowhere, so nothing posts. -->
+				{#if !brandName}
+					<form
+						method="dialog"
+						class="sm:hidden"
+						onsubmit={(event) => {
+							event.preventDefault();
+							whatsNew.show();
+						}}
+					>
+						<AccountMenuItem type="submit" icon={Megaphone}>
+							What's new{#if whatsNew.unseen}<span class="sr-only">, unread releases</span>
+								<Indicator tone="brand" size="xs" class="ms-1 align-middle" />
+							{/if}
+						</AccountMenuItem>
+					</form>
+				{/if}
+				<!-- Another origin, so it opens in its own tab and cannot reach back
+				     through window.opener into the admin session. -->
+				<AccountMenuItem href={DOCS_URL} icon={BookOpen} target="_blank" rel="noreferrer noopener">
+					Documentation
 				</AccountMenuItem>
+				{#if support}
+					<AccountMenuItem href={support.href} icon={LifeBuoy} target="_blank" rel="noreferrer noopener">
+						{support.label ?? 'Support'}
+					</AccountMenuItem>
+				{/if}
+				{#snippet footer()}
+					<!-- A real post, so signing out survives a page that never hydrated. -->
+					<form method="POST" action="/logout">
+						<AccountMenuItem type="submit" icon={LogOut}>Sign out</AccountMenuItem>
+					</form>
+				{/snippet}
+			</AccountMenu>
+			<!-- Over the avatar's corner on a phone, where the header has no What's
+			     new button to carry the dot. -->
+			{#if !brandName && whatsNew.unseen}
+				<Indicator tone="brand" size="xs" class="pointer-events-none absolute top-1.5 left-8 sm:hidden" />
 			{/if}
-			<!-- Another origin, so it opens in its own tab and cannot reach back
-			     through window.opener into the admin session. -->
-			<AccountMenuItem href={DOCS_URL} icon={BookOpen} target="_blank" rel="noreferrer noopener">
-				Documentation
-			</AccountMenuItem>
-			{#if support}
-				<AccountMenuItem href={support.href} icon={LifeBuoy} target="_blank" rel="noreferrer noopener">
-					{support.label ?? 'Support'}
-				</AccountMenuItem>
-			{/if}
-			{#snippet footer()}
-				<!-- A real post, so signing out survives a page that never hydrated. -->
-				<form method="POST" action="/logout">
-					<AccountMenuItem type="submit" icon={LogOut}>Sign out</AccountMenuItem>
-				</form>
-			{/snippet}
-		</AccountMenu>
+		</span>
 	{/snippet}
 
 	{#if plugins.state === 'unread'}

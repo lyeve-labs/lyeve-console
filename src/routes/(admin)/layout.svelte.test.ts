@@ -23,6 +23,13 @@ vi.mock('$app/navigation', () => ({
 }));
 vi.mock('$app/paths', () => ({ asset: (path: string) => path }));
 vi.mock('#lib/api/csrf.ts', () => ({ csrfHeaders: () => ({}) }));
+// The build bundles no notes yet, so a case that needs an unseen release adds
+// one before the shell mounts.
+const notes = vi.hoisted(() => ({ releases: [] as import('#lib/whats-new/notes.ts').Release[] }));
+vi.mock('#lib/whats-new/notes.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/whats-new/notes.ts')>()),
+	RELEASES: notes.releases,
+}));
 // Additive, not a replacement. A factory returning one export makes every other
 // kit import in the layout undefined, and the shell then fails to render before
 // any assertion runs. Toaster alone is stubbed: it mounts a document-level
@@ -602,11 +609,47 @@ describe('admin shell code preload', () => {
 });
 
 describe('admin shell release notes', () => {
-	const whatsNew = () => screen.queryByRole('button', { name: /^What's new/ });
+	// The header's button and the account menu's row, one shown per width.
+	const whatsNew = () => screen.queryAllByRole('button', { name: /^What's new/ });
+	const menuRow = () => whatsNew().find((b) => b.closest('details'))!;
 
-	it('offers What\'s new on the stock brand', async () => {
+	afterEach(() => {
+		notes.releases.length = 0;
+	});
+
+	it('offers What\'s new in the header and in the account menu on the stock brand', async () => {
 		await mount(SUPER);
-		expect(whatsNew()).not.toBeNull();
+		const [header, row] = whatsNew();
+		expect(header.closest('details')).toBeNull();
+		expect(row.closest('details')).not.toBeNull();
+	});
+
+	it('opens the release notes from the account menu row', async () => {
+		await mount(SUPER);
+		await fireEvent.click(menuRow());
+		expect(screen.getByRole('dialog', { name: "What's new" })).toBeTruthy();
+	});
+
+	it('marks an unseen release on the avatar and the menu row, and clears both once opened', async () => {
+		notes.releases.push({ product: 'engine', version: '0.66.0', date: '2026-12-15', summary: 'Flows run on a schedule.', items: [] });
+		await mount(SUPER);
+		const account = document.querySelector('details')!.parentElement!;
+		const avatarDot = () => account.querySelector(':scope > [aria-hidden="true"]');
+		expect(avatarDot()).not.toBeNull();
+		expect(whatsNew().map((b) => b.getAttribute('aria-label') ?? b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+			"What's new, unread releases",
+			"What's new, unread releases",
+		]);
+		await fireEvent.click(menuRow());
+		await tick();
+		expect(avatarDot()).toBeNull();
+	});
+
+	it('puts the theme toggle away below sm, where the account page offers the same choice', async () => {
+		await mount(SUPER);
+		const toggle = screen.getByRole('button', { name: /^Theme:/ });
+		expect(toggle.closest('.sm\\:contents')?.className).toBe('hidden sm:contents');
+		expect(screen.getByRole('link', { name: 'Account and appearance' }).getAttribute('href')).toBe('/admin/settings/account');
 	});
 
 	it('hides What\'s new on a console carrying a custom brand', async () => {
@@ -618,6 +661,6 @@ describe('admin shell release notes', () => {
 		});
 		await tick();
 		expect(screen.getByText('Acme Studio')).toBeTruthy();
-		expect(whatsNew()).toBeNull();
+		expect(whatsNew()).toHaveLength(0);
 	});
 });

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- What's new in the console header lists what shipped in each engine and console release, newest first, with links to the docs for each change and to the full changelog on lyeve.com. A dot marks it until you open a release you have not seen. The notes come with the console, so opening them contacts no server. A console with a custom brand shows no What's new.
+- What's new in the console header lists what shipped in each engine and console release, newest first, with links to the docs for each change and to the full changelog on lyeve.com. A dot marks it until you open a release you have not seen. The notes come with the console, so opening them contacts no server. A console with a custom brand shows no What's new. On a phone the header keeps its room for the page title, so What's new moves into the account menu with its dot on your avatar, and the theme is set under Account and appearance.
 
 ## [0.32.0] - 2026-12-15
 
