@@ -15,11 +15,13 @@ vi.mock('$app/forms', () => ({
 }));
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/schema') } }));
 vi.mock('$app/state', () => state);
+const navigation = vi.hoisted(() => ({ replaceState: vi.fn() }));
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: vi.fn(),
 	goto: vi.fn(async () => {}),
 	invalidate: vi.fn(async () => {}),
 	refreshAll: vi.fn(async () => {}),
+	replaceState: navigation.replaceState,
 }));
 
 // The builder is tested as a build without the diagram, whatever the tree
@@ -111,6 +113,33 @@ async function openPosts(overrides: Record<string, unknown> = {}) {
 	await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 	return view;
 }
+
+describe('schema builder opened for a new content type', () => {
+	afterEach(() => {
+		state.page.url = new URL('http://localhost/admin/schema');
+	});
+
+	it('opens the editor for a new content type when the link asks for one', () => {
+		state.page.url = new URL('http://localhost/admin/schema?new=1');
+		render(SchemaPage, { props: { data: data(), form: null } });
+		expect(screen.getByLabelText('Machine name')).toBeTruthy();
+	});
+
+	// Left in the address, the flag would open a blank editor again on a reload.
+	it('drops the flag from the address once the editor is open', async () => {
+		navigation.replaceState.mockClear();
+		state.page.url = new URL('http://localhost/admin/schema?new=1&view=list');
+		render(SchemaPage, { props: { data: data(), form: null } });
+		await tick();
+		expect(navigation.replaceState).toHaveBeenCalledWith('/admin/schema?view=list', {});
+	});
+
+	it('opens no editor for a reader who cannot write', () => {
+		state.page.url = new URL('http://localhost/admin/schema?new=1');
+		render(SchemaPage, { props: { data: data({ canWrite: false }), form: null } });
+		expect(screen.queryByLabelText('Machine name')).toBeNull();
+	});
+});
 
 describe('schema builder field rows', () => {
 	it('names each row box by its column heading and its field', async () => {

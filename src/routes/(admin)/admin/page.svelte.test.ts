@@ -172,14 +172,31 @@ describe('dashboard tiles', () => {
 	it('offers the first schema only to a role that may make one', () => {
 		const admin = render(DashboardPage, { props: { data: empty, form: null } });
 		expect(admin.container.textContent).toContain('No content types yet');
-		expect(admin.container.querySelector('a[href="/admin/schema"]')).not.toBeNull();
+		expect(admin.container.querySelector('a[href="/admin/schema?new=1"]')).not.toBeNull();
 		cleanup();
 
 		const { container } = render(DashboardPage, {
 			props: { data: data({ schemas: { ok: true, value: [] }, isAdmin: false, superAdmin: false }), form: null },
 		});
 		expect(container.textContent).toContain('Ask an administrator to create one.');
-		expect(container.querySelector('a[href="/admin/schema"]')).toBeNull();
+		expect(container.querySelector('a[href="/admin/schema?new=1"]')).toBeNull();
+	});
+
+	it('points an administrator at the next steps once a content type exists and holds no entries', () => {
+		const { container, getByRole } = render(DashboardPage, { props: { data: data(), form: null } });
+		expect(getByRole('heading', { name: 'Next steps' })).toBeTruthy();
+		expect(container.querySelector('a[href="/admin/content/post/new"]')).not.toBeNull();
+		expect(container.querySelector('a[href="/admin/api-access"]')).not.toBeNull();
+	});
+
+	it('drops the next steps once there are entries, or when the count could not be read', () => {
+		for (const entryTotal of [3, null]) {
+			const { queryByRole } = render(DashboardPage, { props: { data: data({ entryTotal }), form: null } });
+			expect(queryByRole('heading', { name: 'Next steps' })).toBeNull();
+			cleanup();
+		}
+		const { queryByRole } = render(DashboardPage, { props: { data: data({ isAdmin: false, superAdmin: false }), form: null } });
+		expect(queryByRole('heading', { name: 'Next steps' })).toBeNull();
 	});
 
 	it('says each list could not be read rather than that it is empty', () => {

@@ -156,7 +156,7 @@
 		{#if data.isAdmin}
 			<EmptyState level={2} title="No content types yet" description="Create a content type to start adding content.">
 				{#snippet action()}
-					<Button variant="secondary" href="/admin/schema">
+					<Button variant="secondary" href="/admin/schema?new=1">
 						<Plus size={ICON.sm} /> New content type
 					</Button>
 				{/snippet}
@@ -166,6 +166,29 @@
 			<EmptyState level={2} title="No content types yet" description="Ask an administrator to create one." />
 		{/if}
 	{:else}
+		<!-- A content type with no entries yet is where a new engine stops.
+		     A failed count shows nothing here rather than a step already taken. -->
+		{#if data.isAdmin && schemas && schemas.length > 0 && data.entryTotal === 0}
+			<section class="flex flex-col gap-4">
+				<SectionHeading level={2}>Next steps</SectionHeading>
+				<Card>
+					<ul class="flex flex-col gap-3 text-sm">
+						<li>
+							<a class="inline-flex items-center gap-2 text-brand hover:underline" href="/admin/content/{schemas[0].name}/new">
+								Add an entry to {schemas[0].display_name || schemas[0].name}
+								<ArrowRight size={ICON.sm} aria-hidden="true" />
+							</a>
+						</li>
+						<li>
+							<a class="inline-flex items-center gap-2 text-brand hover:underline" href="/admin/api-access">
+								Read your content through the API
+								<ArrowRight size={ICON.sm} aria-hidden="true" />
+							</a>
+						</li>
+					</ul>
+				</Card>
+			</section>
+		{/if}
 		{#if data.isAdmin}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Needs attention</SectionHeading>

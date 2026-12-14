@@ -66,6 +66,22 @@ describe('SchemaEditor', () => {
 	// The tinted brand measures 3.79 to 1 on white and 3.39 on the raised
 	// surface in the light theme, under the 4.5 a 14px name needs. The dashed
 	// border is what marks the column as planned.
+	it('says what each field type holds under its row', () => {
+		setup();
+
+		const row = document.querySelector('[data-field-row]') as HTMLElement;
+		expect(row.textContent).toContain('Plain text of any length.');
+	});
+
+	it('shows the API path of a new content type while its machine name is typed', async () => {
+		const { props } = setup({ schema: { name: 'notes', display_name: 'Notes', fields: [] }, saved: null, isNewSchema: true });
+
+		expect(document.body.textContent).toContain('/api/v1/content/notes');
+		props.schema.name = 'blog_posts';
+		await tick();
+		expect(document.body.textContent).toContain('/api/v1/content/blog_posts');
+	});
+
 	it('names a planned column in the full brand color', () => {
 		setup({ schema: { name: 'notes', display_name: 'Notes', fields: [] }, saved: null, isNewSchema: true });
 		const name = screen.getByText('id', { selector: 'span' });
