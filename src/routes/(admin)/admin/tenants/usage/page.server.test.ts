@@ -12,9 +12,18 @@ import { load } from './+page.server';
 const ADMIN = '5cec39db-bbeb-44a3-bdef-912a4f57a344';
 const MIRA = '24d6560b-540e-47b6-8957-59934db4021d';
 
-function loadEvent(roles = ['super_admin']) {
+// The session cookie as the engine signs it, naming the tenant an admin
+// signed in to.
+function sessionCookies(tenant: string) {
+	const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+	const token = `${part({ alg: 'HS256' })}.${part({ sub: ADMIN, ...(tenant ? { tenant_id: tenant } : {}) })}.s`;
+	return { get: (name: string) => (name === 'sys_session' ? token : undefined) };
+}
+
+function loadEvent(roles = ['super_admin'], tenant = '') {
 	return {
 		url: new URL('http://localhost/admin/tenants/usage'),
+		cookies: sessionCookies(tenant),
 		parent: async () => ({
 			plugins: { state: 'named', running: ['usage'], withheld: [] },
 			user: { id: ADMIN, email: 'admin@example.com', roles },
@@ -160,8 +169,6 @@ describe('the usage load for each role', () => {
 		expect(out.usage).toEqual({ ok: true, value: [usage] });
 	});
 
-	// The session names no tenant, so the admin's own quota row is what says
-	// which tenant's usage to ask for.
 	it("reads an admin's own tenant's quota, requests and usage", async () => {
 		route({
 			'/api/admin/quotas': { data: [{ id: 'k1', tenant_id: 'acme', requests_limit: 1000 }], total_count: 1 },
@@ -169,7 +176,7 @@ describe('the usage load for each role', () => {
 			'/api/admin/usage/tenant/acme': usage,
 			'/api/admin/users': [],
 		});
-		const out = (await load(loadEvent(['admin']))) as Record<string, unknown>;
+		const out = (await load(loadEvent(['admin'], 'acme'))) as Record<string, unknown>;
 		expect(out.permitted).toBe(true);
 		expect(out.gate).toEqual({ state: 'ok' });
 		expect(out.usage).toEqual({ ok: true, value: [usage] });
@@ -177,16 +184,42 @@ describe('the usage load for each role', () => {
 		expect(asked.some((u) => u.startsWith('/api/admin/usage/tenants'))).toBe(false);
 	});
 
-	it('asks no usage for an admin whose tenant has no quota', async () => {
+	it("reads an admin's own usage when their tenant has no quota", async () => {
 		route({
 			'/api/admin/quotas': { data: [], total_count: 0 },
 			'/api/admin/quota-requests': { data: [], total_count: 0 },
+			'/api/admin/usage/tenant/acme': usage,
+			'/api/admin/users': [],
+		});
+		const out = (await load(loadEvent(['admin'], 'acme'))) as Record<string, unknown>;
+		expect(out.usage).toEqual({ ok: true, value: [usage] });
+	});
+
+	// The first account an install creates has no tenant, so its token names
+	// none, and the engine runs it as the default tenant.
+	it('reads the default tenant\'s usage for an admin whose session names no tenant', async () => {
+		const own = { ...usage, tenant_id: 'default' };
+		route({
+			'/api/admin/quotas': { data: [], total_count: 0 },
+			'/api/admin/quota-requests': { data: [], total_count: 0 },
+			'/api/admin/usage/tenant/default': own,
 			'/api/admin/users': [],
 		});
 		const out = (await load(loadEvent(['admin']))) as Record<string, unknown>;
-		expect(out.usage).toEqual({ ok: true, value: [] });
-		const asked = engine.get.mock.calls.map(([u]) => String(u));
-		expect(asked.some((u) => u.startsWith('/api/admin/usage/'))).toBe(false);
+		expect(out.usage).toEqual({ ok: true, value: [own] });
+	});
+
+	// With several tenants the engine refuses a session that names none, so
+	// the page says the read failed rather than that nothing was used.
+	it('says the usage was not read when the engine refuses an admin\'s tenant', async () => {
+		route({
+			'/api/admin/quotas': { data: [], total_count: 0 },
+			'/api/admin/quota-requests': { data: [], total_count: 0 },
+			'/api/admin/usage/tenant/default': new ApiError(403, 'cross-tenant access not allowed', {}),
+			'/api/admin/users': [],
+		});
+		const out = (await load(loadEvent(['admin']))) as { usage: { ok: boolean } };
+		expect(out.usage.ok).toBe(false);
 	});
 
 	it('reads nothing for an editor', async () => {
