@@ -35,9 +35,13 @@ export function jobTone(status: string): StatusTone {
 	return 'neutral';
 }
 
-/** Tells the events that fire after a write from the ones that fire before it. */
+/**
+ * Tells the events that fire after a write or a content type change from the
+ * ones that fire before a write or report a refusal.
+ */
 export function eventTone(event: string): StatusTone {
-	return event.startsWith('after_') ? 'success' : 'warn';
+	if (event.endsWith('_refused')) return 'warn';
+	return event.startsWith('after_') || event.startsWith('schema.') ? 'success' : 'warn';
 }
 
 /** The tone a content entry's status badge carries: live, waiting, or anything else. */

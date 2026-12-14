@@ -94,11 +94,20 @@
 	// the joined selection would arrive as a single comma-joined string and be
 	// stored as one event named "after_create,after_update".
 	// Only the events the webhook plugin sends. It refuses any other name,
-	// because a webhook naming one would never fire.
-	const EVENT_OPTIONS: ChoiceOption[] = ['after_create', 'after_update', 'after_delete'].map((value) => ({
-		value,
-		label: value
-	}));
+	// because a webhook naming one would never fire. Eleven boxes in one group
+	// is past a short set, so entry events and content type events are two
+	// groups posting under the same name.
+	const toOption = (value: string): ChoiceOption => ({ value, label: value });
+	const EVENT_OPTIONS = ['after_create', 'after_update', 'after_delete', 'content.validation_refused'].map(toOption);
+	const TYPE_EVENT_OPTIONS = [
+		'schema.created',
+		'schema.updated',
+		'schema.renamed',
+		'schema.deleted',
+		'schema.drop_queued',
+		'schema.drop_applied',
+		'schema.retype_refused'
+	].map(toOption);
 
 	const rows = $derived(data.webhooks.ok ? data.webhooks.value : []);
 
@@ -110,7 +119,12 @@
 	let url = $state('');
 	let secret = $state('');
 	let enabled = $state(true);
-	let events = $state<string[]>([]);
+	let entryEvents = $state<string[]>([]);
+	let typeEvents = $state<string[]>([]);
+	function setEvents(list: string[]) {
+		entryEvents = list.filter((e) => !e.startsWith('schema.'));
+		typeEvents = list.filter((e) => e.startsWith('schema.'));
+	}
 	let schemas = $state<string[]>([]);
 
 	// A schema the webhook already names stays among the options even when the
@@ -146,7 +160,7 @@
 		url = '';
 		secret = '';
 		enabled = true;
-		events = [];
+		setEvents([]);
 		schemas = [];
 		readOptions(null);
 		open = true;
@@ -159,7 +173,7 @@
 		url = wh.url;
 		secret = '';
 		enabled = wh.enabled;
-		events = [...wh.events];
+		setEvents(wh.events);
 		schemas = [...wh.schemas];
 		readOptions(wh as WebhookRecord);
 		open = true;
@@ -183,7 +197,7 @@
 		url = wh.url;
 		secret = '';
 		enabled = false;
-		events = [...wh.events];
+		setEvents(wh.events);
 		schemas = [...wh.schemas];
 		readOptions(wh as WebhookRecord);
 		open = true;
@@ -548,7 +562,21 @@
 			hint={editing ? 'Leave empty to keep the current secret.' : 'Optional. Signs each payload with HMAC-SHA256.'}
 			bind:value={secret}
 		/>
-		<CheckboxGroup name="events" label="Events" orientation="horizontal" options={EVENT_OPTIONS} bind:value={events} />
+		<CheckboxGroup
+			name="events"
+			label="Events"
+			hint="content.validation_refused sends a count of refused writes for each content type once a minute."
+			orientation="horizontal"
+			options={EVENT_OPTIONS}
+			bind:value={entryEvents}
+		/>
+		<CheckboxGroup
+			name="events"
+			label="Content type events"
+			orientation="horizontal"
+			options={TYPE_EVENT_OPTIONS}
+			bind:value={typeEvents}
+		/>
 		<!-- The schemas are rows from data, so they are searched rather than
 		     listed as boxes. Each pick posts its own value, the way the event
 		     boxes do. -->
