@@ -36,8 +36,8 @@
 <div data-testid="older-hidden">
 	<Alert tone="warn" title={label}>
 		<p>
-			You can read {span} of them. The older ones are still stored, and reading them is not enabled on
-			this engine.
+			You can read {span} of them. The older ones are still stored, and your license does not include
+			reading them.
 		</p>
 		{#if children}
 			<div class="mt-2">{@render children()}</div>

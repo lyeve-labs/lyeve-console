@@ -89,14 +89,14 @@ describe('the budget drawer and the failures of other actions', () => {
 		await fireEvent.click(screen.getAllByRole('button', { name: /New budget/ })[0]);
 		await rerender({
 			data: data(),
-			form: { action: 'createBudget', error: 'The cost ledger is not enabled on this engine.', locked: true } as never,
+			form: { action: 'createBudget', error: 'Your license does not include the cost ledger.', locked: true } as never,
 		});
 		const form = document.body.querySelector('form#budget-form') as HTMLFormElement;
 		const alert = [...form.querySelectorAll('[role="alert"], [role="status"], div')].find(
-			(el) => el.textContent?.trim() === 'The cost ledger is not enabled on this engine.' && el.className.includes('warn'),
+			(el) => el.textContent?.trim() === 'Your license does not include the cost ledger.' && el.className.includes('warn'),
 		);
 		expect(alert).toBeTruthy();
-		expect(form.textContent).toContain('The cost ledger is not enabled on this engine.');
+		expect(form.textContent).toContain('Your license does not include the cost ledger.');
 	});
 
 	it('shows a failed create inside the open drawer, first in its form', async () => {

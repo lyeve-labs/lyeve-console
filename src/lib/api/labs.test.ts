@@ -194,7 +194,7 @@ describe('reading the answer', () => {
 
 	// 402 is the one a tester meets and misreads as a broken request.
 	it('says a 402 is the license and not the request', () => {
-		expect(statusHint(402)).toContain('Changing the request does not help');
+		expect(statusHint(402)).toBe('Your license does not include this route. Changing the request does not help.');
 		expect(statusHint(503)).toContain('Send the request again later');
 		expect(statusHint(418)).toBe('');
 	});

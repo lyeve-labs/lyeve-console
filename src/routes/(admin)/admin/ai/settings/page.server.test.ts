@@ -84,7 +84,7 @@ describe('admin/ai/settings actions', () => {
 
 	it('names the license on a 402 and the role on a 403', async () => {
 		const locked = actionEvent({ '/api/admin/ai/settings': () => refused(402, 'payment_required') }, formOf({ enabled: 'false' }), { path });
-		expect(await actions.save(locked.event)).toMatchObject({ status: 400, data: { error: 'AI is not enabled on this engine.' } });
+		expect(await actions.save(locked.event)).toMatchObject({ status: 400, data: { error: 'Your license does not include AI.' } });
 		const forbidden = actionEvent({ '/api/admin/ai/settings': () => refused(403, 'insufficient permissions') }, formOf({ enabled: 'false' }), { path });
 		expect(await actions.save(forbidden.event)).toMatchObject({
 			status: 403,

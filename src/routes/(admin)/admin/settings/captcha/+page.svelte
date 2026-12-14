@@ -100,7 +100,7 @@
 			<SectionHeading level={2}>Tenant settings</SectionHeading>
 			{#if !settings.licensed}
 				<p class="text-sm text-muted" id="captcha-license-note">
-					Tenant captcha settings are not enabled on this engine. Settings already saved still apply, and you can always clear them.
+					Your license does not include tenant captcha settings. Settings already saved still apply, and you can always clear them.
 				</p>
 			{/if}
 			<Card pad="md">

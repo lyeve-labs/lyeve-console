@@ -242,7 +242,7 @@
 					</div>
 					{#if !limitLicensed}
 						<p id="limit-license" class="mt-3 text-xs text-faint">
-							Setting a tenant limit is not enabled on this engine. You can always clear it.
+							Your license does not include setting a tenant limit. You can always clear the current one.
 						</p>
 					{/if}
 				</Card>
@@ -276,7 +276,7 @@
 				{#if !addressesLicensed}
 					<div id="address-license">
 						<Alert tone="brand">
-							Adding an address is not enabled on this engine. Saved entries still apply, and you can always remove one.
+							Your license does not include adding an address. Saved entries still apply, and you can always remove one.
 						</Alert>
 					</div>
 				{/if}

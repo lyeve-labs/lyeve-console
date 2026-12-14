@@ -58,17 +58,17 @@ describe('aiActionError', () => {
 		const budget = new ApiError(402, 'ai budget exhausted for this billing period', { error: 'ai budget exhausted for this billing period', code: 'http_402' });
 		expect(aiActionError(budget, 'f')).toBe(AI_BUDGET_TEXT);
 		const other = new ApiError(402, 'this request needs a paid plan', { error: 'this request needs a paid plan', code: 'http_402' });
-		expect(aiActionError(other, 'f')).toBe('AI is not enabled on this engine.');
+		expect(aiActionError(other, 'f')).toBe('Your license does not include AI.');
 		const ceiling = new ApiError(402, 'cap_exceeded', { error: 'cap_exceeded', cap: 'ai.providers', limit: 2, current: 2, upgrade_url: '' });
 		expect(aiActionError(ceiling, 'f')).toBe(
 			"You're using 2 of 2 AI providers. A license that allows more lifts the limit. Removing one also makes room.",
 		);
 		const license = new ApiError(402, 'payment_required', { error: 'payment_required', plugin: 'ai', feature: 'feature:ai', upgrade_url: '' });
-		expect(aiActionError(license, 'f')).toBe('AI is not enabled on this engine.');
+		expect(aiActionError(license, 'f')).toBe('Your license does not include AI.');
 	});
 
 	it('names each refusal and relays a 4xx reason', () => {
-		expect(aiActionError(new ApiError(402, 'x'), 'f')).toContain('not enabled');
+		expect(aiActionError(new ApiError(402, 'x'), 'f')).toBe('Your license does not include AI.');
 		expect(aiActionError(new ApiError(404, 'x'), 'f')).toContain('switched off');
 		expect(aiActionError(new ApiError(503, 'no enabled AI provider configured', { error: 'no enabled AI provider configured' }), 'f')).toContain('provider');
 		expect(aiActionError(new ApiError(503, 'failed to list models', { error: 'failed to list models' }), 'f')).toBe('f');

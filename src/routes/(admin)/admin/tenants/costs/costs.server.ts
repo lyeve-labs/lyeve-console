@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { actionError } from '#lib/server/action-error.ts';
 import { forbiddenText, gateOf, type Gate, type Section } from '#lib/api/gate.ts';
+import { notInLicenseText } from '#lib/api/refusal.ts';
 
 /** The roles every tenant costs page and write admits. */
 export const OPERATOR_ROLES = ['admin', 'super_admin'];
@@ -39,10 +40,10 @@ export function ledgerReader() {
 	};
 }
 
-/** A refused write: a 402 means the ledger is not enabled, and is said as such. */
+/** A refused write: a 402 means the license does not include the ledger, and is said as such. */
 export function refusal<T extends object>(tag: T, err: unknown, fallback: string) {
 	if (err instanceof ApiError && err.status === 402) {
-		return fail(402, { ...tag, error: 'The cost ledger is not enabled on this engine.', locked: true });
+		return fail(402, { ...tag, error: notInLicenseText('the cost ledger'), locked: true });
 	}
 	return fail(400, { ...tag, error: actionError(err, fallback), locked: false });
 }

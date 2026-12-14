@@ -147,7 +147,7 @@ describe('Goroutine engine', () => {
 		expect(fieldsets(container)).toHaveLength(3);
 		for (const fs of fieldsets(container)) expect(fs.disabled).toBe(true);
 		const note = section(container).querySelector('[data-testid="goroutine-license-note"]') as HTMLElement;
-		expect(note.textContent).toContain('Tuning the goroutine engine is not enabled on this engine.');
+		expect(note.textContent).toContain('Your license does not include tuning the goroutine engine.');
 		expect(note.querySelector('a')).toBeNull();
 		expect(section(container).querySelector('[data-testid="goroutine-role-note"]')).toBeNull();
 		// Every reading stays: only the writes are licensed.

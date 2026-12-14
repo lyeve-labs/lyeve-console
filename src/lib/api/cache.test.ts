@@ -4,6 +4,7 @@ import {
 	circuitTone,
 	fullness,
 	hitRate,
+	inactiveReason,
 	tagsOf,
 	trippedProviders,
 	underPressure,
@@ -94,5 +95,11 @@ describe('entries', () => {
 			{ key: 'c', size: 1, expires_at: '', created_at: '', ttl_mode: 'ttl', tags: null },
 		];
 		expect(tagsOf(entries)).toEqual(['home', 'posts']);
+	});
+});
+
+describe('a provider that is not running', () => {
+	it('names the license for a networked provider the license does not include', () => {
+		expect(inactiveReason('networked_unavailable')).toBe('Not running. Your license does not include networked cache providers.');
 	});
 });

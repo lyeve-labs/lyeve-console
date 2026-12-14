@@ -25,6 +25,7 @@ import {
 import { type Gate, GATE_OK, section } from '#lib/api/gate.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { asked } from '#lib/server/asked.ts';
+import { notInLicenseText } from '#lib/api/refusal.ts';
 
 function metricType(value: string): MetricType | null {
 	return METRIC_TYPES.includes(value as MetricType) ? (value as MetricType) : null;
@@ -43,8 +44,8 @@ export const load: PageServerLoad = async (event) => {
 		experiment = await client.get<Experiment>(`${EXPERIMENTS_URL}/${encodeURIComponent(id)}`);
 	} catch (err) {
 		// The page has nothing to draw without the experiment, and a plugin this
-		// instance is not enabled for is not an experiment that is missing.
-		if (err instanceof ApiError && err.status === 402) error(402, 'A/B testing is not enabled on this engine.');
+		// license does not include is not an experiment that is missing.
+		if (err instanceof ApiError && err.status === 402) error(402, notInLicenseText('A/B testing'));
 		readError(err, 'No such experiment');
 	}
 

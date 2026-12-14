@@ -27,7 +27,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import TelemetryTabs from '#lib/components/TelemetryTabs.svelte';
-	import { formRefusal } from '#lib/api/refusal.ts';
+	import { NOT_IN_LICENSE, formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import { DESTINATION_KINDS, sameOrigin, type DestinationKind } from '#lib/api/telemetry.ts';
 	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
@@ -289,7 +289,7 @@
 								Save
 							</Button>
 							{#if !licensed}
-								<span class="text-xs text-muted">Not enabled on this engine.</span>
+								<span class="text-xs text-muted">{NOT_IN_LICENSE}.</span>
 							{/if}
 						</div>
 					</fieldset>

@@ -137,15 +137,14 @@ const posted = (c: HTMLElement) =>
 const SETTINGS = ['cpu', 'memory', 'gc_percent', 'database_max_connections'];
 
 describe('RuntimeScalingPanel', () => {
-	it('shows the values in force read-only on an unlicensed engine and says tuning and recommendations are not enabled', () => {
+	it('shows the values in force read-only on an unlicensed engine and says the license does not include tuning or recommendations', () => {
 		const { container } = setup(runtime({ licensed: false }));
 		for (const key of SETTINGS) expect(fieldset(container, key).disabled).toBe(true);
 		expect(container.querySelector('[data-testid="runtime-license-note"]')?.textContent).toContain(
-			'Tuning the runtime settings and seeing recommendations for them is not enabled on this engine. You can still see the values in force below.',
+			'Your license does not include tuning the runtime settings or seeing recommendations for them. You can still see the values in force below.',
 		);
-		// The locked state names no license and links to none.
+		// The locked state links to no license page.
 		expect(container.querySelector('[data-testid="runtime-license-note"] a')).toBeNull();
-		expect(container.textContent).not.toContain('license');
 		expect(container.textContent).toContain('Container limit');
 		expect(container.textContent).not.toContain('Start from');
 		expect(container.querySelector('[data-testid="runtime-recommendations"]')).toBeNull();

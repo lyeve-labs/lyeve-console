@@ -346,7 +346,7 @@ describe('NodeConfigForm locked options and choice lists', () => {
 		const { getByTestId, queryByTestId } = render(NodeConfigForm, {
 			props: { schema: trigger, value: {}, onchange: vi.fn() },
 		});
-		expect(getByTestId('option-locked-path').textContent).toContain('Path: only the default is enabled on this engine.');
+		expect(getByTestId('option-locked-path').textContent).toContain('Path: your license includes only the default.');
 		expect(queryByTestId('option-locked-protocols')).toBeNull();
 		expect(queryByTestId('option-locked-auth')).toBeNull();
 	});
@@ -371,6 +371,12 @@ describe('the datasource picker when the list is empty', () => {
 
 	it('says a role that cannot list them so', () => {
 		expect(hintOf({ state: 'forbidden' })).toContain('Your role cannot list datasources. Type the name.');
+	});
+
+	it('names the license when the list was refused for it or is at its limit', () => {
+		const said = 'Your license does not include datasources. Type the name.';
+		expect(hintOf({ state: 'locked', upgradeUrl: '' })).toContain(said);
+		expect(hintOf({ state: 'full', limit: 1, current: 1, upgradeUrl: '' })).toContain(said);
 	});
 
 	it('says none exists when the read answered with none', () => {

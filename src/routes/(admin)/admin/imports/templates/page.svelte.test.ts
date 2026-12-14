@@ -69,7 +69,7 @@ describe('mapping templates', () => {
 
 	it('says what an engine without templates keeps', () => {
 		const { container } = render(TemplatesPage, { props: props({ licensed: false }) });
-		expect(said(container)).toContain('Saving templates and the date, split and lookup transforms are not enabled on this engine.');
+		expect(said(container)).toContain('Your license does not include saving templates or the date, split and lookup transforms.');
 	});
 
 	it('opens a stored template in the drawer with its transform', async () => {

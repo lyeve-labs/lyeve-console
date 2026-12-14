@@ -119,10 +119,11 @@ function props(over: Over = {}) {
 }
 
 describe('rate-limits page', () => {
-	it('without the capability, shows custom rules as not enabled and says stored ones are not enforced', () => {
+	it('without the capability, names the license on custom rules and the protections and says stored ones are not enforced', () => {
 		const { getByText, queryByRole } = setup({ customEnabled: false });
+		expect(getByText(/These are built in and enforced on every engine\. Your license does not include changing them\./)).toBeTruthy();
 		expect(getByText('Custom rate limits')).toBeTruthy();
-		expect(getByText(/saved rule is not enforced, because custom rules are not enabled on this engine\./)).toBeTruthy();
+		expect(getByText(/saved rule is not enforced, because your license does not include custom rules\. They apply again once your license includes them\./)).toBeTruthy();
 		expect(getByText('Not enforced')).toBeTruthy();
 		expect(queryByRole('button', { name: /New rule/ })).toBeNull();
 		expect(queryByRole('button', { name: /Edit POST \/api\/admin\/auth\/login/ })).toBeNull();

@@ -66,7 +66,7 @@
 
 		{#if data.status.degraded}
 			<Alert tone="warn">
-				The message broker plugin is not enabled on this engine, so events are dropped instead of
+				Your license does not include the message broker, so events are dropped instead of
 				published.
 			</Alert>
 		{:else if outbox?.enabled && outbox.available && (outbox.dead > 0 || data.status.failed > 0)}

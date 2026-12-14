@@ -259,12 +259,12 @@ export function formatBody(raw: string, contentType: string | null): { body: str
 /**
  * What a status means here, where the usual suspects have one cause.
  *
- * A tester meeting 402 for the first time should not have to guess: the plugin
- * is not enabled, and no amount of retrying or re-authenticating changes it.
+ * A tester meeting 402 for the first time should not have to guess: the license
+ * does not include the route, and no amount of retrying or re-authenticating changes it.
  */
 export const STATUS_HINTS: Readonly<Record<number, string>> = {
 	401: SESSION_ENDED,
-	402: 'The plugin behind this route is not enabled on this engine. Changing the request does not help.',
+	402: 'Your license does not include this route. Changing the request does not help.',
 	403: 'You are signed in, but your role cannot call this route.',
 	404: 'The route or the record does not exist. A path parameter that matches nothing returns this.',
 	409: 'The change is not allowed from the current state.',
