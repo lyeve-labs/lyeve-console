@@ -202,6 +202,7 @@
 	}
 
 	const errors = $derived(validation?.errors ?? []);
+	const warnings = $derived(validation?.warnings ?? []);
 
 	// The problems list opens from the count in the toolbar and closes with
 	// its last problem.
@@ -830,6 +831,7 @@
 						catalog={data.catalog}
 						{selected}
 						{errors}
+						{warnings}
 						schemas={data.schemas}
 						datasources={data.datasources}
 						datasourcesGate={data.datasourcesGate}

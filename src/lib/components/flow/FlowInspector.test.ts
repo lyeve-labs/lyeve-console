@@ -91,6 +91,26 @@ describe('FlowInspector validation errors', () => {
 	});
 });
 
+describe('FlowInspector warnings', () => {
+	it('shows a warning for the selected node as a sentence, and none for another node', () => {
+		const warnings: ValidationError[] = [
+			{
+				node_id: 'join',
+				path: '/config/headers/Location',
+				message: 'the response redirects to evil.example, which this flow may not do until evil.example is added to the redirect hosts on its HTTP trigger',
+			},
+		];
+		const props = { definition: joinFlow, catalog: fixtureCatalog, errors: [], warnings, onchange: vi.fn(), onselect: vi.fn() };
+		const { getByTestId, unmount } = render(FlowInspector, { props: { ...props, selected: { kind: 'node', id: 'join' } } });
+		expect(getByTestId('node-warnings').textContent).toContain(
+			'The response redirects to evil.example, which this flow may not do until evil.example is added to the redirect hosts on its HTTP trigger.',
+		);
+		unmount();
+		const other = render(FlowInspector, { props: { ...props, selected: { kind: 'node', id: 'orders' } } });
+		expect(other.queryByTestId('node-warnings')).toBeNull();
+	});
+});
+
 describe('FlowInspector editors', () => {
 	it('renders the inline data editor for a node whose schema has that shape', () => {
 		const withInline = {
