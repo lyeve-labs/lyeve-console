@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROLES, ROLE_OPTIONS, roleTone, rolesInWords } from './roles';
+import { ROLES, ROLE_OPTIONS, accountRoleOptions, customRolesOf, roleTone, rolesInWords } from './roles';
 
 const read = (rel: string) =>
 	readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -55,5 +55,33 @@ describe('rolesInWords', () => {
 		expect(rolesInWords(['super_admin', 'admin'])).toBe('an admin or a super admin');
 		expect(rolesInWords(['super_admin', 'editor', 'admin'])).toBe('an editor, an admin or a super admin');
 		expect(rolesInWords(['super_admin'])).toBe('a super admin');
+	});
+});
+
+describe('accountRoleOptions', () => {
+	it('names each built-in role in words and says what it opens', () => {
+		const options = accountRoleOptions([]);
+		expect(options.map((o) => [o.value, o.label])).toEqual([
+			['viewer', 'Viewer'],
+			['editor', 'Editor'],
+			['admin', 'Admin'],
+			['super_admin', 'Super admin'],
+		]);
+		for (const option of options) expect(option.description, option.value).toBeTruthy();
+		expect(options[1].description).toContain('permission rule');
+		expect(options[2].description).toContain('Content and Media');
+	});
+
+	it('offers each custom role once, after the built-in four, under its own name', () => {
+		const options = accountRoleOptions(['reviewer', 'editor', 'author', 'reviewer']);
+		expect(options.map((o) => o.value)).toEqual(['viewer', 'editor', 'admin', 'super_admin', 'author', 'reviewer']);
+		expect(options[4]).toMatchObject({ label: 'author', description: expect.stringContaining('permission rules') });
+	});
+});
+
+describe('customRolesOf', () => {
+	it('lists the roles the permission rules name beyond the built-in four, once each', () => {
+		const rules = [{ role: 'reviewer' }, { role: 'editor' }, { role: 'author' }, { role: 'reviewer' }, { role: ' ' }];
+		expect(customRolesOf(rules)).toEqual(['author', 'reviewer']);
 	});
 });
