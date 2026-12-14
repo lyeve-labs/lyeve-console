@@ -71,7 +71,7 @@ describe('tenant costs page', () => {
 		render(CostsPage, {
 			props: { data: data({ enabled: false, summary: null, dashboard: null }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(screen.queryByRole('region', { name: 'This month' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /Update costs/ })).toBeNull();
 		expect(screen.queryByText('Beta')).toBeNull();

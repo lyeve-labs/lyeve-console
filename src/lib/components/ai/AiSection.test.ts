@@ -42,7 +42,7 @@ describe('AiSection', () => {
 		const { queryByTestId, getByText } = setup({ state: 'locked', upgradeUrl: '' });
 		expect(queryByTestId('body')).toBeNull();
 		expect(queryByTestId('not-enabled')).toBeTruthy();
-		expect(getByText('Not enabled on this engine.')).toBeTruthy();
+		expect(getByText('Not included in your license.')).toBeTruthy();
 	});
 
 	it('heads its blocked state at the level the page asks for', () => {

@@ -58,7 +58,7 @@ describe('tenant cost budgets page', () => {
 		render(BudgetsPage, {
 			props: { data: data({ enabled: false, budgets: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(screen.queryByRole('region', { name: 'Budgets' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /New budget/ })).toBeNull();
 	});

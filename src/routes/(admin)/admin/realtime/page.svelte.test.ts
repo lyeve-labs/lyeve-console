@@ -49,7 +49,7 @@ const props = (over: Record<string, unknown> = {}) => ({
 describe('Realtime gate', () => {
 	it('shows the not-enabled state when the engine refuses the routes', () => {
 		const { container } = render(RealtimePage, { props: props({ gate: { state: 'locked', upgradeUrl: '' } }) });
-		expect(said(container)).toContain('Not enabled on this engine');
+		expect(said(container)).toContain('Not included in your license');
 		expect(said(container)).not.toContain('Server-sent events');
 	});
 

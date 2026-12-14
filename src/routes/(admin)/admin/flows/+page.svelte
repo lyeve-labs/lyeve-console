@@ -500,7 +500,6 @@
 		<NotEnabled
 			level={2}
 			title="Flows"
-			description="Flows are not enabled on this engine."
 		/>
 	</PageShell>
 {/if}

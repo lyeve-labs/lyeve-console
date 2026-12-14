@@ -185,7 +185,7 @@
 	<BuilderConnectionTabs active="builder" owner />
 
 	{#if data.gate.state === 'withheld'}
-		<NotEnabled level={2} title="Builder connections" description={SAID.withheld} />
+		<NotEnabled level={2} title="Builder connections" description={SAID.withheld} cause="engine" />
 	{:else if data.gate.state !== 'ok'}
 		<GateNotice level={2} gate={data.gate} title="Builder connections" absent="Builder connections are not included in this build." />
 	{:else if data.settings && !data.settings.ok}

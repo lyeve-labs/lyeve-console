@@ -297,7 +297,7 @@ describe('the runtime action', () => {
 		expect(result.status).toBe(402);
 		expect(result.data.form).toBe('runtime');
 		expect(result.data.refused).toMatchObject({ kind: 'feature', feature: 'example-feature' });
-		expect(result.data.error).toBe('This is not enabled on this engine. Nothing was changed.');
+		expect(result.data.error).toBe('Your license does not include this. Nothing was changed.');
 	});
 
 	it.each([

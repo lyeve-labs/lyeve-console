@@ -38,7 +38,7 @@ describe('tenant cost prices page', () => {
 		render(PricesPage, {
 			props: { data: data({ enabled: false, prices: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(fieldsets()).toHaveLength(0);
 		expect(screen.queryByText('Beta')).toBeNull();
 	});

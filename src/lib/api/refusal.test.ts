@@ -63,14 +63,14 @@ describe('refusalText', () => {
 
 	it('says a feature refusal without the capability it names', () => {
 		const r = { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } as const;
-		expect(refusalText(r)).toBe('This is not enabled on this engine. Nothing was changed.');
-		expect(refusalTitle(r)).toBe('Not enabled on this engine');
+		expect(refusalText(r)).toBe('Your license does not include this. Nothing was changed.');
+		expect(refusalTitle(r)).toBe('Not included in your license');
 	});
 
 	it('words a feature refusal that names no capability', () => {
 		const r = { kind: 'feature', feature: '', plugin: '', upgradeUrl: '' } as const;
-		expect(refusalText(r)).toBe('This is not enabled on this engine. Nothing was changed.');
-		expect(refusalTitle(r)).toBe('Not enabled on this engine');
+		expect(refusalText(r)).toBe('Your license does not include this. Nothing was changed.');
+		expect(refusalTitle(r)).toBe('Not included in your license');
 	});
 });
 

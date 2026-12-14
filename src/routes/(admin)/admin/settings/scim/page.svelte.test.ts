@@ -74,7 +74,7 @@ describe('the gate', () => {
 		const { container } = render(ScimPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, providers: [] }),
 		});
-		expect(said(container)).toContain('Not enabled on this engine');
+		expect(said(container)).toContain('Not included in your license');
 		expect(said(container)).not.toContain('New connection');
 	});
 

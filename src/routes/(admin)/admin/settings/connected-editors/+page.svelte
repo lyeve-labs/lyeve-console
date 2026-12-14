@@ -253,6 +253,7 @@
 			level={2}
 			title="Builder connections"
 			description={SAID.withheld}
+			cause="engine"
 		/>
 	{:else if data.gate.state !== 'ok'}
 		<GateNotice level={2} gate={data.gate} title="Builder connections" absent="Builder connections are not included in this build." />

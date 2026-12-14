@@ -116,7 +116,7 @@ describe('Tenants provisioning gate', () => {
 		const { container, getByTestId } = render(TenantsPage, { props: props({ canProvision: false }) });
 
 		expect(container.textContent).toContain('Tenant provisioning');
-		expect(getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 	});
 
 	it('draws the create control where creating is enabled', () => {
@@ -349,7 +349,7 @@ describe('Tenants refusals', () => {
 			props: props({ canProvision: false, provisioningUrl: ADD_ON }),
 		});
 
-		expect(getByTestId('not-enabled').textContent).toContain('Creating tenants is not enabled on this engine.');
+		expect(getByTestId('not-enabled').textContent).toContain('Your license does not include creating tenants.');
 		const link = getByRole('link', { name: 'View the add-on' });
 		expect(link.getAttribute('href')).toBe(ADD_ON);
 		expect(link.getAttribute('rel')).toBe('noopener noreferrer');
@@ -383,8 +383,8 @@ describe('Tenants refusals', () => {
 		const drawer = await refusedCreate({ kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: ADD_ON });
 
 		const notice = drawer.querySelector('[data-testid="refusal-notice"]') as HTMLElement;
-		expect(notice.textContent).toContain('Not enabled on this engine');
-		expect(notice.textContent).toContain('This is not enabled on this engine.');
+		expect(notice.textContent).toContain('Not included in your license');
+		expect(notice.textContent).toContain('Your license does not include this.');
 		expect(notice.querySelector(`a[href="${ADD_ON}"]`)?.textContent?.trim()).toBe('View the add-on');
 	});
 
@@ -394,7 +394,7 @@ describe('Tenants refusals', () => {
 		const notice = drawer.querySelector('[data-testid="refusal-notice"]') as HTMLElement;
 		expect(notice.textContent).toContain('No more tenants');
 		expect(notice.textContent).toContain("You've reached the limit for tenants. A license that allows more lifts the limit.");
-		expect(notice.textContent).not.toContain('This is not enabled on this engine');
+		expect(notice.textContent).not.toContain('Your license does not include this');
 		expect(notice.querySelector(`a[href="${PLAN}"]`)?.textContent?.trim()).toBe('View the plan');
 	});
 
@@ -422,7 +422,7 @@ describe('Tenants with none listed and no create offered', () => {
 
 	it('names no tenants below when the license does not include creating them', () => {
 		const { container } = render(TenantsPage, { props: props({ tenants: [], total: 0, canProvision: false }) });
-		expect(container.textContent).toContain('Creating tenants is not enabled on this engine.');
+		expect(container.textContent).toContain('Your license does not include creating tenants.');
 		expect(container.textContent).not.toContain('the tenants below');
 		expect(container.textContent).not.toContain('Create a tenant');
 	});

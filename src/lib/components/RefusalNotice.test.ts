@@ -19,7 +19,7 @@ describe('RefusalNotice', () => {
 		const { container } = render(RefusalNotice, {
 			props: { refusal: { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } },
 		});
-		expect(container.textContent).toContain('Not enabled on this engine');
+		expect(container.textContent).toContain('Not included in your license');
 		expect(container.textContent).not.toContain('example-feature');
 	});
 
