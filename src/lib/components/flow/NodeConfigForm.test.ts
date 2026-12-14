@@ -373,10 +373,14 @@ describe('the datasource picker when the list is empty', () => {
 		expect(hintOf({ state: 'forbidden' })).toContain('Your role cannot list datasources. Type the name.');
 	});
 
-	it('names the license when the list was refused for it or is at its limit', () => {
-		const said = 'Your license does not include datasources. Type the name.';
-		expect(hintOf({ state: 'locked', upgradeUrl: '' })).toContain(said);
-		expect(hintOf({ state: 'full', limit: 1, current: 1, upgradeUrl: '' })).toContain(said);
+	it('names the license when the list was refused for it', () => {
+		expect(hintOf({ state: 'locked', upgradeUrl: '' })).toContain('Your license does not include datasources. Type the name.');
+	});
+
+	it('says the datasources are at their limit, and not that the license lacks them', () => {
+		const text = hintOf({ state: 'full', limit: 1, current: 1, upgradeUrl: '' });
+		expect(text).toContain("Limit reached for datasources. You're using 1 of 1. Type the name.");
+		expect(text).not.toContain('Your license does not include datasources');
 	});
 
 	it('says none exists when the read answered with none', () => {

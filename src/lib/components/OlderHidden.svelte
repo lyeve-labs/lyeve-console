@@ -5,8 +5,8 @@
 	 *
 	 * The count and the window are the plugin's, from its own list answer, so
 	 * the row never states a number the admin holds. It is styled as a refusal
-	 * rather than as an empty state: the records exist and are kept, and what
-	 * this instance enables decides whether they are read. A page that can try to open one
+	 * rather than as an empty state: the records exist and are kept, and the
+	 * license decides whether they are read. A page that can try to open one
 	 * passes `children`, typically a form whose 402 the page renders with
 	 * RefusalNotice.
 	 */

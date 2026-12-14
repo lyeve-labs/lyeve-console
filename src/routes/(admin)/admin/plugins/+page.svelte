@@ -49,6 +49,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { plural } from '#lib/format.ts';
 	import { isExternalHref } from '#lib/links.ts';
+	import { licenseLinkWords } from '#lib/api/refusal.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -250,7 +251,7 @@
 					rel={isExternalHref(plugin.upgradeUrl) ? 'noopener noreferrer' : undefined}
 					class="relative hit-area inline-flex items-center gap-1 text-xs text-brand transition-colors hover:text-brand-light"
 				>
-					How to enable it
+					{licenseLinkWords(plugin.upgradeUrl)}
 					{#if isExternalHref(plugin.upgradeUrl)}
 						<ExternalLink size={ICON.xs} />
 						<span class="sr-only">, opens in a new tab</span>

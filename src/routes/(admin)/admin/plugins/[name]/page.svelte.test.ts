@@ -128,9 +128,9 @@ describe('plugin detail page', () => {
 		});
 		expect(screen.getByText('Not running')).toBeTruthy();
 		const list = container.querySelector('dl');
-		expect(list?.textContent).toContain('Not enabled');
+		expect(list?.textContent).toContain('Not included in your license');
 		expect(list?.textContent).toContain('not enabled here');
-		expect(list?.querySelector('a[href="/admin/settings/license"]')?.textContent).toContain('How to enable it');
+		expect(list?.querySelector('a[href="/admin/settings/license"]')?.textContent).toContain('View the license');
 	});
 
 	it('shows the error a failed plugin stopped with', () => {

@@ -36,7 +36,7 @@ function refusalView(e: ApiError): { view: View; refusal: string } {
 		const r = refusalOf(e);
 		return {
 			view: 'refused',
-			refusal: r ? refusalText(r) : notInLicenseText('device sign-in'),
+			refusal: r?.kind === 'cap' ? refusalText(r) : notInLicenseText('device sign-in'),
 		};
 	}
 	return { view: outcomeForRefusal(e.status, e.message), refusal: '' };

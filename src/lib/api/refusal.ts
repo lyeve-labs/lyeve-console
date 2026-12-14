@@ -38,9 +38,13 @@ export const TURNED_OFF = 'Turned off for this tenant';
  */
 export const NOT_IN_LICENSE = 'Not included in your license';
 
-/** The sentence for a feature the license does not cover, with what it is in the reader's words. */
-export function notInLicenseText(subject: string): string {
-	return `Your license does not include ${subject}.`;
+/**
+ * The sentence for a feature the license does not cover, with what it is in
+ * the reader's words. A signed-out page passes `engine`, because its visitor
+ * holds no license of their own.
+ */
+export function notInLicenseText(subject: string, whose: 'reader' | 'engine' = 'reader'): string {
+	return `${whose === 'engine' ? "This engine's license" : 'Your license'} does not include ${subject}.`;
 }
 
 /** The way forward from any limit, said first. */
@@ -183,6 +187,14 @@ export function upgradeLabel(href: string): string | null {
 	if (addOns) return addOns.includes(',') ? 'View the add-ons' : 'View the add-on';
 	if (url.searchParams.get('plan')) return 'View the plan';
 	return null;
+}
+
+/**
+ * The words for a link to where the license changes: what the address opens,
+ * then the license page by name, then the ask a license refusal makes.
+ */
+export function licenseLinkWords(href: string): string {
+	return upgradeLabel(href) ?? (href === LICENSE_PAGE ? 'View the license' : 'How to get a license that includes it');
 }
 
 /**

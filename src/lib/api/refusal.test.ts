@@ -5,6 +5,7 @@ import {
 	capNoun,
 	featureName,
 	formRefusal,
+	licenseLinkWords,
 	notInLicenseText,
 	refusalOf,
 	refusalText,
@@ -145,5 +146,21 @@ describe('upgradeWords', () => {
 describe('notInLicenseText', () => {
 	it('names the license and what it does not include', () => {
 		expect(notInLicenseText('the cost ledger')).toBe('Your license does not include the cost ledger.');
+	});
+
+	it('names the engine\'s license for a visitor who holds none', () => {
+		expect(notInLicenseText('password reset', 'engine')).toBe("This engine's license does not include password reset.");
+	});
+});
+
+describe('licenseLinkWords', () => {
+	it('names the license page, a plan or an add-on by what it opens', () => {
+		expect(licenseLinkWords('/admin/settings/license')).toBe('View the license');
+		expect(licenseLinkWords('https://shop.example.com/pricing?plan=example')).toBe('View the plan');
+		expect(licenseLinkWords('https://shop.example.com/pricing?skus=example')).toBe('View the add-on');
+	});
+
+	it('asks for a license that includes it where the address says neither', () => {
+		expect(licenseLinkWords('https://example.com/how')).toBe('How to get a license that includes it');
 	});
 });

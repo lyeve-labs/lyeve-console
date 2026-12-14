@@ -99,6 +99,10 @@ describe('entries', () => {
 });
 
 describe('a provider that is not running', () => {
+	it('says the license allows one provider for a provider past the first', () => {
+		expect(inactiveReason('provider_limit')).toBe('Not running. Your license allows one provider.');
+	});
+
 	it('names the license for a networked provider the license does not include', () => {
 		expect(inactiveReason('networked_unavailable')).toBe('Not running. Your license does not include networked cache providers.');
 	});

@@ -63,7 +63,7 @@ describe('plugins page', () => {
 		const { container } = renderPage();
 		expect(row(container, 'search').dataset.state).toBe('running');
 		expect(row(container, 'search').textContent).toContain('Running');
-		expect(row(container, 'example').textContent).toContain('Not enabled');
+		expect(row(container, 'example').textContent).toContain('Not included in your license');
 		expect(row(container, 'cron').textContent).toContain('Failed');
 		expect(row(container, 'media').textContent).toContain('Not started');
 	});
@@ -90,11 +90,11 @@ describe('plugins page', () => {
 		expect(headings).toEqual(['Content', 'Automation', 'Insight', 'Other']);
 	});
 
-	it('offers the way to turn a plugin on only on a row that is not enabled', () => {
+	it('offers the license only on a row the license does not include', () => {
 		const { container } = renderPage();
 		const link = row(container, 'example').querySelector('a[href="/admin/settings/license"]');
-		expect(link?.textContent).toContain('How to enable it');
-		expect(row(container, 'search').textContent).not.toContain('How to enable it');
+		expect(link?.textContent).toContain('View the license');
+		expect(row(container, 'search').textContent).not.toContain('View the license');
 	});
 
 	// The link is 16px tall. Under a finger its hit area grows to 44px, and the
@@ -131,13 +131,13 @@ describe('plugins page', () => {
 		expect(screen.queryByRole('searchbox')).toBeNull();
 	});
 
-	it('words a row that is not enabled with its name, the engine\'s reason, the state and the link alone', () => {
+	it('words a row the license does not include with its name, the engine\'s reason, the state and the link alone', () => {
 		const { container } = renderPage();
 		const words = [...row(container, 'example').querySelectorAll('p, span, a')]
 			.filter((el) => el.children.length === 0)
 			.map((el) => el.textContent?.replace(/\s+/g, ' ').trim())
 			.filter(Boolean);
-		expect(words).toEqual(['Example', 'not enabled here', 'Not enabled', 'How to enable it']);
+		expect(words).toEqual(['Example', 'not enabled here', 'Not included in your license', 'View the license']);
 	});
 });
 

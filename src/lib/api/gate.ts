@@ -6,7 +6,7 @@
  *
  *   404  the route is not there: the plugin is not in this build, or does not
  *        serve it.
- *   402  the engine refused what this instance is not enabled for. A capacity
+ *   402  the engine refused what the license does not include. A capacity
  *        refusal says `cap_exceeded` and carries the ceiling and the count, so
  *        a page never holds either number itself.
  *   403  the reader's role may not read it. Another role may.
