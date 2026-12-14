@@ -170,8 +170,16 @@ export function keptBytes(gib: number, shownGib: number, storedBytes: number): n
 }
 
 /**
+ * The hours a quota over a hard limit is still served before it is blocked,
+ * when nobody names a number. The plugin gives a new quota the same, so a
+ * quota saved here and one sent over the API without the field agree.
+ */
+export const DEFAULT_GRACE_HOURS = 24;
+
+/**
  * The quota a form names. A field that is not a non-negative number reads as
- * 0. A byte limit posted in bytes wins over the same limit in GB.
+ * 0, except a blank grace period, which reads as the default: 0 blocks at
+ * once. A byte limit posted in bytes wins over the same limit in GB.
  */
 export function quotaFrom(form: FormData): QuotaInput {
 	const n = (key: string) => {
@@ -186,7 +194,7 @@ export function quotaFrom(form: FormData): QuotaInput {
 		storage_bytes_limit: bytes('storage_bytes_limit', 'storage_gib'),
 		bandwidth_bytes_limit: bytes('bandwidth_bytes_limit', 'bandwidth_gib'),
 		is_hard_limit: on('is_hard_limit'),
-		grace_period_hours: Math.round(n('grace_period_hours')),
+		grace_period_hours: String(form.get('grace_period_hours') ?? '').trim() === '' ? DEFAULT_GRACE_HOURS : Math.round(n('grace_period_hours')),
 		warn_at_pct_80: on('warn_at_pct_80'),
 		warn_at_pct_90: on('warn_at_pct_90'),
 		block_on_exceeded: on('block_on_exceeded'),
