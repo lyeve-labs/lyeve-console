@@ -9,6 +9,7 @@ import {
 	rowFor,
 	runningCounts,
 	stateOf,
+	STATE_LABEL,
 	type DescribedPluginStatus,
 	type PluginManifest,
 } from './plugin-rows';
@@ -48,8 +49,9 @@ describe('stateOf', () => {
 		expect(stateOf(status('search', { phase: 'failed', active: false }))).toBe('failed');
 	});
 
-	it('calls a plugin the engine does not enable not enabled', () => {
+	it('calls a plugin the license does not include not-enabled, and labels it by the license', () => {
 		expect(stateOf(status('search', { entitled: false, active: false, phase: 'registered' }))).toBe('not-enabled');
+		expect(STATE_LABEL['not-enabled']).toBe('Not included in your license');
 	});
 
 	it('calls an enabled plugin the engine did not start not started', () => {

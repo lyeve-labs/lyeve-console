@@ -212,7 +212,7 @@
 		use:enhance={submit.enhance}
 		class="flex flex-col gap-4"
 	>
-		<!-- A refusal for an instance the ledger is not enabled on keeps the warn
+		<!-- A refusal for a license that does not include the ledger keeps the warn
 		     tone the list gives it. Both regions stay mounted, so either message
 		     arrives in a region a screen reader already watches. -->
 		<FormErrors message={budgetFailure && !budgetFailure.locked ? budgetFailure.error : undefined} />

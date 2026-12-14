@@ -98,7 +98,7 @@ export async function listProviders(client: HttpClient): Promise<ProvidersRead> 
 export function inactiveReason(reason: string): string {
 	switch (reason) {
 		case 'provider_limit':
-			return 'Not running. Only one provider runs on this engine.';
+			return 'Not running. Your license allows one provider.';
 		case 'networked_unavailable':
 			return 'Not running. Your license does not include networked cache providers.';
 		case 'create_failed':

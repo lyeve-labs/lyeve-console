@@ -32,9 +32,9 @@ describe('providers', () => {
 		const { container } = render(CachePage, {
 			props: props({ inactive: [{ name: 'redis-1', kind: 'redis', priority: 1, reason: 'provider_limit' }] }),
 		});
-		expect(screen.getByTestId('provider-tier').textContent).toContain('Only one provider runs on this engine');
+		expect(screen.getByTestId('provider-tier').textContent).toContain('Your license allows one provider: the highest-priority one that starts.');
 		expect(said(container)).toContain('redis-1');
-		expect(said(container)).toContain('Not running. Only one provider runs on this engine');
+		expect(said(container)).toContain('Not running. Your license allows one provider.');
 	});
 
 	it('says every provider runs with failover when the install is licensed for it', () => {

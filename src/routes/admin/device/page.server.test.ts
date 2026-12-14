@@ -164,6 +164,14 @@ describe('admin/device load', () => {
 		expect(data).toMatchObject({ view: 'refused' });
 		expect((data as { refusal: string }).refusal).not.toBe('');
 	});
+
+	it('names device sign-in when a 402 body cannot be parsed', async () => {
+		const fetch = engine(['admin'], {
+			'/api/admin/auth/device/WDJB-MJHT': () => new Response('Payment Required', { status: 402, headers: { 'content-type': 'text/plain' } }),
+		});
+		const data = await load(loadEvent('?code=WDJB-MJHT', fetch));
+		expect(data).toMatchObject({ view: 'refused', refusal: 'Your license does not include device sign-in.' });
+	});
 });
 
 function actionEvent(code: string, fetch: ReturnType<typeof engine>, extra: Record<string, string> = { step: 'password', password: 'correct-horse' }) {

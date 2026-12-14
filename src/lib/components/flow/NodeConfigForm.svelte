@@ -9,7 +9,7 @@
 	import GridEditor from './GridEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
 	import type { DatasourceOption, FlowOption, JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
-	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
+	import { GATE_OK, fullText, type Gate } from '#lib/api/gate.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import {
 		datasourceOptions,
@@ -287,8 +287,9 @@
 			case 'forbidden':
 				return 'Your role cannot list datasources. Type the name.';
 			case 'locked':
-			case 'full':
 				return `${notInLicenseText('datasources')} Type the name.`;
+			case 'full':
+				return `Limit reached for datasources. ${fullText(datasourcesGate)} Type the name.`;
 			case 'absent':
 				return 'Datasources are not included in this build. Type the name.';
 			default:
