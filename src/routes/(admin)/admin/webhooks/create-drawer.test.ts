@@ -40,7 +40,15 @@ describe('webhooks create drawer posts a real event list', () => {
 		// Entry events and content type events are two groups, so neither list
 		// grows past a short set.
 		const legends = [...container.querySelectorAll('fieldset legend')].map((l) => l.textContent?.trim());
-		expect(legends).toEqual(expect.arrayContaining(['Events', 'Content type events']));
+		expect(legends).toEqual(expect.arrayContaining(['Entry events', 'Content type events']));
+		// The events whose name alone does not say when they fire carry a line
+		// that does.
+		const text = container.textContent ?? '';
+		expect(text).toContain('Sends a count of refused writes for each content type once a minute.');
+		expect(text).toContain('Fires when a content type is deleted.');
+		expect(text).toContain('Fires when a save removes a field, whose data stays until the drop is applied.');
+		expect(text).toContain('Fires when a super admin applies the pending drops and the columns are removed.');
+		expect(text).toContain("Fires when a save is refused because a field's values cannot change to its new type.");
 		// The schemas are a searchable pick list. Nothing picked posts no schema,
 		// which the plugin reads as every schema.
 		expect(container.querySelector('#webhook-schemas')).toBeTruthy();

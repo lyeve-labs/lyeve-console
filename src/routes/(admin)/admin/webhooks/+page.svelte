@@ -97,7 +97,16 @@
 	// because a webhook naming one would never fire. Eleven boxes in one group
 	// is past a short set, so entry events and content type events are two
 	// groups posting under the same name.
-	const toOption = (value: string): ChoiceOption => ({ value, label: value });
+	// The label is the event's name, the one the list and the docs show. A
+	// description says when an event fires where the name alone does not.
+	const DESCRIPTIONS: Record<string, string> = {
+		'content.validation_refused': 'Sends a count of refused writes for each content type once a minute.',
+		'schema.deleted': 'Fires when a content type is deleted.',
+		'schema.drop_queued': 'Fires when a save removes a field, whose data stays until the drop is applied.',
+		'schema.drop_applied': 'Fires when a super admin applies the pending drops and the columns are removed.',
+		'schema.retype_refused': "Fires when a save is refused because a field's values cannot change to its new type."
+	};
+	const toOption = (value: string): ChoiceOption => ({ value, label: value, description: DESCRIPTIONS[value] });
 	const EVENT_OPTIONS = ['after_create', 'after_update', 'after_delete', 'content.validation_refused'].map(toOption);
 	const TYPE_EVENT_OPTIONS = [
 		'schema.created',
@@ -564,8 +573,7 @@
 		/>
 		<CheckboxGroup
 			name="events"
-			label="Events"
-			hint="content.validation_refused sends a count of refused writes for each content type once a minute."
+			label="Entry events"
 			orientation="horizontal"
 			options={EVENT_OPTIONS}
 			bind:value={entryEvents}

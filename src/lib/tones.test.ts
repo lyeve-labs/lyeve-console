@@ -46,10 +46,11 @@ describe('eventTone', () => {
 		expect(eventTone('before_create')).toBe('warn');
 	});
 
-	it('marks a content type change as a success and a refusal as a warning', () => {
-		expect(eventTone('schema.renamed')).toBe('success');
-		expect(eventTone('schema.retype_refused')).toBe('warn');
-		expect(eventTone('content.validation_refused')).toBe('warn');
+	it('shows a named content or content type event as neutral', () => {
+		expect(eventTone('schema.deleted')).toBe('neutral');
+		expect(eventTone('schema.drop_applied')).toBe('neutral');
+		expect(eventTone('schema.retype_refused')).toBe('neutral');
+		expect(eventTone('content.validation_refused')).toBe('neutral');
 	});
 });
 
