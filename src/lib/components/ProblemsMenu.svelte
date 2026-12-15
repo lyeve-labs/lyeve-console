@@ -65,21 +65,53 @@
 		}
 	}
 
-	/** The gutter the list keeps from the screen's edge, half of what its width cap leaves. */
+	/** The gutter the list keeps from each edge of its room. */
 	const EDGE = 16;
 
+	/** The nearest ancestor that clips what passes its edges, such as the editor column. */
+	function clipOf(node: HTMLElement): HTMLElement | null {
+		for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
+			const style = getComputedStyle(el);
+			if (/hidden|clip|auto|scroll/.test(style.overflowX || style.overflow)) return el;
+		}
+		return null;
+	}
+
 	/**
-	 * Slides the list back inside the screen. It opens under the count, which
-	 * sits partway along the toolbar on a phone, so the list can run past the
-	 * right edge and scroll the whole page sideways. It moves left by what runs
-	 * over, never past the left gutter. Read from the layout box, which the
+	 * Keeps the list inside its room: the screen, or the column that clips it
+	 * where that is tighter. It opens under the count, so on a phone or in a
+	 * column narrowed by a docked panel it could run past the right edge,
+	 * where the page scrolls sideways or the column cuts the rows off. It
+	 * narrows to a room smaller than it, then moves left by what runs over,
+	 * never past the left gutter. It fits again while open when the screen
+	 * turns or the column changes size. Read from the layout box, which the
 	 * opening scale does not shrink.
+	 * Becomes the kit's placement helper once the kit exports one.
 	 */
-	function fitInScreen(node: HTMLElement) {
-		const screen = document.documentElement.clientWidth || window.innerWidth;
-		const left = (root?.getBoundingClientRect().left ?? 0) + node.offsetLeft;
-		const over = left + node.offsetWidth - (screen - EDGE);
-		if (over > 0) node.style.translate = `${-Math.min(over, Math.max(0, left - EDGE))}px 0`;
+	function fitInRoom(node: HTMLElement) {
+		const clip = clipOf(node);
+		function fit() {
+			const box = clip?.getBoundingClientRect();
+			const screen = document.documentElement.clientWidth || window.innerWidth;
+			const lo = Math.max(0, box?.left ?? 0) + EDGE;
+			const hi = Math.min(screen, box?.right ?? screen) - EDGE;
+			node.style.maxWidth = '';
+			const width = Math.min(node.offsetWidth, hi - lo);
+			if (width < node.offsetWidth) node.style.maxWidth = `${width}px`;
+			const left = (root?.getBoundingClientRect().left ?? 0) + node.offsetLeft;
+			const over = left + width - hi;
+			node.style.translate = over > 0 ? `${-Math.min(over, Math.max(0, left - lo))}px 0` : '';
+		}
+		fit();
+		const resized = new ResizeObserver(fit);
+		if (clip) resized.observe(clip);
+		window.addEventListener('resize', fit);
+		return {
+			destroy() {
+				resized.disconnect();
+				window.removeEventListener('resize', fit);
+			},
+		};
 	}
 
 	/** A press anywhere else closes the list, the way the kit's menus close. */
@@ -112,7 +144,7 @@
 				role="region"
 				aria-label={title}
 				data-testid={id}
-				use:fitInScreen
+				use:fitInRoom
 				transition:motion.popover|global
 				class="absolute start-0 top-full z-dropdown mt-1 w-96 max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-popover inset-shadow-highlight"
 			>
