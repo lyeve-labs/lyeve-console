@@ -120,13 +120,14 @@ describe('AssistantPanel flow draft', () => {
 		vi.unstubAllGlobals();
 	});
 
-	async function drafted(proposal: Record<string, unknown>, onclose?: () => void) {
+	async function drafted(proposal: Record<string, unknown>, { onclose, undoable = true }: { onclose?: () => void; undoable?: boolean } = {}) {
 		const put: Record<string, unknown>[] = [];
 		const handedBack: boolean[] = [];
 		const revealed: string[] = [];
 		const shell = new AssistantScreen(() => true, () => {});
 		shell.flow = {
 			id: 'f1',
+			undoable,
 			context: () => ({ definition: {}, problems: [] }),
 			put: (d, handBack) => {
 				put.push(d);
@@ -175,7 +176,7 @@ describe('AssistantPanel flow draft', () => {
 	it('stays open beside the page once the draft is on the canvas, with focus in the message box', async () => {
 		viewport(true);
 		const onclose = vi.fn();
-		const { card, handedBack } = await drafted(clean, onclose);
+		const { card, handedBack } = await drafted(clean, { onclose });
 		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
 		expect(onclose).not.toHaveBeenCalled();
 		expect(handedBack).toEqual([false]);
@@ -185,12 +186,21 @@ describe('AssistantPanel flow draft', () => {
 	it('closes where it covers the page once the draft is on the canvas, and hands the page focus', async () => {
 		viewport(false);
 		const onclose = vi.fn();
-		const { card, put, handedBack } = await drafted(clean, onclose);
+		const { card, put, handedBack } = await drafted(clean, { onclose });
 		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
 		expect(put).toEqual([definition]);
 		expect(handedBack).toEqual([true]);
 		expect(onclose).toHaveBeenCalledOnce();
 		expect(document.activeElement).not.toBe(screen.getByLabelText('Message'));
+	});
+
+	it('offers Ctrl+Z only where the editor on the page keeps an undo history', async () => {
+		const { card } = await drafted(clean);
+		expect(card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.');
+		cleanup();
+		const list = await drafted(clean, { undoable: false });
+		expect(list.card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Save the flow to keep it.');
+		expect(list.card.textContent).not.toContain('Undo with Ctrl+Z, and save to keep it.');
 	});
 
 	it('keeps the two decisions on one row and the YAML toggle beside the YAML', async () => {
@@ -263,7 +273,7 @@ describe('AssistantPanel flow draft', () => {
 
 	it('says when the flow is too large for the assistant to read', async () => {
 		const shell = new AssistantScreen(() => true, () => {});
-		shell.flow = { id: 'f1', context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
+		shell.flow = { id: 'f1', undoable: true, context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
 		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('done', {}))).fn, flow: () => shell.flow });
 		render(AssistantPanel, { props: { session, administrator: false, page: flowPage } });
 		expect(screen.queryByTestId('flow-too-large')).toBeNull();

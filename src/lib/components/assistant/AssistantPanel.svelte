@@ -73,7 +73,11 @@
 		focusMessage();
 	}
 
-	/** Whether the shell docks the panel beside the page, which it does from lg: up. */
+	/**
+	 * Whether the shell docks the panel beside the page, which it does from
+	 * lg: up. The query copies the one ui-kit's AppShell docks the panel at,
+	 * its lg: breakpoint, and has to change with it.
+	 */
 	const docked = () => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
 
 	/**
@@ -262,7 +266,10 @@
 					{/if}
 					{#if turn.state === 'waiting'}
 						<p class="px-3 py-2 text-xs text-muted">
-							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
+							{hold ||
+								(session.flowUndoable
+									? 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'
+									: 'Putting the draft on the canvas replaces the flow there. Save the flow to keep it.')}
 						</p>
 					{/if}
 					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">

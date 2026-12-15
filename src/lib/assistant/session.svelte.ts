@@ -260,6 +260,11 @@ export class AssistantSession {
 		});
 	}
 
+	/** Whether the flow open on the page can take a placed draft back with Ctrl+Z. */
+	get flowUndoable(): boolean {
+		return this.#flow()?.undoable ?? false;
+	}
+
 	/** Whether the flow a draft was asked about is the one open on the page now. */
 	flowOpen(flow: string): boolean {
 		return flow !== '' && this.#flow()?.id === flow;
