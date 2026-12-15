@@ -1,3 +1,635 @@
 {
-	"releases": []
+  "releases": [
+    {
+      "product": "console",
+      "version": "0.33.0",
+      "date": "2026-12-16",
+      "summary": "The assistant panel drafts and explains flows, and What's new in the header shows what each release changed.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "With a flow open, the assistant panel drafts a flow from your description or explains a node or a problem, and Put on canvas places the draft on the canvas without saving it."
+        },
+        {
+          "kind": "new",
+          "text": "The node button in the flow inspector and the problems menu open the assistant panel with a question about that node or problem, ready for you to send."
+        },
+        {
+          "kind": "new",
+          "text": "What's new in the header lists what shipped in each engine and console release, with links to the docs, and on a phone it opens from the account menu."
+        },
+        {
+          "kind": "improved",
+          "text": "The flow editor's Assistant tab is gone, because the assistant panel now does its work on the flow screen."
+        },
+        {
+          "kind": "fixed",
+          "text": "Creating a user whose email address the engine refuses marks the email field, where it read as a password policy failure."
+        }
+      ],
+      "upgrade": [
+        "Upgrade the engine to 0.67.0 before or with the console, because an older engine refuses every assistant prompt sent while a flow is open."
+      ]
+    },
+    {
+      "product": "console",
+      "version": "0.32.0",
+      "date": "2026-12-15",
+      "summary": "Published flows run from the editor, schedules say when they run next, and the schema builder turns on draft and publish for a content type.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A published flow has a Run button in the editor toolbar, which runs the published version once with the input on the Test tab after you confirm that every node acts.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "new",
+          "text": "A schedule trigger says in plain words when it runs and when it runs next, in the trigger's time zone.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "new",
+          "text": "The flow inspector lists the outputs of earlier nodes that the selected node can read in an expression, and shows the warnings for that node."
+        },
+        {
+          "kind": "new",
+          "text": "Each card in the flow template gallery lists the datasources, variables and secret variables its template needs, with a link to the page that sets each one up.",
+          "docs": "/docs/how-to/flow-templates/"
+        },
+        {
+          "kind": "new",
+          "text": "Table settings in the schema builder turn on draft and publish for a content type, and the entries already saved stay published.",
+          "docs": "/docs/guides/user/drafts-and-publishing/"
+        },
+        {
+          "kind": "new",
+          "text": "A new content type shows the API path it will answer on as you type its machine name, and each entry page shows the entry's content API address with a copy button.",
+          "docs": "/docs/guides/user/content-editing/"
+        },
+        {
+          "kind": "new",
+          "text": "The user form describes each built-in role in one line and offers the custom roles your permission rules name.",
+          "docs": "/docs/guides/user/roles-and-permissions/"
+        },
+        {
+          "kind": "improved",
+          "text": "A feature your license does not include says so in those words, and an admin or a super admin gets a link to the license page."
+        },
+        {
+          "kind": "fixed",
+          "text": "A console that reaches the engine through its own public address, as the Kubernetes guide sets it up, can finish setup and sign in again.",
+          "docs": "/docs/deploy/kubernetes/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The quotas and usage page lists each tenant's API calls, storage and bandwidth for this month, also for a tenant with no quota.",
+          "docs": "/docs/features/usage-and-quotas/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With Usage Quotas, a quota saved with a blank grace period gets the default of 24 hours, where it stored 0 and blocked a tenant the moment it went over a hard limit.",
+          "docs": "/docs/features/tenant-quotas/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving an account no longer drops a custom role it holds."
+        },
+        {
+          "kind": "fixed",
+          "text": "A curl request copied from the API reference or the schema builder runs as pasted."
+        },
+        {
+          "kind": "fixed",
+          "text": "A test run of a flow with a content trigger starts its sample from the content type and event the trigger names."
+        },
+        {
+          "kind": "fixed",
+          "text": "The API keys screens say that a viewer or editor key reaches only the content types a permission rule allows.",
+          "docs": "/docs/features/api-keys/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A file over an upload limit gets a sentence that names the file and the limit, and the file picker no longer offers SVG files, which every upload refuses.",
+          "docs": "/docs/guides/user/media-library/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A refused sign-in says that sign-in pauses for a while after several failed attempts, so you stop retrying a correct password."
+        }
+      ]
+    },
+    {
+      "product": "console",
+      "version": "0.31.0",
+      "date": "2026-12-14",
+      "summary": "Relation fields search every entry as you type, and signing out tells you when it did not work.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A relation field searches every entry of the related content type as you type, once that type has more entries than the field shows.",
+          "docs": "/docs/guides/user/content-editing/"
+        },
+        {
+          "kind": "improved",
+          "text": "On a phone, a list with many filters scrolls its toolbar inside itself, so the page never scrolls sideways."
+        },
+        {
+          "kind": "fixed",
+          "text": "If the engine cannot end your session, signing out says so and offers to try again, instead of leaving a working session behind the sign-in page."
+        },
+        {
+          "kind": "fixed",
+          "text": "The webhook form offers only the events sent after an entry is created, updated or deleted, because a webhook saved with a before event never fired.",
+          "docs": "/docs/features/webhooks/"
+        },
+        {
+          "kind": "security",
+          "text": "The content security policy blocks style elements, so a style element injected into a page no longer applies."
+        }
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.66.0",
+      "date": "2026-12-14",
+      "summary": "Builder presets can start a site with sample entries, and query tracing and read replicas now work.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Every builder preset with a list, such as a restaurant menu, a portfolio, an event schedule or a team, can start your site with sample entries, and a portfolio gets a page for each project.",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "improved",
+          "text": "The engine starts serving before the builder preset catalog has loaded, so a busy host no longer waits about a second for it at startup."
+        },
+        {
+          "kind": "fixed",
+          "text": "With OTEL_EXPORTER_OTLP_ENDPOINT set, every database query is traced.",
+          "docs": "/docs/scaling/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With DATABASE_REPLICA_URL set, reads go to your replica instead of the primary.",
+          "docs": "/docs/scaling/"
+        },
+        {
+          "kind": "fixed",
+          "text": "On MySQL, renaming a content type no longer deadlocks with another tenant saving entries at the same time."
+        },
+        {
+          "kind": "fixed",
+          "text": "The schema change preview compares against the definitions on the primary database, so a preview made right after a save matches what the next save does.",
+          "docs": "/docs/features/schema-changes/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With RATE_LIMIT_BACKEND=redis, the startup log no longer warns that the setting has no effect.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "security",
+          "text": "Built with Go 1.27.5 and golang.org/x/net v0.64.0, which fix six advisories in HTTP/2, host name, multipart, JSON and media type handling."
+        },
+        {
+          "kind": "security",
+          "text": "A sign-in refused by the admin seat limit no longer reveals how many admin seats the license allows or how many are in use."
+        }
+      ]
+    },
+    {
+      "product": "console",
+      "version": "0.30.0",
+      "date": "2026-12-10",
+      "summary": "The rate limit screens match how engine 0.65.0 applies tenant limits, and a double click no longer saves twice.",
+      "items": [
+        {
+          "kind": "improved",
+          "text": "With Rate Limits Pro, the rate limit screens say that a tenant's own limit replaces the global limit for its requests and can never be higher than the engine limit, which needs engine 0.65.0.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "improved",
+          "text": "Opening a tenant reads its super admins in one request, so it no longer takes about a second on a large install."
+        },
+        {
+          "kind": "improved",
+          "text": "Relation pickers load the first 50 related entries and accept the ID of any other entry."
+        },
+        {
+          "kind": "fixed",
+          "text": "Every form shows its button as busy while it saves and accepts no second click until it is done, so a double click on Publish no longer publishes twice."
+        },
+        {
+          "kind": "fixed",
+          "text": "A failed export of content types or of an AI transcript shows its reason on the page."
+        },
+        {
+          "kind": "fixed",
+          "text": "Screen readers announce the success message after two-factor setup and after you create a server key for a site."
+        }
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.65.0",
+      "date": "2026-12-10",
+      "summary": "Each tenant can run on its own rate limit, imports are faster, and data export downloads need a signed-in account.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "With Rate Limits Pro, a tenant's own rate limit replaces the global limit for that tenant's requests, and it can never be higher than RATE_LIMIT_RPS and RATE_LIMIT_BURST.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "improved",
+          "text": "Bulk imports save rows in batches of up to 100, so a 30,000-row import takes 50, 83 and 113 seconds on PostgreSQL, MySQL and SQL Server, down from 60, 105 and 149.",
+          "docs": "/docs/features/bulk-import/"
+        },
+        {
+          "kind": "improved",
+          "text": "The health checks /healthz, /readyz and /startup are never rate limited, so a low limit can no longer refuse your load balancer's probes.",
+          "docs": "/docs/deploy/production-checklist/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With RATE_LIMIT_BACKEND=redis, every replica shares one limit per tenant or address at the rate you set, where a full burst of requests could get through every second.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With Device Fingerprint, the sign-in protection counts every capitalization of an email address as one account, and failed MFA, magic link or passkey steps no longer block other people behind the same address."
+        },
+        {
+          "kind": "fixed",
+          "text": "On MySQL, content lists and scheduled publishing keep working when one entry is larger than the server's 256 KiB sort buffer."
+        },
+        {
+          "kind": "fixed",
+          "text": "With PII Masking, a stored file downloads exactly as it was uploaded, where masking could rewrite an SVG or a CSV file.",
+          "docs": "/docs/features/pii-masking/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With Data Export, downloads work on S3 and on storage behind a CDN, where they failed with an error.",
+          "docs": "/docs/features/data-export/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With Backup & Restore, tenant clone, backup and import take every field name a content type accepts, including names with a capital letter or a leading underscore.",
+          "docs": "/docs/how-to/backup-and-restore/"
+        },
+        {
+          "kind": "security",
+          "text": "With Data Export, a finished export downloads through the signed-in download route by default, and each download is recorded in the audit log.",
+          "docs": "/docs/features/data-export/"
+        },
+        {
+          "kind": "security",
+          "text": "With Backup & Restore, each download of a tenant backup archive is recorded in the audit log.",
+          "docs": "/docs/how-to/backup-and-restore/"
+        },
+        {
+          "kind": "security",
+          "text": "With PII Masking, masking covers a response of any size, where text past the first 2 MiB went out unmasked.",
+          "docs": "/docs/features/pii-masking/"
+        },
+        {
+          "kind": "security",
+          "text": "With Data Export, an S3 export downloads only while its object still holds the file its own job wrote."
+        },
+        {
+          "kind": "security",
+          "text": "With Backup & Restore, on PostgreSQL a tenant import no longer writes rows that belong to no tenant when a field name differs from the tenant column only by case."
+        }
+      ],
+      "upgrade": [
+        "Remove RATE_LIMIT_PER_TENANT from your configuration, because it no longer has any effect.",
+        "Set DATA_EXPORT_SHARE_LINKS if an automation passes export links to people without an account, so exports carry the storage link again.",
+        "Take a new backup of every tenant, because a backup taken before this release restores fields named with a capital letter or a leading underscore as empty.",
+        "Run again any S3 data export that finished before this release, because its download now returns 410."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.64.0",
+      "date": "2026-12-08",
+      "summary": "Blog and Shop presets can start with sample posts and products, and rate limit headers tell a client exactly how long to wait.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A builder site made from the Blog, Shop or six other presets can start with sample posts or products and a page for each one, such as /products/[slug].",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "improved",
+          "text": "Rate limit headers state each limit's real window and count the last allowed request as 0 remaining, and Retry-After rounds up, so a client that waits for it is not refused again.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "improved",
+          "text": "With Device Fingerprint, a sign-in blocked for an address and account after too many failures returns Retry-After with the seconds left in the 30-minute block."
+        },
+        {
+          "kind": "fixed",
+          "text": "An entry you just saved no longer reads back its old version for up to a minute, which made every update to it fail with 409 until the cache expired.",
+          "docs": "/docs/features/caching/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A content type read from the API can be sent back unchanged to update it.",
+          "docs": "/docs/features/schema-changes/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Rich text links with query strings, such as ?a=1&region=eu, that releases 0.55 to 0.62 changed are restored on the first start after the upgrade."
+        },
+        {
+          "kind": "fixed",
+          "text": "On MySQL, two engines whose databases share one server each run their own scheduled jobs, where one of them ran none.",
+          "docs": "/docs/features/scheduled-jobs/"
+        }
+      ],
+      "upgrade": [
+        "On MySQL, stop every engine of the earlier release before the first engine of this release starts, or a scheduled job can run twice during a rolling upgrade."
+      ]
+    },
+    {
+      "product": "console",
+      "version": "0.29.1",
+      "date": "2026-12-08",
+      "summary": "The header fits a phone screen, and the sign-in page tells you how long to wait after too many attempts.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "At phone width the header no longer makes a page scroll sideways, as it did on Tenants."
+        },
+        {
+          "kind": "improved",
+          "text": "After too many sign-in attempts, the sign-in page shows how long to wait before you try again."
+        }
+      ],
+      "upgrade": [
+        "Run engine 0.64.0 or later to see the wait for a blocked address and account on a licensed engine."
+      ]
+    },
+    {
+      "product": "console",
+      "version": "0.29.0",
+      "date": "2026-12-03",
+      "summary": "Filter, sort and choose columns on every entry list, manage connected AI agents, and see only what your role may use.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Each entry list takes several filter conditions, a text search, sortable columns and a choice of columns, applied to the whole content type and kept in the address, so a link opens the same view.",
+          "docs": "/docs/guides/user/search-and-organization/"
+        },
+        {
+          "kind": "new",
+          "text": "Filter entries on the fields of related entries through up to two relations, such as the posts whose author is named Ann."
+        },
+        {
+          "kind": "new",
+          "text": "The MCP server page under Settings turns MCP on or off, shows the addresses an agent connects to, and lists the connected agents so you can disconnect one.",
+          "docs": "/docs/features/connect-ai-agents/"
+        },
+        {
+          "kind": "new",
+          "text": "The presets drawer on the content types page imports a JSON or YAML preset file and creates its content types once.",
+          "docs": "/docs/reference/schema-presets/"
+        },
+        {
+          "kind": "new",
+          "text": "The Builder settings page creates a server key for each builder site, lets static sites post forms without a signing key, and revokes a leaked previous form signing key.",
+          "docs": "/docs/builder/forms/"
+        },
+        {
+          "kind": "improved",
+          "text": "Every content screen follows your role's access rules, so fields you may not read and actions you may not take are left out.",
+          "docs": "/docs/features/access-rules/"
+        },
+        {
+          "kind": "improved",
+          "text": "Search and filters on users, tenants, API keys, webhooks, scheduled jobs and a dozen other lists match across the whole list, not only the page on screen."
+        },
+        {
+          "kind": "improved",
+          "text": "The console image is 5.6 MB smaller to download."
+        },
+        {
+          "kind": "fixed",
+          "text": "Rich text stored in the document format opens with its text in the entry editor, where it opened empty and a save could replace it."
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving an entry keeps its many_to_many links, where the save deleted them."
+        },
+        {
+          "kind": "fixed",
+          "text": "The entry editor shows the entries a has_one or has_many relation points to, where each one read as empty."
+        },
+        {
+          "kind": "security",
+          "text": "The console runs on SvelteKit 3, which fixes the denial of service advisory GHSA-3r8g-jcqq-3p5j."
+        }
+      ],
+      "upgrade": [
+        "Upgrade the engine to 0.63.0 first, because most of these features need it.",
+        "If a builder site's server reads refused form posts, create a server key for it on the Builder settings page, set it as LYEVE_API_KEY on that server and deploy."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.63.2",
+      "date": "2026-12-03",
+      "summary": "Rich text written as plain text shows a < sign as you wrote it.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Rich text written as plain text that holds a < sign shows it as written. On the first start after an upgrade from 0.62 or earlier, values already stored are repaired.",
+          "docs": "/docs/concepts/data-model/"
+        }
+      ],
+      "upgrade": [
+        "If you ran 0.63.1, the values it already cleaned stay as they are and can still show &lt;. Check rich text written as plain text before 0.63.1."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.63.1",
+      "date": "2026-12-02",
+      "summary": "Rich text written as plain text keeps its paragraph breaks.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Rich text written as plain text keeps its paragraph breaks, where 0.63.0 joined every paragraph into one.",
+          "docs": "/docs/concepts/data-model/"
+        }
+      ],
+      "upgrade": [
+        "Values that 0.63.0 already joined stay joined, so check rich text written as plain text since that release."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.63.0",
+      "date": "2026-12-01",
+      "summary": "Filter and sort content with operators, connect AI agents over MCP, and start builder sites from 40 presets.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Filter the content list with operators such as ne, contains, in and empty, for example filters[title][contains]=launch.",
+          "docs": "/docs/features/content-delivery/"
+        },
+        {
+          "kind": "new",
+          "text": "Filter the content list on a related entry's fields through up to two relations, such as filters[author.name][contains]=Ann.",
+          "docs": "/docs/features/content-delivery/"
+        },
+        {
+          "kind": "new",
+          "text": "Sort the content list by a date, number or timestamp field with sort=field or sort=-field, and page through the sorted results without repeats.",
+          "docs": "/docs/features/content-delivery/"
+        },
+        {
+          "kind": "new",
+          "text": "Connect an AI agent over MCP to read the API and write drafts as the person who connected it, with one agent per tenant on the free tier.",
+          "docs": "/docs/features/connect-ai-agents/"
+        },
+        {
+          "kind": "new",
+          "text": "The AI features run on every engine, with one AI provider and 30 days of transcripts per tenant on the free tier.",
+          "docs": "/docs/features/ai/"
+        },
+        {
+          "kind": "new",
+          "text": "With AI Content, a tenant can connect more AI providers and agents and keep transcripts past 30 days.",
+          "docs": "/docs/features/ai/"
+        },
+        {
+          "kind": "new",
+          "text": "A builder site can start from 40 presets, 36 of them new, each ready for pictures from your media library.",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "new",
+          "text": "A rich text field can store the builder's document format beside its HTML.",
+          "docs": "/docs/concepts/data-model/"
+        },
+        {
+          "kind": "new",
+          "text": "Rich text on a builder page takes LaTeX formulas, underline and strike.",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "new",
+          "text": "Search and filters on the admin lists of tenants, users, admin tokens, API keys, scheduled jobs, events and webhooks cover the whole list, not one page.",
+          "docs": "/docs/reference/api-endpoints/"
+        },
+        {
+          "kind": "new",
+          "text": "A super admin can see the engine's CPU threads, memory limit and database pool.",
+          "docs": "/docs/features/runtime-settings/"
+        },
+        {
+          "kind": "new",
+          "text": "With Goroutine Engine Pro, a super admin can change those settings on a running engine without a restart.",
+          "docs": "/docs/features/runtime-settings/"
+        },
+        {
+          "kind": "improved",
+          "text": "An html rich text value is cleaned on every write: styled spans become bold, italic, underline and strike marks, and scripts, forms and frames are removed.",
+          "docs": "/docs/concepts/data-model/"
+        },
+        {
+          "kind": "improved",
+          "text": "The seven built-in email templates use the console's light palette, fit a phone screen and send a clean plain-text part.",
+          "docs": "/docs/features/email/"
+        },
+        {
+          "kind": "improved",
+          "text": "The Fill fields with AI flow node no longer needs Flow Pro, only the AI features and your own provider key.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "fixed",
+          "text": "populate and depth return has_one and has_many relations by the key on the related type, where some came back empty.",
+          "docs": "/docs/concepts/data-model/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A populate or depth read past 5,000 related entries or 32 MiB is refused with a message that says to ask for less, so one request can no longer return hundreds of megabytes."
+        },
+        {
+          "kind": "fixed",
+          "text": "A many_to_many link made in the console shows in the API, GraphQL, gRPC and flows, and a link made through the API shows in the console."
+        },
+        {
+          "kind": "fixed",
+          "text": "With Web App Firewall, an image uploaded to a builder site is no longer refused.",
+          "docs": "/docs/features/web-application-firewall/"
+        },
+        {
+          "kind": "security",
+          "text": "The console's content screens, search, imports, translations and webhook logs apply the same access rules and field masks as the content API.",
+          "docs": "/docs/features/access-rules/"
+        },
+        {
+          "kind": "security",
+          "text": "With Data Export, an export includes only the content types and fields the person running it may read.",
+          "docs": "/docs/features/data-export/"
+        },
+        {
+          "kind": "security",
+          "text": "A refused builder form post can be read back only by the server key bound to the site that collected it.",
+          "docs": "/docs/builder/forms/"
+        },
+        {
+          "kind": "security",
+          "text": "Restoring a revision, publishing, unpublishing and relation writes are refused on a content type whose REST API is read-only or turned off, and the console's writes to a content type a plugin owns follow the same setting."
+        },
+        {
+          "kind": "security",
+          "text": "A console save with a malformed body no longer clears the fields your role cannot see."
+        },
+        {
+          "kind": "security",
+          "text": "With Recommendations, trending, similar and feed results include only entries of content types you may read.",
+          "docs": "/docs/features/recommendations/"
+        },
+        {
+          "kind": "security",
+          "text": "Content type statistics need read access to the type, and a refused field type change no longer reveals how many entries it would affect."
+        },
+        {
+          "kind": "security",
+          "text": "With Backup & Restore, a backup import that would write over a rich text document field is refused before anything is written.",
+          "docs": "/docs/how-to/backup-and-restore/"
+        },
+        {
+          "kind": "security",
+          "text": "Preset and flow YAML files refuse aliases, which let about 100 KB expand to some 80 MB."
+        },
+        {
+          "kind": "security",
+          "text": "Updated OpenTelemetry Go and gorilla/websocket fix three advisories."
+        }
+      ],
+      "upgrade": [
+        "Bind each builder site's server key and set it as LYEVE_API_KEY on the site's server, or its forms lose what a visitor typed after a refused post."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.62.1",
+      "date": "2026-11-19",
+      "summary": "You can roll an engine back to this release after a later builder release.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "An engine rolled back to this release starts on a database that a later builder release migrated, and deleting a tenant still removes all of its builder data."
+        }
+      ]
+    }
+  ]
 }
