@@ -10,6 +10,7 @@ import { checked } from '#lib/checkbox.ts';
 import { passwordTooLong, setUserPassword, type ListedUser } from '#lib/api/users.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
+import { errorCodeOf } from '#lib/api/limits.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
@@ -131,8 +132,18 @@ export const actions: Actions = {
 		} catch (err) {
 			const full = seatRefusal(err);
 			if (full) return fail(402, { action: 'create', error: refusalText(full), refused: full });
-			// The email is checked above, so a 422 is the password policy.
+			// The engine answers 422 for three things. An address its store
+			// refuses carries the email code, and a missing role carries the
+			// required code, which marks no control on this form. Every other
+			// 422 is the password policy, whose sentence names the rule.
 			if (err instanceof ApiError && err.status === 422) {
+				const code = errorCodeOf(err);
+				if (code === 'VALIDATION_EMAIL') {
+					return fail(422, { action: 'create', error: 'Check the highlighted field.', fields: { email: 'Enter a valid email address.' } });
+				}
+				if (code === 'VALIDATION_REQUIRED') {
+					return fail(422, { action: 'create', error: actionError(err, 'Could not create the user. Try again.') });
+				}
 				return fail(422, {
 					action: 'create',
 					error: 'Check the highlighted field.',
