@@ -1,8 +1,10 @@
 # Phase 1. VALIDATE
 #
-# The suite runs on every pull request into dev or main, and on every release:
-# release.yml calls it on the tag and refuses to publish an image unless it is
-# green. workflow_dispatch runs it against any other ref on demand.
+# The suite runs on every pull request into dev, main or a release branch, and
+# on every release: release.yml calls it on the tag and refuses to publish an
+# image unless it is green. A fix adapted for a release branch reaches it by a
+# pull request, which the release tooling merges only once its checks passed.
+# workflow_dispatch runs it against any other ref on demand.
 #
 # The suite with the visual editors in place runs only in release.yml. Fetching
 # the editors takes secrets that belong to the release environment, which
@@ -12,7 +14,7 @@ name: ci
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, 'release/**']
   # Called by release.yml on a version tag.
   workflow_call:
     inputs:
