@@ -74,4 +74,65 @@ describe('ProblemsMenu', () => {
 			watch.stop();
 		}
 	});
+
+	describe('on a narrow screen', () => {
+		// jsdom lays nothing out, so the screen, the count's place in the
+		// toolbar and the list's width are given here as a phone draws them.
+		function lay(screen: number, countLeft: number, listWidth: number) {
+			const restore = [
+				stub(document.documentElement, 'clientWidth', screen),
+				stub(HTMLElement.prototype, 'offsetWidth', listWidth),
+			];
+			const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: countLeft } as DOMRect);
+			return () => {
+				restore.forEach((r) => r());
+				rect.mockRestore();
+			};
+		}
+
+		function stub(target: object, key: string, value: number) {
+			const own = Object.getOwnPropertyDescriptor(target, key);
+			Object.defineProperty(target, key, { configurable: true, get: () => value });
+			return () => {
+				if (own) Object.defineProperty(target, key, own);
+				else delete (target as Record<string, unknown>)[key];
+			};
+		}
+
+		const edges = (panel: HTMLElement, countLeft: number, listWidth: number) => {
+			const shift = Number.parseFloat(panel.style.translate || '0');
+			return { left: countLeft + shift, right: countLeft + shift + listWidth };
+		};
+
+		for (const [screen, countLeft] of [
+			[390, 200],
+			[320, 150],
+		]) {
+			it(`keeps the list inside a ${screen} px screen`, async () => {
+				// The list is capped two gutters short of the screen.
+				const width = screen - 32;
+				const restore = lay(screen, countLeft, width);
+				try {
+					const { getByRole, getByTestId } = setup();
+					await fireEvent.click(getByRole('button', { name: '2 problems' }));
+					const { left, right } = edges(getByTestId('p-list'), countLeft, width);
+					expect(left).toBeGreaterThanOrEqual(0);
+					expect(right).toBeLessThanOrEqual(screen);
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		it('leaves a list that fits under its count', async () => {
+			const restore = lay(1440, 600, 384);
+			try {
+				const { getByRole, getByTestId } = setup();
+				await fireEvent.click(getByRole('button', { name: '2 problems' }));
+				expect(getByTestId('p-list').style.translate).toBe('');
+			} finally {
+				restore();
+			}
+		});
+	});
 });

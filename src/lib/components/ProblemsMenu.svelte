@@ -65,6 +65,23 @@
 		}
 	}
 
+	/** The gutter the list keeps from the screen's edge, half of what its width cap leaves. */
+	const EDGE = 16;
+
+	/**
+	 * Slides the list back inside the screen. It opens under the count, which
+	 * sits partway along the toolbar on a phone, so the list can run past the
+	 * right edge and scroll the whole page sideways. It moves left by what runs
+	 * over, never past the left gutter. Read from the layout box, which the
+	 * opening scale does not shrink.
+	 */
+	function fitInScreen(node: HTMLElement) {
+		const screen = document.documentElement.clientWidth || window.innerWidth;
+		const left = (root?.getBoundingClientRect().left ?? 0) + node.offsetLeft;
+		const over = left + node.offsetWidth - (screen - EDGE);
+		if (over > 0) node.style.translate = `${-Math.min(over, Math.max(0, left - EDGE))}px 0`;
+	}
+
 	/** A press anywhere else closes the list, the way the kit's menus close. */
 	function onWindowPointer(e: PointerEvent) {
 		if (!open || !root) return;
@@ -95,6 +112,7 @@
 				role="region"
 				aria-label={title}
 				data-testid={id}
+				use:fitInScreen
 				transition:motion.popover|global
 				class="absolute start-0 top-full z-dropdown mt-1 w-96 max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-popover inset-shadow-highlight"
 			>
