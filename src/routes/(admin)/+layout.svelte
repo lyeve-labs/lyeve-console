@@ -354,9 +354,13 @@
 				{/snippet}
 			</AccountMenu>
 			<!-- Over the avatar's corner on a phone, where the header has no What's
-			     new button to carry the dot. -->
+			     new button to carry the dot. The wrapper places it: the Indicator
+			     is relative itself, which beat absolute and left the dot in the
+			     row, pushed past the header's right edge. -->
 			{#if !brandName && whatsNew.unseen}
-				<Indicator tone="brand" size="xs" class="pointer-events-none absolute top-1.5 left-8 sm:hidden" />
+				<span class="pointer-events-none absolute top-1.5 left-8 flex sm:hidden" aria-hidden="true">
+					<Indicator tone="brand" size="xs" />
+				</span>
 			{/if}
 		</span>
 	{/snippet}
