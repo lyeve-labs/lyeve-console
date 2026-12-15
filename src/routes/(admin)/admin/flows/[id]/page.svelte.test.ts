@@ -9,6 +9,7 @@ import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
 import { FOCUS_KEY } from '#lib/flow/prefs.ts';
 import { SHELL_KEY, type Shell } from '#lib/shell.svelte.ts';
 import { ASSISTANT_SCREEN_KEY, AssistantScreen } from '#lib/assistant/screen.svelte.ts';
+import CanvasStandIn from './canvas-stand-in.test.svelte';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
@@ -50,11 +51,13 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 // The page is tested with the list editor whatever the build carries, so the
 // suite reads the same with the visual editor mounted and without it. A case
 // that needs the page's side of the visual editor sets the flag.
-const seam = vi.hoisted(() => ({ visual: false }));
+const seam = vi.hoisted(() => ({ visual: false, canvas: null as unknown }));
 vi.mock('#lib/canvas/flow.ts', async () => {
 	const { default: FlowOutline } = await import('#lib/canvas/FlowOutline.svelte');
 	return {
-		FlowCanvas: FlowOutline,
+		get FlowCanvas() {
+			return seam.canvas ?? FlowOutline;
+		},
 		get hasFlowCanvas() {
 			return seam.visual;
 		},
@@ -913,7 +916,7 @@ describe('flow editor page', () => {
 			const { screen, context } = assistantContext();
 			const { getByTestId, container } = setup(null, {}, context);
 			const draft = { ...fixtureFlow.draft!, name: 'Drafted', slug: 'drafted', nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] };
-			screen.flow?.put(draft as unknown as Record<string, unknown>);
+			screen.flow?.put(draft as unknown as Record<string, unknown>, false);
 			await tick();
 			const def = definitionField(container);
 			expect(def.name).toBe('Drafted');
@@ -922,6 +925,64 @@ describe('flow editor page', () => {
 			expect(def.settings).toBeTruthy();
 			expect(getByTestId('flow-outline').querySelectorAll('[data-node-id]')).toHaveLength(2);
 			expect(container.textContent).toContain('Unsaved changes');
+		});
+
+		it('closes the pane over the canvas on a put, and takes focus onto the canvas when the panel hands the page back', async () => {
+			for (const handBack of [false, true]) {
+				const { screen, context } = assistantContext();
+				const { getByRole, getByTestId } = setup(null, {}, context);
+				await fireEvent.click(getByRole('button', { name: 'Inspector' }));
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('true');
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, handBack);
+				await tick();
+				await tick();
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('false');
+				const triggerRow = getByTestId('flow-outline').querySelector('li > button');
+				expect(triggerRow?.getAttribute('aria-label')).toMatch(/, trigger$/);
+				expect(document.activeElement === triggerRow).toBe(handBack);
+				if (handBack) expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
+				cleanup();
+			}
+		});
+
+		it('takes focus onto the canvas surface, which takes Ctrl+Z, in a build with the visual editor', async () => {
+			seam.canvas = CanvasStandIn;
+			try {
+				const { screen, context } = assistantContext();
+				const { getByRole } = setup(null, {}, context);
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, true);
+				await tick();
+				await tick();
+				expect(document.activeElement).toBe(getByRole('application', { name: 'Flow canvas' }));
+				expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
+			} finally {
+				seam.canvas = null;
+			}
+		});
+
+		it('tells the panel whether the editor keeps an undo history', () => {
+			for (const visual of [false, true]) {
+				seam.visual = visual;
+				const { screen, context } = assistantContext();
+				setup(null, {}, context);
+				expect(screen.flow?.undoable).toBe(visual);
+				cleanup();
+			}
+			seam.visual = false;
+		});
+
+		it('closes the problems menu when it asks the assistant, so nothing is left open past the page edge', async () => {
+			const { asked, context } = assistantContext();
+			const { getByRole, queryByRole } = setup({ errors: [problem] }, {}, context);
+			await fireEvent.click(getByRole('button', { name: '1 problem' }));
+			await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this problem' }));
+			expect(asked).toHaveLength(1);
+			expect(queryByRole('button', { name: 'Ask the assistant about this problem' })).toBeNull();
+			expect(getByRole('button', { name: '1 problem' }).getAttribute('aria-expanded')).toBe('false');
 		});
 
 		it('selects the node a draft problem names when the canvas has it', async () => {

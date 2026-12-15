@@ -260,6 +260,11 @@ export class AssistantSession {
 		});
 	}
 
+	/** Whether the flow open on the page can take a placed draft back with Ctrl+Z. */
+	get flowUndoable(): boolean {
+		return this.#flow()?.undoable ?? false;
+	}
+
 	/** Whether the flow a draft was asked about is the one open on the page now. */
 	flowOpen(flow: string): boolean {
 		return flow !== '' && this.#flow()?.id === flow;
@@ -268,15 +273,16 @@ export class AssistantSession {
 	/**
 	 * Puts a clean flow draft on the canvas of the flow it was asked about.
 	 * The canvas takes it as one change, so one undo takes it back, and
-	 * nothing is saved until the person saves the flow.
+	 * nothing is saved until the person saves the flow. `handBack` says the
+	 * panel closes off the page, which then takes focus.
 	 */
-	place(id: number): void {
+	place(id: number, handBack = false): void {
 		const turn = this.turns.find((t) => t.id === id);
 		if (!turn || turn.kind !== 'flow' || turn.state !== 'waiting') return;
 		const { definition, problems } = turn.proposal;
 		const screen = this.#flow();
 		if (!definition || problems.length > 0 || !screen || screen.id !== turn.flow) return;
-		screen.put(definition);
+		screen.put(definition, handBack);
 		this.#settle(id, 'placed');
 	}
 

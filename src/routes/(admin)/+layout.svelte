@@ -46,7 +46,7 @@
 	import { rolesLabel } from '#lib/device-login.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import type { LayoutData } from './$types';
-	import { untrack, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { OLD_SIDEBAR_KEY, storeSidebarChoice } from '#lib/sidebar-choice.ts';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -117,13 +117,17 @@
 	// while the reader moves between pages.
 	const hasAssistant = $derived(runs(plugins, PLUGIN.ai));
 	let assistantOpen = $state(false);
+	let assistantView = $state<ReturnType<typeof AssistantPanel>>();
 	const assistantScreen = provideAssistantScreen(
 		() => hasAssistant,
-		// The question goes after anything the reader had typed, never over it.
+		// The question goes after anything the reader had typed, never over it,
+		// and focus goes with it to the message box, where it is sent. Below
+		// lg: the drawer has put focus on its first control by then.
 		(question) => {
 			const typed = assistant.composer.trim();
 			assistant.composer = typed ? `${typed}\n\n${question}` : question;
 			assistantOpen = true;
+			void tick().then(() => assistantView?.focusMessage());
 		},
 	);
 	const assistant = new AssistantSession({ form: activeAssistForm, flow: () => assistantScreen.flow });
@@ -198,6 +202,7 @@
 
 {#snippet assistantPanel()}
 	<AssistantPanel
+		bind:this={assistantView}
 		session={assistant}
 		administrator={operator}
 		page={assistantPage}

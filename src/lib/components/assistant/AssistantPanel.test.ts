@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AssistantPanel from './AssistantPanel.svelte';
 import { AssistantSession } from '#lib/assistant/session.svelte.ts';
 import { fakeFetch, frame, refusedWith, sse } from '#lib/assistant/test-support.ts';
@@ -116,18 +116,37 @@ describe('AssistantPanel flow draft', () => {
 	const definition = { name: 'Welcome', trigger: { type: 'manual' }, nodes: [{ id: 'wait' }, { id: 'mail' }, { id: 'check' }] };
 	const clean = { id: 'c1', kind: 'flow', definition, yaml: 'name: Welcome\nnodes: []\n', problems: [] };
 
-	async function drafted(proposal: Record<string, unknown>) {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	async function drafted(proposal: Record<string, unknown>, { onclose, undoable = true }: { onclose?: () => void; undoable?: boolean } = {}) {
 		const put: Record<string, unknown>[] = [];
+		const handedBack: boolean[] = [];
 		const revealed: string[] = [];
 		const shell = new AssistantScreen(() => true, () => {});
-		shell.flow = { id: 'f1', context: () => ({ definition: {}, problems: [] }), put: (d) => put.push(d), reveal: (n) => revealed.push(n) };
+		shell.flow = {
+			id: 'f1',
+			undoable,
+			context: () => ({ definition: {}, problems: [] }),
+			put: (d, handBack) => {
+				put.push(d);
+				handedBack.push(handBack ?? false);
+			},
+			reveal: (n) => revealed.push(n),
+		};
 		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('proposal', proposal), frame('done', {}))).fn, flow: () => shell.flow });
-		const view = render(AssistantPanel, { props: { session, administrator: false, page: flowPage }, target: document.body.appendChild(document.createElement('div')) });
+		const view = render(AssistantPanel, { props: { session, administrator: false, page: flowPage, onclose }, target: document.body.appendChild(document.createElement('div')) });
 		await session.ask('Draft a welcome flow', flowPage());
 		flushSync();
 		await tick();
 		const card = view.container.querySelector('[data-turn="flow"]') as HTMLElement;
-		return { session, card, put, revealed, leave: () => (shell.flow = null), ...view };
+		return { session, card, put, handedBack, revealed, leave: () => (shell.flow = null), ...view };
+	}
+
+	/** The width the shell docks the panel at, from lg: up, or the drawer below it. */
+	function viewport(docked: boolean) {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)' ? docked : false, media: query }));
 	}
 
 	it('names the draft with its node count, the trigger counted, as the design does', async () => {
@@ -152,6 +171,50 @@ describe('AssistantPanel flow draft', () => {
 		expect(within(card).queryByRole('button', { name: 'Put on canvas' })).toBeNull();
 		expect(within(card).queryByRole('button', { name: 'Discard' })).toBeNull();
 		expect(card.textContent).toContain('On the canvas. Save the flow to keep it.');
+	});
+
+	it('stays open beside the page once the draft is on the canvas, with focus in the message box', async () => {
+		viewport(true);
+		const onclose = vi.fn();
+		const { card, handedBack } = await drafted(clean, { onclose });
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
+		expect(onclose).not.toHaveBeenCalled();
+		expect(handedBack).toEqual([false]);
+		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+		// A focus that scrolls would slide a clipped column of the page sideways.
+		expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+		focus.mockRestore();
+	});
+
+	it('closes where it covers the page once the draft is on the canvas, and hands the page focus', async () => {
+		viewport(false);
+		const onclose = vi.fn();
+		const { card, put, handedBack } = await drafted(clean, { onclose });
+		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
+		expect(put).toEqual([definition]);
+		expect(handedBack).toEqual([true]);
+		expect(onclose).toHaveBeenCalledOnce();
+		expect(document.activeElement).not.toBe(screen.getByLabelText('Message'));
+	});
+
+	it('offers Ctrl+Z only where the editor on the page keeps an undo history', async () => {
+		const { card } = await drafted(clean);
+		expect(card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.');
+		cleanup();
+		const list = await drafted(clean, { undoable: false });
+		expect(list.card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Save the flow to keep it.');
+		expect(list.card.textContent).not.toContain('Undo with Ctrl+Z, and save to keep it.');
+	});
+
+	it('keeps the two decisions on one row and the YAML toggle beside the YAML', async () => {
+		const { card } = await drafted(clean);
+		const row = within(card).getByRole('button', { name: 'Put on canvas' }).parentElement as HTMLElement;
+		expect(within(row).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Put on canvas', 'Discard']);
+		await fireEvent.click(within(card).getByRole('button', { name: 'Show YAML' }));
+		const toggle = within(card).getByRole('button', { name: 'Hide YAML' });
+		expect(toggle.compareDocumentPosition(within(card).getByTestId('flow-yaml')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(row.contains(toggle)).toBe(false);
 	});
 
 	it('holds Put on canvas while a problem remains, and links each problem to its node', async () => {
@@ -214,7 +277,7 @@ describe('AssistantPanel flow draft', () => {
 
 	it('says when the flow is too large for the assistant to read', async () => {
 		const shell = new AssistantScreen(() => true, () => {});
-		shell.flow = { id: 'f1', context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
+		shell.flow = { id: 'f1', undoable: true, context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
 		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('done', {}))).fn, flow: () => shell.flow });
 		render(AssistantPanel, { props: { session, administrator: false, page: flowPage } });
 		expect(screen.queryByTestId('flow-too-large')).toBeNull();
