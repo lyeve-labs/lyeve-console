@@ -9,7 +9,7 @@
 	import GridEditor from './GridEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
 	import type { DatasourceOption, FlowOption, JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
-	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
+	import { GATE_OK, fullText, type Gate } from '#lib/api/gate.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import {
 		datasourceOptions,
@@ -32,6 +32,7 @@
 	} from '#lib/flow/schema.ts';
 	import { fillableFieldsOf, fillProblem } from '#lib/flow/fill.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { notInLicenseText } from '#lib/api/refusal.ts';
 	import { rowKeys, withRow, withoutRow } from '#lib/row-keys.ts';
 
 	interface Props {
@@ -168,7 +169,7 @@
 	}
 
 	const EXPRESSION_HINT =
-		'Use {{ }} for expressions. Trigger, input, nodes.<id>.output, vars are available';
+		'Use {{ }} for an expression, such as {{ input.email }}. You can read trigger, input, nodes.<id>.output and vars.';
 
 	const fields = $derived(propertyList(schema));
 
@@ -286,8 +287,9 @@
 			case 'forbidden':
 				return 'Your role cannot list datasources. Type the name.';
 			case 'locked':
+				return `${notInLicenseText('datasources')} Type the name.`;
 			case 'full':
-				return 'Datasources are not enabled on this engine. Type the name.';
+				return `Limit reached for datasources. ${fullText(datasourcesGate)} Type the name.`;
 			case 'absent':
 				return 'Datasources are not included in this build. Type the name.';
 			default:
@@ -307,7 +309,7 @@
 		{#if isLockedOption(field.schema)}
 			<p class="-mb-2 flex items-center gap-2 text-xs text-muted" data-testid="option-locked-{field.key}">
 				<Lock size={ICON.xs} aria-hidden="true" class="shrink-0" />
-				<span>{label}: only the default is enabled on this engine.</span>
+				<span>{label}: your license includes only the default.</span>
 			</p>
 		{/if}
 		{#if gridKeys && field.key === gridKeys.columns && widget !== 'grid'}

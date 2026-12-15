@@ -54,7 +54,7 @@ describe('the spike alerts page', () => {
 			error: 'refused',
 			refused: { kind: 'feature', feature: 'example-feature', plugin: 'error-tracking', upgradeUrl: '' },
 		});
-		expect(container.querySelector('[data-testid="refusal-notice"]')?.textContent).toContain('Not enabled on this engine');
+		expect(container.querySelector('[data-testid="refusal-notice"]')?.textContent).toContain('Not included in your license');
 	});
 
 	it('says why there is nothing to set while the plugin does not run', () => {
@@ -82,7 +82,7 @@ describe('heading outline', () => {
 		expect(outlineSkips(container)).toEqual([]);
 	});
 
-	it('steps its headings down one level at a time while the feature is not enabled', () => {
+	it('steps its headings down one level at a time while the license leaves the feature out', () => {
 		const { container } = setup(BASE, null, { state: 'locked', upgradeUrl: '' } as never);
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);

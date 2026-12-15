@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { instanceFrom } from './instance.svelte';
+import { forwardFor, instanceFrom } from './instance.svelte';
 import { licensingOf, NO_LICENSING } from './api/license';
 import type { Entitlements } from './entitlements';
 import type { PluginSet } from './plugins';
@@ -79,5 +79,33 @@ describe('instanceFrom', () => {
 		expect(instance.serves('webhook')).toBe(false);
 		plugins = named(['webhook']);
 		expect(instance.serves('webhook')).toBe(true);
+	});
+});
+
+describe('forwardFor', () => {
+	const module = { ...base, license_module: true };
+
+	it('offers the license page to an admin or a super admin when the engine links a license module', () => {
+		for (const roles of [['admin'], ['super_admin']]) {
+			const instance = instanceFrom(() => ({ entitlements: module, roles }));
+			expect(forwardFor(instance)).toEqual({ link: { href: '/admin/settings/license', label: 'View the license' } });
+		}
+	});
+
+	it('tells anyone else to ask a super admin, and never links them to the license page', () => {
+		const viewer = instanceFrom(() => ({ entitlements: module, licensing, roles: ['editor'] }));
+		expect(forwardFor(viewer)).toEqual({ ask: true });
+		expect(forwardFor(viewer, '/admin/settings/license?plugin=audit')).toEqual({ ask: true });
+		const noModule = instanceFrom(() => ({ entitlements: base, roles: ['admin'] }));
+		expect(forwardFor(noModule)).toEqual({ ask: true });
+	});
+
+	it('keeps a link to another page, whoever reads it', () => {
+		const viewer = instanceFrom(() => ({ roles: ['viewer'] }));
+		expect(forwardFor(viewer, 'https://shop.example.com/pricing')).toEqual({ link: { href: 'https://shop.example.com/pricing' } });
+	});
+
+	it('tells a super admin with nowhere to go nothing, rather than to ask themselves', () => {
+		expect(forwardFor(instanceFrom(() => ({ entitlements: base, roles: ['super_admin'] })))).toBeNull();
 	});
 });

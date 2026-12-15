@@ -137,6 +137,18 @@ describe('API keys page', () => {
 		expect(ticked).toEqual(['viewer']);
 	});
 
+	// The engine refuses a viewer or an editor every content type no access
+	// rule names, so a first key reads nothing until a rule exists.
+	it('says under Roles that a viewer or editor key needs an access rule', async () => {
+		const { getAllByRole, getByRole } = setup([key({})]);
+		await fireEvent.click(getAllByRole('button', { name: /New key/ })[0]);
+		const note = getByRole('link', { name: 'Permissions page' });
+		expect(note.getAttribute('href')).toBe('/admin/settings/permissions');
+		expect(note.closest('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'A viewer or editor key uses only the content types that a rule on the Permissions page allows.',
+		);
+	});
+
 	it('asks for a writing role on the Roles field when a write is ticked', async () => {
 		const { getAllByRole, getByRole } = setup([key({})]);
 		await fireEvent.click(getAllByRole('button', { name: /New key/ })[0]);

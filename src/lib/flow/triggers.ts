@@ -49,13 +49,25 @@ export function defaultTriggerJSON(type: string, config: Record<string, unknown>
 		const scope = typeof config.schema === 'string' && config.schema ? { schema: config.schema } : {};
 		return JSON.stringify({ kind: 'system', name: typeof config.name === 'string' ? config.name : '', ...scope, data: {} }, null, 2);
 	}
+	if (type === 'trigger.event') {
+		// A content trigger names the content type and the change it starts on,
+		// so the sample carries the same two. Every content type is no one
+		// name, so a wildcard keeps the sample's own.
+		const named = (v: unknown) => typeof v === 'string' && v !== '' && v !== '*';
+		const sample = { ...(TRIGGER_DEFAULTS[type] as Record<string, unknown>) };
+		if (named(config.schema)) sample.schema = config.schema;
+		if (named(config.event)) sample.event = config.event;
+		return JSON.stringify(sample, null, 2);
+	}
 	return JSON.stringify(TRIGGER_DEFAULTS[type] ?? {}, null, 2);
 }
 
+// The catalog's labels, which the trigger picker shows, so the list and the
+// editor call a trigger by one name.
 const TRIGGER_LABELS: Record<string, string> = {
-	'trigger.http': 'API',
+	'trigger.http': 'API request',
 	'trigger.webhook': 'Webhook',
-	'trigger.cron': 'Cron',
+	'trigger.cron': 'Schedule',
 	'trigger.event': 'Event',
 	'trigger.manual': 'Manual',
 };
@@ -63,6 +75,21 @@ const TRIGGER_LABELS: Record<string, string> = {
 export function triggerLabel(type: string | null | undefined): string {
 	if (!type) return '';
 	return TRIGGER_LABELS[type] ?? type.replace(/^trigger\./, '');
+}
+
+/**
+ * The words a status is shown in where they differ from the value itself. A
+ * published flow is `active` on the wire and Published on every screen, as
+ * the Publish button and the docs say.
+ */
+const STATUS_WORDS: Record<string, string> = { active: 'Published' };
+
+/** A flow, run or step status as a badge says it: one word in sentence case. */
+export function statusWord(status: string | null | undefined): string {
+	const named = STATUS_WORDS[status ?? ''];
+	if (named) return named;
+	const words = (status ?? '').replace(/[-_]+/g, ' ').trim();
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The Badge tone for a flow or run status. */

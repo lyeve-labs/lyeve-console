@@ -74,7 +74,7 @@ describe('release page', () => {
 
 	it('renders a refused write as the refusal notice', () => {
 		const { getAllByTestId } = setup({}, { error: 'x', refused: { kind: 'feature', feature: 'example-capability', plugin: 'example', upgradeUrl: '' } });
-		expect(getAllByTestId('refusal-notice')[0].textContent).toContain('Not enabled on this engine');
+		expect(getAllByTestId('refusal-notice')[0].textContent).toContain('Not included in your license');
 	});
 
 	it('offers no edits once the release went out', () => {
@@ -195,7 +195,7 @@ describe('heading outline', () => {
 		expect(outlineSkips(container)).toEqual([]);
 	});
 
-	it('steps its headings down one level at a time while the feature is not enabled', () => {
+	it('steps its headings down one level at a time while the license leaves the feature out', () => {
 		const { container } = setup({ release: null, gate: { state: 'locked', upgradeUrl: '' } });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);

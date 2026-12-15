@@ -23,17 +23,22 @@
 	const superAdmin = $derived(data.user.roles.includes('super_admin'));
 	const operator = $derived(superAdmin || data.user.roles.includes('admin'));
 
-	const roleCapabilities = [
-		{ role: 'viewer', read: true, write: false, schemas: false },
-		{ role: 'editor', read: true, write: true, schemas: false },
+	// The engine refuses a viewer and an editor every content type no access
+	// rule allows, and lets an admin do everything until a rule names admin.
+	type Capability = boolean | 'rule';
+	const roleCapabilities: { role: string; read: Capability; write: Capability; schemas: Capability }[] = [
+		{ role: 'viewer', read: 'rule', write: false, schemas: false },
+		{ role: 'editor', read: 'rule', write: 'rule', schemas: false },
 		{ role: 'admin', read: true, write: true, schemas: true },
 	];
 </script>
 
 <!-- The icon carries no name of its own, so the cell states the answer in text.
      A screen reader reads the cell, not the glyph inside it. -->
-{#snippet capability(allowed: boolean)}
-	{#if allowed}
+{#snippet capability(allowed: Capability)}
+	{#if allowed === 'rule'}
+		<span class="text-muted">With a rule</span>
+	{:else if allowed}
 		<Check size={ICON.sm} class="text-success" aria-hidden="true" />
 		<span class="sr-only">Allowed</span>
 	{:else}
@@ -96,8 +101,9 @@
 						</tbody>
 					</Table>
 					<p class="text-xs text-faint">
-						Narrow these per content type and per flow with row-level rules on the
-						<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page.
+						A viewer or an editor can use only the content types that a rule on the
+						<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page allows. A rule that names the
+						admin role narrows what an admin can do.
 					</p>
 				</div>
 				<div class="flex flex-col gap-1">

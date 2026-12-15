@@ -47,11 +47,11 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 });
 
 describe('the gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(DevicesPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, devices: [] }),
 		});
-		expect(said(container)).toContain('Not enabled on this engine');
+		expect(said(container)).toContain('Not included in your license');
 		expect(said(container)).not.toContain('No trusted devices yet');
 	});
 

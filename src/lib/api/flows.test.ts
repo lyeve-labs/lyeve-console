@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '@lyeve-labs/client';
-import { FlowRefusal, getCatalog, getEventTypes, listDatasources, listPublishedFlows, refusalAware, refusalOf } from './flows';
+import { FlowRefusal, getCatalog, getEventTypes, listDatasources, listPublishedFlows, refusalAware, refusalOf, runFlow } from './flows';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -16,6 +16,19 @@ function clientFor(route: (url: string) => Response) {
 }
 
 const flow = (i: number) => ({ id: `f${i}`, slug: `flow-${i}`, name: `Flow ${i}` });
+
+describe('runFlow', () => {
+	it('posts the trigger to the published version and answers with the run', async () => {
+		const bodies: unknown[] = [];
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			bodies.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) });
+			return json({ id: 'r9', status: 'succeeded', is_test: false });
+		}) as unknown as typeof globalThis.fetch;
+		const run = await runFlow(createClient(fetch, {}), 'f 1', { order: 7 });
+		expect(run).toMatchObject({ id: 'r9', is_test: false });
+		expect(bodies).toEqual([{ url: '/api/admin/flows/f%201/run', method: 'POST', body: { trigger: { order: 7 } } }]);
+	});
+});
 
 describe('listPublishedFlows', () => {
 	it('asks for the active flows a page at a time until a short page', async () => {

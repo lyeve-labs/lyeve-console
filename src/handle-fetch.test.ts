@@ -201,3 +201,59 @@ describe('handleFetch without CORE_INTERNAL_URL', () => {
 		expect(set).toHaveBeenCalledWith('__Host-csrf', 'pair', expect.objectContaining({ path: '/' }));
 	});
 });
+
+describe('handleFetch with the engine on the console\'s own origin', () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+		vi.resetModules();
+	});
+
+	// A proxy that serves the console and routes /api/* on the same origin to
+	// the engine. SvelteKit's fetch answers that origin inside the app, so the
+	// call has to leave on the platform's fetch to reach the engine.
+	async function ownOriginHook(): Promise<typeof handleFetch> {
+		vi.stubEnv('CORE_INTERNAL_URL', 'https://admin.example.com');
+		vi.stubEnv('CORE_API_INTERNAL_URL', 'https://admin.example.com');
+		vi.resetModules();
+		return (await import('./hooks.server')).handleFetch;
+	}
+
+	async function post(url: string, body: string, set = vi.fn()) {
+		const left: { url: string; body: string; signed: string | null }[] = [];
+		const network = vi.fn(async (req: Request) => {
+			left.push({ url: req.url, body: await req.text(), signed: req.headers.get(CONSOLE_SIGNATURE_HEADER) });
+			const headers = new Headers();
+			headers.append('Set-Cookie', '__Host-csrf=pair; Path=/; Max-Age=900; Secure; SameSite=Strict');
+			return new Response('{}', { status: 200, headers });
+		});
+		vi.stubGlobal('fetch', network);
+		const inApp = vi.fn(async () => new Response(null, { status: 500 }));
+		const hook = await ownOriginHook();
+		await hook({
+			request: new Request(url, { method: 'POST', body }),
+			fetch: inApp,
+			event: {
+				url: new URL('https://admin.example.com/setup'),
+				getClientAddress: () => '203.0.113.9',
+				cookies: { set }
+			}
+		} as unknown as Parameters<typeof handleFetch>[0]);
+		return { left, inApp };
+	}
+
+	it('sends the call out to the engine once, with its body', async () => {
+		const { left, inApp } = await post('https://admin.example.com/api/admin/setup', '{"token":"t"}');
+		expect(inApp).not.toHaveBeenCalled();
+		expect(left).toHaveLength(1);
+		expect(left[0].url).toBe('https://admin.example.com/api/admin/setup');
+		expect(left[0].body).toBe('{"token":"t"}');
+		expect(left[0].signed).not.toBeNull();
+	});
+
+	it('still passes the engine\'s CSRF cookie on to the browser', async () => {
+		const set = vi.fn();
+		await post('https://admin.example.com/api/admin/auth/login', '{}', set);
+		expect(set).toHaveBeenCalledWith('__Host-csrf', 'pair', expect.objectContaining({ path: '/' }));
+	});
+});

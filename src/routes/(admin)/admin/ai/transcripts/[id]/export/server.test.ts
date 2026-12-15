@@ -40,7 +40,7 @@ describe('transcript export route', () => {
 	it('answers the refusals with their own words', async () => {
 		for (const [status, message] of [
 			[404, 'This transcript no longer exists.'],
-			[402, 'AI is not enabled on this engine'],
+			[402, 'Your license does not include AI.'],
 			[403, 'Only an admin or a super admin can export transcripts.'],
 		] as const) {
 			const fetch = vi.fn(async () => new Response('{"error":"x"}', { status })) as unknown as typeof globalThis.fetch;

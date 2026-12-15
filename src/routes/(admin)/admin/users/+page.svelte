@@ -31,8 +31,8 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, roleTone } from '#lib/roles.ts';
-	import { passkeysRemovedText } from '#lib/api/users.ts';
+	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
+	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -85,6 +85,10 @@
 		{ value: '', label: 'Choose a tenant' },
 		...tenants.map((t) => ({ value: t.slug, label: t.name && t.name !== t.slug ? `${t.name} (${t.slug})` : t.slug })),
 	]);
+
+	// The custom roles the rules name, and any other role the account being
+	// edited holds, so saving the drawer never drops a role it did not show.
+	const roleOptions = $derived(accountRoleOptions([...(data.customRoles ?? []), ...(editing?.roles ?? [])]));
 
 	function openCreate() {
 		accountOpenedOver = form;
@@ -158,12 +162,13 @@
 	/** Closes the drawer and reloads the list once the write lands. A failure keeps it open beside the message. */
 	const saveAccount: SubmitFunction = () => {
 		const subject = email;
-		const verb = editing ? 'Updated roles for' : 'Created';
+		const created = !editing;
+		const chosenTenant = tenant;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
 				await refreshAll();
-				toast.success(`${verb} ${subject}`);
+				toast.success(created ? accountCreatedText(subject, page.url.origin, chosenTenant) : `Updated roles for ${subject}`);
 			} else {
 				await update();
 			}
@@ -384,7 +389,7 @@
 				bind:value={password}
 				required
 				autocomplete="new-password"
-				hint="The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
+				hint="No email is sent, so give them this password yourself. The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
 				error={errors.password}
 			/>
 			{#if !data.tenants.ok}
@@ -413,10 +418,13 @@
 		<CheckboxGroup
 			name="roles"
 			label="Roles"
-			options={ROLE_OPTIONS}
+			options={roleOptions}
 			bind:value={roles}
-			orientation="horizontal"
+			hint="Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console."
 		/>
+		{#if data.customRolesFailed}
+			<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>

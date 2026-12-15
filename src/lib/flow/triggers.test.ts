@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultTriggerJSON, slugify, statusTone, triggerLabel } from './triggers';
+import { defaultTriggerJSON, slugify, statusTone, statusWord, triggerLabel } from './triggers';
 import { fixtureCatalog } from './fixtures';
 
 describe('defaultTriggerJSON', () => {
@@ -27,6 +27,15 @@ describe('defaultTriggerJSON', () => {
 		expect(JSON.parse(defaultTriggerJSON('trigger.event', { kind: 'content', schema: 'x' }))).toHaveProperty('record_id');
 	});
 
+	it('starts a content event from the content type and the event the trigger names', () => {
+		const sample = JSON.parse(defaultTriggerJSON('trigger.event', { kind: 'content', schema: 'customers', event: 'after_update' }));
+		expect(sample).toMatchObject({ kind: 'content', schema: 'customers', event: 'after_update', record_id: 'rec_1' });
+		// No kind is a content trigger, the engine's default.
+		expect(JSON.parse(defaultTriggerJSON('trigger.event', { schema: 'customers' }))).toMatchObject({ schema: 'customers', event: 'after_create' });
+		// Every content type is no one name, so the sample keeps its own.
+		expect(JSON.parse(defaultTriggerJSON('trigger.event', { schema: '*', event: 'after_delete' }))).toMatchObject({ schema: 'orders', event: 'after_delete' });
+	});
+
 	it('is an empty object for a type it does not know, pretty printed', () => {
 		expect(defaultTriggerJSON('trigger.future')).toBe('{}');
 		expect(defaultTriggerJSON('trigger.webhook')).toContain('\n');
@@ -35,8 +44,9 @@ describe('defaultTriggerJSON', () => {
 
 describe('triggerLabel', () => {
 	it('names the known triggers and strips the prefix from the rest', () => {
-		expect(triggerLabel('trigger.http')).toBe('API');
-		expect(triggerLabel('trigger.cron')).toBe('Cron');
+		// The words the trigger picker uses, from the catalog.
+		expect(triggerLabel('trigger.http')).toBe('API request');
+		expect(triggerLabel('trigger.cron')).toBe('Schedule');
 		expect(triggerLabel('trigger.future')).toBe('future');
 		expect(triggerLabel('manual')).toBe('manual');
 	});
@@ -61,6 +71,20 @@ describe('statusTone', () => {
 		[undefined, 'neutral'],
 	])('maps %s to %s', (status, tone) => {
 		expect(statusTone(status)).toBe(tone);
+	});
+});
+
+describe('statusWord', () => {
+	it('writes a status as a word in sentence case', () => {
+		expect(statusWord('succeeded')).toBe('Succeeded');
+		// A published flow reads Published everywhere, as the toolbar and the Publish button say.
+		expect(statusWord('active')).toBe('Published');
+		expect(statusWord('draft')).toBe('Draft');
+		expect(statusWord('test')).toBe('Test');
+		expect(statusWord('live')).toBe('Live');
+		expect(statusWord('dry-run')).toBe('Dry run');
+		expect(statusWord('')).toBe('');
+		expect(statusWord(null)).toBe('');
 	});
 });
 

@@ -24,11 +24,18 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // The instance the layout provides, so a refusal has a way to enable to name.
+// The engine links a license module that serves an upgrade link by default.
+// A case sets `bare` for a module with no link, or `none` for no module.
+const module = vi.hoisted(() => ({ linked: 'served' as 'served' | 'bare' | 'none' }));
 vi.mock('#lib/instance.svelte.ts', async (importOriginal) => {
 	const real = await importOriginal<typeof import('#lib/instance.svelte.ts')>();
 	const { licensingOf } = await import('#lib/api/license.ts');
 	const licensing = licensingOf({ links: [{ rel: 'upgrade', label: 'Turn it on', url: '/admin/settings/license' }], renew: true });
-	return { ...real, useInstance: () => real.instanceFrom(() => ({ licensing })) };
+	const entitlements = { plan: 'example', state: 'active', features: ['flow'], tenant_quota: 1, license_module: true } as never;
+	return {
+		...real,
+		useInstance: () => real.instanceFrom(() => (module.linked === 'served' ? { licensing, entitlements } : module.linked === 'bare' ? { entitlements } : {})),
+	};
 });
 
 // The kit's confirm renders through a container the layout mounts and this
@@ -234,6 +241,24 @@ describe('flow editor page', () => {
 		expect(form.querySelector('a[href="/admin/settings/license"]')?.textContent).toContain('Turn it on');
 	});
 
+	it('offers no license page link from the import drawer where the page does not open', async () => {
+		const refused = { action: 'import', error: '7 of 7 flows are in use, the most this instance keeps.', refusal: { nodeIds: [], limit: 7, current: 7 } };
+		for (const [linked, roles] of [['none', ['admin']], ['served', ['editor']]] as const) {
+			module.linked = linked;
+			try {
+				const { container, getByRole, rerender } = setup(null, { user: { roles } });
+				await pickOverflow(getByRole, 'Import');
+				await rerender({ form: refused } as never);
+				const form = container.querySelector('#flow-import-form') as HTMLFormElement;
+				expect(form.textContent).toContain('7 of 7 flows are in use');
+				expect(form.querySelector('a[href="/admin/settings/license"]')).toBeNull();
+			} finally {
+				module.linked = 'served';
+				cleanup();
+			}
+		}
+	});
+
 	it('validates the draft 500 ms after a change through the flow endpoint', async () => {
 		vi.useFakeTimers();
 		try {
@@ -258,7 +283,7 @@ describe('flow editor page', () => {
 		const steps = viewer.querySelectorAll('li');
 		expect(steps).toHaveLength(3);
 		expect(steps[2].textContent).toContain('join');
-		expect(steps[2].textContent).toContain('failed');
+		expect(steps[2].textContent).toContain('Failed');
 		expect(viewer.textContent).toContain('right_key missing on 3 rows');
 		expect(viewer.querySelector('[aria-pressed="true"]')?.textContent).toContain('join');
 		expect([...viewer.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual(['Input', 'Output']);
@@ -422,7 +447,7 @@ describe('flow editor page', () => {
 		const message = (fixtureRun.steps ?? []).find((s) => s.status === 'failed')?.error ?? '';
 		expect(message).not.toBe('');
 		expect(viewer.textContent?.split(message)).toHaveLength(2);
-		expect(getByTestId('run-failure').textContent).toContain('Run failed at join');
+		expect(getByTestId('run-failure').textContent).toContain('Run failed at Join (join).');
 		expect(getByTestId('run-failure').textContent).not.toContain(message);
 	});
 
@@ -613,8 +638,10 @@ describe('flow editor page', () => {
 		await fireEvent.click(getByRole('tab', { name: /Runs/ }));
 		const rows = container.querySelectorAll('[data-testid="editor-drawer"] tbody tr');
 		expect(rows).toHaveLength(1);
-		expect(rows[0].textContent).toContain('failed');
-		expect(rows[0].textContent).toContain('test');
+		// The status and the kind in words, as the run viewer shows them.
+		expect(rows[0].textContent).toContain('Failed');
+		expect(rows[0].textContent).toContain('Test');
+		expect(rows[0].textContent).not.toMatch(/\btest\b/);
 		expect(rows[0].querySelector('form[action="?/run"] input[name="run_id"]')?.getAttribute('value')).toBe('r1');
 	});
 
@@ -795,7 +822,7 @@ describe('flow editor page', () => {
 		const { getByRole, getByTestId, container, queryByText } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 1 } });
 		await fireEvent.click(getByRole('button', { name: 'Test' }));
 		await vi.waitFor(() => expect(getByTestId('flow-problems')).toBeTruthy());
-		expect(container.textContent).toContain('One element uses a feature that is not enabled on this engine: orders.');
+		expect(container.textContent).toContain('Load orders uses a feature your license does not include.');
 		expect(container.querySelector('[data-node-id="orders"]')?.className).toContain('border-danger');
 		expect(queryByText('payment_required')).toBeNull();
 	});
@@ -1018,7 +1045,57 @@ describe('flow editor page', () => {
 	});
 });
 
+describe('flow editor run', () => {
+	it('offers Run on a published flow the reader may activate, and posts the Test tab trigger to the run action', () => {
+		const { getByRole, container } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+		expect(getByRole('button', { name: 'Run' })).toBeTruthy();
+		const form = container.querySelector('form#flow-run') as HTMLFormElement;
+		expect(form.getAttribute('action')).toBe('?/runPublished');
+		const trigger = (container.querySelector('#test-trigger') as HTMLTextAreaElement).value;
+		expect((form.querySelector('input[name="trigger"]') as HTMLInputElement).value).toBe(trigger);
+	});
+
+	it('offers no Run on a draft or to a role that cannot activate the flow', () => {
+		const draft = setup(null, { flow: { ...fixtureFlow, status: 'draft', version: 0 } });
+		expect(draft.queryByRole('button', { name: 'Run' })).toBeNull();
+		cleanup();
+		const viewer = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2, actions: ['read', 'update'] } });
+		expect(viewer.queryByRole('button', { name: 'Run' })).toBeNull();
+	});
+});
+
 describe('flow editor refusal', () => {
+	afterEach(() => {
+		module.linked = 'served';
+	});
+
+	const nodeRefusal = {
+		error: 'orders uses a feature your license does not include.',
+		refusal: { nodeIds: ['orders'], limit: null, current: null, upgradeUrl: '' },
+		errors: [{ node_id: 'orders', path: '/type', message: 'not enabled here' }],
+	};
+
+	it('offers the license page to an administrator when a license module serves it', () => {
+		module.linked = 'bare';
+		const { getByTestId, getByRole } = setup(nodeRefusal);
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(getByRole('link', { name: 'View the license' }).getAttribute('href')).toBe('/admin/settings/license');
+	});
+
+	it('shows the sentence alone on an engine with no license module, where the page does not exist', () => {
+		module.linked = 'none';
+		const { getByTestId, queryByRole } = setup(nodeRefusal);
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(queryByRole('link', { name: 'View the license' })).toBeNull();
+	});
+
+	it('shows the sentence alone to a role that cannot open the license page', () => {
+		const { getByTestId, queryByRole } = setup(nodeRefusal, { user: { roles: ['editor'] } });
+		expect(getByTestId('flow-refusal').textContent).toContain('Load orders uses a feature your license does not include.');
+		expect(queryByRole('link', { name: 'Turn it on' })).toBeNull();
+		expect(queryByRole('link', { name: 'View the license' })).toBeNull();
+	});
+
 	it('renders a refusal inline with the node ids, and marks the nodes as problems', () => {
 		const form = {
 			error: '2 elements use what this instance does not enable: the trigger, orders.',
@@ -1030,8 +1107,10 @@ describe('flow editor refusal', () => {
 		};
 		const { getByTestId, getByRole, container } = setup(form);
 		const alert = getByTestId('flow-refusal');
-		expect(alert.textContent).toContain('Not enabled on this engine');
-		expect(alert.textContent).toContain('the trigger, orders');
+		expect(alert.textContent).toContain('Not included in your license');
+		// The nodes by the names the canvas shows, not the ids the engine sent.
+		expect(alert.textContent).toContain('2 nodes use a feature your license does not include: the trigger, Load orders.');
+		expect(getByRole('link', { name: 'Turn it on' }).getAttribute('href')).toBe('/admin/settings/license');
 		expect(getByRole('button', { name: /2 problems/ })).toBeTruthy();
 		// One notice, not the warn alert and the danger one both saying it.
 		expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
@@ -1039,14 +1118,14 @@ describe('flow editor refusal', () => {
 });
 
 describe('flow editor locked types', () => {
-	it('marks what the catalog says is not enabled in the palette and the trigger picker', () => {
+	it('marks what the license does not include in the palette and the trigger picker', () => {
 		const { container, getByTestId } = setup(null, { catalog: withLocked(fixtureCatalog, ['trigger.http', 'data.join']) });
 		expect(container.querySelector('[data-node-type="data.join"] [data-testid="node-locked"]')).not.toBeNull();
 		expect(container.querySelector('[data-node-type="content.query"] [data-testid="node-locked"]')).toBeNull();
 		expect(getByTestId('trigger-locked')).toBeTruthy();
 	});
 
-	it('marks a template the plugin says is not enabled, and still offers it', async () => {
+	it('marks a template the license does not include, and still offers it', async () => {
 		const templates = [{ ...fixtureTemplates[0], enabled: false }, { ...fixtureTemplates[1], enabled: true }];
 		const blank = { ...fixtureFlow, draft: { ...fixtureFlow.draft!, nodes: [], edges: [], notes: [] } };
 		const { getByRole, getByTestId, getAllByTestId } = setup(null, { flow: blank, templates: { ok: true, value: templates } });

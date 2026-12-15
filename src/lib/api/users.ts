@@ -1,4 +1,5 @@
 import type { HttpClient, User } from '@lyeve-labs/client';
+import { withOrganization } from '#lib/organization.ts';
 import { plural } from '../format';
 
 /**
@@ -39,6 +40,20 @@ export function passkeysRemovedText(count: number | undefined): string {
 	if (!count) return '';
 	return `${count} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
 }
+
+/**
+ * The toast for a new account. The engine sends the person nothing, so the
+ * address they sign in at is in the sentence the super admin passes on. An
+ * account in a tenant other than the default one signs in with that tenant
+ * named, so the address carries it and fills the field in.
+ */
+export function accountCreatedText(email: string, origin: string, tenant = ''): string {
+	const path = withOrganization('/login', tenant === DEFAULT_TENANT ? '' : tenant);
+	return `Created ${email}. They sign in at ${origin}${path}.`;
+}
+
+/** The tenant a deployment with one runs as, which signs in without naming it. */
+const DEFAULT_TENANT = 'default';
 
 /** The longest password the engine's default hasher reads, in UTF-8 bytes. */
 export const MAX_PASSWORD_BYTES = 72;

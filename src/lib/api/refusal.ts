@@ -26,8 +26,26 @@ export const ADMIN_SEATS_CAP = 'admin.seats';
 /** Where an operator reads and changes what this instance is licensed for. */
 export const LICENSE_PAGE = '/admin/settings/license';
 
-/** The neutral locked state, which names no plan, license or capability. */
+/** The state of a feature this engine's build does not carry. */
 export const NOT_ENABLED = 'Not enabled on this engine';
+
+/** The state of a plugin that runs on the engine and is withheld from this tenant. */
+export const TURNED_OFF = 'Turned off for this tenant';
+
+/**
+ * The state of a feature the license does not cover, on every surface that
+ * shows a 402 or a license gate. It names no plan, product or capability.
+ */
+export const NOT_IN_LICENSE = 'Not included in your license';
+
+/**
+ * The sentence for a feature the license does not cover, with what it is in
+ * the reader's words. A signed-out page passes `engine`, because its visitor
+ * holds no license of their own.
+ */
+export function notInLicenseText(subject: string, whose: 'reader' | 'engine' = 'reader'): string {
+	return `${whose === 'engine' ? "This engine's license" : 'Your license'} does not include ${subject}.`;
+}
 
 /** The way forward from any limit, said first. */
 export const LIFTS = 'A license that allows more lifts the limit.';
@@ -111,12 +129,12 @@ export function refusalTitle(r: Refusal): string {
 		const noun = capNoun(r.cap);
 		return `No more ${noun}`;
 	}
-	return NOT_ENABLED;
+	return NOT_IN_LICENSE;
 }
 
 /**
  * The sentence for a refusal: "7 of 7 items are in use" for a cap, and the
- * neutral locked state for a feature, which names no capability. A cap says what happened, then the way
+ * license for a feature, without the capability it names. A cap says what happened, then the way
  * forward: a license that allows more, and only after it removing one. It
  * reads the same to an instance with no license and to one whose license
  * allows less than it needs.
@@ -149,7 +167,7 @@ export function refusalText(r: Refusal): string {
 		}
 		return `${line} ${LIFTS} Removing one also makes room.`;
 	}
-	return 'This is not enabled on this engine. Nothing was changed.';
+	return 'Your license does not include this. Nothing was changed.';
 }
 
 /**
@@ -169,6 +187,14 @@ export function upgradeLabel(href: string): string | null {
 	if (addOns) return addOns.includes(',') ? 'View the add-ons' : 'View the add-on';
 	if (url.searchParams.get('plan')) return 'View the plan';
 	return null;
+}
+
+/**
+ * The words for a link to where the license changes: what the address opens,
+ * then the license page by name, then the ask a license refusal makes.
+ */
+export function licenseLinkWords(href: string): string {
+	return upgradeLabel(href) ?? (href === LICENSE_PAGE ? 'View the license' : 'How to get a license that includes it');
 }
 
 /**

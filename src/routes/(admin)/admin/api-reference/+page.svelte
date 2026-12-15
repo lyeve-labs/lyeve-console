@@ -4,6 +4,7 @@
 	import { VALUES_SHOWN } from '#lib/api/openapi.ts';
 	import { curlFor, gateSentence } from '#lib/api/request-preview.ts';
 	import { isWriteMethod, unfilledParameters, type TryResult } from '#lib/api/try-it.ts';
+	import { page } from '$app/state';
 	import { enhance } from '#lib/enhance.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Download from '@lucide/svelte/icons/download';
@@ -343,7 +344,7 @@
 									</div>
 
 									{#if expanded}
-										{@const preview = curlFor(ep)}
+										{@const preview = curlFor(ep, { origin: page.url.origin })}
 										<!-- aria-controls names this only while it exists. The panel is
 										     rendered rather than hidden, so a collapsed row naming it would
 										     point at an element that is not on the page. -->

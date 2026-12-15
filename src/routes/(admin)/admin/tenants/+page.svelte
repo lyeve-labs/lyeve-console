@@ -199,7 +199,7 @@
 		<NotEnabled
 			level={2}
 			title="Tenant provisioning"
-			description="Creating tenants is not enabled on this engine.{stillEditable}"
+			description="Your license does not include creating tenants.{stillEditable}"
 			url={data.provisioningUrl || null}
 		/>
 	{/if}

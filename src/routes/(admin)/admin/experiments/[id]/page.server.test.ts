@@ -121,6 +121,12 @@ describe('the experiment load', () => {
 
 		await expect(load(loadEvent())).rejects.toMatchObject({ status: pageStatus });
 	});
+
+	it('names the license when the experiment read was refused for it', async () => {
+		route({ [`/experiments/${ID}`]: new ApiError(402, 'refused', {}) });
+
+		await expect(load(loadEvent())).rejects.toMatchObject({ status: 402, body: { message: 'Your license does not include A/B testing.' } });
+	});
 });
 
 function actionEvent(form: Record<string, string>) {

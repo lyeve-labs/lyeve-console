@@ -16,7 +16,8 @@
 	import { csrfHeaders } from '#lib/api/csrf.ts';
 	import { SIGN_IN_AGAIN } from '#lib/session.ts';
 	import { renewingOnce } from '#lib/renew.ts';
-	import type { MediaItem } from '#lib/api/media.ts';
+	import { DEFAULT_UPLOAD_LIMIT_BYTES, UPLOAD_ACCEPT, refusedUploadLimit, type MediaItem } from '#lib/api/media.ts';
+	import { formatBytes } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '#lib/enhance.ts';
@@ -139,8 +140,15 @@
 					// Only the engine's refusals carry a code, and their sentence is
 					// written for the operator. A 5xx can come from a proxy after the
 					// engine stored the file, so it names the file and claims nothing.
+					// A file over a size limit gets a sentence of its own, with the
+					// limit when the refusal states it. The plugin's refusal carries
+					// no code, so its raw text would otherwise reach the page.
+					const limit = refusedUploadLimit(res.status, j.error ?? '');
 					if (res.status >= 500) {
 						uploadError = `Could not confirm that ${file.name} uploaded. Check the library before you try again.`;
+					} else if (res.status === 413 || limit !== null) {
+						const ceiling = limit !== null ? `the ${formatBytes(limit)} limit` : 'the upload limit';
+						uploadError = `${file.name} is larger than ${ceiling} and was not uploaded.`;
 					} else {
 						uploadError = j.code && j.error ? j.error : `${file.name} was refused and was not uploaded.`;
 					}
@@ -190,7 +198,7 @@
 				bind:this={picker}
 				type="file"
 				multiple
-				accept="image/*,application/pdf,video/*,audio/*,text/*"
+				accept={UPLOAD_ACCEPT}
 				aria-label="Choose files to upload"
 				tabindex={-1}
 				class="sr-only"
@@ -205,6 +213,10 @@
 			</Button>
 		{/if}
 	{/snippet}
+
+	{#if data.items.ok}
+		<p class="text-xs text-muted">By default a file can be up to {formatBytes(DEFAULT_UPLOAD_LIMIT_BYTES)}. SVG files are not accepted.</p>
+	{/if}
 
 	{#if uploadError}
 		<Alert tone="danger">{uploadError}</Alert>

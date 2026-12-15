@@ -85,11 +85,11 @@ describe('the answer', () => {
 	});
 
 	// The status a tester meets and misreads as a broken request.
-	it('explains a 402 as a disabled plugin rather than a bad request', () => {
+	it('explains a 402 as the license rather than a bad request', () => {
 		const { container } = render(LabsPage, {
 			props: props({}, { rest: result({ status: 402, statusText: 'Payment Required' }) }),
 		});
-		expect(said(container)).toContain('Changing the request does not help');
+		expect(said(container)).toContain('Your license does not include this route. Changing the request does not help.');
 	});
 
 	it('says a body is empty rather than rendering nothing', () => {

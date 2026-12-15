@@ -132,7 +132,7 @@
 
 	{#if data.incomingWebhooks.ok && isSuperAdmin && held}
 		<Alert tone="warn">
-			Creating and changing incoming webhooks is not enabled on this engine. You can still delete them.
+			Your license does not include creating or changing incoming webhooks. You can still delete them.
 		</Alert>
 	{/if}
 

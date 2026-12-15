@@ -7,8 +7,16 @@ import { parseTrigger, sampleKey, testFailure, untilOptions } from './test-run';
 describe('sampleKey', () => {
 	it('follows the type and the kind, and a system event by its name and scope', () => {
 		expect(sampleKey({ type: 'trigger.http', config: { path: '/a' } })).toBe('trigger.http:');
-		expect(sampleKey({ type: 'trigger.event', config: { kind: 'content' } })).toBe('trigger.event:content');
+		expect(sampleKey({ type: 'trigger.event', config: { kind: 'content' } })).toBe('trigger.event:content::');
 		expect(sampleKey({ type: 'trigger.event', config: { kind: 'system', name: 'user.created', schema: 'x' } })).toBe('trigger.event:system:user.created:x');
+	});
+
+	it('follows the content type and the event of a content trigger, so the sample resets when either changes', () => {
+		const orders = sampleKey({ type: 'trigger.event', config: { kind: 'content', schema: 'orders', event: 'after_create' } });
+		expect(sampleKey({ type: 'trigger.event', config: { kind: 'content', schema: 'customers', event: 'after_create' } })).not.toBe(orders);
+		expect(sampleKey({ type: 'trigger.event', config: { kind: 'content', schema: 'orders', event: 'after_update' } })).not.toBe(orders);
+		// No kind is a content trigger, the engine's default.
+		expect(sampleKey({ type: 'trigger.event', config: { schema: 'orders', event: 'after_create' } })).toBe(orders);
 	});
 });
 
@@ -32,8 +40,8 @@ describe('parseTrigger', () => {
 
 describe('testFailure', () => {
 	it('names the nodes a 402 refused', () => {
-		const out = testFailure(new FlowRefusal([{ node_id: 'orders', path: '/type', message: 'x' }]));
-		expect(out).toMatchObject({ kind: 'refused', text: 'One element uses a feature that is not enabled on this engine: orders.' });
+		const out = testFailure(new FlowRefusal([{ node_id: 'orders', path: '/type', message: 'x' }]), (id) => (id === 'orders' ? 'Load orders' : undefined));
+		expect(out).toMatchObject({ kind: 'refused', text: 'Load orders uses a feature your license does not include.' });
 	});
 
 	it('reads the blocked message as the blocked state and a 422 list as problems', () => {

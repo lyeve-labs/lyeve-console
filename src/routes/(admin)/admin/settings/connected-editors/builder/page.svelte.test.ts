@@ -91,6 +91,12 @@ describe('the page', () => {
 		expect(said()).not.toContain('Writes a minute for each connection');
 	});
 
+	it('calls a tenant the plugin is withheld from turned off, as the plugin notice does', () => {
+		render(Page, { props: props({ gate: { state: 'withheld' }, settings: null }) });
+		expect(said()).toContain('Turned off for this tenant');
+		expect(said()).not.toContain('Not enabled on this engine');
+	});
+
 	it('says so when the settings route is missing from the plugin', () => {
 		render(Page, { props: props({ settings: { ok: false, gate: { state: 'absent' } } }) });
 		expect(said()).toContain('Builder settings need a newer version of the builder plugin.');

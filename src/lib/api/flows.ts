@@ -64,6 +64,8 @@ export interface ValidationError {
 export interface ValidationResult {
 	ok: boolean;
 	errors: ValidationError[];
+	/** What does not stop a save but would fail a run. Absent when there is none. */
+	warnings?: ValidationError[];
 }
 
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'canceled';
@@ -128,6 +130,11 @@ export interface FlowTemplate {
 	 * ids at fault. Absent when the plugin does not send it.
 	 */
 	enabled?: boolean;
+	/**
+	 * What the template expects the tenant to have set up, one kind:name entry
+	 * each. Empty for a saved template, and absent from an older plugin.
+	 */
+	needs?: string[];
 }
 
 export type DatasourceKind = 'postgres' | 'mysql' | 'mssql' | 'http' | 'google_sheets';
@@ -271,6 +278,14 @@ export function validateFlow(
 
 export function testFlow(client: HttpClient, id: string, body: TestRequest): Promise<FlowRun> {
 	return client.post<FlowRun>(`${BASE}/${encodeURIComponent(id)}/test`, body);
+}
+
+/**
+ * Runs the published version once, for real, with the trigger input given.
+ * Every node acts: nothing runs as a dry run.
+ */
+export function runFlow(client: HttpClient, id: string, trigger: unknown): Promise<FlowRun> {
+	return client.post<FlowRun>(`${BASE}/${encodeURIComponent(id)}/run`, { trigger });
 }
 
 export async function listRuns(

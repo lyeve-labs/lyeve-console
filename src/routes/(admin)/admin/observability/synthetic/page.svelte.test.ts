@@ -72,11 +72,11 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 });
 
 describe('the gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(SyntheticPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, probes: [] }),
 		});
-		expect(said(container)).toContain('Not enabled on this engine');
+		expect(said(container)).toContain('Not included in your license');
 		expect(said(container)).not.toContain('No probes yet');
 	});
 
@@ -263,6 +263,16 @@ describe('notice channels', () => {
 		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
 		expect(dialog.querySelector('[data-testid="refusal-notice"]')).not.toBeNull();
 		expect(container.querySelectorAll('[data-testid="refusal-notice"]')).toHaveLength(1);
+	});
+
+	it.each([
+		[{ state: 'locked', upgradeUrl: '' }, 'Not included in your license'],
+		[{ state: 'absent' }, 'Not enabled on this engine. Notice channels are not included in this build.'],
+	])('names the license or the build for refused channels', (gate, words) => {
+		const { container } = render(SyntheticPage, {
+			props: props({ channelsFor: { probe: probe(), read: null, gate } }),
+		});
+		expect(said(container.querySelector('[role="dialog"]') as HTMLElement)).toContain(words);
 	});
 
 	it('says a failed channels read failed', () => {

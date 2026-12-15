@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FlowInspector from './FlowInspector.svelte';
+import { tick } from 'svelte';
 import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '#lib/flow/fixtures.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
@@ -15,6 +16,32 @@ function setup(selected: Selection, errors: ValidationError[]) {
 		props: { definition: joinFlow, catalog: fixtureCatalog, selected, errors, onchange: vi.fn(), onselect: vi.fn() },
 	});
 }
+
+describe('FlowInspector node header', () => {
+	it('shows the node id and what the node does as text, not only on hover', () => {
+		const { getByTestId } = setup({ kind: 'node', id: 'orders' }, []);
+		const header = getByTestId('inspector-header');
+		expect(header.querySelector('[data-testid="node-id"]')?.textContent).toBe('orders');
+		const spec = fixtureCatalog.find((s) => s.type === 'content.query');
+		expect(getByTestId('node-description').textContent).toBe(spec?.description);
+		expect(header.querySelector('[title]')).toBeNull();
+	});
+});
+
+describe('FlowInspector upstream outputs', () => {
+	it('lists the outputs the selected node can read, under its settings', () => {
+		const { getByTestId } = setup({ kind: 'node', id: 'join' }, []);
+		const list = getByTestId('upstream-outputs');
+		expect(list.textContent).toContain('nodes.orders.output');
+		expect(list.textContent).toContain('Load orders');
+		expect(list.textContent).toContain('nodes.shipments.output');
+	});
+
+	it('shows none for a node nothing feeds', () => {
+		const { queryByTestId } = setup({ kind: 'node', id: 'orders' }, []);
+		expect(queryByTestId('upstream-outputs')).toBeNull();
+	});
+});
 
 describe('FlowInspector validation errors', () => {
 	it('shows a config error under its field and not in the list at the bottom', () => {
@@ -61,6 +88,26 @@ describe('FlowInspector validation errors', () => {
 			},
 		});
 		expect(getByTestId('orphan-errors').textContent).toContain('/type: unknown node type');
+	});
+});
+
+describe('FlowInspector warnings', () => {
+	it('shows a warning for the selected node as a sentence, and none for another node', () => {
+		const warnings: ValidationError[] = [
+			{
+				node_id: 'join',
+				path: '/config/headers/Location',
+				message: 'the response redirects to evil.example, which this flow may not do until evil.example is added to the redirect hosts on its HTTP trigger',
+			},
+		];
+		const props = { definition: joinFlow, catalog: fixtureCatalog, errors: [], warnings, onchange: vi.fn(), onselect: vi.fn() };
+		const { getByTestId, unmount } = render(FlowInspector, { props: { ...props, selected: { kind: 'node', id: 'join' } } });
+		expect(getByTestId('node-warnings').textContent).toContain(
+			'The response redirects to evil.example, which this flow may not do until evil.example is added to the redirect hosts on its HTTP trigger.',
+		);
+		unmount();
+		const other = render(FlowInspector, { props: { ...props, selected: { kind: 'node', id: 'orders' } } });
+		expect(other.queryByTestId('node-warnings')).toBeNull();
 	});
 });
 
@@ -203,7 +250,7 @@ describe('FlowInspector event trigger', () => {
 		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['example', 'flow']);
 		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('example.opened')) as HTMLElement);
 		expect(onchange.mock.calls[0][0].trigger.config).toEqual({ kind: 'system', name: 'example.opened' });
-		await fireEvent.input(getByLabelText(/^filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
+		await fireEvent.input(getByLabelText(/^Filter/), { target: { value: '{{ trigger.data.error != "" }}' } });
 		expect(onchange.mock.calls[1][0].trigger.config).toEqual({ kind: 'system', name: 'flow.run_failed', filter: '{{ trigger.data.error != "" }}' });
 	});
 
@@ -287,11 +334,11 @@ describe('FlowInspector locked triggers', () => {
 		const { container, getByTestId } = render(FlowInspector, {
 			props: { definition: joinFlow, catalog: withLocked(fixtureCatalog, ['trigger.http']), selected: null, onchange: vi.fn(), onselect: vi.fn() },
 		});
-		expect(getByTestId('trigger-locked').textContent).toContain('not enabled on this engine');
+		expect(getByTestId('trigger-locked').textContent).toContain('Not included in your license. A flow that uses this trigger cannot be saved.');
 		await fireEvent.click(container.querySelector('#trigger-type') as HTMLElement);
 		const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim());
 		expect(options.slice(0, 3)).toEqual(['Schedule', 'Event', 'HTTP request']);
-		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not enabled on this engine', 'Email']);
+		expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Not included in your license', 'Email']);
 	});
 
 	it('marks nothing when the trigger is enabled', () => {
@@ -311,10 +358,47 @@ describe('FlowInspector locked triggers', () => {
 		const { queryByTestId } = render(FlowInspector, {
 			props: { definition, catalog, selected: null, flowId: 'f1', origin: 'https://cms.example.com', onchange: vi.fn(), onselect: vi.fn() },
 		});
-		expect(queryByTestId('endpoint-locked-path')).not.toBeNull();
+		expect(queryByTestId('endpoint-locked-path')?.textContent?.trim()).toBe('Not included in your license.');
 		expect(queryByTestId('endpoint-locked-grpc')).toBeNull();
 		expect(queryByTestId('endpoint-locked-rest')).toBeNull();
 		expect(queryByTestId('option-locked-path')).not.toBeNull();
+	});
+});
+
+describe('FlowInspector schedule', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	function scheduled(config: Record<string, unknown>) {
+		return render(FlowInspector, {
+			props: { definition: { ...joinFlow, trigger: { type: 'trigger.cron', config } }, catalog: fixtureCatalog, selected: null, onchange: vi.fn(), onselect: vi.fn() },
+		});
+	}
+
+	it('says when a schedule runs, in plain words, and when it runs next in its timezone', () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T14:05:00Z') });
+		const { getByTestId } = scheduled({ schedule: '0 2 * * *', timezone: 'Europe/Amsterdam' });
+		const line = getByTestId('flow-schedule');
+		expect(line.textContent).toContain('Runs every day at 02:00.');
+		expect(line.textContent).toContain('Next run: Mon, Dec 14, 2026, 02:00 GMT+1');
+	});
+
+	it('moves the next run on while the panel stays open', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-13T14:05:00Z') });
+		const { getByTestId } = scheduled({ schedule: '*/15 * * * *', timezone: 'UTC' });
+		expect(getByTestId('flow-schedule').textContent).toContain('Next run: Sun, Dec 13, 2026, 14:15 UTC');
+		vi.advanceTimersByTime(11 * 60_000);
+		await tick();
+		expect(getByTestId('flow-schedule').textContent).toContain('Next run: Sun, Dec 13, 2026, 14:30 UTC');
+	});
+
+	it('shows only the next run for a shape with no plain reading, and nothing for an expression it cannot read', () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T14:05:00Z') });
+		const odd = scheduled({ schedule: '15 2-6 * * *', timezone: 'UTC' });
+		expect(odd.getByTestId('flow-schedule').textContent?.trim()).toBe('Next run: Mon, Dec 14, 2026, 02:15 UTC');
+		cleanup();
+		expect(scheduled({ schedule: 'not cron' }).queryByTestId('flow-schedule')).toBeNull();
 	});
 });
 

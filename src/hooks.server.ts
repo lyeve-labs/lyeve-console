@@ -122,7 +122,11 @@ export const handleFetch: HandleFetch = async ({ request, fetch, event }) => {
 	// it would read this server's runtime for every person.
 	const browser = event.request?.headers.get('user-agent');
 	if (browser) outbound.headers.set('user-agent', browser);
-	const response = await fetch(outbound);
+	// SvelteKit's fetch answers a URL on this app's own origin inside the app,
+	// so an engine behind a proxy on that origin would never be reached. The
+	// call goes out on the platform's fetch then.
+	const send = target.origin === event.url.origin ? globalThis.fetch : fetch;
+	const response = await send(outbound);
 	// A rewritten call leaves this app, so SvelteKit does not pass the
 	// engine's cookies on to the browser. The CSRF pair has to arrive anyway.
 	relayEngineCookies(response.headers, event.cookies);

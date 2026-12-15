@@ -63,6 +63,34 @@ describe('FlowTemplateGallery', () => {
 		expect(onuse).toHaveBeenCalledWith(fixtureTemplates[1]);
 	});
 
+	it('marks a template the license does not cover in the words every lock uses', () => {
+		const { getByTestId } = setup({ templates: [{ ...fixtureTemplates[0], enabled: false }] });
+		expect(getByTestId('template-locked').textContent?.trim()).toBe('Not included in your license');
+	});
+
+	it('lists what a template needs, with a link where each is set up', () => {
+		const { getByTestId } = setup({
+			templates: [{ ...fixtureTemplates[0], needs: ['datasource:cloudflare', 'variable:site_url', 'capability:example', 'secret:api_token'] }],
+		});
+		const needs = getByTestId('template-needs');
+		expect(needs.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Needs a datasource named cloudflare, a variable named site_url and a secret variable named api_token.',
+		);
+		const links = [...needs.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+		expect(links).toEqual([
+			['a datasource named cloudflare', '/admin/flows/datasources'],
+			['a variable named site_url', '/admin/flows/variables'],
+			['a secret variable named api_token', '/admin/flows/variables'],
+		]);
+	});
+
+	it('shows no needs line for an empty list, an engine that sends none, or a capability alone', () => {
+		const { queryByTestId } = setup({
+			templates: [{ ...fixtureTemplates[0], needs: [] }, fixtureTemplates[1], { ...fixtureTemplates[2], needs: ['capability:example'] }],
+		});
+		expect(queryByTestId('template-needs')).toBeNull();
+	});
+
 	it('says the engine offered none when the list is empty', () => {
 		const { queryByTestId } = setup({ templates: [] });
 		expect(queryByTestId('template-gallery')).toBeNull();
@@ -77,7 +105,7 @@ describe('FlowTemplateGallery', () => {
 		expect(getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/admin/flows/f1');
 	});
 
-	it('names the feature in a heading of its own when templates are not enabled', () => {
+	it('names the feature in a heading of its own when the license leaves templates out', () => {
 		const { getByRole } = setup({ templates: [], gate: { state: 'locked', upgradeUrl: '' } });
 		expect(getByRole('heading', { name: 'Flow templates' })).toBeTruthy();
 	});

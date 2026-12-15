@@ -269,11 +269,37 @@ describe('a refused or failed upload', () => {
 	// Only the engine's refusals carry a code. A 4xx body without one, such
 	// as a proxy's, is not the engine's sentence.
 	it('says it in its own words when a refusal carries no code', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => answer(413, { error: 'client intended to send too large body' })));
+		vi.stubGlobal('fetch', vi.fn(async () => answer(400, { error: 'invalid multipart form' })));
 		setup();
 		await pick();
 		await waitFor(() => expect(document.body.textContent).toContain('new.png was refused and was not uploaded.'));
+		expect(document.body.textContent).not.toContain('invalid multipart');
+		vi.unstubAllGlobals();
+	});
+
+	it('says a file was too large, with the limit when the refusal states it', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => answer(413, { error: 'Request body exceeds the 10485760 byte limit.' })));
+		setup();
+		await pick();
+		await waitFor(() => expect(document.body.textContent).toContain('new.png is larger than the 10.0 MB limit and was not uploaded.'));
+		vi.unstubAllGlobals();
+	});
+
+	it('says a file was too large in its own words when a proxy refused it', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => answer(413, { error: 'client intended to send too large body' })));
+		setup();
+		await pick();
+		await waitFor(() => expect(document.body.textContent).toContain('new.png is larger than the upload limit and was not uploaded.'));
 		expect(document.body.textContent).not.toContain('client intended');
+		vi.unstubAllGlobals();
+	});
+
+	it('reads the media limit out of its refusal rather than showing its raw text', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => answer(422, { error: 'file too large: 209715200 bytes (max 104857600)' })));
+		setup();
+		await pick();
+		await waitFor(() => expect(document.body.textContent).toContain('new.png is larger than the 100.0 MB limit and was not uploaded.'));
+		expect(document.body.textContent).not.toContain('bytes (max');
 		vi.unstubAllGlobals();
 	});
 
@@ -304,6 +330,16 @@ describe('a refused or failed upload', () => {
 });
 
 describe('media library controls carry a name', () => {
+	it('states the default size limit and keeps SVG files out of the picker', () => {
+		setup();
+
+		expect(document.body.textContent).toContain('By default a file can be up to 10.0 MB. SVG files are not accepted.');
+		const accept = (screen.getByLabelText('Choose files to upload') as HTMLInputElement).accept.split(',');
+		expect(accept).not.toContain('image/*');
+		expect(accept).toContain('image/png');
+		expect(accept.some((type) => type.includes('svg'))).toBe(false);
+	});
+
 	it('names the file picker the upload button opens', () => {
 		// sr-only hides the picker from the eye and not from a screen reader, so
 		// without a label it is reached as a file field with no name at all.

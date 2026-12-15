@@ -106,15 +106,24 @@ export function isLockedOption(schema: JsonSchema): boolean {
 	return schema['x-enabled'] === false;
 }
 
+/** Words a key spells in lower case that a label writes in capitals. */
+const ABBREVIATIONS = new Set(['api', 'csv', 'html', 'http', 'id', 'ip', 'json', 'jwt', 'smtp', 'sql', 'ttl', 'uri', 'url']);
+
 /**
- * A label for a property: its title, else the key with underscores as spaces.
- * A content type picker the plugin left untitled is keyed `schema`, the API's
- * name, so it reads "content type" instead.
+ * A label for a property: its title, else the key in sentence case, with
+ * underscores as spaces and an abbreviation in capitals. A content type
+ * picker the plugin left untitled is keyed `schema`, the API's name, so it
+ * reads "Content type" instead.
  */
 export function labelFor(key: string, schema: JsonSchema): string {
 	if (typeof schema.title === 'string' && schema.title) return schema.title;
-	if (schema['x-source'] === 'content-schemas') return 'content type';
-	return key.replace(/_/g, ' ');
+	if (schema['x-source'] === 'content-schemas') return 'Content type';
+	const words = key
+		.split('_')
+		.filter(Boolean)
+		.map((w) => (ABBREVIATIONS.has(w.toLowerCase()) ? w.toUpperCase() : w));
+	const label = words.join(' ');
+	return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /** A number typed into a field, or undefined for a blank or unparsable one. */

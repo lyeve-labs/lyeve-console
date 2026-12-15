@@ -10,10 +10,10 @@ describe('recoveryRefusal', () => {
 		});
 	});
 
-	it('reads a 402 as a way in this engine does not enable', () => {
+	it('reads a 402 as a way in the license does not include', () => {
 		expect(recoveryRefusal(new ApiError(402, 'x'), 'Password reset')).toEqual({
 			status: 404,
-			error: 'Password reset is not enabled on this engine. Ask a super admin to sign you in.',
+			error: "This engine's license does not include password reset. Ask a super admin to sign you in.",
 		});
 	});
 

@@ -138,7 +138,7 @@ describe('the incoming webhook drawer and the failures of other actions', () => 
  * them live let the reader fill in the whole form before the refusal arrived.
  */
 describe('the incoming webhook controls and the license', () => {
-	const HELD = 'Creating and changing incoming webhooks is not enabled on this engine.';
+	const HELD = 'Your license does not include creating or changing incoming webhooks.';
 
 	it('holds New and Edit with the reason when the plugin says the license is missing', () => {
 		const { container, getByRole } = setup({ licensed: false });

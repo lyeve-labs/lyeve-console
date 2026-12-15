@@ -12,6 +12,13 @@ const query = fixtureCatalog.find((s) => s.type === 'content.query')!;
 const join = fixtureCatalog.find((s) => s.type === 'data.join')!;
 const respond = fixtureCatalog.find((s) => s.type === 'response')!;
 const call = fixtureCatalog.find((s) => s.type === 'flow.call')!;
+
+describe('NodeConfigForm expression hint', () => {
+	it('shows an example of an expression', () => {
+		const { container } = render(NodeConfigForm, { props: { schema: respond.config_schema, value: {}, onchange: vi.fn() } });
+		expect(container.textContent).toContain('such as {{ input.email }}');
+	});
+});
 const event = fixtureCatalog.find((s) => s.type === 'trigger.event')!;
 
 describe('NodeConfigForm', () => {
@@ -19,10 +26,10 @@ describe('NodeConfigForm', () => {
 		const { container, getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders', limit: 100 }, onchange: vi.fn() },
 		});
-		expect((getByLabelText(/^content type/) as HTMLInputElement).value).toBe('orders');
-		expect((getByLabelText('limit') as HTMLInputElement).value).toBe('100');
+		expect((getByLabelText(/^Content type/) as HTMLInputElement).value).toBe('orders');
+		expect((getByLabelText('Limit') as HTMLInputElement).value).toBe('100');
 		// A picker with nothing loaded is a plain field that says why.
-		const sort = getByLabelText('sort') as HTMLInputElement;
+		const sort = getByLabelText('Sort') as HTMLInputElement;
 		expect(sort.tagName).toBe('INPUT');
 		expect(container.textContent).toContain('This content type is not in the list');
 		// A free map renders as a key and value editor.
@@ -34,7 +41,7 @@ describe('NodeConfigForm', () => {
 		const { getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders' }, onchange },
 		});
-		await fireEvent.input(getByLabelText(/^content type/), { target: { value: 'customers' } });
+		await fireEvent.input(getByLabelText(/^Content type/), { target: { value: 'customers' } });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'customers' });
 	});
 
@@ -43,7 +50,7 @@ describe('NodeConfigForm', () => {
 		const { getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders', sort: '-x' }, onchange },
 		});
-		await fireEvent.input(getByLabelText('sort'), { target: { value: '' } });
+		await fireEvent.input(getByLabelText('Sort'), { target: { value: '' } });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'orders' });
 	});
 
@@ -52,7 +59,7 @@ describe('NodeConfigForm', () => {
 		const { getByLabelText, getByRole } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: 'orders', populate: ['customer'] }, onchange },
 		});
-		const input = getByLabelText('populate') as HTMLInputElement;
+		const input = getByLabelText('Populate') as HTMLInputElement;
 		input.value = 'items';
 		await fireEvent.keyDown(input, { key: 'Enter' });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'orders', populate: ['customer', 'items'] });
@@ -68,7 +75,7 @@ describe('NodeConfigForm', () => {
 			props: { schema: join.config_schema, value: { how: 'left', many: true }, onchange },
 		});
 		expect(getByRole('combobox', { name: /how/i })).toBeTruthy();
-		const many = getByLabelText('many') as HTMLElement;
+		const many = getByLabelText('Many') as HTMLElement;
 		await fireEvent.click(many);
 		expect(onchange).toHaveBeenLastCalledWith({ how: 'left', many: false });
 	});
@@ -78,7 +85,7 @@ describe('NodeConfigForm', () => {
 		const { getByLabelText, getByRole } = render(NodeConfigForm, {
 			props: { schema: respond.config_schema, value: { headers: { 'x-a': '1' } }, onchange },
 		});
-		expect(getByRole('heading', { level: 3, name: 'headers' })).toBeTruthy();
+		expect(getByRole('heading', { level: 3, name: 'Headers' })).toBeTruthy();
 		const draft = getByLabelText('New key') as HTMLInputElement;
 		await fireEvent.input(draft, { target: { value: 'x-b' } });
 		await fireEvent.keyDown(draft, { key: 'Enter' });
@@ -156,13 +163,13 @@ describe('NodeConfigForm pickers', () => {
 		const { container, getByLabelText } = render(NodeConfigForm, {
 			props: { schema: query.config_schema, value: { schema: '{{ trigger.query.schema }}' }, schemas: fixtureSchemas, onchange },
 		});
-		const custom = getByLabelText('content type value') as HTMLInputElement;
+		const custom = getByLabelText('Content type value') as HTMLInputElement;
 		expect(custom.value).toBe('{{ trigger.query.schema }}');
 		await fireEvent.input(custom, { target: { value: '{{ vars.schema }}' } });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: '{{ vars.schema }}' });
 		// The escape row is there for a value the list does know, too.
 		await pick(container, 'cfg-schema', 'Custom value');
-		expect(getByLabelText('content type value')).toBeTruthy();
+		expect(getByLabelText('Content type value')).toBeTruthy();
 	});
 
 	it('offers the fields of the sibling schema, with the system columns and both sort directions', async () => {
@@ -185,7 +192,7 @@ describe('NodeConfigForm pickers', () => {
 		});
 		await pick(container, 'cfg-populate', 'status');
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'orders', populate: ['customer', 'status'] });
-		const custom = getByLabelText('populate custom value') as HTMLInputElement;
+		const custom = getByLabelText('Populate custom value') as HTMLInputElement;
 		custom.value = 'items.product';
 		await fireEvent.keyDown(custom, { key: 'Enter' });
 		expect(onchange).toHaveBeenLastCalledWith({ schema: 'orders', populate: ['customer', 'items.product'] });
@@ -339,7 +346,7 @@ describe('NodeConfigForm locked options and choice lists', () => {
 		const { getByTestId, queryByTestId } = render(NodeConfigForm, {
 			props: { schema: trigger, value: {}, onchange: vi.fn() },
 		});
-		expect(getByTestId('option-locked-path').textContent).toContain('path: only the default is enabled on this engine.');
+		expect(getByTestId('option-locked-path').textContent).toContain('Path: your license includes only the default.');
 		expect(queryByTestId('option-locked-protocols')).toBeNull();
 		expect(queryByTestId('option-locked-auth')).toBeNull();
 	});
@@ -364,6 +371,16 @@ describe('the datasource picker when the list is empty', () => {
 
 	it('says a role that cannot list them so', () => {
 		expect(hintOf({ state: 'forbidden' })).toContain('Your role cannot list datasources. Type the name.');
+	});
+
+	it('names the license when the list was refused for it', () => {
+		expect(hintOf({ state: 'locked', upgradeUrl: '' })).toContain('Your license does not include datasources. Type the name.');
+	});
+
+	it('says the datasources are at their limit, and not that the license lacks them', () => {
+		const text = hintOf({ state: 'full', limit: 1, current: 1, upgradeUrl: '' });
+		expect(text).toContain("Limit reached for datasources. You're using 1 of 1. Type the name.");
+		expect(text).not.toContain('Your license does not include datasources');
 	});
 
 	it('says none exists when the read answered with none', () => {

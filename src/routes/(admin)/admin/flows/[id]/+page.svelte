@@ -39,6 +39,7 @@
 	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
 	import { csrfHeaders } from '#lib/api/csrf.ts';
 	import { submitter } from '#lib/forms.svelte.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { TablesState } from '#lib/components/flow/TablesPanel.svelte';
 	import {
 		exportFlow,
@@ -55,8 +56,9 @@
 	import { emptyDefinition, type FlowDefinition, type FlowStatus, type RefusalNotice, type Selection } from '#lib/flow/types.ts';
 	import { tick, untrack } from 'svelte';
 	import { formatDuration } from '#lib/flow/time.ts';
-	import { defaultTriggerJSON, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
-	import { blockedText, missingPluginOf } from '#lib/flow/blocked.ts';
+	import { defaultTriggerJSON, statusTone, statusWord, triggerLabel } from '#lib/flow/triggers.ts';
+	import { NOT_IN_LICENSE, blockedText, missingPluginOf, notEnabledText } from '#lib/flow/blocked.ts';
+	import { LICENSE_PAGE } from '#lib/api/refusal.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
 	import { describeError } from '#lib/flow/problems.ts';
@@ -64,7 +66,7 @@
 	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
 	import { focusMode } from '#lib/flow/focus.svelte.ts';
-	import { parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
+	import { RUN_QUESTION, parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
 	import { renewingOnce } from '#lib/renew.ts';
 	import { ICON } from '#lib/icon.ts';
 
@@ -95,6 +97,14 @@
 	// A ceiling refusal can name where a license allowing more is bought,
 	// and that link goes first when it is safe to follow.
 	const enableLink = $derived(instance.upgradeLink(refusal?.upgradeUrl || null));
+	// The license page exists only on an engine that links a license module,
+	// and opens only for an admin or a super admin. Anyone else reads the
+	// sentence alone.
+	const canOpenLicense = $derived(instance.licenseModule() && isAdmin);
+	const openableLink = $derived(enableLink && (enableLink.href !== LICENSE_PAGE || canOpenLicense) ? enableLink : null);
+	const refusalLink = $derived(openableLink ?? (canOpenLicense ? { href: LICENSE_PAGE, label: 'View the license' } : null));
+	/** A node's name as the canvas shows it, for a sentence that names it. */
+	const nodeName = (id: string) => nodeById(definition, id)?.name;
 
 	// The page owns the definition. The canvas and the inspector both edit it
 	// and the save action posts it. Nothing else holds a copy. It is seeded
@@ -192,6 +202,7 @@
 	}
 
 	const errors = $derived(validation?.errors ?? []);
+	const warnings = $derived(validation?.warnings ?? []);
 
 	// The problems list opens from the count in the toolbar and closes with
 	// its last problem.
@@ -314,7 +325,7 @@
 			tab = 'test';
 			drawerOpen = true;
 		} catch (err) {
-			const failure = testFailure(err);
+			const failure = testFailure(err, nodeName);
 			if (failure.kind === 'blocked') {
 				runBlocked = true;
 				drawerOpen = false;
@@ -367,6 +378,36 @@
 		deleteFlowForm?.requestSubmit();
 	}
 	let disableForm = $state<HTMLFormElement | undefined>();
+
+	// Run posts the Test tab's trigger to the published version through a
+	// form action, after the kit's confirm, so it is a write like any other.
+	let runForm = $state<HTMLFormElement | undefined>();
+	let running = $state(false);
+	function runPublished() {
+		const trigger = parseTrigger(triggerJSON);
+		if (!trigger.ok) {
+			testError = trigger.error;
+			tab = 'test';
+			drawerOpen = true;
+			return;
+		}
+		runForm?.requestSubmit();
+	}
+	const runEnhance: SubmitFunction = async ({ cancel, formData }) => {
+		if (!(await confirm(RUN_QUESTION.question, RUN_QUESTION.detail, { confirmLabel: RUN_QUESTION.label }))) {
+			cancel();
+			return;
+		}
+		formData.set(CONFIRM_FIELD, CONFIRMED);
+		running = true;
+		return async ({ update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				running = false;
+			}
+		};
+	};
 
 	// Drawer
 	let drawerOpen = $state(true);
@@ -487,6 +528,11 @@
 		if ('run' in form && form.run) {
 			lastRun = form.run;
 			focusStep = null;
+			if ('ran' in form && form.ran) {
+				testError = '';
+				tab = 'test';
+				drawerOpen = true;
+			}
 		}
 		if ('errors' in form && Array.isArray(form.errors)) {
 			validation = { ok: false, errors: form.errors };
@@ -621,6 +667,9 @@
 				<input type="hidden" name="definition" value={definitionJSON} />
 			</form>
 			<form method="POST" action="?/disable" use:enhance={disableFlow.enhance} id="flow-disable" class="hidden" bind:this={disableForm}></form>
+			<form method="POST" action="?/runPublished" use:enhance={runEnhance} id="flow-run" class="hidden" bind:this={runForm}>
+				<input type="hidden" name="trigger" value={triggerJSON} />
+			</form>
 			{#if assistantOn}
 				<form method="POST" action="?/explain" use:enhance={assistant.explainSubmit} bind:this={explainForm} id="flow-explain" class="hidden">
 					<input type="hidden" name="definition" value={definitionJSON} />
@@ -666,6 +715,8 @@
 				ondelete={askDelete}
 				ontest={runTest}
 				{testing}
+				onrun={runPublished}
+				{running}
 				{writes}
 				saving={saveFlow.pending}
 				publishing={publishFlow.pending}
@@ -694,11 +745,13 @@
 				     are in the problems list and on the canvas, and this says
 				     what they have in common and where the feature is turned on. -->
 				<div class="shrink-0 px-3 pt-2" data-testid="flow-refusal">
-					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : 'Not enabled on this engine'} dismissible>
+					<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : NOT_IN_LICENSE} dismissible>
 						{#snippet children()}
-							{form && 'error' in form ? form.error : ''}
-							{#if enableLink}
-								<InlineUpgradeLink link={enableLink} raises={refusal.limit !== null} />
+							<!-- The engine names the nodes by id. The sentence is said
+							     again here with the names the canvas shows. -->
+							{refusal.limit === null && refusal.nodeIds.length > 0 ? notEnabledText(refusal.nodeIds, nodeName) : form && 'error' in form ? form.error : ''}
+							{#if refusalLink}
+								<InlineUpgradeLink link={refusalLink} raises={refusal.limit !== null} />
 							{/if}
 						{/snippet}
 					</Alert>
@@ -778,6 +831,7 @@
 						catalog={data.catalog}
 						{selected}
 						{errors}
+						{warnings}
 						schemas={data.schemas}
 						datasources={data.datasources}
 						datasourcesGate={data.datasourcesGate}
@@ -818,6 +872,7 @@
 						{testing}
 						run={lastRun}
 						focus={focusStep}
+						nodes={definition.nodes}
 						onrun={runTest}
 					/>
 				{:else if tab === 'runs'}
@@ -841,9 +896,9 @@
 								<tbody>
 									{#each data.runs.value.rows as run (run.id)}
 										<tr>
-											<td><Badge tone={statusTone(run.status)} dot>{run.status}</Badge></td>
+											<td><Badge tone={statusTone(run.status)} dot>{statusWord(run.status)}</Badge></td>
 											<td data-cell="nowrap" class="text-muted">{triggerLabel(run.trigger_type)}</td>
-											<td data-cell="nowrap" class="text-muted">{run.is_test ? 'test' : 'live'}</td>
+											<td data-cell="nowrap" class="text-muted">{statusWord(run.is_test ? 'test' : 'live')}</td>
 											<td data-cell="nowrap" class="tabular-nums text-muted">{formatDuration(run.duration_ms)}</td>
 											<td data-cell="nowrap" class="text-muted" title={formatDateTime(run.started_at)}>{formatDateTime(run.started_at)}</td>
 											<td>
@@ -907,7 +962,7 @@
 		onuse={(t) => void startFromTemplate(t)}
 	/>
 
-	<FlowImportDrawer bind:open={showImport} slug={data.flow.slug} failure={importFailure} {enableLink} />
+	<FlowImportDrawer bind:open={showImport} slug={data.flow.slug} failure={importFailure} enableLink={openableLink} />
 
 	<form
 		method="POST"
@@ -921,7 +976,6 @@
 		<NotEnabled
 			level={2}
 			title="Flows"
-			description="Flows are not enabled on this engine."
 		/>
 	</PageShell>
 {/if}

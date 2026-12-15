@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Lock from '@lucide/svelte/icons/lock';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
@@ -8,7 +8,7 @@
 	import InlineDataEditor from './InlineDataEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
 	import { isLocked, type DatasourceOption, type EventTypes, type FlowDefinition, type FlowOption, type NodeSpec, type SchemaOption, type Selection } from '#lib/flow/types.ts';
-	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode } from '#lib/flow/graph.ts';
+	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode, upstreamOf } from '#lib/flow/graph.ts';
 	import { categoryIcon, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { hasKnownKey, isLockedOption } from '#lib/flow/schema.ts';
@@ -16,7 +16,9 @@
 	import { isEventTriggerSchema } from '#lib/flow/events.ts';
 	import { flowEndpoints, slugError, type FlowEndpoint } from '#lib/flow/endpoints.ts';
 	import { FILL_NODE } from '#lib/flow/fill.ts';
+	import { describeSchedule, formatNextRun, nextRun } from '#lib/flow/schedule.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
 
@@ -25,6 +27,8 @@
 		catalog: NodeSpec[];
 		selected: Selection;
 		errors?: ValidationError[];
+		/** What would fail a run but does not stop a save, such as a redirect to a host the flow may not use. */
+		warnings?: ValidationError[];
 		/** The tenant's content schemas, for the pickers. */
 		schemas?: SchemaOption[];
 		/** The tenant's datasources, for the pickers and the names list. */
@@ -59,6 +63,7 @@
 		catalog,
 		selected,
 		errors = [],
+		warnings = [],
 		schemas = [],
 		datasources = [],
 		datasourcesGate = GATE_OK,
@@ -77,14 +82,38 @@
 		origin = '',
 	}: Props = $props();
 
-	const LOCKED = 'Not enabled on this engine';
+	const LOCKED = NOT_IN_LICENSE;
 
 	const endpoints = $derived(flowEndpoints(origin, flowId ?? '', definition));
+
+	// The clock the next run is read against. It moves each minute while a
+	// schedule is on screen, so a panel left open never shows a past run.
+	let now = $state(Date.now());
+	const scheduled = $derived(definition.trigger.type === 'trigger.cron');
+	$effect(() => {
+		if (!scheduled) return;
+		const timer = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(timer);
+	});
+
+	// A schedule trigger says when it runs in words and when it runs next, so
+	// the reader need not read the cron expression.
+	const schedule = $derived.by(() => {
+		if (!scheduled) return null;
+		const config = definition.trigger.config ?? {};
+		const expr = typeof config.schedule === 'string' ? config.schedule : '';
+		const tz = typeof config.timezone === 'string' ? config.timezone.trim() : '';
+		const words = describeSchedule(expr);
+		const next = nextRun(expr, tz, new Date(now));
+		if (!words && !next) return null;
+		return { words: words ? `Runs ${words.charAt(0).toLowerCase()}${words.slice(1)}.` : '', next: next ? formatNextRun(next, tz) : '' };
+	});
 	const slugProblem = $derived(slugError(definition.slug ?? ''));
 	const slugMoved = $derived(!!savedSlug && definition.slug !== savedSlug && !slugProblem);
 
 	const node = $derived(selected?.kind === 'node' ? nodeById(definition, selected.id) : undefined);
 	const nodeSpec = $derived(node ? specFor(catalog, node.type) : undefined);
+	const upstream = $derived(node ? upstreamOf(definition, node.id) : []);
 	const edge = $derived(selected?.kind === 'edge' ? findEdge(definition, selected.id) : undefined);
 	const note = $derived(selected?.kind === 'note' ? (definition.notes ?? []).find((n) => n.id === selected?.id) : undefined);
 
@@ -119,6 +148,13 @@
 	const events = $derived(eventTypes?.system ?? []);
 
 	const nodeErrors = $derived(node ? errors.filter((e) => e.node_id === node.id) : []);
+	const nodeWarnings = $derived(node ? warnings.filter((w) => w.node_id === node.id) : []);
+
+	/** The engine writes a warning as a clause, and the inspector shows it as a sentence. */
+	function asSentence(message: string): string {
+		const s = message.charAt(0).toUpperCase() + message.slice(1);
+		return s.endsWith('.') ? s : `${s}.`;
+	}
 	const flowErrors = $derived(errors.filter((e) => !e.node_id || e.node_id === 'trigger'));
 
 	// What no field can show: a path outside the config, or a config key the
@@ -182,7 +218,10 @@
 			<div class="min-w-0 flex-1">
 				<SectionHeading level={2}>{nodeSpec?.label ?? node.type}</SectionHeading>
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<p class="min-w-0 truncate font-mono text-xs text-muted" title={nodeSpec?.description}>{node.type}</p>
+					<p class="min-w-0 truncate font-mono text-xs text-muted">{node.type}</p>
+					<!-- The id is what the run viewer and expressions name the node by,
+					     so it shows here and not only under Advanced. -->
+					<p class="min-w-0 truncate text-xs text-faint">Id <span class="font-mono" data-testid="node-id">{node.id}</span></p>
 					{#if nodeSpec?.side_effects}<Badge tone="warn" size="sm">side effects</Badge>{/if}
 				</div>
 			</div>
@@ -201,6 +240,9 @@
 				</div>
 			{/if}
 		</div>
+		{#if nodeSpec?.description}
+			<p class="text-xs text-muted" data-testid="node-description">{nodeSpec.description}</p>
+		{/if}
 		<Input
 			id="node-name"
 			label="Name"
@@ -234,6 +276,27 @@
 			/>
 		{:else}
 			<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
+		{/if}
+		{#if nodeWarnings.length > 0}
+			<div data-testid="node-warnings">
+				<Alert tone="warn">
+					{#each nodeWarnings as w (w.path + w.message)}
+						<p>{asSentence(w.message)}</p>
+					{/each}
+				</Alert>
+			</div>
+		{/if}
+		{#if upstream.length > 0}
+			<!-- What an expression in the form above can name, so the reader
+			     does not have to look up each id on the canvas. -->
+			<div class="flex flex-col gap-1" data-testid="upstream-outputs">
+				<SectionHeading level={3} variant="eyebrow">Upstream outputs</SectionHeading>
+				<ul class="flex flex-col gap-1 text-xs">
+					{#each upstream as u (u.id)}
+						<li><code class="font-mono text-fg">nodes.{u.id}.output</code>{#if u.name}<span class="ml-2 text-faint">{u.name}</span>{/if}</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 		<!-- The id is what expressions and edges name the node by. It is set
 		     once and read everywhere, so it folds away under the settings the
@@ -287,7 +350,7 @@
 		{#if triggerLocked}
 			<p class="flex items-center gap-2 text-xs text-muted" data-testid="trigger-locked">
 				<Lock size={ICON.xs} aria-hidden="true" class="shrink-0" />
-				<span>This trigger is not enabled on this engine. A flow that uses it cannot be saved.</span>
+				<span>{LOCKED}. A flow that uses this trigger cannot be saved.</span>
 			</p>
 		{/if}
 		{#if triggerSpec && isEventTriggerSchema(triggerSpec.config_schema)}
@@ -328,6 +391,12 @@
 				{events}
 				onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
 			/>
+			{#if schedule}
+				<p class="flex flex-col gap-1 text-xs text-muted" data-testid="flow-schedule">
+					{#if schedule.words}<span>{schedule.words}</span>{/if}
+					{#if schedule.next}<span>Next run: {schedule.next}</span>{/if}
+				</p>
+			{/if}
 		{/if}
 		{#if endpoints.length > 0}
 			<div class="flex flex-col gap-3" data-testid="flow-endpoints">

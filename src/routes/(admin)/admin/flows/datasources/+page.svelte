@@ -31,6 +31,7 @@
 	import type { ActionData, PageData } from './$types';
 	import type { Datasource, DatasourceKind } from '#lib/api/flows.ts';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
+	import { NOT_IN_LICENSE } from '#lib/api/refusal.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { useInstance } from '#lib/instance.svelte.ts';
@@ -55,7 +56,7 @@
 	const available = $derived(data.available !== false);
 	// The plugin refuses an edit and a connection test as it refuses a create
 	// while datasources are not enabled. A delete it still takes.
-	const UNAVAILABLE = 'Datasources are not enabled on this engine';
+	const UNAVAILABLE = 'Your license does not include datasources';
 	// Only a super admin may grant writes or private addresses, or change
 	// either grant. An admin sees both and the reason they are fixed.
 	const superAdmin = $derived(data.user.roles.includes('super_admin'));
@@ -263,7 +264,7 @@
 				<NotEnabled compact title="Datasources" />
 			{/if}
 			{#if data.gate.state === 'ok'}
-				<Button variant="primary" size="sm" onclick={openCreate} disabled={!available} title={available ? undefined : 'Not enabled on this engine'}>
+				<Button variant="primary" size="sm" onclick={openCreate} disabled={!available} title={available ? undefined : NOT_IN_LICENSE}>
 					<Plus size={ICON.sm} />
 					New datasource
 				</Button>
@@ -305,7 +306,7 @@
 		{/if}
 
 		{#if pageFailure?.refused}
-			<Alert tone="warn" title="Not enabled on this engine">
+			<Alert tone="warn" title={NOT_IN_LICENSE}>
 				{#snippet children()}
 					{pageFailure.error}
 					{#if enableLink}
@@ -596,6 +597,6 @@
 	</Drawer>
 {:else}
 	<PageShell title="Flows" documentTitle="Datasources - Flows" width="wide">
-		<NotEnabled level={2} title="Flows" description="Datasources are not enabled on this engine." />
+		<NotEnabled level={2} title="Flows" />
 	</PageShell>
 {/if}

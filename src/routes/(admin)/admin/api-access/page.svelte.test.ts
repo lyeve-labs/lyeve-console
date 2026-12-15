@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
 
@@ -20,5 +20,18 @@ describe('API access page', () => {
 
 		const superAdmin = setup(['super_admin']);
 		expect(superAdmin.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
+	});
+
+	// With no access rule the engine refuses a viewer and an editor on every
+	// content type, and an admin passes until a rule names admin.
+	it('marks reading and writing as needing a rule for a viewer and an editor', () => {
+		const { getByRole } = setup(['super_admin']);
+		const rows = within(getByRole('region', { name: 'Role capabilities' })).getAllByRole('row').slice(1);
+		const cells = rows.map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent?.trim()));
+		expect(cells).toEqual([
+			['viewer', 'With a rule', 'Not allowed', 'Not allowed'],
+			['editor', 'With a rule', 'With a rule', 'Not allowed'],
+			['admin', 'Allowed', 'Allowed', 'Allowed'],
+		]);
 	});
 });

@@ -25,6 +25,7 @@
 	import { formatNs } from '#lib/api/profiler.ts';
 	import { CATEGORY_LABEL } from '#lib/plugin-categories.ts';
 	import { ROUTE_GROUP_LABEL, STATE_LABEL, STATE_TONE, groupRoutes } from '#lib/plugin-rows.ts';
+	import { licenseLinkWords } from '#lib/api/refusal.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -54,7 +55,7 @@
 					rel={isExternalHref(plugin.upgradeUrl) ? 'noopener noreferrer' : undefined}
 					class="inline-flex items-center gap-1 text-xs text-brand transition-colors hover:text-brand-light"
 				>
-					How to enable it
+					{licenseLinkWords(plugin.upgradeUrl)}
 					{#if isExternalHref(plugin.upgradeUrl)}
 						<ExternalLink size={ICON.xs} />
 						<span class="sr-only">, opens in a new tab</span>

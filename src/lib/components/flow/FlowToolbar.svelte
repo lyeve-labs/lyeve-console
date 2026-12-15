@@ -7,6 +7,7 @@
 	import Expand from '@lucide/svelte/icons/expand';
 	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Play from '@lucide/svelte/icons/play';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import Rocket from '@lucide/svelte/icons/rocket';
@@ -22,7 +23,7 @@
 	import { fromFlow } from '#lib/flow/back.ts';
 	import type { FlowAction } from '#lib/flow/permissions.ts';
 	import type { WriteButtons } from '#lib/flow/publish.ts';
-	import { statusTone } from '#lib/flow/triggers.ts';
+	import { statusTone, statusWord } from '#lib/flow/triggers.ts';
 	import type { FlowStatus } from '#lib/flow/types.ts';
 	import { ICON } from '#lib/icon.ts';
 
@@ -57,6 +58,9 @@
 		ondelete: () => void;
 		ontest: () => void;
 		testing: boolean;
+		/** Runs the published version for real. Absent where the page cannot. */
+		onrun?: () => void;
+		running?: boolean;
 		writes: WriteButtons;
 		saving: boolean;
 		publishing: boolean;
@@ -91,6 +95,8 @@
 		ondelete,
 		ontest,
 		testing,
+		onrun,
+		running = false,
 		writes,
 		saving,
 		publishing,
@@ -101,9 +107,8 @@
 	// Draft, published and disabled are the states an editor sets. Blocked
 	// is the engine's, for a published flow whose version names a node type
 	// that no started plugin contributes.
-	const STATUS_WORD: Record<FlowStatus, string> = { draft: 'Draft', active: 'Published', disabled: 'Disabled', blocked: 'Blocked' };
 	const statusLabel = $derived.by(() => {
-		const word = STATUS_WORD[status] ?? 'Draft';
+		const word = statusWord(status) || 'Draft';
 		return version > 0 ? `${word} v${version}` : word;
 	});
 </script>
@@ -207,6 +212,14 @@
 			{#if can.delete}
 				<Button variant="ghost" size="sm" class="text-danger" aria-label="Delete flow" hint="Delete the flow, its versions and its runs" onclick={ondelete}>
 					<Trash2 size={ICON.sm} />
+				</Button>
+			{/if}
+			<!-- A published flow runs from here with the Test tab's trigger. A
+			     Manual trigger has no other way to start. -->
+			{#if onrun && status === 'active' && can.activate}
+				<Button variant="secondary" size="sm" onclick={onrun} loading={running} hint="Run the published version for real">
+					<Play size={ICON.sm} />
+					Run
 				</Button>
 			{/if}
 			{#if can.activate}

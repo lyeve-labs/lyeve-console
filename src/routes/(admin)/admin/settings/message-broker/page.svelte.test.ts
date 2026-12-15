@@ -40,11 +40,11 @@ const props = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('the gate', () => {
-	it('shows the not-enabled state when the engine refuses the routes', () => {
+	it('shows the license refusal when the engine refuses the routes', () => {
 		const { container } = render(BrokerPage, {
 			props: props({ gate: { state: 'locked', upgradeUrl: '' }, status: null }),
 		});
-		expect(said(container)).toContain('Not enabled on this engine');
+		expect(said(container)).toContain('Not included in your license');
 	});
 
 	it('explains the refusal to an admin who may not read it', () => {
@@ -86,12 +86,12 @@ describe('what the numbers mean', () => {
 		expect(text).toContain("Check this engine's broker configuration.");
 	});
 
-	it('names a disabled plugin as the cause rather than the broker', () => {
+	it('names the license as the cause rather than the broker', () => {
 		const { container } = render(BrokerPage, {
 			props: props({ status: status({ degraded: true, dropped: 40, published: 0 }) }),
 		});
 		const text = said(container);
-		expect(text).toContain('The message broker plugin is not enabled on this engine, so events are dropped instead of published.');
+		expect(text).toContain('Your license does not include the message broker, so events are dropped instead of published.');
 	});
 
 	// A counter reset by a restart is not a quiet week, and a reader comparing

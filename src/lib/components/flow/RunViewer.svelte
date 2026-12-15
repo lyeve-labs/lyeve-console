@@ -4,20 +4,34 @@
 	import JsonTree from './JsonTree.svelte';
 	import type { FlowRun, RunStep } from '#lib/api/flows.ts';
 	import { formatDuration } from '#lib/flow/time.ts';
-	import { statusTone } from '#lib/flow/triggers.ts';
+	import { statusTone, statusWord } from '#lib/flow/triggers.ts';
 	import { ICON } from '#lib/icon.ts';
+	import type { FlowDefinition } from '#lib/flow/types.ts';
 
 	interface Props {
 		/** The run as the plugin served it. */
 		run: FlowRun | null;
 		/** The step to open first. The reader picks another from the list. */
 		focus?: string | null;
+		/** The nodes on the canvas, which give each step the name the reader knows it by. */
+		nodes?: FlowDefinition['nodes'];
 		/** Runs the test again with the same input. */
 		onrerun?: () => void;
 		rerunning?: boolean;
 	}
 
-	let { run, focus = null, onrerun, rerunning = false }: Props = $props();
+	let { run, focus = null, nodes = [], onrerun, rerunning = false }: Props = $props();
+
+	// A step names its node by id. The reader knows the node by the name the
+	// canvas shows, so that leads and the id sits beneath it. A node with no
+	// name, or one no longer on the canvas, is named by its id alone.
+	const names = $derived(new Map(nodes.map((n) => [n.id, n.name?.trim() ?? ''])));
+	function nameOf(nodeId: string): string {
+		return names.get(nodeId) || nodeId;
+	}
+	function named(nodeId: string): boolean {
+		return !!names.get(nodeId);
+	}
 
 	// The tree is the default. Raw text is one click away for a paste.
 	let view = $state<'tree' | 'raw'>('tree');
@@ -44,7 +58,7 @@
 	}
 
 	function stepLabel(step: RunStep): string {
-		return step.dry_run ? 'dry-run' : step.status;
+		return statusWord(step.dry_run ? 'dry-run' : step.status);
 	}
 
 	function pretty(v: unknown): string {
@@ -58,7 +72,7 @@
 {:else}
 	<div class="flex h-full min-h-0 flex-col" data-testid="run-viewer">
 		<div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-muted">
-			<Badge tone={statusTone(run.status)} dot>{run.status}</Badge>
+			<Badge tone={statusTone(run.status)} dot>{statusWord(run.status)}</Badge>
 			<span>{run.is_test ? 'Test run' : 'Live run'}</span>
 			<span>{formatDuration(run.duration_ms)}</span>
 			<span class="font-mono">{run.id}</span>
@@ -98,7 +112,7 @@
 				<Alert tone="danger">
 					{#snippet children()}
 						{#if failed}
-							Run failed at <span class="font-mono">{failed.node_id}</span>.
+							Run failed at {#if named(failed.node_id)}{nameOf(failed.node_id)} <span class="font-mono text-xs">({failed.node_id})</span>{:else}<span class="font-mono">{failed.node_id}</span>{/if}.
 							{#if current?.id !== failed.id}
 								<button type="button" class="underline transition-colors hover:text-fg" onclick={() => (picked = failed.node_id)}>Show the step</button>
 							{/if}
@@ -120,8 +134,11 @@
 							onclick={() => (picked = step.node_id)}
 						>
 							<span class="min-w-0 flex-1">
-								<span class="block truncate font-medium text-fg">{step.node_id}</span>
-								<span class="block truncate font-mono text-xs text-faint">{step.node_type}</span>
+								<span class="block truncate font-medium text-fg" data-testid="step-name">{nameOf(step.node_id)}</span>
+								<span class="flex min-w-0 gap-2 font-mono text-xs text-faint">
+									{#if named(step.node_id)}<span class="truncate" data-testid="step-id">{step.node_id}</span>{/if}
+									<span class="truncate">{step.node_type}</span>
+								</span>
 							</span>
 							<span class="text-xs tabular-nums text-faint">{formatDuration(step.duration_ms)}</span>
 							<Badge tone={stepTone(step)} size="sm">{stepLabel(step)}</Badge>
@@ -134,12 +151,12 @@
 			<div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
 				{#if current}
 					{#if current.error}
-						<Alert tone="danger" title="{current.node_id} failed" class="mb-3">
+						<Alert tone="danger" title="{nameOf(current.node_id)} failed" class="mb-3">
 							{#snippet children()}{current.error}{/snippet}
 						</Alert>
 					{/if}
 					<div class="mb-3 flex items-center justify-between gap-2">
-						<span class="text-xs text-muted">Step <span class="font-mono text-fg">{current.node_id}</span>, attempt {current.attempt}</span>
+						<span class="text-xs text-muted">Step {#if named(current.node_id)}<span class="text-fg">{nameOf(current.node_id)}</span> <span class="font-mono">({current.node_id})</span>{:else}<span class="font-mono text-fg">{current.node_id}</span>{/if}, attempt {current.attempt}</span>
 						<!-- A withheld value comes back as null, which a copy would pass off as real. -->
 						{#if !withheld}
 							<CopyButton value={pretty({ input: current.input, output: current.output, error: current.error || undefined })} label="Copy step" />

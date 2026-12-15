@@ -15,7 +15,9 @@
 		{ name: 'nodes', value: 'nodes.<id>.output for every node that has completed and sits upstream of this one.' },
 		{ name: 'vars', value: 'Tenant variables, secrets included. A secret\'s value never appears in a run record.' },
 		{ name: 'run', value: 'id, flow, version, started_at, is_test.' },
-		{ name: 'now()', value: 'Time helpers plus map, filter, first, last, len, keys, values, get, join, split, lower, upper, trim, json, fromJSON and uuid.' },
+		{ name: 'item', value: 'The current item inside a loop body, and in the expression of a node that works item by item, such as a map or a filter.' },
+		{ name: 'index', value: 'The position of item in its list, starting at 0.' },
+		{ name: 'now()', value: 'Time helpers plus map, filter, first, last, len, keys, values, get, join, split, lower, upper, trim, json, fromJSON, toJSON and uuid.' },
 	];
 
 	const TEMPLATE_NOTES: Record<string, string> = {
@@ -32,9 +34,9 @@
 	<section class="flex flex-col gap-1">
 		<SectionHeading level={3}>What a flow is</SectionHeading>
 		<p class="text-muted">
-			A flow is a graph the tenant owns: one trigger, some nodes, the edges between them and a few
-			settings. The trigger decides when it runs. Each node does one unit of work with the config
-			you give it and passes its output along its edges. A flow is a draft until you publish it.
+			A flow runs a series of steps for you when something happens. The trigger decides when it
+			runs: a request, a schedule or a content change. Each node does one step with the settings
+			you give it and passes its output along its edges to the next. A flow is a draft until you publish it.
 			Publishing saves a numbered version and turns the trigger on. Disable the flow to turn the
 			trigger off without losing anything, and roll back to any earlier version from the settings panel.
 		</p>

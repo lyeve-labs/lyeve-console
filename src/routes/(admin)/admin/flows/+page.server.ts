@@ -96,7 +96,7 @@ function validationFailure(err: unknown, fallback: string) {
 		return fail(422, { error: 'Fix the problems in the definition.', errors: validationErrors(err.body) });
 	}
 	if (err instanceof FlowRefusal) return refusalFailure(err);
-	if (isLocked(err)) return fail(402, { error: 'Flows are not enabled on this engine.', locked: true });
+	if (isLocked(err)) return fail(402, { error: 'Your license does not include flows.', locked: true });
 	if (err instanceof ApiError && err.status === 403) return forbiddenFailure(err);
 	const failed = actionFailure(err, fallback);
 	return fail(failed.status, failed.data);
@@ -163,7 +163,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (err instanceof FlowRefusal) return tagged('import', refusalFailure(err));
 			if (err instanceof ImportError && err.status === 402) {
-				return fail(402, { action: 'import', error: 'Flows are not enabled on this engine.', locked: true });
+				return fail(402, { action: 'import', error: 'Your license does not include flows.', locked: true });
 			}
 			if (err instanceof ImportError && err.status < 500) {
 				if (err.status === 422) return tagged('import', validationFailure(err, 'Could not import the flow. Try again.'));

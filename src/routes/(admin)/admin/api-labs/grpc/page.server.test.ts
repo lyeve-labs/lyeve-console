@@ -70,9 +70,9 @@ describe('a call the plugin would not run', () => {
 		);
 	});
 
-	it('says the feature is not enabled on a 402 and names the role on a 403', async () => {
+	it('names the license on a 402 and the role on a 403', async () => {
 		expect(await said(() => json({ error: 'the license does not carry this plugin, so no listener was started', code: 'http_402' }, 402))).toBe(
-			'gRPC is not enabled on this engine.',
+			'Your license does not include gRPC.',
 		);
 		expect(await said(() => json({ error: 'super_admin role required', code: 'forbidden' }, 403))).toBe('Only a super admin can run a gRPC call.');
 	});

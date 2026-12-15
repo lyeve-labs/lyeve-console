@@ -11,7 +11,7 @@ import {
 	type DeviceStepUp,
 } from '#lib/api/device-login.ts';
 import { describeRefusal } from '#lib/api/admin-tokens.ts';
-import { refusalOf, refusalText } from '#lib/api/refusal.ts';
+import { notInLicenseText, refusalOf, refusalText } from '#lib/api/refusal.ts';
 import {
 	canApprove,
 	isStepUpRefusal,
@@ -36,7 +36,7 @@ function refusalView(e: ApiError): { view: View; refusal: string } {
 		const r = refusalOf(e);
 		return {
 			view: 'refused',
-			refusal: r ? refusalText(r) : 'Device sign-in is not enabled on this engine.',
+			refusal: r?.kind === 'cap' ? refusalText(r) : notInLicenseText('device sign-in'),
 		};
 	}
 	return { view: outcomeForRefusal(e.status, e.message), refusal: '' };

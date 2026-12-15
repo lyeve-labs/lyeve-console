@@ -8,6 +8,7 @@
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import { tick } from 'svelte';
 	import type { Action } from 'svelte/action';
+	import { page } from '$app/state';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -25,7 +26,7 @@
 	import { methodTone } from '#lib/tones.ts';
 	import SchemaHistory from './SchemaHistory.svelte';
 	import type { DdlHistory } from './ddl-history.svelte';
-	import { addField, addRelation, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
+	import { FIELD_TYPE_DESCRIPTIONS, addField, addRelation, contentApiPath, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
 
 	/**
 	 * The editor for one schema. The list view shows it beside the rail and the
@@ -95,7 +96,7 @@
 		ddl.open = tab === 'history';
 	}
 
-	type SystemColumn = 'with_created_at' | 'with_updated_at' | 'with_soft_delete' | 'with_localization';
+	type SystemColumn = 'with_created_at' | 'with_updated_at' | 'with_soft_delete' | 'with_draft_publish' | 'with_localization';
 
 	/**
 	 * The field types, grouped and searchable.
@@ -489,6 +490,11 @@
 				bind:value={schema.name}
 				error={schemaNameProblem}
 			/>
+			<!-- A saved table lists its routes on the API tab. A new one has no
+			     tab yet, so the path it will answer on shows as it is typed. -->
+			{#if schema.name}
+				<p class="text-xs text-muted @xl:col-start-2">API path: <code class="font-mono text-fg">{contentApiPath(schema.name)}</code></p>
+			{/if}
 		{/if}
 	</div>
 
@@ -516,6 +522,29 @@
 					checked={schema.with_soft_delete ?? false}
 					onchange={(checked) => toggleSystemColumn('with_soft_delete', checked)}
 				/>
+				<!-- Turned on for a saved type, the engine adds the status column
+				     with a default of published, so the entries it holds stay served.
+				     Turned off, it drops that column and serves every draft, so a
+				     saved type that has it keeps it, as localization does below. -->
+				{#if saved?.with_draft_publish}
+					<Checkbox
+						size="sm"
+						label="Draft and publish"
+						checked={true}
+						disabled
+						hint="Turning this off would serve every draft."
+					/>
+				{:else}
+					<Checkbox
+						size="sm"
+						label="Draft and publish"
+						checked={schema.with_draft_publish ?? false}
+						onchange={(checked) => toggleSystemColumn('with_draft_publish', checked)}
+						hint={saved
+							? 'Entries can be saved as drafts. Only published entries are served. Entries already saved stay published.'
+							: 'Entries can be saved as drafts. Only published entries are served.'}
+					/>
+				{/if}
 				{#if saved && schema.with_localization}
 					<!-- Translations live per entry and per locale in the
 					     localization plugin, and the _locale column this flag adds is
@@ -764,6 +793,9 @@
 					{/if}
 				</div>
 			</div>
+			{#if FIELD_TYPE_DESCRIPTIONS[field.field_type]}
+				<p class="-mt-2 px-3 pb-2 pl-9 text-xs text-muted">{FIELD_TYPE_DESCRIPTIONS[field.field_type]}</p>
+			{/if}
 
 			{#if helpOpen[rowId]}
 				<!-- Its own band under the row, as the relation's is: on the row's
@@ -1044,14 +1076,15 @@
 	{:else if activeTab === 'api' && saved}
 	<div class="flex min-w-0 flex-col gap-3 text-sm text-muted" role="tabpanel" aria-label="API">
 		<p>
-			Read and write this content type's entries through these routes. Reads need a bearer token. Writes need the
-			editor, admin or super admin role. See the
+			Read and write this content type's entries through these routes. Reads need an API key in the X-API-Key
+			header. Writes need a key with the editor, admin or super admin role. An editor key also needs an access rule on the
+			<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page. See the
 			<a href="/admin/api-reference" class="text-brand hover:underline">API reference</a>
 			for every parameter.
 		</p>
 		<ul class="space-y-2">
 			{#each collectionRoutes(schema.name) as route (route.method + route.path)}
-				{@const preview = curlFor(route)}
+				{@const preview = curlFor(route, { origin: page.url.origin })}
 				<li class="rounded-lg border border-line bg-surface p-3">
 					<div class="flex flex-wrap items-center gap-2">
 						<Badge tone={methodTone(route.method)} class="font-mono">{route.method}</Badge>

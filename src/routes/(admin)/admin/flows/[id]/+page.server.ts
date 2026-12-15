@@ -32,6 +32,7 @@ import {
 	listVersions,
 	publishFlow,
 	rollbackFlow,
+	runFlow,
 	saveDraft,
 	validationErrors,
 	type ValidationError,
@@ -44,6 +45,8 @@ import {
 } from '#lib/api/flows.ts';
 import { unfillableFields } from '#lib/flow/fill.ts';
 import { emptyDefinition, type FlowDefinition, type SchemaOption } from '#lib/flow/types.ts';
+import { RUN_QUESTION, parseTrigger } from '#lib/flow/test-run.ts';
+import { asked } from '#lib/server/asked.ts';
 import { normalizeDefinition } from '#lib/flow/graph.ts';
 import type { HttpClient } from '@lyeve-labs/client';
 import { pageWindow, pastEndOffset, rowsOf, withOffset, type PagedList } from '#lib/api/list.ts';
@@ -224,7 +227,7 @@ function refused(err: unknown, fallback: string) {
 	}
 	if (err instanceof FlowRefusal) return refusalFailure(err);
 	if (err instanceof ApiError && err.status === 402) {
-		return fail(402, { error: 'Flows are not enabled on this engine.', locked: true });
+		return fail(402, { error: 'Your license does not include flows.', locked: true });
 	}
 	if (err instanceof ApiError && err.status === 403) return forbiddenFailure(err);
 	return fail(400, { error: actionError(err, fallback) });
@@ -325,6 +328,25 @@ export const actions: Actions = {
 		}
 	},
 
+	/**
+	 * Runs the published version once, for real, with the trigger the Test
+	 * tab holds. Its nodes act, so the page asks first, and a post that
+	 * arrives without the answer runs nothing.
+	 */
+	runPublished: asked(RUN_QUESTION, async (event) => {
+		await requireUser(event);
+		const client = flowClient(event);
+		const data = await event.request.formData();
+		const trigger = parseTrigger(String(data.get('trigger') ?? ''));
+		if (!trigger.ok) return fail(400, { error: trigger.error });
+		try {
+			const run = await runFlow(client, event.params.id, trigger.value);
+			return { run, ran: true };
+		} catch (err) {
+			return refused(err, 'Could not run the flow. Try again.');
+		}
+	}),
+
 	rollback: async (event) => {
 		await requireUser(event);
 		const client = flowClient(event);
@@ -368,7 +390,7 @@ export const actions: Actions = {
 			}
 			if (err instanceof FlowRefusal) return importFailed(refusalFailure(err));
 			if (err instanceof ImportError && err.status === 402) {
-				return fail(402, { action: 'import', error: 'Flows are not enabled on this engine.', locked: true });
+				return fail(402, { action: 'import', error: 'Your license does not include flows.', locked: true });
 			}
 			if (err instanceof ImportError) {
 				return fail(400, { action: 'import', error: err.status < 500 && err.message ? err.message : 'Could not import the flow. Try again.' });

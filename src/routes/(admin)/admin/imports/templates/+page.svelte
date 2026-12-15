@@ -85,7 +85,7 @@
 		</p>
 		{#if data.licensed === false}
 			<Alert tone="brand">
-				Saving templates and the date, split and lookup transforms are not enabled on this engine. Saved
+				Your license does not include saving templates or the date, split and lookup transforms. Saved
 				templates still apply with their transforms, and you can always delete one.
 			</Alert>
 		{/if}

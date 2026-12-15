@@ -54,11 +54,11 @@ describe('tenant cost budgets page', () => {
 		expect(screen.getByRole('button', { name: /New budget/ })).toHaveProperty('disabled', false);
 	});
 
-	it('shows only that the feature is not enabled when the ledger refused, and no control', () => {
+	it('shows only that the license leaves the feature out when the ledger refused, and no control', () => {
 		render(BudgetsPage, {
 			props: { data: data({ enabled: false, budgets: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(screen.queryByRole('region', { name: 'Budgets' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /New budget/ })).toBeNull();
 	});
@@ -89,14 +89,14 @@ describe('the budget drawer and the failures of other actions', () => {
 		await fireEvent.click(screen.getAllByRole('button', { name: /New budget/ })[0]);
 		await rerender({
 			data: data(),
-			form: { action: 'createBudget', error: 'The cost ledger is not enabled on this engine.', locked: true } as never,
+			form: { action: 'createBudget', error: 'Your license does not include the cost ledger.', locked: true } as never,
 		});
 		const form = document.body.querySelector('form#budget-form') as HTMLFormElement;
 		const alert = [...form.querySelectorAll('[role="alert"], [role="status"], div')].find(
-			(el) => el.textContent?.trim() === 'The cost ledger is not enabled on this engine.' && el.className.includes('warn'),
+			(el) => el.textContent?.trim() === 'Your license does not include the cost ledger.' && el.className.includes('warn'),
 		);
 		expect(alert).toBeTruthy();
-		expect(form.textContent).toContain('The cost ledger is not enabled on this engine.');
+		expect(form.textContent).toContain('Your license does not include the cost ledger.');
 	});
 
 	it('shows a failed create inside the open drawer, first in its form', async () => {

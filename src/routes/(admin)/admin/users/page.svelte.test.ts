@@ -131,6 +131,52 @@ describe('Users create', () => {
 		);
 		expect(roles).toEqual(['viewer', 'editor', 'admin', 'super_admin']);
 	});
+
+	it('says that no email is sent, under the password', async () => {
+		const { container, getAllByRole } = render(UsersPage, { props: props() });
+
+		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
+
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent).toContain('No email is sent, so give them this password yourself.');
+	});
+
+	it('describes each role and offers the custom roles after the built-in four', async () => {
+		const { container, getAllByRole } = render(UsersPage, { props: props({ customRoles: ['reviewer'] }) });
+
+		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
+
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		const roles = [...dialog.querySelectorAll('input[name="roles"]')].map((el) => (el as HTMLInputElement).value);
+		expect(roles).toEqual(['viewer', 'editor', 'admin', 'super_admin', 'reviewer']);
+		expect(dialog.textContent).toContain('Super admin');
+		expect(dialog.textContent).toContain(
+			'Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console.'
+		);
+	});
+
+	it('keeps a custom role the account holds on offer, so saving does not drop it', async () => {
+		const held = accounts(1);
+		held[0].roles = ['editor', 'translator'];
+		const { container, getByRole } = render(UsersPage, { props: props({ users: held }) });
+
+		await fireEvent.click(getByRole('button', { name: /edit roles for/i }));
+
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		const ticked = [...dialog.querySelectorAll<HTMLInputElement>('input[name="roles"]')]
+			.filter((el) => el.checked)
+			.map((el) => el.value);
+		expect(ticked).toEqual(['editor', 'translator']);
+	});
+
+	it('says when the custom roles could not be loaded', async () => {
+		const { container, getAllByRole } = render(UsersPage, { props: props({ customRolesFailed: true }) });
+
+		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
+
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent).toContain('Could not load the custom roles. Reload the page to try again.');
+	});
 });
 
 /**

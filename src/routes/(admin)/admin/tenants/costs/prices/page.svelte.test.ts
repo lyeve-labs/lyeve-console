@@ -34,20 +34,20 @@ describe('tenant cost prices page', () => {
 		expect(fieldsets().every((f) => !f.disabled)).toBe(true);
 	});
 
-	it('shows only that the feature is not enabled when the ledger refused, and no control', () => {
+	it('shows only that the license leaves the feature out when the ledger refused, and no control', () => {
 		render(PricesPage, {
 			props: { data: data({ enabled: false, prices: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(fieldsets()).toHaveLength(0);
 		expect(screen.queryByText('Beta')).toBeNull();
 	});
 
 	it('reports a refused price once', () => {
 		render(PricesPage, {
-			props: { data: data(), form: { form: 'price', error: 'The cost ledger is not enabled on this engine.', locked: true } as never },
+			props: { data: data(), form: { form: 'price', error: 'Your license does not include the cost ledger.', locked: true } as never },
 		});
-		expect(screen.getAllByText('The cost ledger is not enabled on this engine.')).toHaveLength(1);
+		expect(screen.getAllByText('Your license does not include the cost ledger.')).toHaveLength(1);
 	});
 });
 

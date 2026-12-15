@@ -67,11 +67,11 @@ describe('tenant costs page', () => {
 		for (const fill of fills) expect(fill.className).toContain('transition-[width] duration-progress');
 	});
 
-	it('shows only that the feature is not enabled when the ledger refused, and no control', () => {
+	it('shows only that the license leaves the feature out when the ledger refused, and no control', () => {
 		render(CostsPage, {
 			props: { data: data({ enabled: false, summary: null, dashboard: null }), form: null },
 		});
-		expect(screen.getByTestId('not-enabled').textContent).toContain('Not enabled on this engine.');
+		expect(screen.getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 		expect(screen.queryByRole('region', { name: 'This month' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /Update costs/ })).toBeNull();
 		expect(screen.queryByText('Beta')).toBeNull();
@@ -109,8 +109,8 @@ describe('tenant costs page', () => {
 		expect(screen.getByText(/3 cost lines written, 1 budget events published/)).toBeTruthy();
 		cleanup();
 		render(CostsPage, {
-			props: { data: data(), form: { form: 'aggregate', error: 'The cost ledger is not enabled on this engine.', locked: true } as never },
+			props: { data: data(), form: { form: 'aggregate', error: 'Your license does not include the cost ledger.', locked: true } as never },
 		});
-		expect(screen.getAllByText('The cost ledger is not enabled on this engine.')).toHaveLength(1);
+		expect(screen.getAllByText('Your license does not include the cost ledger.')).toHaveLength(1);
 	});
 });

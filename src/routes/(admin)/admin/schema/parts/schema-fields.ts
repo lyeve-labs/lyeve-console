@@ -97,3 +97,30 @@ export function dropInertFlags(field: SchemaField) {
 	if (inert.required) field.required = false;
 	if (field.field_type === 'json') field.unique = false;
 }
+
+/**
+ * One line for each field type, under the row that has it. The picker keeps
+ * the machine names the API stores, so this is where a reader learns what
+ * each one holds.
+ */
+export const FIELD_TYPE_DESCRIPTIONS: Record<string, string> = {
+	text: 'Plain text of any length.',
+	rich_text: 'Formatted text with headings, links and lists.',
+	email: 'An email address. A malformed one is refused.',
+	url: 'A web address.',
+	uid: 'An identifier in UUID form.',
+	number: 'A number that can have decimals.',
+	integer: 'A whole number.',
+	decimal: 'An exact number with a fixed count of decimals, for prices and money.',
+	boolean: 'Yes or no.',
+	date: 'A calendar date with no time.',
+	datetime: 'A date and a time.',
+	json: 'Structured data, such as an object or a list.',
+	media: 'A file from the Media library.',
+	relation: 'A link to entries of another content type.',
+};
+
+/** The content API path a content type answers on, from its machine name. */
+export function contentApiPath(name: string): string {
+	return `/api/v1/content/${name}`;
+}

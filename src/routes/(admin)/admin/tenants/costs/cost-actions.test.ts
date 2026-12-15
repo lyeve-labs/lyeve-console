@@ -81,9 +81,12 @@ describe('tenant costs writes', () => {
 		});
 	});
 
-	it.each(NAMES)('%s says the ledger is not enabled on a license refusal', async (name) => {
+	it.each(NAMES)('%s names the license on a license refusal', async (name) => {
 		const { event } = writeEvent(WRITES[name].fields, () => json({ error: 'payment_required', feature: 'feature:example_feature' }, 402));
-		expect(await actions[name](event)).toMatchObject({ status: 402, data: { ...WRITES[name].tag, locked: true } });
+		expect(await actions[name](event)).toMatchObject({
+			status: 402,
+			data: { ...WRITES[name].tag, error: 'Your license does not include the cost ledger.', locked: true },
+		});
 	});
 
 	it.each(NAMES)('%s keeps driver text out of an outage', async (name) => {

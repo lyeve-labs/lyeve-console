@@ -9,7 +9,7 @@ import { OPERATOR_ROLES, UNREAD, ledgerReader, refusal, refuseBelowAdmin } from 
 
 /**
  * What the page renders. When the ledger's routes refuse this instance, the
- * page shows only that the feature is not enabled, with the link the refusal
+ * page shows only that the license does not include it, with the link the refusal
  * names. Otherwise each read is its value or the gate that says why there is
  * none, and the page draws that gate in place.
  */

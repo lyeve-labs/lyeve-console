@@ -175,6 +175,13 @@ describe('the gates', () => {
 		expect(said()).not.toContain('No builder connections yet');
 	});
 
+	it('calls a tenant the plugin is withheld from turned off, as the plugin notice does', () => {
+		render(Page, { props: props({ gate: { state: 'withheld' }, connections: [] }) });
+		expect(said()).toContain('Turned off for this tenant');
+		expect(said()).not.toContain('Not enabled on this engine');
+		expect(said()).not.toContain('Not included in your license');
+	});
+
 	it('offers Try again on a gate a retry can change', () => {
 		render(Page, { props: props({ gate: { state: 'unavailable' }, connections: [] }) });
 		expect(said()).toContain('Try again');

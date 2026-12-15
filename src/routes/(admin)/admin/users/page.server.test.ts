@@ -121,7 +121,45 @@ describe('the accounts list', () => {
 			role: '',
 			hasMore: false,
 			tenants: { ok: true, value: [] },
+			customRoles: [],
+			customRolesFailed: false,
 		});
+	});
+
+	it('offers the roles the permission rules name beyond the built-in four', async () => {
+		const fetch = vi.fn(async (url: string) =>
+			String(url).includes('/api/admin/permissions')
+				? json([{ role: 'reviewer' }, { role: 'editor' }, { role: 'reviewer' }])
+				: json([])
+		) as unknown as typeof globalThis.fetch;
+		const event = {
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			url: new URL('http://localhost/admin/users'),
+			parent: async () => ({ user: { roles: ['super_admin'] } }),
+		} as never;
+
+		const result = await run(event);
+
+		expect(result.customRoles).toEqual(['reviewer']);
+		expect(result.customRolesFailed).toBe(false);
+	});
+
+	it('says the custom roles failed to load apart from an engine without rules', async () => {
+		const answer = (status: number) =>
+			vi.fn(async (url: string) =>
+				String(url).includes('/api/admin/permissions') ? json({ error: 'x' }, status) : json([])
+			) as unknown as typeof globalThis.fetch;
+		const event = (status: number) =>
+			({
+				fetch: answer(status),
+				cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+				url: new URL('http://localhost/admin/users'),
+				parent: async () => ({ user: { roles: ['super_admin'] } }),
+			}) as never;
+
+		expect(await run(event(503))).toMatchObject({ customRoles: [], customRolesFailed: true });
+		expect(await run(event(404))).toMatchObject({ customRoles: [], customRolesFailed: false });
 	});
 
 	it('sends the search and the role to the engine and back to the page', async () => {

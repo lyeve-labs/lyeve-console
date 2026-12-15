@@ -154,6 +154,12 @@ describe('the quota list', () => {
 		expect(container.querySelector('a[href="/admin/tenants/usage"]')?.textContent?.trim()).toBe('Clear search');
 	});
 
+	it('opens a new quota with the default grace period, not one that blocks at once', async () => {
+		const { getAllByRole } = render(UsagePage, { props: props() });
+		await fireEvent.click(getAllByRole('button', { name: /new quota/i })[0]);
+		expect((document.body.querySelector('#quota-grace') as HTMLInputElement).value).toBe('24');
+	});
+
 	it('offers the first quota from the empty list', () => {
 		const { getAllByRole } = render(UsagePage, { props: props() });
 		expect(getAllByRole('button', { name: /new quota/i })).toHaveLength(2);
@@ -244,6 +250,18 @@ describe('a license without paid quotas', () => {
 		expect(labels).toEqual(['Delete', 'Cancel', 'Save']);
 		const remove = [...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete');
 		expect(remove?.classList.contains('me-auto')).toBe(true);
+	});
+});
+
+describe('Usage this month', () => {
+	it('lists a tenant that has no quota with what it used', () => {
+		const used = { tenant_id: 'default', billing_period: '2026-12', api_calls: 1234, storage_bytes: 2048, bandwidth_bytes: 0, content_count: 3, media_count: 0 };
+		const { container, getByRole } = render(UsagePage, { props: props({ usage: { ok: true, value: [used] } }) });
+		expect(said(container)).toContain('No quotas yet');
+		const row = said(getByRole('region', { name: 'Usage this month' }).querySelector('tbody tr')!);
+		expect(row).toContain('default');
+		expect(row).toContain('1,234');
+		expect(row).toContain('2.0 KB');
 	});
 });
 

@@ -19,6 +19,7 @@ import { SERVING_PHASES } from '#lib/api/plugins-running.ts';
 import { linkHref } from '#lib/links.ts';
 import { CATEGORY_ORDER, categoryOf, type CategoryKey } from '#lib/plugin-categories.ts';
 import { text } from '#lib/api/narrow.ts';
+import { NOT_IN_LICENSE } from '#lib/api/refusal.ts';
 
 export type { PluginManifest, PluginRoute };
 
@@ -37,7 +38,7 @@ export type DescribedPluginStatus = PluginStatus;
  * Resolved in this order. A plugin the engine was built without has nothing
  * more to say. A failure comes next, because a plugin that stopped with an
  * error is the one that needs somebody today. A plugin that serves its routes
- * runs. Of the rest, one that is not enabled on this instance says so, and
+ * runs. Of the rest, one the license does not include says so, and
  * one that is enabled and was not started says why, when the engine did.
  */
 export type PluginState = 'failed' | 'running' | 'not-enabled' | 'not-started' | 'not-built';
@@ -53,7 +54,7 @@ export const PLUGIN_STATES: readonly PluginState[] = [
 export const STATE_LABEL: Record<PluginState, string> = {
 	failed: 'Failed',
 	running: 'Running',
-	'not-enabled': 'Not enabled',
+	'not-enabled': NOT_IN_LICENSE,
 	'not-started': 'Not started',
 	'not-built': 'Not in this build',
 };

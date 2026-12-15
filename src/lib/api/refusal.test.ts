@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
 
-import { capNoun, featureName, formRefusal, refusalOf, refusalText, refusalTitle, upgradeLabel, upgradeWords } from './refusal';
+import {
+	capNoun,
+	featureName,
+	formRefusal,
+	licenseLinkWords,
+	notInLicenseText,
+	refusalOf,
+	refusalText,
+	refusalTitle,
+	upgradeLabel,
+	upgradeWords,
+} from './refusal';
 
 function refused(body: Record<string, unknown>, status = 402): ApiError {
 	return new ApiError(status, String(body.error ?? 'refused'), body);
@@ -63,14 +74,14 @@ describe('refusalText', () => {
 
 	it('says a feature refusal without the capability it names', () => {
 		const r = { kind: 'feature', feature: 'example-feature', plugin: 'example', upgradeUrl: '' } as const;
-		expect(refusalText(r)).toBe('This is not enabled on this engine. Nothing was changed.');
-		expect(refusalTitle(r)).toBe('Not enabled on this engine');
+		expect(refusalText(r)).toBe('Your license does not include this. Nothing was changed.');
+		expect(refusalTitle(r)).toBe('Not included in your license');
 	});
 
 	it('words a feature refusal that names no capability', () => {
 		const r = { kind: 'feature', feature: '', plugin: '', upgradeUrl: '' } as const;
-		expect(refusalText(r)).toBe('This is not enabled on this engine. Nothing was changed.');
-		expect(refusalTitle(r)).toBe('Not enabled on this engine');
+		expect(refusalText(r)).toBe('Your license does not include this. Nothing was changed.');
+		expect(refusalTitle(r)).toBe('Not included in your license');
 	});
 });
 
@@ -129,5 +140,27 @@ describe('upgradeWords', () => {
 	it('falls back to the step the refusal asks for', () => {
 		expect(upgradeWords({ href: '/admin/settings/license' })).toBe('How to enable it');
 		expect(upgradeWords({ href: '/admin/settings/license' }, true)).toBe('How to raise the limit');
+	});
+});
+
+describe('notInLicenseText', () => {
+	it('names the license and what it does not include', () => {
+		expect(notInLicenseText('the cost ledger')).toBe('Your license does not include the cost ledger.');
+	});
+
+	it('names the engine\'s license for a visitor who holds none', () => {
+		expect(notInLicenseText('password reset', 'engine')).toBe("This engine's license does not include password reset.");
+	});
+});
+
+describe('licenseLinkWords', () => {
+	it('names the license page, a plan or an add-on by what it opens', () => {
+		expect(licenseLinkWords('/admin/settings/license')).toBe('View the license');
+		expect(licenseLinkWords('https://shop.example.com/pricing?plan=example')).toBe('View the plan');
+		expect(licenseLinkWords('https://shop.example.com/pricing?skus=example')).toBe('View the add-on');
+	});
+
+	it('asks for a license that includes it where the address says neither', () => {
+		expect(licenseLinkWords('https://example.com/how')).toBe('How to get a license that includes it');
 	});
 });

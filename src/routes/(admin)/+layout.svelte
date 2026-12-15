@@ -125,7 +125,7 @@
 	// What the instance serves and where the license module sends an operator,
 	// for any component under the shell that has to say so. The support link
 	// is the module's, so a build without one offers none.
-	const instance = provideInstance(() => ({ entitlements: data.entitlements, plugins, licensing: data.licensing }));
+	const instance = provideInstance(() => ({ entitlements: data.entitlements, plugins, licensing: data.licensing, roles: data.user.roles }));
 	const support = $derived(instance.supportLink());
 
 	// The sidebar is 240px the schema canvas and the content tables would

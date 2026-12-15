@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	backendLabel,
 	brokerHealth,
+	HEALTH_LABELS,
 	deliveryRate,
 	hasBroker,
 	healthTone,
@@ -29,6 +30,10 @@ describe('the one sentence the page leads with', () => {
 	it('puts a disabled plugin ahead of everything else', () => {
 		expect(brokerHealth(status({ degraded: true, failed: 9, dropped: 9 }))).toBe('disabled');
 		expect(healthTone('disabled')).toBe('warn');
+	});
+
+	it('labels a plugin the license does not include by the license', () => {
+		expect(HEALTH_LABELS.disabled).toBe('Dropping events, not included in your license');
 	});
 
 	it('puts a refusing broker ahead of an undelivered event', () => {

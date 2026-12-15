@@ -31,8 +31,9 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { confirmed, submitter } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
-	import { slugify, statusTone, triggerLabel } from '#lib/flow/triggers.ts';
-	import { blockedText } from '#lib/flow/blocked.ts';
+	import { slugify, statusTone, statusWord, triggerLabel } from '#lib/flow/triggers.ts';
+	import { NOT_IN_LICENSE, blockedText } from '#lib/flow/blocked.ts';
+	import { LICENSE_PAGE } from '#lib/api/refusal.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import type { RefusalNotice } from '#lib/flow/types.ts';
 	import { useInstance } from '#lib/instance.svelte.ts';
@@ -139,9 +140,16 @@
 	const imported = $derived(form && 'imported' in form ? form.imported : null);
 	const refusal = $derived(pageFailure?.refusal ?? null);
 	const instance = useInstance();
+	// The license page answers 404 on an engine with no license module and
+	// 403 below admin, so a link to it shows only to a reader who can open it.
+	const canOpenLicense = $derived(instance.licenseModule() && isAdmin);
+	function openableLink(sent: string) {
+		const link = instance.upgradeLink(sent || null);
+		return link && (link.href !== LICENSE_PAGE || canOpenLicense) ? link : null;
+	}
 	// A ceiling refusal can name where a license allowing more is bought,
 	// and that link goes first when it is safe to follow.
-	const enableLink = $derived(instance.upgradeLink(refusal?.upgradeUrl || null));
+	const enableLink = $derived(refusal ? openableLink(refusal.upgradeUrl) : null);
 
 	const MODES = [
 		{ value: 'create', label: 'Create a new flow', description: 'Creates a new flow with the slug the definition gives.' },
@@ -161,7 +169,7 @@
 	const STATUSES = [
 		{ value: '', label: 'All' },
 		{ value: 'draft', label: 'Draft' },
-		{ value: 'active', label: 'Active' },
+		{ value: 'active', label: statusWord('active') },
 		{ value: 'disabled', label: 'Disabled' },
 		{ value: 'blocked', label: 'Blocked' },
 	];
@@ -212,7 +220,7 @@
 		{/if}
 
 		{#if refusal}
-			<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : 'Not enabled on this engine'}>
+			<Alert tone="warn" title={refusal.limit !== null ? 'Flow limit reached' : NOT_IN_LICENSE}>
 				{#snippet children()}
 					{pageFailure?.error ?? ''}
 					{#if enableLink}
@@ -299,7 +307,7 @@
 		{:else if data.flows.length === 0}
 			<EmptyState
 				title="No flows yet"
-				description="Create a flow to open the editor. Start from the palette, a template or an import."
+				description="A flow runs steps for you when something happens, such as a request, a schedule or a content change. Create one to open the editor."
 			>
 				{#snippet iconSnippet()}<Workflow size={ICON.lg} />{/snippet}
 				{#snippet action()}
@@ -335,10 +343,10 @@
 								{#if flow.status === 'blocked'}
 									<!-- The list has no validation to name the plugin. The editor does. -->
 									<Tooltip text={blockedText()} position="bottom">
-										<Badge tone={statusTone(flow.status)} dot>{flow.status}</Badge>
+										<Badge tone={statusTone(flow.status)} dot>{statusWord(flow.status)}</Badge>
 									</Tooltip>
 								{:else}
-									<Badge tone={statusTone(flow.status)} dot>{flow.status}</Badge>
+									<Badge tone={statusTone(flow.status)} dot>{statusWord(flow.status)}</Badge>
 								{/if}
 							</td>
 							<td data-cell="nowrap" class="text-muted">{triggerLabel(flow.trigger_type)}</td>
@@ -346,7 +354,7 @@
 							<td data-cell="nowrap">
 								{#if flow.last_run}
 									<span class="flex items-center gap-2">
-										<Badge tone={statusTone(flow.last_run.status)} size="sm">{flow.last_run.status}</Badge>
+										<Badge tone={statusTone(flow.last_run.status)} size="sm">{statusWord(flow.last_run.status)}</Badge>
 										<span class="text-xs text-muted" title={formatDateTime(flow.last_run.started_at)}>{relativeTime(flow.last_run.started_at)}</span>
 									</span>
 								{:else}
@@ -391,7 +399,7 @@
 		     of the form counts it. -->
 		<FormErrors message={f?.field ? undefined : f?.error} fields={f?.field ? { [f.field]: f.error } : {}} />
 		{#if f?.refusal}
-			{@const link = instance.upgradeLink(f.refusal.upgradeUrl || null)}
+			{@const link = openableLink(f.refusal.upgradeUrl)}
 			{#if link}
 				<InlineUpgradeLink {link} raises={f.refusal.limit !== null} standalone />
 			{/if}
@@ -425,7 +433,7 @@
 				id="create-slug"
 				name="slug"
 				label="Slug"
-				hint="Used in the flow URL. Use lower case letters, digits and underscores."
+				hint="Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter."
 				error={createFailure?.field === 'slug' ? createFailure.error : undefined}
 				bind:value={createSlug}
 				oninput={() => (slugTouched = true)}
@@ -492,7 +500,6 @@
 		<NotEnabled
 			level={2}
 			title="Flows"
-			description="Flows are not enabled on this engine."
 		/>
 	</PageShell>
 {/if}

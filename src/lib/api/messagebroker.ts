@@ -29,7 +29,7 @@ export interface PublishFailure {
 export interface BrokerStatus {
 	backend: string;
 	connected: boolean;
-	/** The instance does not enable the plugin, so events are dropped on purpose. */
+	/** The license does not include the plugin, so events are dropped on purpose. */
 	degraded: boolean;
 	/** Where events go, with any credentials already removed by the engine. */
 	target?: string;
@@ -100,7 +100,7 @@ export type BrokerHealth =
 /**
  * The one sentence the page leads with.
  *
- * Disabled comes first: a plugin the instance does not enable drops every
+ * Disabled comes first: a plugin the license does not include drops every
  * event on purpose, and reporting it as a broker failure sends somebody to
  * look at infrastructure that is working. An instance with no broker comes
  * next, because whatever its counters say, every event was discarded. A
@@ -133,7 +133,7 @@ export const HEALTH_LABELS: Readonly<Record<BrokerHealth, string>> = {
 	retrying: 'The broker refused events, and the outbox is retrying them',
 	lost: 'Events failed after every retry',
 	undelivered: 'Some events were dropped',
-	disabled: 'Dropping events, not enabled on this engine',
+	disabled: 'Dropping events, not included in your license',
 	discarding: 'No broker, events are discarded',
 	idle: 'No events published yet',
 };
