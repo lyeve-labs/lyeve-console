@@ -124,6 +124,30 @@ describe('flow outline', () => {
 		expect(last()).toEqual(draft);
 	});
 
+	it('leaves Ctrl+Z typed into the source search field to the field', async () => {
+		const { container, getByRole, onchange } = setup();
+		await fireEvent.click(getByRole('button', { name: 'Disconnect Load orders from Join' }));
+		await fireEvent.click(within(row(container, 'orders')).getByRole('combobox', { name: /Input/ }));
+		const search = document.activeElement as HTMLElement;
+		expect(search.tagName).toBe('INPUT');
+		const calls = onchange.mock.calls.length;
+		expect(await fireEvent.keyDown(search, { key: 'z', ctrlKey: true })).toBe(true);
+		expect(onchange).toHaveBeenCalledTimes(calls);
+	});
+
+	it('leaves Ctrl+Z typed into editable text to that text', async () => {
+		const editable = createRawSnippet(() => ({ render: () => '<div contenteditable=""><p>Draft</p></div>' }));
+		const { getByTestId, component, onchange } = setup({ definition: { ...joinFlow, nodes: [], edges: [], notes: [] }, empty: editable });
+		component.addNoteAtCenter();
+		await tick();
+		const text = getByTestId('outline-empty').querySelector('p') as HTMLElement;
+		// jsdom does not compute it, so the paragraph says what a browser would.
+		Object.defineProperty(text, 'isContentEditable', { value: true });
+		const calls = onchange.mock.calls.length;
+		expect(await fireEvent.keyDown(text, { key: 'z', ctrlKey: true })).toBe(true);
+		expect(onchange).toHaveBeenCalledTimes(calls);
+	});
+
 	it('shows the page empty state while the flow has no nodes', () => {
 		const empty = createRawSnippet(() => ({ render: () => '<p>Pick a way in</p>' }));
 		const { getByTestId } = setup({ definition: { ...joinFlow, nodes: [], edges: [], notes: [] }, empty });

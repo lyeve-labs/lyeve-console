@@ -156,7 +156,8 @@
 
 	/** Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y anywhere in the list, except in a field, which keeps its own undo. */
 	function onKey(e: KeyboardEvent) {
-		if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+		const target = e.target as HTMLElement;
+		if (target.isContentEditable || target.closest('input, textarea')) return;
 		if (!(e.ctrlKey || e.metaKey)) return;
 		const key = e.key.toLowerCase();
 		if (key === 'z') {
