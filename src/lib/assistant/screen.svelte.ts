@@ -15,8 +15,6 @@ import type { FlowContext } from './request';
 export interface FlowScreen {
 	/** The flow it edits, so a draft goes only onto the flow it was asked about. */
 	id: string;
-	/** Whether the editor keeps an undo history, so Ctrl+Z takes a placed draft back. The list editor keeps none. */
-	undoable: boolean;
 	/** The definition on the canvas, saved or not, the selected node and the problems, as they are now. */
 	context(): FlowContext;
 	/**

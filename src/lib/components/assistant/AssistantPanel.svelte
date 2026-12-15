@@ -270,10 +270,7 @@
 					{/if}
 					{#if turn.state === 'waiting'}
 						<p class="px-3 py-2 text-xs text-muted">
-							{hold ||
-								(session.flowUndoable
-									? 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'
-									: 'Putting the draft on the canvas replaces the flow there. Save the flow to keep it.')}
+							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
 						</p>
 					{/if}
 					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">

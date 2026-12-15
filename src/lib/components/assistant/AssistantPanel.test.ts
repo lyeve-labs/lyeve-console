@@ -120,14 +120,13 @@ describe('AssistantPanel flow draft', () => {
 		vi.unstubAllGlobals();
 	});
 
-	async function drafted(proposal: Record<string, unknown>, { onclose, undoable = true }: { onclose?: () => void; undoable?: boolean } = {}) {
+	async function drafted(proposal: Record<string, unknown>, { onclose }: { onclose?: () => void } = {}) {
 		const put: Record<string, unknown>[] = [];
 		const handedBack: boolean[] = [];
 		const revealed: string[] = [];
 		const shell = new AssistantScreen(() => true, () => {});
 		shell.flow = {
 			id: 'f1',
-			undoable,
 			context: () => ({ definition: {}, problems: [] }),
 			put: (d, handBack) => {
 				put.push(d);
@@ -198,13 +197,9 @@ describe('AssistantPanel flow draft', () => {
 		expect(document.activeElement).not.toBe(screen.getByLabelText('Message'));
 	});
 
-	it('offers Ctrl+Z only where the editor on the page keeps an undo history', async () => {
+	it('offers Ctrl+Z as the way back from a placed draft', async () => {
 		const { card } = await drafted(clean);
 		expect(card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.');
-		cleanup();
-		const list = await drafted(clean, { undoable: false });
-		expect(list.card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Save the flow to keep it.');
-		expect(list.card.textContent).not.toContain('Undo with Ctrl+Z, and save to keep it.');
 	});
 
 	it('keeps the two decisions on one row and the YAML toggle beside the YAML', async () => {
@@ -277,7 +272,7 @@ describe('AssistantPanel flow draft', () => {
 
 	it('says when the flow is too large for the assistant to read', async () => {
 		const shell = new AssistantScreen(() => true, () => {});
-		shell.flow = { id: 'f1', undoable: true, context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
+		shell.flow = { id: 'f1', context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
 		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('done', {}))).fn, flow: () => shell.flow });
 		render(AssistantPanel, { props: { session, administrator: false, page: flowPage } });
 		expect(screen.queryByTestId('flow-too-large')).toBeNull();
