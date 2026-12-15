@@ -337,11 +337,11 @@ describe('flow editor page', () => {
 		}
 	});
 
-	it('keeps the toolbar to the way back, the shortcuts, a menu, the name, the status, focus, delete and three actions', () => {
+	it('keeps the toolbar to the way back, the shortcuts, a menu, the name, the status, undo, focus, delete and three actions', () => {
 		const { getByRole, queryByRole, getByTestId } = setup();
 		const toolbar = getByRole('toolbar', { name: 'Flow editor' });
 		const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-		expect(names).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
+		expect(names).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
 		// The layout, file and guide actions sit behind the one menu.
 		expect(queryByRole('button', { name: 'Auto layout' })).toBeNull();
 		expect(queryByRole('button', { name: 'Export' })).toBeNull();
@@ -927,6 +927,22 @@ describe('flow editor page', () => {
 			expect(container.textContent).toContain('Unsaved changes');
 		});
 
+		it('takes a placed draft back with Undo in the list editor, and puts it again with Redo', async () => {
+			const { screen, context } = assistantContext();
+			const { getByRole, container } = setup(null, {}, context);
+			const before = definitionField(container).nodes.length;
+			const draft = { ...fixtureFlow.draft!, nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] };
+			screen.flow?.put(draft as unknown as Record<string, unknown>, false);
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(1);
+			await fireEvent.click(getByRole('button', { name: 'Undo' }));
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(before);
+			await fireEvent.click(getByRole('button', { name: 'Redo' }));
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(1);
+		});
+
 		it('closes the pane over the canvas on a put, and takes focus onto the canvas when the panel hands the page back', async () => {
 			for (const handBack of [false, true]) {
 				const { screen, context } = assistantContext();
@@ -962,17 +978,6 @@ describe('flow editor page', () => {
 			} finally {
 				seam.canvas = null;
 			}
-		});
-
-		it('tells the panel whether the editor keeps an undo history', () => {
-			for (const visual of [false, true]) {
-				seam.visual = visual;
-				const { screen, context } = assistantContext();
-				setup(null, {}, context);
-				expect(screen.flow?.undoable).toBe(visual);
-				cleanup();
-			}
-			seam.visual = false;
 		});
 
 		it('closes the problems menu when it asks the assistant, so nothing is left open past the page edge', async () => {
@@ -1140,21 +1145,21 @@ describe('flow editor role grants', () => {
 
 	it('draws save for a flow the caller may update and hides test, publish, rollback and delete', () => {
 		const { getByRole, queryByRole } = setup(null, { flow: { ...fixtureFlow, actions: ['read', 'update'] }, versions: { ok: true, value: [version] } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Save']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Save']);
 		expect(queryByRole('button', { name: 'Delete flow' })).toBeNull();
 		expect(queryByRole('button', { name: 'Roll back' })).toBeNull();
 	});
 
 	it('draws publish, test and rollback for a flow the caller may activate', () => {
 		const { getByRole, queryByRole } = setup(null, { flow: { ...fixtureFlow, actions: ['read', 'activate'] }, versions: { ok: true, value: [version] } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Test', 'Publish']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Test', 'Publish']);
 		expect(getByRole('button', { name: 'Roll back' })).toBeTruthy();
 		expect(queryByRole('button', { name: 'Save' })).toBeNull();
 	});
 
 	it('draws everything when the engine carries no grants on the flow', () => {
 		const { getByRole } = setup(null, { flow: { ...fixtureFlow, actions: undefined } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
 	});
 
 	it('renders a 403 inline as a role refusal', () => {

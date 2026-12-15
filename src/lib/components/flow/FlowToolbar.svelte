@@ -177,17 +177,14 @@
 					<PanelRight size={ICON.sm} />
 				</Button>
 			</ButtonGroup>
-			<!-- The list editor keeps no history, so it offers no undo. -->
-			{#if hasFlowCanvas}
-				<ButtonGroup>
-					<Button variant="ghost" size="sm" disabled={!history.canUndo} onclick={onundo} aria-label="Undo" hint="Undo (Ctrl+Z)">
-						<Undo2 size={ICON.sm} />
-					</Button>
-					<Button variant="ghost" size="sm" disabled={!history.canRedo} onclick={onredo} aria-label="Redo" hint="Redo (Ctrl+Shift+Z)">
-						<Redo2 size={ICON.sm} />
-					</Button>
-				</ButtonGroup>
-			{/if}
+			<ButtonGroup>
+				<Button variant="ghost" size="sm" disabled={!history.canUndo} onclick={onundo} aria-label="Undo" hint="Undo (Ctrl+Z)">
+					<Undo2 size={ICON.sm} />
+				</Button>
+				<Button variant="ghost" size="sm" disabled={!history.canRedo} onclick={onredo} aria-label="Redo" hint="Redo (Ctrl+Shift+Z)">
+					<Redo2 size={ICON.sm} />
+				</Button>
+			</ButtonGroup>
 			<Button
 				variant="ghost"
 				size="sm"
@@ -244,10 +241,8 @@
 		<div class="mt-2 grid" transition:motion.collapse>
 			<div class="min-h-0">
 				<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint" data-testid="keyboard-hints">
-					{#if hasFlowCanvas}
-						<span><Kbd>Ctrl</Kbd> <Kbd>Z</Kbd> undo</span>
-						<span><Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Z</Kbd> redo</span>
-					{/if}
+					<span><Kbd>Ctrl</Kbd> <Kbd>Z</Kbd> undo</span>
+					<span><Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Z</Kbd> redo</span>
 					<span><Kbd>Del</Kbd> remove the selection</span>
 					{#if hasFlowCanvas}
 						<span><Kbd>Shift</Kbd> drag to select several, <Kbd>Shift</Kbd> click to add one</span>

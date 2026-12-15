@@ -163,7 +163,6 @@ describe('AssistantSession on a flow', () => {
 		const revealed: string[] = [];
 		const screen: FlowScreen = {
 			id,
-			undoable: true,
 			context: () => ({ definition: { name: 'Orders', nodes: [{ id: 'join' }] }, node_id: 'join', problems: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] }),
 			put: (d) => put.push(d),
 			reveal: (n) => revealed.push(n),

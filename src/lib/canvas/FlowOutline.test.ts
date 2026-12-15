@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import FlowOutline from './FlowOutline.svelte';
 import { fixtureCatalog, fixtureRun, joinFlow } from '#lib/flow/fixtures.ts';
 import type { FlowDefinition } from '#lib/flow/types.ts';
@@ -86,9 +86,9 @@ describe('flow outline', () => {
 		expect(last().edges).toEqual([]);
 	});
 
-	it('reports no history and answers the viewport calls without a change', () => {
+	it('starts with nothing to undo and answers the viewport calls without a change', () => {
 		const { component, onchange, onhistory } = setup();
-		expect(onhistory).toHaveBeenCalledWith({ canUndo: false, canRedo: false });
+		expect(onhistory).toHaveBeenLastCalledWith({ canUndo: false, canRedo: false });
 		component.undo();
 		component.redo();
 		component.autoLayout();
@@ -96,6 +96,56 @@ describe('flow outline', () => {
 		component.openingFit();
 		component.reveal('join');
 		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('undoes and redoes an edit made in the list', async () => {
+		const { getByRole, component, onhistory, last } = setup();
+		await fireEvent.click(getByRole('button', { name: 'Disconnect Load orders from Join' }));
+		const edited = last();
+		expect(onhistory).toHaveBeenLastCalledWith({ canUndo: true, canRedo: false });
+		component.undo();
+		await tick();
+		expect(last()).toEqual(joinFlow);
+		expect(onhistory).toHaveBeenLastCalledWith({ canUndo: false, canRedo: true });
+		component.redo();
+		await tick();
+		expect(last()).toEqual(edited);
+		expect(onhistory).toHaveBeenLastCalledWith({ canUndo: true, canRedo: false });
+	});
+
+	it('takes a definition the page put on it back with Ctrl+Z, and forward with Ctrl+Shift+Z', async () => {
+		const { container, rerender, last } = setup();
+		const draft: FlowDefinition = { ...joinFlow, nodes: joinFlow.nodes.slice(0, 1), edges: [] };
+		await rerender({ definition: draft });
+		const first = row(container, 'trigger').querySelector('button') as HTMLButtonElement;
+		await fireEvent.keyDown(first, { key: 'z', ctrlKey: true });
+		expect(last()).toEqual(joinFlow);
+		await fireEvent.keyDown(row(container, 'trigger').querySelector('button') as HTMLButtonElement, { key: 'Z', ctrlKey: true, shiftKey: true });
+		expect(last()).toEqual(draft);
+	});
+
+	it('leaves Ctrl+Z typed into the source search field to the field', async () => {
+		const { container, getByRole, onchange } = setup();
+		await fireEvent.click(getByRole('button', { name: 'Disconnect Load orders from Join' }));
+		await fireEvent.click(within(row(container, 'orders')).getByRole('combobox', { name: /Input/ }));
+		const search = document.activeElement as HTMLElement;
+		expect(search.tagName).toBe('INPUT');
+		const calls = onchange.mock.calls.length;
+		expect(await fireEvent.keyDown(search, { key: 'z', ctrlKey: true })).toBe(true);
+		expect(onchange).toHaveBeenCalledTimes(calls);
+	});
+
+	it('leaves Ctrl+Z typed into editable text to that text', async () => {
+		const editable = createRawSnippet(() => ({ render: () => '<div contenteditable=""><p>Draft</p></div>' }));
+		const { getByTestId, component, onchange } = setup({ definition: { ...joinFlow, nodes: [], edges: [], notes: [] }, empty: editable });
+		component.addNoteAtCenter();
+		await tick();
+		const text = getByTestId('outline-empty').querySelector('p') as HTMLElement;
+		// jsdom does not compute it, so the paragraph says what a browser would.
+		Object.defineProperty(text, 'isContentEditable', { value: true });
+		const calls = onchange.mock.calls.length;
+		expect(await fireEvent.keyDown(text, { key: 'z', ctrlKey: true })).toBe(true);
+		expect(onchange).toHaveBeenCalledTimes(calls);
 	});
 
 	it('shows the page empty state while the flow has no nodes', () => {
