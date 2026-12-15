@@ -463,7 +463,6 @@
 
 	const flowScreen: FlowScreen = {
 		id: flowId,
-		undoable: hasFlowCanvas,
 		context: () => ({
 			definition: JSON.parse(definitionJSON) as Record<string, unknown>,
 			...(selected?.kind === 'node' ? { node_id: selected.id } : {}),

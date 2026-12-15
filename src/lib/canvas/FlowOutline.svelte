@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { Badge, Button, Select, type StatusTone } from '@lyeve-labs/ui-kit';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import X from '@lucide/svelte/icons/x';
@@ -27,13 +27,14 @@
 		toPort,
 		topoDepths,
 	} from '#lib/flow/graph.ts';
+	import { createHistory } from '#lib/flow/history.ts';
 	import { ICON } from '#lib/icon.ts';
 
 	/**
 	 * The flow as a list, for a build that carries no visual editor. It edits
 	 * the same definition through the same graph functions, and it never moves
 	 * a node, so a flow edited here opens as it was drawn in an editor that
-	 * shows positions.
+	 * shows positions. It keeps the same undo history as that editor.
 	 */
 	let {
 		definition = $bindable(),
@@ -119,6 +120,53 @@
 	function commit(next: FlowDefinition) {
 		definition = next;
 		onchange?.(next);
+	}
+
+	// The stack watches the definition rather than the commits made here, so
+	// an inspector edit or a draft the page puts here is one undo step too.
+	const history = createHistory(untrack(() => JSON.parse(JSON.stringify(definition)) as FlowDefinition));
+
+	function emitHistory() {
+		onhistory?.({ canUndo: history.canUndo(), canRedo: history.canRedo() });
+	}
+
+	$effect(() => {
+		const snap = JSON.stringify(definition);
+		untrack(() => {
+			history.push(JSON.parse(snap) as FlowDefinition);
+			emitHistory();
+		});
+	});
+
+	export function undo() {
+		const prev = history.undo();
+		if (prev) {
+			commit(prev);
+			emitHistory();
+		}
+	}
+
+	export function redo() {
+		const next = history.redo();
+		if (next) {
+			commit(next);
+			emitHistory();
+		}
+	}
+
+	/** Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y anywhere in the list, except in a field, which keeps its own undo. */
+	function onKey(e: KeyboardEvent) {
+		if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+		if (!(e.ctrlKey || e.metaKey)) return;
+		const key = e.key.toLowerCase();
+		if (key === 'z') {
+			e.preventDefault();
+			if (e.shiftKey) redo();
+			else undo();
+		} else if (key === 'y') {
+			e.preventDefault();
+			redo();
+		}
 	}
 
 	function isSelected(id: string): boolean {
@@ -207,18 +255,16 @@
 		row?.scrollIntoView?.({ block: 'nearest' });
 	}
 
-	// A list has no history, layout or viewport of its own. These answer the
-	// page's calls and change nothing.
-	export function undo() {}
-	export function redo() {}
+	// A list has no layout or viewport of its own. These answer the page's
+	// calls and change nothing.
 	export function autoLayout() {}
 	export function fit() {}
 	export function openingFit() {}
-
-	onMount(() => onhistory?.({ canUndo: false, canRedo: false }));
 </script>
 
-<div class="h-full overflow-y-auto bg-surface p-4" data-testid="flow-outline" bind:this={list}>
+<!-- The keys are taken from the rows inside, as the visual editor takes them on its surface. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="h-full overflow-y-auto bg-surface p-4" data-testid="flow-outline" bind:this={list} onkeydown={onKey}>
 	<ol class="mx-auto flex max-w-2xl flex-col gap-2" aria-label="Flow steps">
 		{#each rows as row (row.id)}
 			{@const Icon = categoryIcon(row.category)}
