@@ -113,6 +113,7 @@
 	let definition = $state<FlowDefinition>(cloneDefinition(initial?.draft ?? emptyDefinition('', '')));
 	let selected = $state<Selection>(null);
 	let canvas = $state<FlowCanvasApi>();
+	let canvasBox = $state<HTMLDivElement>();
 	let history = $state({ canUndo: false, canRedo: false });
 	let status = $state<FlowStatus>(initial?.status ?? 'draft');
 	let version = $state(initial?.version ?? 0);
@@ -440,17 +441,22 @@
 	 * Puts a draft on the canvas. It goes through the same door a read
 	 * from the engine does, and the canvas records it as one undo step, so
 	 * Ctrl+Z is the way back. The flow keeps its slug: the draft is this
-	 * flow's next version, not a new flow.
+	 * flow's next version, not a new flow. A pane over the canvas closes so
+	 * the draft shows, and when the panel hands the page back, focus lands
+	 * on the canvas, which takes Ctrl+Z, or on the list editor's first row.
 	 */
-	async function putDraft(draft: FlowDefinition) {
+	async function putDraft(draft: FlowDefinition, handBack: boolean) {
 		definition = normalizeDefinition({
 			...draft,
 			name: draft.name || definition.name,
 			slug: definition.slug,
 		});
 		selected = null;
+		showPalette = false;
+		showInspector = false;
 		await tick();
 		canvas?.fit();
+		if (handBack) canvasBox?.querySelector<HTMLElement>('[tabindex="0"], button:not([disabled])')?.focus();
 	}
 
 	const flowScreen: FlowScreen = {
@@ -460,7 +466,7 @@
 			...(selected?.kind === 'node' ? { node_id: selected.id } : {}),
 			problems: errors.map((e) => ({ ...(e.node_id ? { node_id: e.node_id } : {}), path: e.path, message: e.message })),
 		}),
-		put: (draft) => void putDraft(draft as unknown as FlowDefinition),
+		put: (draft, handBack = false) => void putDraft(draft as unknown as FlowDefinition, handBack),
 		reveal: (id) => {
 			if (nodeById(definition, id)) focusProblem({ node_id: id, path: '', message: '' });
 		},
@@ -769,7 +775,7 @@
 					/>
 				</SidePanel>
 
-				<div class="relative min-w-0 flex-1">
+				<div class="relative min-w-0 flex-1" bind:this={canvasBox}>
 					<FlowCanvas
 						bind:this={canvas}
 						bind:definition

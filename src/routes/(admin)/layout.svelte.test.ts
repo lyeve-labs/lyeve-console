@@ -382,8 +382,13 @@ describe('admin shell focus mode', () => {
 });
 
 describe('admin shell assistant', () => {
-	function mountAsking(running: string[]) {
+	function mountAsking(running: string[], docked = false) {
 		setViewport(false);
+		// The shell docks the panel from lg: up, and below it the panel is a modal drawer.
+		if (docked) {
+			const narrow = window.matchMedia;
+			window.matchMedia = ((query: string) => (query === '(min-width: 1024px)' ? { ...narrow(query), matches: true } : narrow(query))) as never;
+		}
 		state.page.url = new URL('http://localhost/admin/flows/f1');
 		render(AdminLayout, {
 			props: { data: { ...data, plugins: { state: 'named', running, withheld: [] } }, children: AssistantChild } as never,
@@ -400,6 +405,20 @@ describe('admin shell assistant', () => {
 		const message = within(screen.getByTestId('assistant-panel')).getByLabelText('Message') as HTMLTextAreaElement;
 		expect(message.value).toBe('Explain the join node.');
 		expect(screen.queryByText('Explain the join node.', { selector: '[data-turn="person"]' })).toBeNull();
+	});
+
+	it('puts focus in the message box when a page asks, docked beside the page and as a drawer', async () => {
+		for (const docked of [true, false]) {
+			mountAsking(['ai', 'flow'], docked);
+			await tick();
+			const asker = screen.getByTestId('ask-assistant');
+			asker.focus();
+			await fireEvent.click(asker);
+			await tick();
+			await tick();
+			expect(document.activeElement).toBe(within(screen.getByTestId('assistant-panel')).getByLabelText('Message'));
+			cleanup();
+		}
 	});
 
 	it('keeps what the reader had typed and adds the question after it', async () => {

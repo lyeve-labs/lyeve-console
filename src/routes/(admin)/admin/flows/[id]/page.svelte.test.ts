@@ -913,7 +913,7 @@ describe('flow editor page', () => {
 			const { screen, context } = assistantContext();
 			const { getByTestId, container } = setup(null, {}, context);
 			const draft = { ...fixtureFlow.draft!, name: 'Drafted', slug: 'drafted', nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] };
-			screen.flow?.put(draft as unknown as Record<string, unknown>);
+			screen.flow?.put(draft as unknown as Record<string, unknown>, false);
 			await tick();
 			const def = definitionField(container);
 			expect(def.name).toBe('Drafted');
@@ -922,6 +922,21 @@ describe('flow editor page', () => {
 			expect(def.settings).toBeTruthy();
 			expect(getByTestId('flow-outline').querySelectorAll('[data-node-id]')).toHaveLength(2);
 			expect(container.textContent).toContain('Unsaved changes');
+		});
+
+		it('closes the pane over the canvas on a put, and takes focus onto the canvas when the panel hands the page back', async () => {
+			for (const handBack of [false, true]) {
+				const { screen, context } = assistantContext();
+				const { getByRole, getByTestId } = setup(null, {}, context);
+				await fireEvent.click(getByRole('button', { name: 'Inspector' }));
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('true');
+				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, handBack);
+				await tick();
+				await tick();
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('false');
+				expect(getByTestId('flow-outline').contains(document.activeElement)).toBe(handBack);
+				cleanup();
+			}
 		});
 
 		it('selects the node a draft problem names when the canvas has it', async () => {

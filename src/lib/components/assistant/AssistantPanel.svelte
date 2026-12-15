@@ -59,13 +59,31 @@
 
 	let composer = $state<HTMLFormElement>();
 
+	/** Puts focus in the message box, as the shell does when a page opens the panel with a question. */
+	export function focusMessage() {
+		composer?.querySelector('textarea')?.focus();
+	}
+
 	/**
 	 * Settles a draft, whose buttons then leave the card, and puts focus in
 	 * the message box rather than letting it fall to the page.
 	 */
 	function settle(act: () => void) {
 		act();
-		composer?.querySelector('textarea')?.focus();
+		focusMessage();
+	}
+
+	/** Whether the shell docks the panel beside the page, which it does from lg: up. */
+	const docked = () => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
+
+	/**
+	 * Puts a draft on the canvas. Below lg: the panel covers the page, so it
+	 * closes and the page takes focus onto the draft it now shows.
+	 */
+	function putOnCanvas(id: number) {
+		if (!onclose || docked()) return settle(() => session.place(id));
+		session.place(id, true);
+		onclose();
 	}
 
 	/** Why a flow draft cannot go on the canvas yet, or an empty string when it can. */
@@ -226,18 +244,9 @@
 							{/each}
 						</ul>
 					{/if}
-					{#if yamlShown[turn.id]}
-						<pre class="mx-3 my-2 max-h-64 overflow-auto whitespace-pre rounded-md bg-surface-2 p-2 font-mono text-xs text-fg" data-testid="flow-yaml">{p.yaml}</pre>
-					{/if}
-					{#if turn.state === 'waiting'}
-						<p class="px-3 py-2 text-xs text-muted">
-							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
-						</p>
-					{/if}
-					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-						{#if turn.state === 'waiting'}
-							<Button size="sm" disabled={hold !== ''} onclick={() => settle(() => session.place(turn.id))}>Put on canvas</Button>
-						{/if}
+					<!-- The YAML toggle sits above what it shows, so the row below holds
+					     the two decisions alone and fits the panel at a phone's width. -->
+					<div class="px-3 py-2">
 						<Button
 							size="sm"
 							variant="ghost"
@@ -247,7 +256,18 @@
 							<FileCode size={ICON.sm} aria-hidden="true" />
 							{yamlShown[turn.id] ? 'Hide YAML' : 'Show YAML'}
 						</Button>
+					</div>
+					{#if yamlShown[turn.id]}
+						<pre class="mx-3 mb-2 max-h-64 overflow-auto whitespace-pre rounded-md bg-surface-2 p-2 font-mono text-xs text-fg" data-testid="flow-yaml">{p.yaml}</pre>
+					{/if}
+					{#if turn.state === 'waiting'}
+						<p class="px-3 py-2 text-xs text-muted">
+							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
+						</p>
+					{/if}
+					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
 						{#if turn.state === 'waiting'}
+							<Button size="sm" disabled={hold !== ''} onclick={() => putOnCanvas(turn.id)}>Put on canvas</Button>
 							<Button size="sm" variant="ghost" onclick={() => settle(() => session.discard(turn.id))}>Discard</Button>
 						{:else if turn.state === 'placed'}
 							<p class="text-xs text-muted">On the canvas. Save the flow to keep it.</p>

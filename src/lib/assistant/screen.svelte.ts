@@ -17,8 +17,12 @@ export interface FlowScreen {
 	id: string;
 	/** The definition on the canvas, saved or not, the selected node and the problems, as they are now. */
 	context(): FlowContext;
-	/** Puts a drafted definition on the canvas. Nothing is saved until the page's own Save. */
-	put(definition: Record<string, unknown>): void;
+	/**
+	 * Puts a drafted definition on the canvas. Nothing is saved until the
+	 * page's own Save. With `handBack` the panel has closed off the page it
+	 * covered, so the page takes focus onto the canvas.
+	 */
+	put(definition: Record<string, unknown>, handBack?: boolean): void;
 	/** Selects a node on the canvas and brings it into view, when the canvas has it. */
 	reveal(nodeId: string): void;
 }
