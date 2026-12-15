@@ -74,4 +74,143 @@ describe('ProblemsMenu', () => {
 			watch.stop();
 		}
 	});
+
+	describe('in the room it has', () => {
+		// jsdom lays nothing out, so the screen, the count's place in the
+		// toolbar, the list's width and a column that clips are given here as
+		// a browser draws them. The values are read live, so a test can resize.
+		type Layout = { screen: number; countLeft: number; listWidth: number; column?: { left: number; right: number } };
+
+		function lay(layout: Layout) {
+			const restore = [
+				stub(document.documentElement, 'clientWidth', () => layout.screen),
+				stub(HTMLElement.prototype, 'offsetWidth', () => layout.listWidth),
+			];
+			const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+				if (this.dataset.column !== undefined && layout.column) return layout.column as DOMRect;
+				return { left: layout.countLeft } as DOMRect;
+			});
+			return () => {
+				restore.forEach((r) => r());
+				rect.mockRestore();
+			};
+		}
+
+		function stub(target: object, key: string, value: () => number) {
+			const own = Object.getOwnPropertyDescriptor(target, key);
+			Object.defineProperty(target, key, { configurable: true, get: value });
+			return () => {
+				if (own) Object.defineProperty(target, key, own);
+				else delete (target as Record<string, unknown>)[key];
+			};
+		}
+
+		/** A column that clips its overflow, as the flow editor's column does. */
+		function column(): HTMLElement {
+			const el = document.createElement('div');
+			el.dataset.column = '';
+			el.style.overflow = 'hidden';
+			return document.body.appendChild(el);
+		}
+
+		const edges = (panel: HTMLElement, layout: Layout) => {
+			const shift = Number.parseFloat(panel.style.translate || '0');
+			const width = Number.parseFloat(panel.style.maxWidth) || layout.listWidth;
+			return { left: layout.countLeft + shift, right: layout.countLeft + shift + width };
+		};
+
+		async function open(target?: HTMLElement) {
+			const onjump = vi.fn();
+			const view = render(ProblemsMenu, { props: { problems, title: 'Fix these before saving', id: 'p-list', onjump }, ...(target ? { target } : {}) });
+			await fireEvent.click(view.getByRole('button', { name: '2 problems' }));
+			return view.getByTestId('p-list');
+		}
+
+		for (const [screen, countLeft] of [
+			[390, 200],
+			[320, 150],
+		]) {
+			it(`keeps the list inside a ${screen} px screen`, async () => {
+				// The list is capped two gutters short of the screen.
+				const layout = { screen, countLeft, listWidth: screen - 32 };
+				const restore = lay(layout);
+				try {
+					const { left, right } = edges(await open(), layout);
+					expect(left).toBeGreaterThanOrEqual(16);
+					expect(right).toBeLessThanOrEqual(screen - 16);
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		it('keeps the list inside a column that clips, where the screen still has room', async () => {
+			// The assistant docked beside the editor leaves its column 480 px wide.
+			const layout = { screen: 1440, countLeft: 520, listWidth: 384, column: { left: 240, right: 720 } };
+			const restore = lay(layout);
+			try {
+				const { left, right } = edges(await open(column()), layout);
+				expect(left).toBeGreaterThanOrEqual(240 + 16);
+				expect(right).toBeLessThanOrEqual(720 - 16);
+			} finally {
+				restore();
+			}
+		});
+
+		it('narrows the list to a column narrower than it', async () => {
+			const layout = { screen: 1440, countLeft: 300, listWidth: 384, column: { left: 240, right: 560 } };
+			const restore = lay(layout);
+			try {
+				const { left, right } = edges(await open(column()), layout);
+				expect(left).toBeGreaterThanOrEqual(240 + 16);
+				expect(right).toBeLessThanOrEqual(560 - 16);
+			} finally {
+				restore();
+			}
+		});
+
+		it('fits again when the screen turns or the column changes size while the list is open', async () => {
+			const observed: Array<() => void> = [];
+			vi.stubGlobal(
+				'ResizeObserver',
+				class {
+					constructor(cb: () => void) {
+						observed.push(cb);
+					}
+					observe() {}
+					disconnect() {}
+				}
+			);
+			const layout: Layout = { screen: 1440, countLeft: 600, listWidth: 384, column: { left: 0, right: 1440 } };
+			const restore = lay(layout);
+			try {
+				const panel = await open(column());
+				expect(panel.style.translate).toBe('');
+
+				// A phone turned from landscape to portrait.
+				Object.assign(layout, { screen: 390, countLeft: 200, listWidth: 358, column: { left: 0, right: 390 } });
+				window.dispatchEvent(new Event('resize'));
+				expect(edges(panel, layout).right).toBeLessThanOrEqual(390 - 16);
+
+				// The assistant docks and the column narrows with the screen unchanged.
+				Object.assign(layout, { screen: 1440, countLeft: 520, listWidth: 384, column: { left: 240, right: 720 } });
+				observed.forEach((cb) => cb());
+				const { left, right } = edges(panel, layout);
+				expect(left).toBeGreaterThanOrEqual(240 + 16);
+				expect(right).toBeLessThanOrEqual(720 - 16);
+			} finally {
+				restore();
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('leaves a list that fits under its count', async () => {
+			const restore = lay({ screen: 1440, countLeft: 600, listWidth: 384 });
+			try {
+				expect((await open()).style.translate).toBe('');
+			} finally {
+				restore();
+			}
+		});
+	});
 });
