@@ -59,9 +59,13 @@
 
 	let composer = $state<HTMLFormElement>();
 
-	/** Puts focus in the message box, as the shell does when a page opens the panel with a question. */
+	/**
+	 * Puts focus in the message box, as the shell does when a page opens the
+	 * panel with a question. It never scrolls, because a scroll could slide a
+	 * column of the page that clips its overflow.
+	 */
 	export function focusMessage() {
-		composer?.querySelector('textarea')?.focus();
+		composer?.querySelector('textarea')?.focus({ preventScroll: true });
 	}
 
 	/**

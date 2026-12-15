@@ -444,6 +444,8 @@
 	 * flow's next version, not a new flow. A pane over the canvas closes so
 	 * the draft shows, and when the panel hands the page back, focus lands
 	 * on the canvas, which takes Ctrl+Z, or on the list editor's first row.
+	 * The focus never scrolls: the editor column clips its overflow, and a
+	 * scroll there slides the whole editor sideways.
 	 */
 	async function putDraft(draft: FlowDefinition, handBack: boolean) {
 		definition = normalizeDefinition({
@@ -456,7 +458,7 @@
 		showInspector = false;
 		await tick();
 		canvas?.fit();
-		if (handBack) canvasBox?.querySelector<HTMLElement>('[tabindex="0"], button:not([disabled])')?.focus();
+		if (handBack) canvasBox?.querySelector<HTMLElement>('[tabindex="0"], button:not([disabled])')?.focus({ preventScroll: true });
 	}
 
 	const flowScreen: FlowScreen = {
@@ -697,7 +699,14 @@
 					const err = errorOf(p);
 					if (err) focusProblem(err);
 				}}
-				onask={assistantOn ? (p) => assistantScreen?.ask(`How do I fix this problem? ${p.where}: ${p.what}`) : undefined}
+				onask={assistantOn
+					? (p) => {
+							// The menu closes as the panel takes over. Left open, it reaches
+							// past a phone's edge, and focus returning to it slides the editor.
+							showProblems = false;
+							assistantScreen?.ask(`How do I fix this problem? ${p.where}: ${p.what}`);
+						}
+					: undefined}
 				bind:showPalette
 				bind:showInspector
 				{history}

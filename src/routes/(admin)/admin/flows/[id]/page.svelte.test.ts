@@ -933,6 +933,7 @@ describe('flow editor page', () => {
 				const { getByRole, getByTestId } = setup(null, {}, context);
 				await fireEvent.click(getByRole('button', { name: 'Inspector' }));
 				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('true');
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, handBack);
 				await tick();
 				await tick();
@@ -940,6 +941,8 @@ describe('flow editor page', () => {
 				const triggerRow = getByTestId('flow-outline').querySelector('li > button');
 				expect(triggerRow?.getAttribute('aria-label')).toMatch(/, trigger$/);
 				expect(document.activeElement === triggerRow).toBe(handBack);
+				if (handBack) expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
 				cleanup();
 			}
 		});
@@ -949,10 +952,13 @@ describe('flow editor page', () => {
 			try {
 				const { screen, context } = assistantContext();
 				const { getByRole } = setup(null, {}, context);
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, true);
 				await tick();
 				await tick();
 				expect(document.activeElement).toBe(getByRole('application', { name: 'Flow canvas' }));
+				expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
 			} finally {
 				seam.canvas = null;
 			}
@@ -967,6 +973,16 @@ describe('flow editor page', () => {
 				cleanup();
 			}
 			seam.visual = false;
+		});
+
+		it('closes the problems menu when it asks the assistant, so nothing is left open past the page edge', async () => {
+			const { asked, context } = assistantContext();
+			const { getByRole, queryByRole } = setup({ errors: [problem] }, {}, context);
+			await fireEvent.click(getByRole('button', { name: '1 problem' }));
+			await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this problem' }));
+			expect(asked).toHaveLength(1);
+			expect(queryByRole('button', { name: 'Ask the assistant about this problem' })).toBeNull();
+			expect(getByRole('button', { name: '1 problem' }).getAttribute('aria-expanded')).toBe('false');
 		});
 
 		it('selects the node a draft problem names when the canvas has it', async () => {

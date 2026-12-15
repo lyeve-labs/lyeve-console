@@ -413,10 +413,13 @@ describe('admin shell assistant', () => {
 			await tick();
 			const asker = screen.getByTestId('ask-assistant');
 			asker.focus();
+			const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 			await fireEvent.click(asker);
 			await tick();
 			await tick();
 			expect(document.activeElement).toBe(within(screen.getByTestId('assistant-panel')).getByLabelText('Message'));
+			expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+			focus.mockRestore();
 			cleanup();
 		}
 	});

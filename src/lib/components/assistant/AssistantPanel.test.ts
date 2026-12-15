@@ -177,10 +177,14 @@ describe('AssistantPanel flow draft', () => {
 		viewport(true);
 		const onclose = vi.fn();
 		const { card, handedBack } = await drafted(clean, { onclose });
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
 		expect(onclose).not.toHaveBeenCalled();
 		expect(handedBack).toEqual([false]);
 		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+		// A focus that scrolls would slide a clipped column of the page sideways.
+		expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+		focus.mockRestore();
 	});
 
 	it('closes where it covers the page once the draft is on the canvas, and hands the page focus', async () => {
