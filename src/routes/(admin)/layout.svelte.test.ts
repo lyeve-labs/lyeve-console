@@ -667,6 +667,19 @@ describe('admin shell release notes', () => {
 		expect(avatarDot()).toBeNull();
 	});
 
+	it('lays the avatar dot over the avatar, out of the header row', async () => {
+		notes.releases.push({ product: 'engine', version: '0.66.0', date: '2026-12-15', summary: 'Flows run on a schedule.', items: [] });
+		await mount(SUPER);
+		const account = document.querySelector('details')!.parentElement!;
+		const dot = account.querySelector<HTMLElement>(':scope > :not(details)')!;
+		// One element positions the dot. With position: relative beside it, the
+		// stylesheet's later rule wins, the dot takes room in the row and its
+		// offset carries it past the header's right edge on a phone.
+		const classes = dot.className.split(/\s+/);
+		expect(classes).toContain('absolute');
+		expect(classes).not.toContain('relative');
+	});
+
 	it('puts the theme toggle away below sm, where the account page offers the same choice', async () => {
 		await mount(SUPER);
 		const toggle = screen.getByRole('button', { name: /^Theme:/ });
