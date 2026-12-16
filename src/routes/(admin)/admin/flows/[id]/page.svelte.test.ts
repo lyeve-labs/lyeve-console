@@ -8,6 +8,8 @@ import { blockedFlow, blockedRunError, fixtureCatalog, fixtureFlow, fixtureRun, 
 import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
 import { FOCUS_KEY } from '#lib/flow/prefs.ts';
 import { SHELL_KEY, type Shell } from '#lib/shell.svelte.ts';
+import { ASSISTANT_SCREEN_KEY, AssistantScreen } from '#lib/assistant/screen.svelte.ts';
+import CanvasStandIn from './canvas-stand-in.test.svelte';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
@@ -49,11 +51,13 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 // The page is tested with the list editor whatever the build carries, so the
 // suite reads the same with the visual editor mounted and without it. A case
 // that needs the page's side of the visual editor sets the flag.
-const seam = vi.hoisted(() => ({ visual: false }));
+const seam = vi.hoisted(() => ({ visual: false, canvas: null as unknown }));
 vi.mock('#lib/canvas/flow.ts', async () => {
 	const { default: FlowOutline } = await import('#lib/canvas/FlowOutline.svelte');
 	return {
-		FlowCanvas: FlowOutline,
+		get FlowCanvas() {
+			return seam.canvas ?? FlowOutline;
+		},
 		get hasFlowCanvas() {
 			return seam.visual;
 		},
@@ -96,7 +100,7 @@ function shellContext(): { shell: Shell; context: Map<symbol, Shell> } {
 	return { shell, context: new Map([[SHELL_KEY, shell]]) };
 }
 
-function setup(form: unknown = null, overrides: Record<string, unknown> = {}, context?: Map<symbol, Shell>) {
+function setup(form: unknown = null, overrides: Record<string, unknown> = {}, context?: Map<symbol, unknown>) {
 	return render(EditorPage, {
 		context,
 		props: {
@@ -112,7 +116,6 @@ function setup(form: unknown = null, overrides: Record<string, unknown> = {}, co
 				versions: { ok: true, value: [] },
 				templates: { ok: true, value: fixtureTemplates },
 				entitlements: licensed,
-				assistant: 'ready',
 				user: { roles: ['admin'] },
 				...overrides,
 			},
@@ -334,11 +337,11 @@ describe('flow editor page', () => {
 		}
 	});
 
-	it('keeps the toolbar to the way back, the shortcuts, a menu, the name, the status, focus, delete and three actions', () => {
+	it('keeps the toolbar to the way back, the shortcuts, a menu, the name, the status, undo, focus, delete and three actions', () => {
 		const { getByRole, queryByRole, getByTestId } = setup();
 		const toolbar = getByRole('toolbar', { name: 'Flow editor' });
 		const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
-		expect(names).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
+		expect(names).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
 		// The layout, file and guide actions sit behind the one menu.
 		expect(queryByRole('button', { name: 'Auto layout' })).toBeNull();
 		expect(queryByRole('button', { name: 'Export' })).toBeNull();
@@ -890,158 +893,157 @@ describe('flow editor page', () => {
 		expect(field.parentElement?.parentElement?.textContent).not.toContain('beside the type key');
 	});
 
-	/** Opens the drawer's Assistant tab. */
-	async function openAssistant(getByRole: Query) {
-		await fireEvent.click(getByRole('tab', { name: 'Assistant' }));
-	}
+	describe('the assistant panel', () => {
+		/** The layout's half of the assistant channel, recording each question a page asks. */
+		function assistantContext(available = true) {
+			const asked: string[] = [];
+			const screen = new AssistantScreen(() => available, (q) => asked.push(q));
+			return { screen, asked, context: new Map<symbol, unknown>([[ASSISTANT_SCREEN_KEY, screen]]) };
+		}
 
-	const cleanDraft = {
-		definition: { ...fixtureFlow.draft!, name: 'Drafted', slug: 'drafted', nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] },
-		yaml: 'name: Drafted\nnodes:\n  - id: orders\n',
-		problems: [],
-		conversation_id: 'c1',
-		model: 'gpt-4.1',
-		tokens: 1234,
-		cost: '0.003100',
-	};
+		const problem = { node_id: 'join', path: '/config/left_key', message: 'required' };
 
-	it('hides the Assistant tab when the catalog for a model answered 402', () => {
-		const { queryByRole } = setup(null, { assistant: 'hidden' });
-		expect(queryByRole('tab', { name: 'Assistant' })).toBeNull();
-	});
-
-	it('posts the prompt with the canvas definition to the assist action, and holds Send until there is one', async () => {
-		const { getByRole, getByTestId, getByLabelText } = setup();
-		await openAssistant(getByRole);
-		const form = getByTestId('assist-form') as HTMLFormElement;
-		expect(form.getAttribute('action')).toBe('?/assist');
-		expect(JSON.parse((form.querySelector('[name="definition"]') as HTMLInputElement).value).nodes).toHaveLength(3);
-		expect((form.querySelector('[name="conversation_id"]') as HTMLInputElement).value).toBe('');
-		const send = getByRole('button', { name: 'Send' }) as HTMLButtonElement;
-		expect(send.disabled).toBe(true);
-		await fireEvent.input(getByLabelText('Describe the flow'), { target: { value: 'Join orders to shipments' } });
-		expect(send.disabled).toBe(false);
-		expect((form.querySelector('[name="prompt"]') as HTMLTextAreaElement).value).toBe('Join orders to shipments');
-		expect(getByTestId('assist-empty')).toBeTruthy();
-	});
-
-	it('shows a draft read-only with its problems, the usage line, and an Accept it cannot press while problems remain', async () => {
-		const { getByRole, getByTestId, container } = setup({
-			assist: {
-				prompt: 'Join them',
-				draft: { ...cleanDraft, problems: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] },
-			},
+		it('hands the panel the definition on the canvas, the selected node and the problems as they change', async () => {
+			const { screen, context } = assistantContext();
+			const { getByTestId, container } = setup({ errors: [problem] }, {}, context);
+			expect(screen.flow?.id).toBe(fixtureFlow.id);
+			expect(screen.flow?.context()).toEqual({ definition: definitionField(container), problems: [problem] });
+			await fireEvent.click(getByTestId('flow-outline').querySelector('[data-node-id="join"] button') as HTMLElement);
+			expect(screen.flow?.context().node_id).toBe('join');
 		});
-		expect(getByRole('tab', { name: 'Assistant', selected: true })).toBeTruthy();
-		const yaml = container.querySelector('#assist-yaml') as HTMLTextAreaElement;
-		expect(yaml.value).toContain('name: Drafted');
-		expect(yaml.readOnly).toBe(true);
-		expect(getByTestId('assist-problems').textContent).toContain('join/config/left_key');
-		expect(getByTestId('assist-usage').textContent).toBe('gpt-4.1, 1,234 tokens, $0.0031');
-		const accept = getByRole('button', { name: 'Accept' }) as HTMLButtonElement;
-		expect(accept.disabled).toBe(true);
-		expect(getByTestId('accept-reason').textContent).toContain('1 problem');
-		// The follow-up carries the conversation, and the prompt is labeled as a refinement.
-		expect((getByTestId('assist-form').querySelector('[name="conversation_id"]') as HTMLInputElement).value).toBe('c1');
-		expect(container.querySelector('label[for="assist-prompt"]')?.textContent).toContain('Refine the draft');
-		// A problem naming a node on the canvas selects it there.
-		await fireEvent.click(getByRole('button', { name: /join\/config\/left_key/ }));
-		expect(container.querySelector('[data-node-id="join"]')?.className).toContain('border-brand');
-		// The canvas is untouched until Accept.
-		expect(definitionField(container).name).toBe(fixtureFlow.draft?.name);
-	});
 
-	it('holds Accept when the assistant answered with no definition', () => {
-		const { getByRole, getByTestId } = setup({ assist: { prompt: 'x', draft: { ...cleanDraft, definition: null } } });
-		expect((getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
-		expect(getByTestId('accept-reason').textContent).toContain('did not return a flow');
-	});
-
-	it('accepts a clean draft into the editor, keeping the flow slug and marking it unsaved', async () => {
-		const { getByRole, getByTestId, queryByTestId, container } = setup({ assist: { prompt: 'Join them', draft: cleanDraft } });
-		await fireEvent.click(getByRole('button', { name: 'Accept' }));
-		const def = definitionField(container);
-		expect(def.name).toBe('Drafted');
-		expect(def.slug).toBe(fixtureFlow.slug);
-		expect(def.nodes).toHaveLength(1);
-		expect(def.settings).toBeTruthy();
-		expect(getByTestId('flow-outline').querySelectorAll('[data-node-id]')).toHaveLength(2);
-		expect(container.textContent).toContain('Unsaved changes');
-		expect(queryByTestId('assist-draft')).toBeNull();
-	});
-
-	it('discards a draft and starts the conversation over', async () => {
-		const { getByRole, getByTestId, queryByTestId, container } = setup({ assist: { prompt: 'Join them', draft: cleanDraft } });
-		await fireEvent.click(getByRole('button', { name: 'Discard' }));
-		expect(queryByTestId('assist-draft')).toBeNull();
-		expect((getByTestId('assist-form').querySelector('[name="conversation_id"]') as HTMLInputElement).value).toBe('');
-		expect(definitionField(container).name).toBe(fixtureFlow.draft?.name);
-	});
-
-	it('shows each refusal as its own state: locked, off with the settings link, unavailable with the engine text, error', () => {
-		const locked = setup({ assistRefused: { state: 'locked' } });
-		expect(locked.getByTestId('assistant-panel').querySelector('[data-testid="not-enabled"]')).toBeTruthy();
-		expect((locked.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
-		cleanup();
-		const off = setup({ assistRefused: { state: 'off' } });
-		expect(off.getByRole('link', { name: 'AI settings' }).getAttribute('href')).toBe('/admin/ai/settings');
-		expect((off.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
-		cleanup();
-		const unavailable = setup({ assistRefused: { state: 'unavailable', message: 'flow validator is not registered' } });
-		expect(unavailable.getByTestId('assistant-panel').textContent).toContain('flow validator is not registered');
-		cleanup();
-		const failed = setup({ assistRefused: { state: 'error', message: 'The assistant did not answer. Try again.' } });
-		expect(failed.getByTestId('assistant-panel').textContent).toContain('The assistant did not answer. Try again.');
-		expect(failed.queryByTestId('assist-empty')).toBeNull();
-	});
-
-	it('renders an answer as elements, never as HTML', () => {
-		const { getByTestId } = setup({
-			explain: {
-				subject: 'join',
-				answer: { answer: '## Join\n\nIt **joins** `orders` to shipments.\n\n<img src=x onerror="alert(1)">\n\n- left key\n- right key', model: 'm', tokens: 40, cost: '0.000200' },
-			},
+		it('puts a draft on the canvas in one change, keeping the flow slug and leaving it unsaved', async () => {
+			const { screen, context } = assistantContext();
+			const { getByTestId, container } = setup(null, {}, context);
+			const draft = { ...fixtureFlow.draft!, name: 'Drafted', slug: 'drafted', nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] };
+			screen.flow?.put(draft as unknown as Record<string, unknown>, false);
+			await tick();
+			const def = definitionField(container);
+			expect(def.name).toBe('Drafted');
+			expect(def.slug).toBe(fixtureFlow.slug);
+			expect(def.nodes).toHaveLength(1);
+			expect(def.settings).toBeTruthy();
+			expect(getByTestId('flow-outline').querySelectorAll('[data-node-id]')).toHaveLength(2);
+			expect(container.textContent).toContain('Unsaved changes');
 		});
-		const panel = getByTestId('assist-answer');
-		expect(panel.querySelector('h4')?.textContent).toBe('Join');
-		expect(panel.querySelector('strong')?.textContent).toBe('joins');
-		expect(panel.querySelector('code')?.textContent).toBe('orders');
-		expect(panel.querySelectorAll('li')).toHaveLength(2);
-		expect(panel.querySelector('img')).toBeNull();
-		expect(panel.textContent).toContain('<img src=x onerror="alert(1)">');
-	});
 
-	it('asks about the selected node and about a problem through the explain form', async () => {
-		const { getByRole, getByTestId, container } = setup({ errors: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] });
-		const form = container.querySelector('#flow-explain') as HTMLFormElement;
-		expect(form.getAttribute('action')).toBe('?/explain');
-		const submitted: number[] = [];
-		form.addEventListener('submit', (e) => {
-			e.preventDefault();
-			submitted.push(1);
+		it('takes a placed draft back with Undo in the list editor, and puts it again with Redo', async () => {
+			const { screen, context } = assistantContext();
+			const { getByRole, container } = setup(null, {}, context);
+			const before = definitionField(container).nodes.length;
+			const draft = { ...fixtureFlow.draft!, nodes: fixtureFlow.draft!.nodes.slice(0, 1), edges: [] };
+			screen.flow?.put(draft as unknown as Record<string, unknown>, false);
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(1);
+			await fireEvent.click(getByRole('button', { name: 'Undo' }));
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(before);
+			await fireEvent.click(getByRole('button', { name: 'Redo' }));
+			await tick();
+			expect(definitionField(container).nodes).toHaveLength(1);
 		});
-		const header = getByTestId('flow-outline').querySelector('[data-node-id="join"] button') as HTMLElement;
-		await fireEvent.click(header);
-		await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this node' }));
-		await new Promise((r) => setTimeout(r, 0));
-		expect((form.querySelector('[name="node_id"]') as HTMLInputElement).value).toBe('join');
-		expect((form.querySelector('[name="problem"]') as HTMLInputElement).value).toBe('');
-		expect(submitted).toHaveLength(1);
 
-		await fireEvent.click(getByRole('button', { name: '1 problem' }));
-		await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this problem' }));
-		await new Promise((r) => setTimeout(r, 0));
-		expect((form.querySelector('[name="node_id"]') as HTMLInputElement).value).toBe('');
-		expect(JSON.parse((form.querySelector('[name="problem"]') as HTMLInputElement).value)).toEqual({ node_id: 'join', path: '/config/left_key', message: 'required' });
-		expect(submitted).toHaveLength(2);
-	});
+		it('closes the pane over the canvas on a put, and takes focus onto the canvas when the panel hands the page back', async () => {
+			for (const handBack of [false, true]) {
+				const { screen, context } = assistantContext();
+				const { getByRole, getByTestId } = setup(null, {}, context);
+				await fireEvent.click(getByRole('button', { name: 'Inspector' }));
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('true');
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, handBack);
+				await tick();
+				await tick();
+				expect(getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed')).toBe('false');
+				const triggerRow = getByTestId('flow-outline').querySelector('li > button');
+				expect(triggerRow?.getAttribute('aria-label')).toMatch(/, trigger$/);
+				expect(document.activeElement === triggerRow).toBe(handBack);
+				if (handBack) expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
+				cleanup();
+			}
+		});
 
-	it('offers no ask action when the assistant is hidden', async () => {
-		const { getByTestId, queryByRole, container } = setup({ errors: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] }, { assistant: 'hidden' });
-		const header = getByTestId('flow-outline').querySelector('[data-node-id="join"] button') as HTMLElement;
-		await fireEvent.click(header);
-		expect(queryByRole('button', { name: 'Ask the assistant about this node' })).toBeNull();
-		expect(container.querySelector('#flow-explain')).toBeNull();
+		it('takes focus onto the canvas surface, which takes Ctrl+Z, in a build with the visual editor', async () => {
+			seam.canvas = CanvasStandIn;
+			try {
+				const { screen, context } = assistantContext();
+				const { getByRole } = setup(null, {}, context);
+				const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+				screen.flow?.put({ ...fixtureFlow.draft! } as unknown as Record<string, unknown>, true);
+				await tick();
+				await tick();
+				expect(document.activeElement).toBe(getByRole('application', { name: 'Flow canvas' }));
+				expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+				focus.mockRestore();
+			} finally {
+				seam.canvas = null;
+			}
+		});
+
+		it('closes the problems menu when it asks the assistant, so nothing is left open past the page edge', async () => {
+			const { asked, context } = assistantContext();
+			const { getByRole, queryByRole } = setup({ errors: [problem] }, {}, context);
+			await fireEvent.click(getByRole('button', { name: '1 problem' }));
+			await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this problem' }));
+			expect(asked).toHaveLength(1);
+			expect(queryByRole('button', { name: 'Ask the assistant about this problem' })).toBeNull();
+			expect(getByRole('button', { name: '1 problem' }).getAttribute('aria-expanded')).toBe('false');
+		});
+
+		it('selects the node a draft problem names when the canvas has it', async () => {
+			const { screen, context } = assistantContext();
+			const { container } = setup(null, {}, context);
+			screen.flow?.reveal('nowhere');
+			screen.flow?.reveal('join');
+			await tick();
+			expect(container.querySelector('[data-node-id="join"]')?.className).toContain('border-brand');
+		});
+
+		it('opens the panel with a question about the selected node and about a problem', async () => {
+			const { asked, context } = assistantContext();
+			const { getByRole, getByTestId } = setup({ errors: [problem] }, {}, context);
+			await fireEvent.click(getByTestId('flow-outline').querySelector('[data-node-id="join"] button') as HTMLElement);
+			await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this node' }));
+			await fireEvent.click(getByRole('button', { name: '1 problem' }));
+			await fireEvent.click(getByRole('button', { name: 'Ask the assistant about this problem' }));
+			expect(asked).toHaveLength(2);
+			expect(asked[0]).toMatch(/^Explain the .+ node\.$/);
+			expect(asked[1]).toMatch(/^How do I fix this problem\? .+: Left key is required\.$/);
+		});
+
+		it('draws no Assistant tab in the drawer', () => {
+			const { queryByRole, getByRole, container } = setup(null, {}, assistantContext().context);
+			expect(getByRole('tab', { name: 'Test' })).toBeTruthy();
+			expect(queryByRole('tab', { name: 'Assistant' })).toBeNull();
+			expect(container.querySelector('#flow-explain, [data-testid="assist-form"]')).toBeNull();
+		});
+
+		it('offers no way to ask without the panel, or to a role that cannot edit the flow', async () => {
+			for (const [available, actions] of [
+				[false, undefined],
+				[true, ['read']],
+			] as const) {
+				const { getByTestId, queryByRole } = setup({ errors: [problem] }, actions ? { flow: { ...fixtureFlow, actions } } : {}, assistantContext(available).context);
+				await fireEvent.click(getByTestId('flow-outline').querySelector('[data-node-id="join"] button') as HTMLElement);
+				expect(queryByRole('button', { name: 'Ask the assistant about this node' })).toBeNull();
+				expect(queryByRole('button', { name: 'Ask the assistant about this problem' })).toBeNull();
+				cleanup();
+			}
+		});
+
+		it('hands the panel no flow for a role that cannot edit it', () => {
+			const { screen, context } = assistantContext();
+			setup(null, { flow: { ...fixtureFlow, actions: ['read'] } }, context);
+			expect(screen.flow).toBeNull();
+		});
+
+		it('withdraws the flow when the page closes', () => {
+			const { screen, context } = assistantContext();
+			const { unmount } = setup(null, {}, context);
+			expect(screen.flow).not.toBeNull();
+			unmount();
+			expect(screen.flow).toBeNull();
+		});
 	});
 });
 
@@ -1143,21 +1145,21 @@ describe('flow editor role grants', () => {
 
 	it('draws save for a flow the caller may update and hides test, publish, rollback and delete', () => {
 		const { getByRole, queryByRole } = setup(null, { flow: { ...fixtureFlow, actions: ['read', 'update'] }, versions: { ok: true, value: [version] } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Save']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Save']);
 		expect(queryByRole('button', { name: 'Delete flow' })).toBeNull();
 		expect(queryByRole('button', { name: 'Roll back' })).toBeNull();
 	});
 
 	it('draws publish, test and rollback for a flow the caller may activate', () => {
 		const { getByRole, queryByRole } = setup(null, { flow: { ...fixtureFlow, actions: ['read', 'activate'] }, versions: { ok: true, value: [version] } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Test', 'Publish']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Test', 'Publish']);
 		expect(getByRole('button', { name: 'Roll back' })).toBeTruthy();
 		expect(queryByRole('button', { name: 'Save' })).toBeNull();
 	});
 
 	it('draws everything when the engine carries no grants on the flow', () => {
 		const { getByRole } = setup(null, { flow: { ...fixtureFlow, actions: undefined } });
-		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
+		expect(toolbarNames(getByRole)).toEqual(['More actions', 'Node palette', 'Inspector', 'Undo', 'Redo', 'Focus mode', 'Delete flow', 'Test', 'Save', 'Publish']);
 	});
 
 	it('renders a 403 inline as a role refusal', () => {

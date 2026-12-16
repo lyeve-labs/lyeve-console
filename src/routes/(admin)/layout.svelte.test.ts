@@ -23,6 +23,13 @@ vi.mock('$app/navigation', () => ({
 }));
 vi.mock('$app/paths', () => ({ asset: (path: string) => path }));
 vi.mock('#lib/api/csrf.ts', () => ({ csrfHeaders: () => ({}) }));
+// The build bundles no notes yet, so a case that needs an unseen release adds
+// one before the shell mounts.
+const notes = vi.hoisted(() => ({ releases: [] as import('#lib/whats-new/notes.ts').Release[] }));
+vi.mock('#lib/whats-new/notes.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/whats-new/notes.ts')>()),
+	RELEASES: notes.releases,
+}));
 // Additive, not a replacement. A factory returning one export makes every other
 // kit import in the layout undefined, and the shell then fails to render before
 // any assertion runs. Toaster alone is stubbed: it mounts a document-level
@@ -37,6 +44,7 @@ import { licensingOf, NO_LICENSING } from '#lib/api/license.ts';
 import EmptyChildren from './layout-empty-children.test.svelte';
 import UnderRoot from './layout-under-root.test.svelte';
 import FocusChild from './layout-focus-child.test.svelte';
+import AssistantChild from './layout-assistant-child.test.svelte';
 
 const EDITOR = ['editor'];
 const ADMIN = ['admin'];
@@ -373,6 +381,68 @@ describe('admin shell focus mode', () => {
 	});
 });
 
+describe('admin shell assistant', () => {
+	function mountAsking(running: string[], docked = false) {
+		setViewport(false);
+		// The shell docks the panel from lg: up, and below it the panel is a modal drawer.
+		if (docked) {
+			const narrow = window.matchMedia;
+			window.matchMedia = ((query: string) => (query === '(min-width: 1024px)' ? { ...narrow(query), matches: true } : narrow(query))) as never;
+		}
+		state.page.url = new URL('http://localhost/admin/flows/f1');
+		render(AdminLayout, {
+			props: { data: { ...data, plugins: { state: 'named', running, withheld: [] } }, children: AssistantChild } as never,
+		});
+	}
+
+	it('opens the panel with the question a page asks, in the message box and not sent', async () => {
+		mountAsking(['ai', 'flow']);
+		await tick();
+		expect(screen.getByTestId('assistant-available').textContent).toBe('yes');
+		expect(screen.queryByTestId('assistant-panel')).toBeNull();
+		await fireEvent.click(screen.getByTestId('ask-assistant'));
+		await tick();
+		const message = within(screen.getByTestId('assistant-panel')).getByLabelText('Message') as HTMLTextAreaElement;
+		expect(message.value).toBe('Explain the join node.');
+		expect(screen.queryByText('Explain the join node.', { selector: '[data-turn="person"]' })).toBeNull();
+	});
+
+	it('puts focus in the message box when a page asks, docked beside the page and as a drawer', async () => {
+		for (const docked of [true, false]) {
+			mountAsking(['ai', 'flow'], docked);
+			await tick();
+			const asker = screen.getByTestId('ask-assistant');
+			asker.focus();
+			const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+			await fireEvent.click(asker);
+			await tick();
+			await tick();
+			expect(document.activeElement).toBe(within(screen.getByTestId('assistant-panel')).getByLabelText('Message'));
+			expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+			focus.mockRestore();
+			cleanup();
+		}
+	});
+
+	it('keeps what the reader had typed and adds the question after it', async () => {
+		mountAsking(['ai', 'flow']);
+		await tick();
+		await fireEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+		await tick();
+		const message = within(screen.getByTestId('assistant-panel')).getByLabelText('Message') as HTMLTextAreaElement;
+		await fireEvent.input(message, { target: { value: 'Draft a welcome flow' } });
+		await fireEvent.click(screen.getByTestId('ask-assistant'));
+		await tick();
+		expect(message.value).toBe('Draft a welcome flow\n\nExplain the join node.');
+	});
+
+	it('tells a page there is no panel while the AI plugin does not run', async () => {
+		mountAsking(['flow']);
+		await tick();
+		expect(screen.getByTestId('assistant-available').textContent).toBe('no');
+	});
+});
+
 describe('admin shell support link', () => {
 	function linkNamed(name: string): HTMLAnchorElement | undefined {
 		return [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === name);
@@ -557,5 +627,75 @@ describe('admin shell code preload', () => {
 			expect(setting, a.textContent?.trim()).toBe('viewport');
 		}
 		expect(screen.getByTestId('page').closest('[data-sveltekit-preload-code]')).toBeNull();
+	});
+});
+
+describe('admin shell release notes', () => {
+	// The header's button and the account menu's row, one shown per width.
+	const whatsNew = () => screen.queryAllByRole('button', { name: /^What's new/ });
+	const menuRow = () => whatsNew().find((b) => b.closest('details'))!;
+
+	afterEach(() => {
+		notes.releases.length = 0;
+	});
+
+	it('offers What\'s new in the header and in the account menu on the stock brand', async () => {
+		await mount(SUPER);
+		const [header, row] = whatsNew();
+		expect(header.closest('details')).toBeNull();
+		expect(row.closest('details')).not.toBeNull();
+	});
+
+	it('opens the release notes from the account menu row', async () => {
+		await mount(SUPER);
+		await fireEvent.click(menuRow());
+		expect(screen.getByRole('dialog', { name: "What's new" })).toBeTruthy();
+	});
+
+	it('marks an unseen release on the avatar and the menu row, and clears both once opened', async () => {
+		notes.releases.push({ product: 'engine', version: '0.66.0', date: '2026-12-15', summary: 'Flows run on a schedule.', items: [] });
+		await mount(SUPER);
+		const account = document.querySelector('details')!.parentElement!;
+		const avatarDot = () => account.querySelector(':scope > [aria-hidden="true"]');
+		expect(avatarDot()).not.toBeNull();
+		expect(whatsNew().map((b) => b.getAttribute('aria-label') ?? b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+			"What's new, unread releases",
+			"What's new, unread releases",
+		]);
+		await fireEvent.click(menuRow());
+		await tick();
+		expect(avatarDot()).toBeNull();
+	});
+
+	it('lays the avatar dot over the avatar, out of the header row', async () => {
+		notes.releases.push({ product: 'engine', version: '0.66.0', date: '2026-12-15', summary: 'Flows run on a schedule.', items: [] });
+		await mount(SUPER);
+		const account = document.querySelector('details')!.parentElement!;
+		const dot = account.querySelector<HTMLElement>(':scope > :not(details)')!;
+		// One element positions the dot. With position: relative beside it, the
+		// stylesheet's later rule wins, the dot takes room in the row and its
+		// offset carries it past the header's right edge on a phone.
+		const classes = dot.className.split(/\s+/);
+		expect(classes).toContain('absolute');
+		expect(classes).not.toContain('relative');
+	});
+
+	it('puts the theme toggle away below sm, where the account page offers the same choice', async () => {
+		await mount(SUPER);
+		const toggle = screen.getByRole('button', { name: /^Theme:/ });
+		expect(toggle.closest('.sm\\:contents')?.className).toBe('hidden sm:contents');
+		expect(screen.getByRole('link', { name: 'Account and appearance' }).getAttribute('href')).toBe('/admin/settings/account');
+	});
+
+	it('hides What\'s new on a console carrying a custom brand', async () => {
+		setViewport(false);
+		state.page.url = new URL('http://localhost/admin');
+		const brand = { name: 'Acme Studio', logo_url: '', accent: '', favicon_url: '' };
+		render(AdminLayout, {
+			props: { data: { user: { email: 'a@b.c', roles: SUPER }, brand }, children: EmptyChildren } as never,
+		});
+		await tick();
+		expect(screen.getByText('Acme Studio')).toBeTruthy();
+		expect(whatsNew()).toHaveLength(0);
 	});
 });

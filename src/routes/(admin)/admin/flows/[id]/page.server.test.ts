@@ -38,11 +38,7 @@ function fetchFor(routes: Record<string, Route>) {
 }
 
 const everything: Record<string, Route> = {
-	'/api/admin/flows/catalog/llm': () => new Response('# Nodes\n\ncontent.query', { status: 200, headers: { 'content-type': 'text/markdown' } }),
 	'/api/admin/flows/catalog': () => json({ data: fixtureCatalog }),
-	'/api/admin/ai/assist/flow/explain': () => json({ answer: 'It **joins** two lists.', conversation_id: 'c1', model: 'm', tokens: 40, cost: '0.000200' }),
-	'/api/admin/ai/assist/flow': () =>
-		json({ definition: joinFlow, yaml: 'name: x\n', problems: [{ node_id: 'join', path: '/config/left_key', message: 'required' }], conversation_id: 'c1', model: 'm', tokens: 120, cost: '0.001000' }),
 	'/api/admin/flows/event-types': () => json(fixtureEventTypes),
 	'/api/admin/flows?': () => json({ data: [fixtureFlow, { ...fixtureFlow, id: 'f2', slug: 'send-receipt', name: 'Send receipt' }], total: 2 }),
 	'/api/admin/flows/templates': () => json({ data: fixtureTemplates }),
@@ -210,17 +206,6 @@ describe('admin/flows/[id] load', () => {
 	it('answers a refused role with 403 and names the role as the reason', async () => {
 		const { event } = loadEvent({ '/api/admin/flows/f1': () => json({ error: 'forbidden' }, 403) });
 		await expect(load(event)).rejects.toMatchObject({ status: 403, body: { message: forbiddenText('this page') } });
-	});
-
-	it('offers the Assistant tab when the catalog for a model can be read, and hides it on a 402', async () => {
-		const ready = (await load(loadEvent().event)) as Loaded;
-		expect(ready.assistant).toBe('ready');
-		const { event } = loadEvent({ ...everything, '/api/admin/flows/catalog/llm': () => json({ error: 'ai is not enabled' }, 402) });
-		const hidden = (await load(event)) as Loaded;
-		expect(hidden.locked).toBe(false);
-		expect(hidden.assistant).toBe('hidden');
-		const absent = (await load(loadEvent({ ...everything, '/api/admin/flows/catalog/llm': () => json({ error: 'not found' }, 404) }).event)) as Loaded;
-		expect(absent.assistant).toBe('ready');
 	});
 
 	it('still renders when the side reads fail', async () => {
@@ -560,92 +545,6 @@ describe('admin/flows/[id] actions', () => {
 		const { event } = actionEvent(form);
 		const result = (await actions.run(event)) as { run: { steps: unknown[] } };
 		expect(result.run.steps).toHaveLength(3);
-	});
-
-	function assistForm(prompt = 'Join orders to customers', conversation = '') {
-		const form = new FormData();
-		form.set('prompt', prompt);
-		form.set('definition', JSON.stringify(joinFlow));
-		form.set('conversation_id', conversation);
-		return form;
-	}
-
-	it('assist reads the catalog once and posts it with the prompt, the current definition and the conversation', async () => {
-		const { event, calls } = actionEvent(assistForm('Join orders to customers', 'c0'));
-		const result = (await actions.assist(event)) as { assist: { prompt: string; draft: { conversation_id: string; problems: unknown[] } } };
-		expect(result.assist.prompt).toBe('Join orders to customers');
-		expect(result.assist.draft.conversation_id).toBe('c1');
-		expect(result.assist.draft.problems).toHaveLength(1);
-		const catalog = calls.filter((c) => c.url.endsWith('/api/admin/flows/catalog/llm'));
-		expect(catalog).toHaveLength(1);
-		expect((catalog[0].init?.headers as Record<string, string>).Accept).toBe('text/markdown');
-		const call = calls.find((c) => c.url.endsWith('/api/admin/ai/assist/flow'))!;
-		expect(call.init?.method).toBe('POST');
-		expect(JSON.parse(String(call.init?.body))).toEqual({
-			prompt: 'Join orders to customers',
-			catalog: '# Nodes\n\ncontent.query',
-			current: joinFlow,
-			conversation_id: 'c0',
-		});
-	});
-
-	it('assist leaves the conversation out of a first prompt and refuses an empty one', async () => {
-		const { event, calls } = actionEvent(assistForm());
-		await actions.assist(event);
-		const body = JSON.parse(String(calls.find((c) => c.url.endsWith('/api/admin/ai/assist/flow'))!.init?.body));
-		expect(body).not.toHaveProperty('conversation_id');
-		const empty = await actions.assist(actionEvent(assistForm('   ')).event);
-		expect(empty).toMatchObject({ status: 400, data: { assistRefused: { state: 'error' } } });
-	});
-
-	it('assist maps 402, 404 and 503 to locked, off and unavailable with the static text', async () => {
-		const refused = (status: number, body: unknown) => actionEvent(assistForm(), { ...everything, '/api/admin/ai/assist/flow': () => json(body, status) }).event;
-		expect(await actions.assist(refused(402, { error: 'payment_required', plugin: 'ai', feature: 'feature:ai', upgrade_url: '' }))).toMatchObject({ status: 402, data: { assistRefused: { state: 'locked' } } });
-		expect(await actions.assist(refused(404, { error: 'not found' }))).toMatchObject({ status: 404, data: { assistRefused: { state: 'off' } } });
-		expect(await actions.assist(refused(503, { error: 'flow validator is not registered' }))).toMatchObject({
-			status: 503,
-			data: { assistRefused: { state: 'unavailable', message: 'flow validator is not registered' } },
-		});
-		// A 500 body can carry driver text. It never reaches the page.
-		expect(await actions.assist(refused(500, { error: 'pq: connection refused' }))).toMatchObject({
-			status: 400,
-			data: { assistRefused: { state: 'error', message: 'The assistant did not answer. Try again.' } },
-		});
-	});
-
-	it('assist reports an engine without the catalog route as unavailable, before the model is asked', async () => {
-		const { event, calls } = actionEvent(assistForm(), { ...everything, '/api/admin/flows/catalog/llm': () => json({ error: 'not found' }, 404) });
-		const result = await actions.assist(event);
-		expect(result).toMatchObject({ status: 503, data: { assistRefused: { state: 'unavailable' } } });
-		expect(calls.some((c) => c.url.endsWith('/api/admin/ai/assist/flow'))).toBe(false);
-	});
-
-	it('explain posts the node or the problem with the definition and answers with the Markdown', async () => {
-		const form = new FormData();
-		form.set('definition', JSON.stringify(joinFlow));
-		form.set('node_id', 'join');
-		form.set('problem', JSON.stringify({ node_id: 'join', path: '/config/left_key', message: 'required' }));
-		form.set('conversation_id', 'c1');
-		const { event, calls } = actionEvent(form);
-		const result = (await actions.explain(event)) as { explain: { subject: string; answer: { answer: string } } };
-		expect(result.explain.subject).toBe('join');
-		expect(result.explain.answer.answer).toBe('It **joins** two lists.');
-		const call = calls.find((c) => c.url.endsWith('/api/admin/ai/assist/flow/explain'))!;
-		expect(JSON.parse(String(call.init?.body))).toEqual({
-			catalog: '# Nodes\n\ncontent.query',
-			definition: joinFlow,
-			node_id: 'join',
-			problem: { node_id: 'join', path: '/config/left_key', message: 'required' },
-			conversation_id: 'c1',
-		});
-	});
-
-	it('explain refuses a request that names nothing to ask about', async () => {
-		const form = new FormData();
-		form.set('definition', JSON.stringify(joinFlow));
-		const { event, calls } = actionEvent(form);
-		expect(await actions.explain(event)).toMatchObject({ status: 400, data: { assistRefused: { state: 'error' } } });
-		expect(calls.some((c) => c.url.includes('/assist/flow'))).toBe(false);
 	});
 });
 

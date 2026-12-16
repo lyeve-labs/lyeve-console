@@ -5,12 +5,15 @@
 	 * Every text the assistant sends is drawn as plain text. Nothing in a reply
 	 * is read as Markdown or HTML, so a reply cannot show an image, load a file
 	 * or carry a link the reader did not type. A request it proposes is shown
-	 * in full, method, path, query and body, before the reader runs it.
+	 * in full, method, path, query and body, before the reader runs it. A flow
+	 * draft shows its problems and, on request, its YAML, before the reader
+	 * puts it on the canvas.
 	 */
 	import { Alert, Badge, Button, EmptyState, Textarea, type StatusTone } from '@lyeve-labs/ui-kit';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Check from '@lucide/svelte/icons/check';
 	import Circle from '@lucide/svelte/icons/circle';
+	import FileCode from '@lucide/svelte/icons/file-code';
 	import CircleDot from '@lucide/svelte/icons/circle-dot';
 	import Square from '@lucide/svelte/icons/square';
 	import SquarePen from '@lucide/svelte/icons/square-pen';
@@ -19,7 +22,7 @@
 	import { methodTone } from '#lib/tones.ts';
 	import type { AssistantSession, PageContext } from '#lib/assistant/session.svelte.ts';
 	import { refusalSentence, retryable } from '#lib/assistant/refusal.ts';
-	import type { ApiProposal } from '#lib/assistant/events.ts';
+	import type { ApiProposal, FlowProposal } from '#lib/assistant/events.ts';
 	import type { Action } from 'svelte/action';
 
 	let {
@@ -36,12 +39,67 @@
 		onclose?: () => void;
 	} = $props();
 
-	let prompt = $state('');
-
-	function send(text = prompt) {
+	function send(text = session.composer) {
 		if (text.trim() === '' || session.working) return;
 		void session.ask(text, page());
-		prompt = '';
+		session.composer = '';
+	}
+
+	// Which flow drafts show their YAML, by turn.
+	let yamlShown = $state<Record<number, boolean>>({});
+
+	const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+	/** The card's title: the draft's nodes, its trigger counted, as the canvas draws them. */
+	function draftTitle(p: FlowProposal): string {
+		if (!p.definition) return 'Flow draft';
+		const nodes = Array.isArray(p.definition.nodes) ? p.definition.nodes.length : 0;
+		return `Flow draft, ${plural(nodes + (p.definition.trigger ? 1 : 0), 'node')}`;
+	}
+
+	let composer = $state<HTMLFormElement>();
+
+	/**
+	 * Puts focus in the message box, as the shell does when a page opens the
+	 * panel with a question. It never scrolls, because a scroll could slide a
+	 * column of the page that clips its overflow.
+	 */
+	export function focusMessage() {
+		composer?.querySelector('textarea')?.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Settles a draft, whose buttons then leave the card, and puts focus in
+	 * the message box rather than letting it fall to the page.
+	 */
+	function settle(act: () => void) {
+		act();
+		focusMessage();
+	}
+
+	/**
+	 * Whether the shell docks the panel beside the page, which it does from
+	 * lg: up. The query copies the one ui-kit's AppShell docks the panel at,
+	 * its lg: breakpoint, and has to change with it.
+	 */
+	const docked = () => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
+
+	/**
+	 * Puts a draft on the canvas. Below lg: the panel covers the page, so it
+	 * closes and the page takes focus onto the draft it now shows.
+	 */
+	function putOnCanvas(id: number) {
+		if (!onclose || docked()) return settle(() => session.place(id));
+		session.place(id, true);
+		onclose();
+	}
+
+	/** Why a flow draft cannot go on the canvas yet, or an empty string when it can. */
+	function holdReason(p: FlowProposal, flow: string): string {
+		if (!p.definition) return 'This draft could not be read. Ask the assistant again.';
+		if (p.problems.length > 0) return `Ask the assistant to fix ${p.problems.length === 1 ? 'the problem' : 'the problems'} before you put the draft on the canvas.`;
+		if (!session.flowOpen(flow)) return 'Open the flow this draft is for to put it on the canvas.';
+		return '';
 	}
 
 	// Enter sends and Shift+Enter starts a new line. The kit's Textarea takes
@@ -155,6 +213,77 @@
 						{/if}
 					</p>
 				</section>
+			{:else if turn.kind === 'flow'}
+				{@const p = turn.proposal}
+				{@const hold = holdReason(p, turn.flow)}
+				<section class="rounded-lg border border-line" data-turn="flow">
+					<div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+						<h3 class="min-w-0 flex-1 text-sm font-semibold text-fg">{draftTitle(p)}</h3>
+						{#if !p.definition}
+							<Badge tone="danger" size="sm">Could not be read</Badge>
+						{:else if p.problems.length > 0}
+							<Badge tone="danger" size="sm">{plural(p.problems.length, 'problem')}</Badge>
+						{:else}
+							<Badge tone="success" size="sm">No problems</Badge>
+						{/if}
+					</div>
+					{#if p.problems.length > 0}
+						<ul class="flex flex-col gap-1 px-3 py-2 text-xs" aria-label="Draft problems" data-testid="flow-problems">
+							{#each p.problems as problem, i (i)}
+								<li>
+									{#if problem.node_id && session.flowOpen(turn.flow)}
+										<Button
+											variant="ghost"
+											size="sm"
+											full
+											class="justify-start whitespace-normal text-left text-xs"
+											onclick={() => session.reveal(turn.flow, problem.node_id ?? '')}
+										>
+											<span class="font-mono text-danger">{problem.node_id}{problem.path}</span>
+											<span class="text-muted">{problem.message}</span>
+										</Button>
+									{:else}
+										<span class="flex items-baseline gap-2 px-3 py-1.5">
+											<span class="shrink-0 font-mono text-danger">{problem.node_id ?? 'flow'}{problem.path}</span>
+											<span class="min-w-0 text-muted">{problem.message}</span>
+										</span>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<!-- The YAML toggle sits above what it shows, so the row below holds
+					     the two decisions alone and fits the panel at a phone's width. -->
+					<div class="px-3 py-2">
+						<Button
+							size="sm"
+							variant="ghost"
+							aria-expanded={!!yamlShown[turn.id]}
+							onclick={() => (yamlShown = { ...yamlShown, [turn.id]: !yamlShown[turn.id] })}
+						>
+							<FileCode size={ICON.sm} aria-hidden="true" />
+							{yamlShown[turn.id] ? 'Hide YAML' : 'Show YAML'}
+						</Button>
+					</div>
+					{#if yamlShown[turn.id]}
+						<pre class="mx-3 mb-2 max-h-64 overflow-auto whitespace-pre rounded-md bg-surface-2 p-2 font-mono text-xs text-fg" data-testid="flow-yaml">{p.yaml}</pre>
+					{/if}
+					{#if turn.state === 'waiting'}
+						<p class="px-3 py-2 text-xs text-muted">
+							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
+						</p>
+					{/if}
+					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+						{#if turn.state === 'waiting'}
+							<Button size="sm" disabled={hold !== ''} onclick={() => putOnCanvas(turn.id)}>Put on canvas</Button>
+							<Button size="sm" variant="ghost" onclick={() => settle(() => session.discard(turn.id))}>Discard</Button>
+						{:else if turn.state === 'placed'}
+							<p class="text-xs text-muted">On the canvas. Save the flow to keep it.</p>
+						{:else}
+							<p class="text-xs text-muted">Discarded. The canvas did not change.</p>
+						{/if}
+					</div>
+				</section>
 			{:else if turn.kind === 'proposal'}
 				{@const p = turn.proposal}
 				{@const effect = effectWords(p)}
@@ -266,6 +395,7 @@
 	</div>
 
 	<form
+		bind:this={composer}
 		class="flex shrink-0 flex-col gap-2 border-t border-line p-3"
 		onsubmit={(e) => {
 			e.preventDefault();
@@ -273,7 +403,10 @@
 		}}
 		use:enterSends
 	>
-		<Textarea label="Message" rows={3} bind:value={prompt} hint="Enter sends. Shift+Enter starts a new line." />
+		{#if session.flowTooLarge}
+			<p class="text-xs text-muted" data-testid="flow-too-large">This flow is too large for the assistant to read, so your message was sent without it.</p>
+		{/if}
+		<Textarea label="Message" rows={3} bind:value={session.composer} hint="Enter sends. Shift+Enter starts a new line." />
 		<div class="flex items-center justify-end gap-2">
 			{#if session.working}
 				<Button size="sm" variant="secondary" onclick={() => session.stop()}>
@@ -281,7 +414,7 @@
 					Stop
 				</Button>
 			{:else}
-				<Button size="sm" type="submit" disabled={prompt.trim() === ''}>
+				<Button size="sm" type="submit" disabled={session.composer.trim() === ''}>
 					<ArrowUp size={ICON.sm} aria-hidden="true" />
 					Send
 				</Button>

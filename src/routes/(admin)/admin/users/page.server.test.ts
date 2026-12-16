@@ -399,6 +399,45 @@ describe('creating an account', () => {
 		});
 	});
 
+	// The engine also answers 422 when its store refuses the address, which
+	// the browser's email check can let through.
+	it('puts the engine email refusal on the email field', async () => {
+		const fetch = vi.fn(async () =>
+			json({ error: 'email is not valid', code: 'VALIDATION_EMAIL' }, 422)
+		) as unknown as typeof globalThis.fetch;
+
+		const result = await actions.create(mockEvent({
+			request: { formData: () => Promise.resolve(form({ email: 'a@b', password: 'longenoughpassword' })) } as never,
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+
+		expect(result).toEqual({
+			status: 422,
+			data: {
+				action: 'create',
+				error: 'Check the highlighted field.',
+				fields: { email: 'Enter a valid email address.' },
+			},
+		});
+	});
+
+	// A refusal that names neither field, such as a missing role, belongs to
+	// the form and marks no control.
+	it('puts any other engine refusal on the form', async () => {
+		const fetch = vi.fn(async () =>
+			json({ error: 'roles is required', code: 'VALIDATION_REQUIRED' }, 422)
+		) as unknown as typeof globalThis.fetch;
+
+		const result = await actions.create(mockEvent({
+			request: { formData: () => Promise.resolve(form({ email: 'a@b.co', password: 'longenoughpassword' })) } as never,
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+
+		expect(result).toEqual({ status: 422, data: { action: 'create', error: 'roles is required' } });
+	});
+
 	// The engine makes an account sent no role an editor, so the action names
 	// the reading role instead.
 	it('creates a viewer when the roles field is missing', async () => {

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AssistantPanel from './AssistantPanel.svelte';
 import { AssistantSession } from '#lib/assistant/session.svelte.ts';
 import { fakeFetch, frame, refusedWith, sse } from '#lib/assistant/test-support.ts';
+import { AssistantScreen } from '#lib/assistant/screen.svelte.ts';
 
 afterEach(cleanup);
 
@@ -107,5 +108,176 @@ describe('AssistantPanel', () => {
 		await answered(false, sse(frame('error', { message: 'The AI provider did not answer. Try again in a moment.' })));
 		expect(screen.getByText('The AI provider did not answer. Try again in a moment.')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+	});
+});
+
+describe('AssistantPanel flow draft', () => {
+	const flowPage = () => ({ path: '/admin/flows/f1', title: '/(admin)/admin/flows/[id]' });
+	const definition = { name: 'Welcome', trigger: { type: 'manual' }, nodes: [{ id: 'wait' }, { id: 'mail' }, { id: 'check' }] };
+	const clean = { id: 'c1', kind: 'flow', definition, yaml: 'name: Welcome\nnodes: []\n', problems: [] };
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	async function drafted(proposal: Record<string, unknown>, { onclose }: { onclose?: () => void } = {}) {
+		const put: Record<string, unknown>[] = [];
+		const handedBack: boolean[] = [];
+		const revealed: string[] = [];
+		const shell = new AssistantScreen(() => true, () => {});
+		shell.flow = {
+			id: 'f1',
+			context: () => ({ definition: {}, problems: [] }),
+			put: (d, handBack) => {
+				put.push(d);
+				handedBack.push(handBack ?? false);
+			},
+			reveal: (n) => revealed.push(n),
+		};
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('proposal', proposal), frame('done', {}))).fn, flow: () => shell.flow });
+		const view = render(AssistantPanel, { props: { session, administrator: false, page: flowPage, onclose }, target: document.body.appendChild(document.createElement('div')) });
+		await session.ask('Draft a welcome flow', flowPage());
+		flushSync();
+		await tick();
+		const card = view.container.querySelector('[data-turn="flow"]') as HTMLElement;
+		return { session, card, put, handedBack, revealed, leave: () => (shell.flow = null), ...view };
+	}
+
+	/** The width the shell docks the panel at, from lg: up, or the drawer below it. */
+	function viewport(docked: boolean) {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)' ? docked : false, media: query }));
+	}
+
+	it('names the draft with its node count, the trigger counted, as the design does', async () => {
+		const { card } = await drafted(clean);
+		expect(within(card).getByRole('heading', { level: 3 }).textContent).toBe('Flow draft, 4 nodes');
+		cleanup();
+		const unread = await drafted({ ...clean, definition: null });
+		expect(within(unread.card).getByRole('heading', { level: 3 }).textContent).toBe('Flow draft');
+	});
+
+	it('puts a clean draft on the canvas once, then says it waits for a save', async () => {
+		const { card, put } = await drafted(clean);
+		expect(within(card).getByText('No problems')).toBeTruthy();
+		expect(card.textContent).toContain('Putting the draft on the canvas replaces the flow there.');
+		const button = within(card).getByRole('button', { name: 'Put on canvas' }) as HTMLButtonElement;
+		expect(button.disabled).toBe(false);
+		button.focus();
+		await fireEvent.click(button);
+		expect(put).toEqual([definition]);
+		// The button leaves the card, so focus goes to the message box rather than the page.
+		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+		expect(within(card).queryByRole('button', { name: 'Put on canvas' })).toBeNull();
+		expect(within(card).queryByRole('button', { name: 'Discard' })).toBeNull();
+		expect(card.textContent).toContain('On the canvas. Save the flow to keep it.');
+	});
+
+	it('stays open beside the page once the draft is on the canvas, with focus in the message box', async () => {
+		viewport(true);
+		const onclose = vi.fn();
+		const { card, handedBack } = await drafted(clean, { onclose });
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
+		expect(onclose).not.toHaveBeenCalled();
+		expect(handedBack).toEqual([false]);
+		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+		// A focus that scrolls would slide a clipped column of the page sideways.
+		expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+		focus.mockRestore();
+	});
+
+	it('closes where it covers the page once the draft is on the canvas, and hands the page focus', async () => {
+		viewport(false);
+		const onclose = vi.fn();
+		const { card, put, handedBack } = await drafted(clean, { onclose });
+		await fireEvent.click(within(card).getByRole('button', { name: 'Put on canvas' }));
+		expect(put).toEqual([definition]);
+		expect(handedBack).toEqual([true]);
+		expect(onclose).toHaveBeenCalledOnce();
+		expect(document.activeElement).not.toBe(screen.getByLabelText('Message'));
+	});
+
+	it('offers Ctrl+Z as the way back from a placed draft', async () => {
+		const { card } = await drafted(clean);
+		expect(card.textContent).toContain('Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.');
+	});
+
+	it('keeps the two decisions on one row and the YAML toggle beside the YAML', async () => {
+		const { card } = await drafted(clean);
+		const row = within(card).getByRole('button', { name: 'Put on canvas' }).parentElement as HTMLElement;
+		expect(within(row).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Put on canvas', 'Discard']);
+		await fireEvent.click(within(card).getByRole('button', { name: 'Show YAML' }));
+		const toggle = within(card).getByRole('button', { name: 'Hide YAML' });
+		expect(toggle.compareDocumentPosition(within(card).getByTestId('flow-yaml')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(row.contains(toggle)).toBe(false);
+	});
+
+	it('holds Put on canvas while a problem remains, and links each problem to its node', async () => {
+		const { card, put, revealed } = await drafted({
+			...clean,
+			problems: [
+				{ node_id: 'mail', path: '/config/to', message: 'required' },
+				{ path: '/settings/timeout', message: 'too long' },
+			],
+		});
+		expect(within(card).getByText('2 problems')).toBeTruthy();
+		const button = within(card).getByRole('button', { name: 'Put on canvas' }) as HTMLButtonElement;
+		expect(button.disabled).toBe(true);
+		expect(card.textContent).toContain('Ask the assistant to fix the problems before you put the draft on the canvas.');
+		await fireEvent.click(within(card).getByRole('button', { name: /mail\/config\/to/ }));
+		expect(revealed).toEqual(['mail']);
+		expect(card.querySelector('[data-testid="flow-problems"] button')?.className).toContain('inline-flex');
+		// A problem with the flow itself names no node, so it is no link.
+		expect(within(card).queryByRole('button', { name: /flow\/settings\/timeout/ })).toBeNull();
+		expect(card.textContent).toContain('flow/settings/timeout');
+		await fireEvent.click(button);
+		expect(put).toEqual([]);
+	});
+
+	it('holds a draft that could not be read, and one whose flow is no longer open', async () => {
+		const unread = await drafted({ ...clean, definition: null });
+		expect((within(unread.card).getByRole('button', { name: 'Put on canvas' }) as HTMLButtonElement).disabled).toBe(true);
+		expect(unread.card.textContent).toContain('This draft could not be read.');
+		cleanup();
+		const left = await drafted(clean);
+		left.leave();
+		flushSync();
+		expect((within(left.card).getByRole('button', { name: 'Put on canvas' }) as HTMLButtonElement).disabled).toBe(true);
+		expect(left.card.textContent).toContain('Open the flow this draft is for to put it on the canvas.');
+	});
+
+	it('draws problems as text, not links, once their flow is no longer open', async () => {
+		const { card, leave } = await drafted({ ...clean, problems: [{ node_id: 'mail', path: '/config/to', message: 'required' }] });
+		expect(within(card).getByRole('button', { name: /mail\/config\/to/ })).toBeTruthy();
+		leave();
+		flushSync();
+		expect(within(card).queryByRole('button', { name: /mail\/config\/to/ })).toBeNull();
+		expect(card.textContent).toContain('mail/config/to');
+	});
+
+	it('shows and hides the YAML, and discards without touching the canvas', async () => {
+		const { card, put } = await drafted(clean);
+		expect(within(card).queryByTestId('flow-yaml')).toBeNull();
+		const toggle = within(card).getByRole('button', { name: 'Show YAML' });
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		await fireEvent.click(toggle);
+		expect(within(card).getByTestId('flow-yaml').textContent).toBe('name: Welcome\nnodes: []\n');
+		expect(within(card).getByRole('button', { name: 'Hide YAML' }).getAttribute('aria-expanded')).toBe('true');
+		await fireEvent.click(within(card).getByRole('button', { name: 'Discard' }));
+		expect(put).toEqual([]);
+		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+		expect(card.textContent).toContain('Discarded. The canvas did not change.');
+		expect(within(card).queryByRole('button', { name: 'Put on canvas' })).toBeNull();
+	});
+
+	it('says when the flow is too large for the assistant to read', async () => {
+		const shell = new AssistantScreen(() => true, () => {});
+		shell.flow = { id: 'f1', context: () => ({ definition: { description: 'é'.repeat(130 << 10) }, problems: [] }), put: () => {}, reveal: () => {} };
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('done', {}))).fn, flow: () => shell.flow });
+		render(AssistantPanel, { props: { session, administrator: false, page: flowPage } });
+		expect(screen.queryByTestId('flow-too-large')).toBeNull();
+		await session.ask('Fix it', flowPage());
+		flushSync();
+		expect(screen.getByTestId('flow-too-large').textContent).toBe('This flow is too large for the assistant to read, so your message was sent without it.');
 	});
 });

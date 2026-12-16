@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.33.0] - 2026-12-16
+
+### Added
+
+- The assistant panel drafts and explains flows. While a flow is open and your role may edit it, the panel reads the flow on the canvas, saved or not, with the selected node and the editor's problems. A flow past 256 KiB is left out, the prompt goes without it, and the panel says so. A draft arrives as a card titled with its node count, with Put on canvas, Discard and a toggle that shows its YAML. Put on canvas places the draft as one undo step and saves nothing until you save the flow. It stays off while a problem remains, while the draft could not be read, or once the flow it was asked about is no longer open. A problem in the draft that names a node selects that node. The card offers Ctrl+Z to take the draft back, and says to save the flow to keep it.
+- The node button in the flow inspector and the problems menu open the assistant panel with a question about that node or problem added after anything you already typed, without sending it, and focus goes to the message box.
+- What's new in the console header lists what shipped in each engine and console release, newest first, with links to the docs for each change and to the full changelog on lyeve.com. A dot marks it until you open a release you have not seen. The notes come with the console, so opening them contacts no server. A console with a custom brand shows no What's new. On a phone the header keeps its room for the page title, so What's new moves into the account menu with its dot on your avatar, and the theme is set under Account and appearance.
+
+### Changed
+
+- The flow editor's Assistant tab is gone, and the assistant panel does its work on the flow screen. The panel's flow drafts need engine 0.67.0. An older engine refuses every prompt sent while a flow is open, so upgrade the engine before or with the console.
+- Below the large breakpoint, where the assistant panel covers the flow editor, Put on canvas closes the panel and hands focus to the canvas, or to the list editor's first row. Docked beside the editor, the panel stays open and focus stays in the message box.
+- In a console built without the visual flow editor, the flow outline now has Undo and Redo, and Ctrl+Z takes back a draft put there.
+
+### Fixed
+
+- Creating a user whose email address the engine refuses marks the email field, and an account the engine refuses for naming no role says so on the form. Both read as a password policy failure on the password field.
+
 ## [0.32.0] - 2026-12-15
 
 ### Added

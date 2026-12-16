@@ -44,9 +44,8 @@
 		problems: ProblemItem[];
 		showProblems: boolean;
 		onjump: (problem: ProblemItem) => void;
-		/** Asks the assistant about a problem. Absent while the assistant is off. */
+		/** Opens the assistant with a question about a problem. Absent while the assistant is off. */
 		onask?: (problem: ProblemItem) => void;
-		askBusy: boolean;
 		showPalette: boolean;
 		showInspector: boolean;
 		history: { canUndo: boolean; canRedo: boolean };
@@ -83,7 +82,6 @@
 		showProblems = $bindable(),
 		onjump,
 		onask,
-		askBusy,
 		showPalette = $bindable(),
 		showInspector = $bindable(),
 		history,
@@ -162,7 +160,7 @@
 		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} bind:open={showProblems} {onjump}>
 			{#snippet action(p)}
 				{#if onask}
-					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" disabled={askBusy} onclick={() => onask(p)}>
+					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" onclick={() => onask(p)}>
 						<WandSparkles size={ICON.sm} />
 					</Button>
 				{/if}
@@ -179,17 +177,14 @@
 					<PanelRight size={ICON.sm} />
 				</Button>
 			</ButtonGroup>
-			<!-- The list editor keeps no history, so it offers no undo. -->
-			{#if hasFlowCanvas}
-				<ButtonGroup>
-					<Button variant="ghost" size="sm" disabled={!history.canUndo} onclick={onundo} aria-label="Undo" hint="Undo (Ctrl+Z)">
-						<Undo2 size={ICON.sm} />
-					</Button>
-					<Button variant="ghost" size="sm" disabled={!history.canRedo} onclick={onredo} aria-label="Redo" hint="Redo (Ctrl+Shift+Z)">
-						<Redo2 size={ICON.sm} />
-					</Button>
-				</ButtonGroup>
-			{/if}
+			<ButtonGroup>
+				<Button variant="ghost" size="sm" disabled={!history.canUndo} onclick={onundo} aria-label="Undo" hint="Undo (Ctrl+Z)">
+					<Undo2 size={ICON.sm} />
+				</Button>
+				<Button variant="ghost" size="sm" disabled={!history.canRedo} onclick={onredo} aria-label="Redo" hint="Redo (Ctrl+Shift+Z)">
+					<Redo2 size={ICON.sm} />
+				</Button>
+			</ButtonGroup>
 			<Button
 				variant="ghost"
 				size="sm"
@@ -246,10 +241,8 @@
 		<div class="mt-2 grid" transition:motion.collapse>
 			<div class="min-h-0">
 				<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint" data-testid="keyboard-hints">
-					{#if hasFlowCanvas}
-						<span><Kbd>Ctrl</Kbd> <Kbd>Z</Kbd> undo</span>
-						<span><Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Z</Kbd> redo</span>
-					{/if}
+					<span><Kbd>Ctrl</Kbd> <Kbd>Z</Kbd> undo</span>
+					<span><Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Z</Kbd> redo</span>
 					<span><Kbd>Del</Kbd> remove the selection</span>
 					{#if hasFlowCanvas}
 						<span><Kbd>Shift</Kbd> drag to select several, <Kbd>Shift</Kbd> click to add one</span>

@@ -8,13 +8,16 @@
  *
  * A proposal that targets the open form goes into that form as suggestions,
  * which the person accepts or rejects field by field and the page's own Save
- * posts. Any other proposal waits in the panel, shown in full, until the
- * person runs or rejects it.
+ * posts. A flow draft waits in the panel until the person puts it on the
+ * canvas of the flow it was asked about, where the page's own Save posts it,
+ * or discards it. Any other proposal waits in the panel, shown in full,
+ * until the person runs or rejects it.
  */
 
 import type { AssistValue, FormAssistController } from '@lyeve-labs/ui-kit';
-import { EventReader, type ApiProposal, type PlanEntry, type Step, type Usage } from './events';
-import { formContext, type AssistantRequest } from './request';
+import { EventReader, type ApiProposal, type FlowProposal, type PlanEntry, type Step, type Usage } from './events';
+import { fitFlow, formContext, type AssistantRequest } from './request';
+import type { FlowScreen } from './screen.svelte';
 import type { RefusalKind } from './refusal';
 import type { ReadonlyURL } from '$app/state';
 
@@ -38,6 +41,14 @@ export type Turn =
 			values: { name: string; value: unknown; reason?: string }[];
 			applied: string[];
 			skipped: string[];
+	  }
+	| {
+			kind: 'flow';
+			id: number;
+			proposal: FlowProposal;
+			/** The flow the prompt was sent from. The draft goes onto that flow alone. */
+			flow: string;
+			state: 'waiting' | 'placed' | 'discarded';
 	  }
 	| { kind: 'failure'; id: number; text: string };
 
@@ -69,6 +80,8 @@ interface Deps {
 	fetch?: typeof fetch;
 	/** The form the panel works on, when one is open. */
 	form?: () => FormAssistController | undefined;
+	/** The flow editor, when one is open. */
+	flow?: () => FlowScreen | null | undefined;
 	/** Whether the browser has a connection. */
 	online?: () => boolean;
 }
@@ -81,17 +94,23 @@ export class AssistantSession {
 	refusal = $state<RefusalKind | 'offline' | null>(null);
 	usage = $state<Usage | null>(null);
 	lastPrompt = $state('');
+	/** What the message box holds, so a page can open the panel with a question in it. */
+	composer = $state('');
+	/** The last prompt went without the open flow, because the flow is past the size the assistant reads. */
+	flowTooLarge = $state(false);
 
 	#conversation = '';
 	#abort: AbortController | null = null;
 	#next = 0;
 	readonly #fetch: typeof fetch;
 	readonly #form: () => FormAssistController | undefined;
+	readonly #flow: () => FlowScreen | null | undefined;
 	readonly #online: () => boolean;
 
 	constructor(deps: Deps = {}) {
 		this.#fetch = deps.fetch ?? ((input, init) => fetch(input, init));
 		this.#form = deps.form ?? (() => undefined);
+		this.#flow = deps.flow ?? (() => undefined);
 		this.#online = deps.online ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
 	}
 
@@ -133,11 +152,15 @@ export class AssistantSession {
 		this.steps = [];
 
 		const form = this.#form();
+		const flow = this.#flow();
+		const flowContext = flow ? fitFlow(flow.context()) : null;
+		this.flowTooLarge = !!flow && !flowContext;
 		const body: AssistantRequest = {
 			prompt: text,
 			page,
 			...(this.#conversation ? { conversation_id: this.#conversation } : {}),
 			...(form ? { form: formContext(form) } : {}),
+			...(flowContext ? { flow: flowContext } : {}),
 		};
 		const abort = new AbortController();
 		this.#abort = abort;
@@ -159,7 +182,7 @@ export class AssistantSession {
 			this.#refuse(answer?.refusal ?? 'failed');
 			return;
 		}
-		await this.#read(res.body, form?.label, abort);
+		await this.#read(res.body, { form: form?.label, flow: flowContext ? flow?.id : undefined }, abort);
 	}
 
 	#refuse(kind: RefusalKind | 'offline'): void {
@@ -168,7 +191,7 @@ export class AssistantSession {
 		this.status = 'refused';
 	}
 
-	async #read(stream: ReadableStream<Uint8Array>, formLabel: string | undefined, abort: AbortController): Promise<void> {
+	async #read(stream: ReadableStream<Uint8Array>, from: { form?: string; flow?: string }, abort: AbortController): Promise<void> {
 		const reader = stream.getReader();
 		const decoder = new TextDecoder();
 		const events = new EventReader();
@@ -192,7 +215,8 @@ export class AssistantSession {
 						}
 						case 'proposal':
 							if (event.proposal.kind === 'api') this.#push({ kind: 'proposal', proposal: event.proposal, state: 'waiting' });
-							else this.#fill(event.proposal.values, formLabel);
+							else if (event.proposal.kind === 'flow') this.#push({ kind: 'flow', proposal: event.proposal, flow: from.flow ?? '', state: 'waiting' });
+							else this.#fill(event.proposal.values, from.form);
 							break;
 						case 'usage':
 							this.usage = event.usage;
@@ -234,6 +258,42 @@ export class AssistantSession {
 			applied: result.applied,
 			skipped: result.skipped.map((s) => s.name),
 		});
+	}
+
+	/** Whether the flow a draft was asked about is the one open on the page now. */
+	flowOpen(flow: string): boolean {
+		return flow !== '' && this.#flow()?.id === flow;
+	}
+
+	/**
+	 * Puts a clean flow draft on the canvas of the flow it was asked about.
+	 * The canvas takes it as one change, so one undo takes it back, and
+	 * nothing is saved until the person saves the flow. `handBack` says the
+	 * panel closes off the page, which then takes focus.
+	 */
+	place(id: number, handBack = false): void {
+		const turn = this.turns.find((t) => t.id === id);
+		if (!turn || turn.kind !== 'flow' || turn.state !== 'waiting') return;
+		const { definition, problems } = turn.proposal;
+		const screen = this.#flow();
+		if (!definition || problems.length > 0 || !screen || screen.id !== turn.flow) return;
+		screen.put(definition, handBack);
+		this.#settle(id, 'placed');
+	}
+
+	/** Discards a flow draft. The canvas does not change. */
+	discard(id: number): void {
+		const turn = this.turns.find((t) => t.id === id);
+		if (turn?.kind === 'flow' && turn.state === 'waiting') this.#settle(id, 'discarded');
+	}
+
+	#settle(id: number, state: 'placed' | 'discarded'): void {
+		this.turns = this.turns.map((t) => (t.id === id && t.kind === 'flow' ? { ...t, state } : t));
+	}
+
+	/** Selects the node a problem names, when the flow the draft was asked about is the one open. */
+	reveal(flow: string, nodeId: string): void {
+		if (this.flowOpen(flow)) this.#flow()?.reveal(nodeId);
 	}
 
 	/** Rejects a proposed request. Nothing is sent. */
