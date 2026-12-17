@@ -414,6 +414,23 @@
 	/** Which rows show their help text band, by row id. */
 	let helpOpen = $state<Record<string, boolean>>({});
 
+	/**
+	 * The table settings open for a new type, where they are chosen, and fold
+	 * for a saved one. The relation guide starts folded. A folded block shows
+	 * nothing, so neither builds its contents until it first opens, and a
+	 * click on a saved type in the rail builds only what is on screen. Once
+	 * built, the contents stay, so a block eases shut the way it eased open.
+	 * No problem or refusal targets a control inside either block.
+	 */
+	let settingsOpen = $derived(isNewSchema);
+	let settingsBuilt = $state(false);
+	let relationsOpen = $state(false);
+	let relationsBuilt = $state(false);
+	$effect(() => {
+		if (settingsOpen) settingsBuilt = true;
+		if (relationsOpen) relationsBuilt = true;
+	});
+
 	let topSysFields = $derived(schema.fields.filter((f) => f.system && !isTimestamp(f)));
 	let userFields = $derived(schema.fields.filter((f) => !f.system));
 	let bottomSysFields = $derived(schema.fields.filter((f) => f.system && isTimestamp(f)));
@@ -552,7 +569,8 @@
 	<!-- What the engine keeps beside the fields. Open for a new schema,
 	     where it is chosen. Folded for a saved one, where the fields are
 	     what is being edited and this would push them down the page. -->
-	<Collapsible label="Table settings" open={isNewSchema}>
+	<Collapsible label="Table settings" bind:open={settingsOpen}>
+		{#if settingsOpen || settingsBuilt}
 		<div class="flex flex-col gap-4">
 			<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 				<Checkbox
@@ -652,6 +670,7 @@
 				{/if}
 			</div>
 		</div>
+		{/if}
 	</Collapsible>
 
 	<!-- The warning and the field list share one block, so the warning never
@@ -1234,7 +1253,8 @@
 <!-- The four relation kinds are four different database objects, and
      the picker shows them as four words. This is the page saying
      which is which, once, rather than each row saying it again. -->
-<Collapsible label="How relations work" icon={BookOpen}>
+<Collapsible label="How relations work" icon={BookOpen} bind:open={relationsOpen}>
+	{#if relationsOpen || relationsBuilt}
 	<div class="space-y-4 text-sm text-muted">
 		<p>
 			Add one with <span class="font-medium text-fg">Add relation</span>, or
@@ -1299,6 +1319,7 @@
 			the key.
 		</p>
 	</div>
+	{/if}
 </Collapsible>
 
 	</div>

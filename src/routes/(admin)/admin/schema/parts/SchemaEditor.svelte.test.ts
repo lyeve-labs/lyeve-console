@@ -149,6 +149,7 @@ describe('SchemaEditor', () => {
 
 	it('names each transport control by id and hint, and stores only what was narrowed', async () => {
 		const { props } = setup();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const group = document.getElementById('transport-rest') as HTMLElement;
 		expect(group.getAttribute('role')).toBe('radiogroup');
 		expect(document.getElementById(group.getAttribute('aria-describedby') ?? '')?.textContent).toBe('The content API.');
@@ -160,6 +161,7 @@ describe('SchemaEditor', () => {
 
 	it('marks the schema for public delivery, and stores no mark once it is cleared', async () => {
 		const { props } = setup();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: 'Serve on public delivery' });
 		await fireEvent.click(box);
 		expect(props.schema.public_delivery).toBe(true);
@@ -167,15 +169,18 @@ describe('SchemaEditor', () => {
 		expect(props.schema.public_delivery).toBeUndefined();
 	});
 
-	it('warns that public delivery serves every entry of a schema without draft and publish', () => {
+	it('warns that public delivery serves every entry of a schema without draft and publish', async () => {
 		const warning = /public delivery serves every entry/;
 		setup({ schema: { ...posts(), public_delivery: true } });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		expect(screen.getByText(warning)).toBeTruthy();
 		cleanup();
 		setup({ schema: { ...posts(), public_delivery: true, with_draft_publish: true } });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		expect(screen.queryByText(warning)).toBeNull();
 		cleanup();
 		setup({ schema: posts() });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		expect(screen.queryByText(warning)).toBeNull();
 	});
 
@@ -410,6 +415,35 @@ describe('SchemaEditor', () => {
 		await fireEvent.click(screen.getByRole('tab', { name: 'API' }));
 		expect(screen.queryByRole('button', { name: /How relations work/ })).toBeNull();
 		expect(screen.getAllByText(/^\/api\/v1\/content\/posts/).length).toBeGreaterThan(0);
+	});
+
+	// Opening a type from the rail builds the whole editor in one update, so
+	// a folded block that drew its controls while shut cost that click its
+	// controls for nothing.
+	it('builds the table settings of a saved type when they first open', async () => {
+		setup();
+		const trigger = screen.getByRole('button', { name: /Table settings/ });
+		const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+		expect(panel.querySelector('*')).toBeNull();
+
+		await fireEvent.click(trigger);
+		expect(within(panel).getByRole('checkbox', { name: 'Draft and publish' })).toBeTruthy();
+		expect(within(panel).getByRole('checkbox', { name: 'Serve on public delivery' })).toBeTruthy();
+
+		// Folding it keeps what it built, so the block eases shut as it eased open.
+		await fireEvent.click(trigger);
+		expect(panel.inert).toBe(true);
+		expect(within(panel).getByRole('checkbox', { name: 'Draft and publish' })).toBeTruthy();
+	});
+
+	it('builds the relation guide when it first opens', async () => {
+		setup();
+		const trigger = screen.getByRole('button', { name: /How relations work/ });
+		const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+		expect(panel.querySelector('*')).toBeNull();
+
+		await fireEvent.click(trigger);
+		expect(within(panel).getByRole('table')).toBeTruthy();
 	});
 
 	it('draws no tabs for a table that is not saved yet', () => {
