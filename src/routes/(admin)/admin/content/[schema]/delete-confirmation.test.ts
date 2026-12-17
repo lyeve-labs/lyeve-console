@@ -38,6 +38,7 @@ afterEach(cleanup);
 function data(overrides: Record<string, unknown> = {}): PageData {
 	const { items: rows, ...rest } = overrides;
 	return {
+		user: { roles: ['admin'] },
 		schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }] },
 		schemaDef: {
 			name: 'posts',

@@ -1,16 +1,19 @@
 <script lang="ts">
 	import {
 		Alert,
+		Badge,
 		Button,
 		Checkbox,
 		Drawer,
 		EmptyState,
+		FileInput,
 		Input,
 		ListToolbar,
 		PageShell,
 		Pagination,
 		SearchInput,
 		SegmentedControl,
+		motion,
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { csrfHeaders } from '#lib/api/csrf.ts';
@@ -25,6 +28,7 @@
 	import { onMount, tick } from 'svelte';
 	import Image from '@lucide/svelte/icons/image';
 	import Link from '@lucide/svelte/icons/link';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import List from '@lucide/svelte/icons/list';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -63,7 +67,27 @@
 	 */
 	const items = $derived<MediaItem[]>(data.items.ok ? data.items.value : []);
 	const total = $derived(data.total ?? items.length);
-	let uploading = $state(false);
+	/** One picked or dropped file and where its upload stands. */
+	type QueuedFile = {
+		key: number;
+		file: File;
+		state: 'waiting' | 'uploading' | 'done' | 'failed';
+		reason: string;
+		/** A failure the engine did not confirm, after which the file may be stored. */
+		unconfirmed: boolean;
+	};
+	const UPLOAD_STATE = {
+		waiting: { label: 'Waiting', tone: 'neutral' },
+		uploading: { label: 'Uploading', tone: 'brand' },
+		done: { label: 'Uploaded', tone: 'success' },
+		failed: { label: 'Failed', tone: 'danger' },
+	} as const;
+	let uploads = $state<QueuedFile[]>([]);
+	let uploadKey = 0;
+	const uploading = $derived(uploads.some((u) => u.state === 'waiting' || u.state === 'uploading'));
+	// Each file's outcome is read out as it lands. Always mounted, so a
+	// message written into it is read.
+	let uploadNote = $state('');
 	// Import from URL: a file on another site copied into the library through
 	// the engine, which refuses private addresses and checks it as an upload.
 	let importOpen = $state(false);
@@ -79,7 +103,6 @@
 		}
 	});
 	const importError = $derived(form && 'importError' in form ? String(form.importError ?? '') : '');
-	let uploadError = $state('');
 	let picker = $state<HTMLInputElement | undefined>(undefined);
 	// Re-read when a navigation changes the URL, so the back button puts the
 	// box where the list is.
@@ -111,67 +134,114 @@
 		document.querySelector<HTMLElement>('[data-media-upload]')?.focus();
 	}
 
-	async function handleUpload(e: Event) {
-		const input = e.target as HTMLInputElement;
-		const files = input.files;
-		if (!files || files.length === 0) return;
-
-		uploading = true;
-		uploadError = '';
-		let uploaded = 0;
-
-		// The upload goes from the browser to the engine's own route rather than
-		// through a form action. A file can be larger than the body limit the
-		// admin server accepts, and the engine applies the limit that is meant
-		// for uploads.
-		for (const file of Array.from(files)) {
-			const body = new FormData();
-			body.append('file', file);
-			try {
-				const res = await renewingOnce(() => fetch('/api/admin/media', { method: 'POST', headers: csrfHeaders(), body }));
-				// A 401 after a renewal is a session that ended. The files stay
-				// picked, so the reader can sign in and send them again.
-				if (res.status === 401) {
-					uploadError = SIGN_IN_AGAIN;
-					break;
-				}
-				if (!res.ok) {
-					const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-					// Only the engine's refusals carry a code, and their sentence is
-					// written for the operator. A 5xx can come from a proxy after the
-					// engine stored the file, so it names the file and claims nothing.
-					// A file over a size limit gets a sentence of its own, with the
-					// limit when the refusal states it. The plugin's refusal carries
-					// no code, so its raw text would otherwise reach the page.
-					const limit = refusedUploadLimit(res.status, j.error ?? '');
-					if (res.status >= 500) {
-						uploadError = `Could not confirm that ${file.name} uploaded. Check the library before you try again.`;
-					} else if (res.status === 413 || limit !== null) {
-						const ceiling = limit !== null ? `the ${formatBytes(limit)} limit` : 'the upload limit';
-						uploadError = `${file.name} is larger than ${ceiling} and was not uploaded.`;
-					} else {
-						uploadError = j.code && j.error ? j.error : `${file.name} was refused and was not uploaded.`;
-					}
-					break;
-				}
-				uploaded += 1;
-			} catch {
-				uploadError = 'Could not upload the file. Check your connection and try again.';
-				break;
+	/**
+	 * Sends one file and returns why it was not stored, or null once it was.
+	 *
+	 * The upload goes from the browser to the engine's own route rather than
+	 * through a form action. A file can be larger than the body limit the
+	 * admin server accepts, and the engine applies the limit that is meant
+	 * for uploads. The request reports no bytes sent, so a file shows that it
+	 * is uploading and not how far along it is.
+	 *
+	 * Only a refusal the engine sent says the file was not stored. After a 5xx
+	 * or a dropped connection the file may be in the library, so that failure
+	 * is unconfirmed and offers no Retry, which could store it twice.
+	 */
+	async function uploadOne(file: File): Promise<{ reason: string; unconfirmed: boolean } | null> {
+		const unconfirmed = { reason: `Could not confirm that ${file.name} uploaded. Check the library before you try again.`, unconfirmed: true };
+		const refused = (reason: string) => ({ reason, unconfirmed: false });
+		const body = new FormData();
+		body.append('file', file);
+		try {
+			const res = await renewingOnce(() => fetch('/api/admin/media', { method: 'POST', headers: csrfHeaders(), body }));
+			if (res.ok) return null;
+			// A 401 after a renewal is a session that ended.
+			if (res.status === 401) return refused(SIGN_IN_AGAIN);
+			const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+			// Only the engine's refusals carry a code, and their sentence is
+			// written for the operator. A file over a size limit gets a sentence of its own, with the
+			// limit when the refusal states it. The plugin's refusal carries
+			// no code, so its raw text would otherwise reach the page.
+			const limit = refusedUploadLimit(res.status, j.error ?? '');
+			if (res.status >= 500) return unconfirmed;
+			if (res.status === 413 || limit !== null) {
+				const ceiling = limit !== null ? `the ${formatBytes(limit)} limit` : 'the upload limit';
+				return refused(`${file.name} is larger than ${ceiling} and was not uploaded.`);
 			}
+			return refused(j.code && j.error ? j.error : `${file.name} was refused and was not uploaded.`);
+		} catch {
+			return unconfirmed;
 		}
+	}
 
-		uploading = false;
+	/** Adds the files to the list, which drops the ones already uploaded, and starts sending. */
+	function queue(files: FileList | null) {
+		if (!files || files.length === 0) return;
+		const added = Array.from(files, (file): QueuedFile => ({ key: uploadKey++, file, state: 'waiting', reason: '', unconfirmed: false }));
+		uploads = [...uploads.filter((u) => u.state !== 'done'), ...added];
+		void sendQueued();
+	}
+
+	// The drop target's own field, cleared the way the picker is.
+	function handleDrop(files: FileList | null) {
+		queue(files);
+		const field = document.getElementById('media-drop') as HTMLInputElement | null;
+		if (field) field.value = '';
+	}
+
+	function handlePick(e: Event) {
+		const input = e.target as HTMLInputElement;
+		queue(input.files);
 		// Clearing the value is what lets the same file be picked twice in a row.
 		input.value = '';
+	}
+
+	// The Retry pressed leaves with the failure, so focus goes to the
+	// library's own upload control.
+	async function retry(upload: QueuedFile) {
+		Object.assign(upload, { state: 'waiting', reason: '', unconfirmed: false });
+		void sendQueued();
+		await tick();
+		document.querySelector<HTMLElement>('[data-media-upload]')?.focus();
+	}
+
+	let sending = false;
+
+	/**
+	 * Sends the waiting files one at a time, so the library lists them in the
+	 * order they were picked. A failed file is marked and the next one goes.
+	 * A session that ended fails the rest with it, since each would be
+	 * refused the same way.
+	 */
+	async function sendQueued() {
+		if (sending) return;
+		sending = true;
+		let stored = 0;
+		for (let u = uploads.find((x) => x.state === 'waiting'); u; u = uploads.find((x) => x.state === 'waiting')) {
+			u.state = 'uploading';
+			const failure = await uploadOne(u.file);
+			if (failure === null) {
+				u.state = 'done';
+				stored += 1;
+				uploadNote = `${u.file.name} uploaded.`;
+				continue;
+			}
+			Object.assign(u, { state: 'failed', ...failure });
+			uploadNote = `${u.file.name} failed. ${failure.reason}`;
+			if (failure.reason === SIGN_IN_AGAIN) {
+				for (const rest of uploads) {
+					if (rest.state === 'waiting') Object.assign(rest, { state: 'failed', ...failure });
+				}
+			}
+		}
+		sending = false;
 
 		// The engine lists newest first, so the upload is the first tile of the
 		// first unfiltered page. Going there rather than reloading in place is
-		// what makes it visible from page three or from inside a search.
-		if (uploaded > 0) {
-			await goto('/admin/media', { refreshAll: true });
-			toast.success(`Uploaded ${uploaded} ${plural(uploaded, 'file')}`);
-		}
+		// what makes it visible from page three or from inside a search. Focus
+		// stays on the control that sent the files. Each file's row and its
+		// read-out already said how it went, so no toast says it again.
+		if (stored > 0) await goto('/admin/media', { refreshAll: true, reset: false });
 	}
 </script>
 
@@ -202,8 +272,7 @@
 				aria-label="Choose files to upload"
 				tabindex={-1}
 				class="sr-only"
-				onchange={handleUpload}
-				disabled={uploading}
+				onchange={handlePick}
 			/>
 			<Button variant="secondary" size="sm" onclick={() => (importOpen = true)}>
 				<Link size={ICON.sm} /> Import from URL
@@ -218,8 +287,31 @@
 		<p class="text-xs text-muted">By default a file can be up to {formatBytes(DEFAULT_UPLOAD_LIMIT_BYTES)}. SVG files are not accepted.</p>
 	{/if}
 
-	{#if uploadError}
-		<Alert tone="danger">{uploadError}</Alert>
+	{#if data.items.ok}
+		<!-- The drop target beside the title row's picker. Its own file field
+		     is the keyboard path, and it takes the same files. -->
+		<FileInput id="media-drop" label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={handleDrop} />
+	{/if}
+
+	<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="upload-note">{uploadNote}</div>
+	{#if uploads.length > 0}
+		<ul class="flex flex-col divide-y divide-line rounded-lg border border-line" aria-label="Uploads">
+			{#each uploads as upload (upload.key)}
+				<li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" transition:motion.fade animate:motion.reorder>
+					<span class="min-w-0 flex-1 truncate text-sm text-fg">{upload.file.name}</span>
+					<span class="text-xs text-faint">{formatBytes(upload.file.size)}</span>
+					<Badge tone={UPLOAD_STATE[upload.state].tone}>{UPLOAD_STATE[upload.state].label}</Badge>
+					{#if upload.state === 'failed' && !upload.unconfirmed}
+						<Button variant="ghost" size="sm" onclick={() => retry(upload)} aria-label="Retry {upload.file.name}">
+							<RotateCcw size={ICON.sm} /> Retry
+						</Button>
+					{/if}
+					{#if upload.state === 'failed'}
+						<p class="w-full text-sm text-danger">{upload.reason}</p>
+					{/if}
+				</li>
+			{/each}
+		</ul>
 	{/if}
 
 	{#if form?.error}
