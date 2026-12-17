@@ -5,6 +5,15 @@ import DashboardPage from './+page.svelte';
 import { hoverSnaps } from '#lib/transitions.test-support.ts';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin') } }));
+// A plain function rather than a mock, so a reload that fails is not reported
+// as an unhandled rejection by the mock's result tracking.
+const nav = vi.hoisted(() => ({ calls: 0, reload: (): Promise<void> => Promise.resolve() }));
+vi.mock('$app/navigation', () => ({
+	refreshAll: () => {
+		nav.calls++;
+		return nav.reload();
+	},
+}));
 
 afterEach(cleanup);
 
@@ -451,5 +460,84 @@ describe('dashboard links', () => {
 		expect(container.querySelector('a[href="/admin/content/post/e1"]')).toBeTruthy();
 		expect(container.querySelector('a[href="/admin/audit-log"]')).toBeTruthy();
 		expect(hoverSnaps(container)).toEqual([]);
+	});
+});
+
+/*
+ * The recent lists stream, so the tiles paint first. A list on its way draws
+ * rows of its final size, one that failed says so, and one that met an ended
+ * session waits for the reload that signs the reader out.
+ */
+describe('dashboard streamed lists', () => {
+	const entry = { id: 'e1', schema: 'post', title: 'Hello', slug: 'hello', status: 'published', updated_at: '2026-09-13T00:00:00Z' };
+	const settle = () => new Promise((r) => setTimeout(r, 0));
+	const card = (title: string) =>
+		[...document.querySelectorAll('h3')].find((h) => h.textContent?.trim().startsWith(title))!.closest('[class*="rounded"]')!;
+
+	it('draws each list as loading rows until it lands, then draws it', async () => {
+		let land!: (v: unknown) => void;
+		const entries = new Promise((r) => (land = r));
+		render(DashboardPage, { props: { data: data({ ...quiet, entries }), form: null } });
+
+		expect(screen.getByText('Loading recent entries')).toBeTruthy();
+		expect(card('Recent entries').querySelectorAll('li')).toHaveLength(5);
+		expect(screen.queryByText('Hello')).toBeNull();
+
+		land({ value: [entry], ended: false });
+		await settle();
+		expect(screen.queryByText('Loading recent entries')).toBeNull();
+		expect(screen.getByText('Hello')).toBeTruthy();
+	});
+
+	// A list that lands short or empty keeps the box its loading rows held,
+	// so the cards below it do not move up when it lands.
+	it('keeps each list in a box of the loading rows height, loading or empty', async () => {
+		const pending = new Promise(() => {});
+		render(DashboardPage, { props: { data: data({ ...quiet, entries: pending, audit: [] }), form: null } });
+
+		const box = (title: string) => card(title).querySelector('.min-h-66');
+		expect(box('Recent entries')?.textContent).toContain('Loading recent entries');
+		expect(box('Recent audit entries')?.textContent).toContain('No audit entries yet.');
+		expect(box('Dead-lettered deliveries')).toBeTruthy();
+		expect(box('Recent errors')).toBeTruthy();
+	});
+
+	it('draws a list that failed as a failure, not as an empty list', async () => {
+		const failed = Promise.resolve({ value: null, ended: false });
+		render(DashboardPage, { props: { data: data({ ...quiet, audit: failed, errors: failed }), form: null } });
+		await settle();
+
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('Could not load the audit log. Reload the page to try again.');
+		expect(text).toContain('Could not load the log. Reload the page to try again.');
+		expect(text).not.toContain('No audit entries yet.');
+		expect(nav.calls).toBe(0);
+	});
+
+	it.each([
+		['answers', false],
+		['fails', true],
+	])('reloads once for an ended session and draws the list as failed once the reload %s', async (_, fails) => {
+		nav.calls = 0;
+		let reloaded!: () => void;
+		const done = new Promise<void>((r) => (reloaded = r));
+		nav.reload = async () => {
+			await done;
+			if (fails) throw new Error('offline');
+		};
+		const ended = Promise.resolve({ value: null, ended: true });
+		render(DashboardPage, { props: { data: data({ ...quiet, entries: ended, audit: ended }), form: null } });
+		await settle();
+
+		expect(nav.calls).toBe(1);
+		expect(screen.getByText('Loading recent entries')).toBeTruthy();
+		expect(screen.getByText('Loading recent audit entries')).toBeTruthy();
+
+		reloaded();
+		await settle();
+		await settle();
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('Could not load recent entries. Reload the page to try again.');
+		expect(text).toContain('Could not load the audit log. Reload the page to try again.');
 	});
 });

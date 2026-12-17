@@ -387,7 +387,10 @@ describe('admin dashboard load', () => {
 	it('reads every tile and list for a super admin', async () => {
 		const { event } = loadEvent({
 			'/api/admin/schemas': schemaList,
-			'/api/admin/content': { data: [{ id: 'e1', schema: 'post', title: 'Hello', slug: 'hello', status: 'draft', updated_at: '' }], total_count: 42 },
+			'/api/admin/content': {
+				data: [{ id: 'e1', schema: 'post', title: 'Hello', slug: 'hello', status: 'draft', updated_at: '', blocks: [{ type: 'hero' }] }],
+				total_count: 42,
+			},
 			'/api/admin/apianalytics/metrics/summary': { total_requests: 1200, error_rate: 0.02, avg_latency_p95_ms: 0 },
 			'/api/admin/jobs': [
 				{ id: 'j1', name: 'nightly', enabled: true, last_status: 'error' },
@@ -405,14 +408,14 @@ describe('admin dashboard load', () => {
 
 		expect(d.schemas).toEqual({ ok: true, value: schemaList });
 		expect(d.entryTotal).toBe(42);
-		expect(d.entries.map((e: { id: string }) => e.id)).toEqual(['e1']);
+		expect((await d.entries)?.value).toEqual([{ id: 'e1', schema: 'post', title: 'Hello', slug: 'hello', status: 'draft', updated_at: '' }]);
 		expect(d.requests).toEqual({ total: 1200, errorRate: 0.02, p95: 0 });
 		expect(d.jobs).toEqual({ enabled: 2, failed: [{ id: 'j1', name: 'nightly' }] });
 		expect(d.errorsLogged).toBe(3);
 		expect(d.webhooks).toEqual({ total: 4, unhealthy: 1, pendingDlq: 2 });
-		expect(d.deadLetters.map((l: { id: string }) => l.id)).toEqual(['d1']);
-		expect(d.audit.map((a: { id: string }) => a.id)).toEqual(['a1']);
-		expect(d.errors.map((e: { message: string }) => e.message)).toEqual(['boom']);
+		expect((await d.deadLetters)?.value?.map((l: { id: string }) => l.id)).toEqual(['d1']);
+		expect((await d.audit)?.value?.map((a: { id: string }) => a.id)).toEqual(['a1']);
+		expect((await d.errors)?.value?.map((e: { message: string }) => e.message)).toEqual(['boom']);
 		expect(d.license).toEqual({ plan: 'example', state: 'active' });
 	});
 
@@ -452,7 +455,7 @@ describe('admin dashboard load', () => {
 		const d = (await load(event)) as Loaded;
 
 		expect(d.entryTotal).toBe(0);
-		expect(d.entries).toEqual([]);
+		expect(await d.entries).toEqual({ value: [], ended: false });
 		expect(d.jobs).toEqual({ enabled: 0, failed: [] });
 		expect(d.requests).toBeNull();
 		expect(d.errorsLogged).toBeNull();
@@ -460,9 +463,28 @@ describe('admin dashboard load', () => {
 		expect(d.endpoints).toBeNull();
 		expect(d.entriesByStatus).toEqual({ published: 0, drafts: 0 });
 		expect(d.webhooks).toBeNull();
-		expect(d.deadLetters).toBeNull();
-		expect(d.audit).toBeNull();
-		expect(d.errors).toBeNull();
+		expect(await d.deadLetters).toEqual({ value: null, ended: false });
+		expect(await d.audit).toEqual({ value: null, ended: false });
+		expect(await d.errors).toEqual({ value: null, ended: false });
+	});
+
+	// The recent lists stream, so the tiles paint before the lists land, and a
+	// list cannot redirect once the page has started. A 401 there says the
+	// session ended, so the page reloads its data and the shell signs out.
+	it('streams the recent lists and says when one met an ended session', async () => {
+		const { event } = loadEvent({ '/api/admin/schemas': schemaList, '/api/admin/content': { data: [], total_count: 0 } }, superAdmin);
+		const inner = (event as { fetch: typeof globalThis.fetch }).fetch;
+		(event as { fetch: typeof globalThis.fetch }).fetch = (async (url: string, init?: RequestInit) =>
+			new URL(String(url), 'http://x').pathname === '/api/admin/audit-log'
+				? json({ error: 'session expired' }, 401)
+				: inner(url, init)) as typeof globalThis.fetch;
+
+		const d = (await load(event)) as Loaded;
+
+		expect(d.entries).toBeInstanceOf(Promise);
+		expect(d.audit).toBeInstanceOf(Promise);
+		expect(await d.audit).toEqual({ value: null, ended: true });
+		expect(await d.entries).toEqual({ value: [], ended: false });
 	});
 
 	it('keeps a failed schemas read apart from an engine with no schemas', async () => {
@@ -483,7 +505,7 @@ describe('admin dashboard load', () => {
 
 		const d = (await load(event)) as Loaded;
 
-		expect(d.entries).toBeNull();
+		expect(await d.entries).toEqual({ value: null, ended: false });
 		expect(d.entryTotal).toBeNull();
 		expect(d.entriesByStatus).toBeNull();
 	});
