@@ -323,7 +323,7 @@ describe('undoing a bulk publish', () => {
 					action: 'restore',
 					done: ['a1'],
 					failed: [
-						{ id: 'b2', reason: 'Someone changed its status after you did, so it was left as it is.' },
+						{ id: 'b2', reason: "Someone changed this entry's status after you published it." },
 						{ id: 'c3', reason: 'entry is locked by a release' },
 					],
 				},
@@ -332,7 +332,7 @@ describe('undoing a bulk publish', () => {
 
 		const alert = document.body.textContent ?? '';
 		expect(alert).toContain('1 entry restored to its earlier status. Could not restore the earlier status of 2 entries.');
-		expect(alert).toContain('Pricing update: Someone changed its status after you did, so it was left as it is.');
+		expect(alert).toContain("Pricing update: Someone changed this entry's status after you published it.");
 		expect(alert).toContain('Hiring: entry is locked by a release');
 		expect(kit.success).toHaveBeenCalledTimes(1);
 		expect(kit.error).not.toHaveBeenCalled();
@@ -366,6 +366,26 @@ describe('undoing a bulk publish', () => {
 		await fireEvent.click(box('Select Hiring'));
 		await send('deleteEntries', { type: 'success', data: { bulk: { action: 'delete', done: ['c3'], failed: [] } } });
 		expect(kit.success).toHaveBeenCalledWith('1 entry deleted.');
+	});
+
+	it('keeps its Undo open when a load keeps the content type, such as a page turn', async () => {
+		const { rerender, data } = await publishAll();
+		await rerender({ data: { ...data, offset: 50 }, form: null as never });
+		expect(kit.dismiss).not.toHaveBeenCalled();
+	});
+
+	it('names an entry the Undo could not put back even after a status filter took it off the list', async () => {
+		vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		const { rerender, data } = await publishAll(withStatus('draft', 'draft', 'draft'));
+		await rerender({ data: { ...data, items: { ok: true, value: [] } }, form: null as never });
+
+		undo()?.run();
+		await vi.waitFor(() => expect(restored()).toHaveLength(9));
+		await send('restoreEntries', {
+			type: 'success',
+			data: { bulk: { action: 'restore', done: ['a1', 'c3'], failed: [{ id: 'b2', reason: 'This entry no longer exists.' }] } },
+		});
+		expect(document.body.textContent).toContain('Pricing update: This entry no longer exists.');
 	});
 
 	it('closes its Undo when the reader switches to another content type', async () => {

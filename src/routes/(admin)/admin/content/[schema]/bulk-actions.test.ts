@@ -143,7 +143,11 @@ describe('acting on the selected entries', () => {
 describe('undoing a bulk publish', () => {
 	/** An Undo of entries a and b, which the engine reads as `now`, with the statuses the form sends. */
 	const send = async (now: Record<string, string>, statuses: string[], set: string[]) => {
-		const { event, calls } = post(['a', 'b'], (id, method) => json(method === 'GET' ? { id, status: now[id] } : {}, 200), false);
+		const { event, calls } = post(
+			['a', 'b'],
+			(id, method) => (method !== 'GET' ? json({}, 200) : id in now ? json({ id, status: now[id] }, 200) : json({ error: 'not found' }, 404)),
+			false,
+		);
 		const fd = await (event as { request: { formData: () => Promise<FormData> } }).request.formData();
 		for (const s of statuses) fd.append('status', s);
 		for (const s of set) fd.append('set', s);
@@ -164,8 +168,14 @@ describe('undoing a bulk publish', () => {
 		expect((out as Bulk).bulk).toEqual({
 			action: 'restore',
 			done: ['a'],
-			failed: [{ id: 'b', reason: 'Someone changed its status after you did, so it was left as it is.' }],
+			failed: [{ id: 'b', reason: "Someone changed this entry's status after you published it." }],
 		});
+	});
+
+	it('leaves an entry deleted since the publish, and says it no longer exists', async () => {
+		const { out, calls } = await send({ a: 'published' }, ['draft', 'draft'], ['published', 'published']);
+		expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/admin/content/a', body: { status: 'draft' } }]);
+		expect((out as Bulk).bulk.failed).toEqual([{ id: 'b', reason: 'This entry no longer exists.' }]);
 	});
 
 	it('refuses a post whose statuses do not match its entries, and writes nothing', async () => {

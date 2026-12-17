@@ -341,7 +341,10 @@ type BulkAction = 'publish' | 'unpublish' | 'delete' | 'restore';
 const RESTORABLE = new Set(['draft', 'published', 'archived']);
 
 /** Why an Undo left an entry whose status moved after the action it undoes. */
-const CHANGED_SINCE = 'Someone changed its status after you did, so it was left as it is.';
+const CHANGED_SINCE = "Someone changed this entry's status after you published it.";
+
+/** Why an Undo left an entry deleted since the action it undoes. */
+const GONE = 'This entry no longer exists.';
 
 /**
  * Writes in flight at once for one selection. The engine takes one entry per
@@ -390,7 +393,12 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 			await client.delete(path);
 		} else if (action === 'restore') {
 			// An entry whose status moved since the action keeps that change.
-			const { status: now } = await client.get<{ status?: string }>(path);
+			const read = await client.get<{ status?: string }>(path).catch((err: unknown) => {
+				if (err instanceof ApiError && err.status === 404) return null;
+				throw err;
+			});
+			if (!read) return GONE;
+			const now = read.status;
 			const back = earlier.get(id);
 			if ((now ?? 'published') !== back?.set) return CHANGED_SINCE;
 			await client.put(path, { status: back.status });

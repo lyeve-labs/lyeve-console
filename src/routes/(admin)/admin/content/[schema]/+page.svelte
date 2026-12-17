@@ -160,8 +160,8 @@
 	type BulkAction = 'publish' | 'unpublish' | 'delete';
 	const BULK_DONE: Record<BulkAction, string> = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
 	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
-	/** An entry an Undo puts back: its earlier status, and the one the action set. */
-	type Earlier = { id: string; status: string; set: string };
+	/** An entry an Undo puts back: its earlier status, the one the action set, and its name as the action read it. */
+	type Earlier = { id: string; status: string; set: string; name: string };
 
 	/**
 	 * What an Undo of a publish puts back: each entry the publish changed,
@@ -172,11 +172,11 @@
 	 * none. A delete has none either, because the engine removes the entry
 	 * with its revisions.
 	 */
-	function undoOf(action: BulkAction, done: string[], before: Map<string, string>): Earlier[] {
+	function undoOf(action: BulkAction, done: string[], before: Map<string, string>, names: Map<string, string>): Earlier[] {
 		if (action !== 'publish') return [];
 		return done.flatMap((id) => {
 			const status = before.get(id);
-			return status && status !== 'published' ? [{ id, status, set: 'published' }] : [];
+			return status && status !== 'published' ? [{ id, status, set: 'published', name: names.get(id) ?? shortId(id) }] : [];
 		});
 	}
 
@@ -224,7 +224,7 @@
 				);
 				const n = bulk.done.length;
 				if (bulk.failed.length === 0) {
-					const back = undoOf(action, bulk.done, before);
+					const back = undoOf(action, bulk.done, before, names);
 					const said = `${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`;
 					if (back.length === 0) toast.success(said);
 					else undoToasts.push(toast.success(said, { action: { label: 'Undo', run: () => void restore(back) } }));
@@ -253,8 +253,11 @@
 	// one closes when the reader leaves it. Another content type reuses this
 	// page, so a change of type closes them too.
 	const undoToasts: number[] = [];
+	// A derived settles on the same value, so a load that keeps the type,
+	// such as a filter or a page turn, leaves the toasts open.
+	const undoKey = $derived(data.activeSchema);
 	$effect(() => {
-		void data.activeSchema;
+		void undoKey;
 		return () => {
 			undoToasts.forEach((id) => toast.dismiss(id));
 			undoToasts.length = 0;
@@ -276,7 +279,9 @@
 	 * reason, and a refused post shows its message above the list.
 	 */
 	const restoreSubmit: SubmitFunction = () => {
-		const names = new Map(entries.map((e) => [e.id, nameOf(e)]));
+		// Names come from the publish, because a status filter can have taken
+		// the entries off the list since.
+		const names = new Map(restoring.map((e) => [e.id, e.name]));
 		bulkFailure = null;
 		return async ({ result, update }) => {
 			await update({ reset: false });
