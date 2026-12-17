@@ -1,5 +1,35 @@
 import type { Schema, SchemaField } from '@lyeve-labs/client';
+import type { SelectOption } from '@lyeve-labs/ui-kit';
 import { relationKind } from '#lib/relations.ts';
+import { dropFieldRefs } from '#lib/schema/editor.ts';
+
+/**
+ * The field types, grouped and searchable.
+ *
+ * The labels stay the machine names the API stores, so what the picker says
+ * is what the schema holds and what the docs call it. The friendly words go
+ * in `keywords`, where they find the row without renaming it.
+ */
+export const FIELD_TYPE_OPTIONS: SelectOption[] = [
+	{ value: 'text', label: 'text', group: 'Text', keywords: ['string', 'varchar', 'enum', 'options'] },
+	{ value: 'rich_text', label: 'rich_text', group: 'Text', keywords: ['html', 'body', 'wysiwyg'] },
+	{ value: 'email', label: 'email', group: 'Text' },
+	{ value: 'url', label: 'url', group: 'Text', keywords: ['link', 'href'] },
+	{ value: 'slug', label: 'slug', group: 'Text', keywords: ['permalink', 'url segment'] },
+	{ value: 'uid', label: 'uid', group: 'Text', keywords: ['identifier', 'uuid'] },
+	{ value: 'number', label: 'number', group: 'Numbers and dates', keywords: ['float', 'double'] },
+	{ value: 'integer', label: 'integer', group: 'Numbers and dates', keywords: ['int', 'bigint', 'whole number'] },
+	{ value: 'decimal', label: 'decimal', group: 'Numbers and dates', keywords: ['numeric', 'money', 'price', 'currency'] },
+	{ value: 'boolean', label: 'boolean', group: 'Numbers and dates', keywords: ['true', 'false', 'flag'] },
+	{ value: 'date', label: 'date', group: 'Numbers and dates' },
+	{ value: 'datetime', label: 'datetime', group: 'Numbers and dates', keywords: ['timestamp'] },
+	{ value: 'json', label: 'json', group: 'Structured', keywords: ['object', 'array', 'list', 'component'] },
+	{ value: 'media', label: 'media', group: 'Structured', keywords: ['image', 'file', 'upload'] },
+	// Its own group, so the heading says the word. Under Structured it would
+	// sit below the fold of a picker that opens scrolled to the top, past
+	// media, where nobody looking for relations thinks to scroll.
+	{ value: 'relation', label: 'relation', group: 'Relations', keywords: ['foreign key', 'fk', 'reference', 'join', 'belongs to', 'has many'] },
+];
 
 /** Names a field in a control's accessible name, before it has been named. */
 export function fieldLabel(f: SchemaField): string {
@@ -61,6 +91,7 @@ export function removeField(schema: Schema, fieldId: string) {
 	const field = schema.fields.find((f) => f.id === fieldId);
 	if (!field || field.system) return;
 	schema.fields = schema.fields.filter((f) => f.id !== fieldId);
+	dropFieldRefs(schema, field.name);
 }
 
 /**
@@ -109,6 +140,7 @@ export const FIELD_TYPE_DESCRIPTIONS: Record<string, string> = {
 	email: 'An email address. A malformed one is refused.',
 	url: 'A web address.',
 	uid: 'An identifier in UUID form.',
+	slug: 'A URL segment such as my-first-post, built from another field when left empty.',
 	number: 'A number that can have decimals.',
 	integer: 'A whole number.',
 	decimal: 'An exact number with a fixed count of decimals, for prices and money.',

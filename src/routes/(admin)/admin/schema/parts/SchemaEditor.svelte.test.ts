@@ -202,7 +202,7 @@ describe('SchemaEditor', () => {
 	it('writes help text into the field, capped at 500 characters, and stores none when it is emptied', async () => {
 		const { props } = setup();
 		expect(screen.queryByRole('button', { name: 'Help text, id' })).toBeNull();
-		const toggle = screen.getByRole('button', { name: 'Help text, title' });
+		const toggle = screen.getByRole('button', { name: 'Help text and options, title' });
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
 		await fireEvent.click(toggle);
 		expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -218,7 +218,7 @@ describe('SchemaEditor', () => {
 		const schema = posts();
 		schema.fields[1].help_text = 'At most 120 characters.';
 		setup({ schema });
-		await fireEvent.click(screen.getByRole('button', { name: 'Help text, title' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Help text and options, title' }));
 		expect((screen.getByLabelText('Help text') as HTMLInputElement).value).toBe('At most 120 characters.');
 	});
 
@@ -515,10 +515,10 @@ describe('SchemaEditor column headings', () => {
 		return [...row.children];
 	}
 
-	it('names every column a field row has, the translation, private and No AI boxes included', () => {
+	it('names every column a field row has, the translation, private, No AI and read-only boxes included', () => {
 		setup();
 		const names = [...header().children].map((c) => c.textContent?.trim()).filter(Boolean);
-		expect(names).toEqual(['Field', 'Type', 'Req', 'Idx', 'i18n', 'Private', 'No AI']);
+		expect(names).toEqual(['Field', 'Type', 'Req', 'Idx', 'i18n', 'Private', 'No AI', 'Read-only']);
 	});
 
 	it('gives the headings, a system row and a field row the same columns', () => {
@@ -587,7 +587,7 @@ describe('SchemaEditor rows in motion', () => {
 
 	it('opens the help text band on its row as its chevron turns', async () => {
 		setup();
-		const toggle = screen.getByRole('button', { name: 'Help text, title' });
+		const toggle = screen.getByRole('button', { name: 'Help text and options, title' });
 		const watch = watchTransitions();
 		try {
 			await fireEvent.click(toggle);
@@ -612,5 +612,294 @@ describe('SchemaEditor rows in motion', () => {
 		} finally {
 			watch.stop();
 		}
+	});
+});
+
+describe('SchemaEditor field catalog controls', () => {
+	type Field = Schema['fields'][number];
+	const text = (id: string, name: string, over: Partial<Field> = {}): Field => ({ id, name, field_type: 'text', required: false, unique: false, indexed: false, ...over });
+
+	function catalog(): Schema {
+		return {
+			name: 'orders',
+			display_name: 'Orders',
+			fields: [
+				{ id: 'f-id', name: 'id', field_type: 'uid', required: true, unique: true, indexed: true, system: true },
+				text('f-title', 'title', { options: ['draft', 'live'] }),
+				text('f-email', 'email', { field_type: 'email' }),
+				text('f-count', 'count', { field_type: 'integer' }),
+				text('f-slug', 'slug', { field_type: 'slug' as Field['field_type'], source: 'title' }),
+				text('f-lines', 'lines', {
+					field_type: 'json',
+					repeatable: true,
+					fields: [
+						{ name: 'sku', field_type: 'text', required: true, unique: false, indexed: false },
+						{ name: 'meta', field_type: 'json', required: false, unique: false, indexed: false, fields: [{ name: 'note', field_type: 'json', required: false, unique: false, indexed: false }] },
+					],
+				}),
+			],
+			indexes: [{ fields: ['title', 'count'], unique: true }],
+		};
+	}
+
+	const open = (s = catalog(), over: Record<string, unknown> = {}) => setup({ schema: s, saved: JSON.parse(JSON.stringify(s)), ...over });
+	const options = () => screen.getAllByRole('option').map((o) => o.textContent?.trim());
+
+	it('offers slug as a type, and builds a slug only from a text, email or url field', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, count' }));
+		expect(options()).toContain('slug');
+		await fireEvent.click(screen.getByRole('option', { name: 'integer' }));
+
+		const source = screen.getByRole('combobox', { name: 'Built from' });
+		await fireEvent.click(source);
+		expect(options()).toEqual(['None', 'title', 'email']);
+		await fireEvent.click(screen.getByRole('option', { name: 'email' }));
+		expect(props.schema.fields[4].source).toBe('email');
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Built from' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'None' }));
+		expect('source' in props.schema.fields[4]).toBe(false);
+		expect(screen.getAllByRole('combobox', { name: 'Built from' })).toHaveLength(1);
+	});
+
+	it('drops the source once a slug becomes another type', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, slug' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'text' }));
+		expect('source' in props.schema.fields[4]).toBe(false);
+		expect(screen.queryByRole('combobox', { name: 'Built from' })).toBeNull();
+	});
+
+	it('takes options on a text field only, one value a line, and stores none for an empty box', async () => {
+		const { props } = open();
+		expect(screen.queryByRole('button', { name: 'Help text and options, count' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Help text, count' })).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: 'Help text and options, title' }));
+		const box = screen.getByRole('textbox', { name: 'Options' }) as HTMLTextAreaElement;
+		expect(box.value).toBe('draft\nlive');
+		await fireEvent.input(box, { target: { value: 'draft\nlive\narchived' } });
+		expect(props.schema.fields[1].options).toEqual(['draft', 'live', 'archived']);
+		await fireEvent.input(box, { target: { value: '' } });
+		expect('options' in props.schema.fields[1]).toBe(false);
+	});
+
+	it('keeps a default the new type takes, with no notice', async () => {
+		const s = catalog();
+		s.fields[1] = text('f-title', 'title', { default: 'news' });
+		const { props } = open(s);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'slug' }));
+		expect(props.schema.fields[1].default).toBe('news');
+		// A notice fills its text on a later frame, so the check waits as the positive case does.
+		await expect(screen.findByText('The default did not fit the new type, so it was removed.', {}, { timeout: 300 })).rejects.toThrow();
+	});
+
+	it('says on the row that a default the new type refuses was removed', async () => {
+		const s = catalog();
+		s.fields[1] = text('f-title', 'title', { default: 'draft' });
+		const { props } = open(s);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'integer' }));
+		expect('default' in props.schema.fields[1]).toBe(false);
+		const note = await screen.findByText('The default did not fit the new type, so it was removed.');
+		expect(note.closest('[data-field-row]')).toBe(document.getElementById('field-name-f-title')?.closest('[data-field-row]'));
+	});
+
+	it('drops the options once a text field becomes another type', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'email' }));
+		expect('options' in props.schema.fields[1]).toBe(false);
+	});
+
+	it('marks a field read-only, offers no mark on a relation, and clears it when a field becomes one', async () => {
+		const { props } = open();
+		const box = screen.getByRole('checkbox', { name: 'Read-only, count' });
+		await fireEvent.click(box);
+		expect(props.schema.fields[3].read_only).toBe(true);
+		await fireEvent.click(box);
+		expect('read_only' in props.schema.fields[3] && props.schema.fields[3].read_only !== undefined).toBe(false);
+
+		await fireEvent.click(box);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, count' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'relation' }));
+		expect('read_only' in props.schema.fields[3]).toBe(false);
+		expect((screen.getByRole('checkbox', { name: /^Read-only, count/ }) as HTMLInputElement).disabled).toBe(true);
+	});
+
+	it('edits the fields of a json field to the depth the engine takes, and only for json', () => {
+		open();
+		expect(screen.getByTestId('json-panel-f-lines')).toBeTruthy();
+		expect(screen.getAllByRole('checkbox', { name: /^Repeatable/ })).toHaveLength(2);
+		expect(screen.getAllByRole('textbox', { name: 'Field name, in lines' }).map((i) => (i as HTMLInputElement).value)).toEqual(['sku', 'meta']);
+		expect(screen.getByRole('textbox', { name: 'Options of lines.sku' })).toBeTruthy();
+		expect((screen.getByRole('textbox', { name: 'Field name, in lines.meta' }) as HTMLInputElement).value).toBe('note');
+		// note sits on the third level, which takes no fields of its own.
+		expect(screen.queryByTestId('json-fields-f-lines.1.0')).toBeNull();
+		expect(screen.getByTestId('json-fields-f-lines.1')).toBeTruthy();
+		expect(screen.queryByTestId('json-panel-f-title')).toBeNull();
+	});
+
+	it('offers no relation, media or rich_text inside a json field', async () => {
+		open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, lines.sku' }));
+		const names = options();
+		expect(names).toContain('json');
+		expect(names).toContain('integer');
+		for (const refused of ['relation', 'media', 'rich_text']) expect(names).not.toContain(refused);
+	});
+
+	it('adds and removes a field inside a json field, and stores no fields once the last goes', async () => {
+		const s = catalog();
+		s.fields[5] = text('f-lines', 'lines', { field_type: 'json' });
+		const { props } = open(s);
+		await fireEvent.click(screen.getByRole('button', { name: 'Add field to lines' }));
+		expect(props.schema.fields[5].fields).toEqual([{ name: '', field_type: 'text', required: false, unique: false, indexed: false }]);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove field lines.new field' }));
+		expect('fields' in props.schema.fields[5]).toBe(false);
+	});
+
+	it('clears the fields and repeatable when a json field becomes another type', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, lines' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'text' }));
+		expect('fields' in props.schema.fields[5]).toBe(false);
+		expect('repeatable' in props.schema.fields[5]).toBe(false);
+		expect(screen.queryByTestId('json-panel-f-lines')).toBeNull();
+	});
+
+	it('clears the fields of a json field inside one when it becomes another type', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, lines.meta' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'integer' }));
+		expect(props.schema.fields[5].fields?.[1]).toEqual({ name: 'meta', field_type: 'integer', required: false, unique: false, indexed: false });
+	});
+
+	it('adds an index over fields that keep a column, and stores no indexes once the last goes', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
+		expect(props.schema.indexes).toEqual([{ fields: ['title', 'count'], unique: true }, { fields: [] }]);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
+		expect(options()).toEqual(['title', 'email', 'count', 'slug']);
+		await fireEvent.click(screen.getByRole('option', { name: 'slug' }));
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
+		expect(options()).toEqual(['title', 'email', 'count']);
+		await fireEvent.click(screen.getByRole('option', { name: 'title' }));
+		expect(props.schema.indexes?.[1].fields).toEqual(['slug', 'title']);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove index 2' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove index 1' }));
+		expect('indexes' in props.schema).toBe(false);
+	});
+
+	it('lists an index in the order it is saved, and saves the order a move leaves', async () => {
+		const { props } = open();
+		const listed = () => [...(screen.getByRole('list', { name: 'Fields of index 1' }).querySelectorAll('[data-index-member]'))].map((el) => el.textContent?.trim());
+		expect(listed()).toEqual(['title', 'count']);
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Move title' }), { key: 'ArrowDown', altKey: true });
+		expect(props.schema.indexes?.[0].fields).toEqual(['count', 'title']);
+		expect(listed()).toEqual(props.schema.indexes?.[0].fields);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove count from index 1' }));
+		expect(props.schema.indexes?.[0].fields).toEqual(['title']);
+		expect(listed()).toEqual(['title']);
+	});
+
+	it('offers a relation with no kind named in the index picker, since it is a belongs_to', async () => {
+		const s = catalog();
+		s.fields.push(text('f-author', 'author', { field_type: 'relation', relation_type: '' as Field['relation_type'], relation_to: 'authors' }));
+		open(s);
+		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
+		expect(options()).toContain('author');
+	});
+
+	it('names each Required and Unique box by its field or its index', () => {
+		open();
+		expect(screen.getByRole('checkbox', { name: 'Required, lines.sku' })).toBeTruthy();
+		expect(screen.getByRole('checkbox', { name: 'Required, lines.meta.note' })).toBeTruthy();
+		expect(screen.getByRole('checkbox', { name: 'Unique, index 1' })).toBeTruthy();
+	});
+
+	it('says why a relation cannot be read-only, in its name and on screen', () => {
+		const s = catalog();
+		s.fields.push(text('f-author', 'author', { field_type: 'relation', relation_type: 'belongs_to', relation_to: 'authors' }));
+		open(s);
+		const box = screen.getByRole('checkbox', { name: /^Read-only, author/ });
+		expect((box as HTMLInputElement).disabled).toBe(true);
+		expect(screen.getByRole('checkbox', { name: 'Read-only, author. A relation field cannot be read-only.' })).toBeTruthy();
+		expect(within(screen.getByTestId('relation-panel-f-author')).getByText('A relation field cannot be read-only.')).toBeTruthy();
+	});
+
+	it('searches the fields a slug is built from', async () => {
+		open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Built from' }));
+		expect(screen.getByPlaceholderText('Search')).toBeTruthy();
+	});
+
+	it('keeps a new line in the options box while the stored options leave it out', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('button', { name: 'Help text and options, title' }));
+		const box = screen.getByRole('textbox', { name: 'Options' }) as HTMLTextAreaElement;
+		await fireEvent.input(box, { target: { value: 'draft\nlive\n' } });
+		expect(props.schema.fields[1].options).toEqual(['draft', 'live']);
+		expect(box.value).toBe('draft\nlive\n');
+	});
+
+	it('keeps the slug and the index on a field while its name is typed, and follows it once the name is left', async () => {
+		const s = catalog();
+		s.fields.push(text('f-codes', 'codes'));
+		s.fields[4].source = 'codes';
+		s.indexes = [{ fields: ['codes', 'title'] }];
+		const { props } = open(s);
+		const name = document.getElementById('field-name-f-codes') as HTMLInputElement;
+		await fireEvent.focus(name);
+		for (const step of ['code', 'code_']) {
+			await fireEvent.input(name, { target: { value: step } });
+			expect(props.schema.fields[4].source).toBe('codes');
+		}
+		await fireEvent.blur(name);
+		expect(props.schema.fields[4].source).toBe('code_');
+		expect(props.schema.indexes?.[0].fields).toEqual(['code_', 'title']);
+
+		const title = document.getElementById('field-name-f-title') as HTMLInputElement;
+		await fireEvent.focus(title);
+		for (const step of ['titl', '', 't', 'title']) await fireEvent.input(title, { target: { value: step } });
+		await fireEvent.blur(title);
+		expect(props.schema.indexes?.[0].fields).toEqual(['code_', 'title']);
+	});
+
+	it('holds the band open while its options box shows a problem, and says so on the chevron', () => {
+		open(catalog(), { problems: [{ fieldId: 'f-title', target: 'options-f-title', where: 'Field title', message: 'Remove the second draft from the options.' }] });
+		const chevron = screen.getByRole('button', { name: 'Help text and options, title' }) as HTMLButtonElement;
+		expect(chevron.disabled).toBe(true);
+		expect(chevron.getAttribute('aria-expanded')).toBe('true');
+		expect(document.getElementById(chevron.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Fix the options before you fold this band.');
+	});
+
+	it('lands a problem or a refusal on the control that sets the key', () => {
+		open(catalog(), {
+			problems: [
+				{ fieldId: 'f-title', target: 'options-f-title', where: 'Field title', message: 'Remove the empty line between the options.' },
+				{ fieldId: 'f-lines', target: 'field-name-f-lines.0', where: 'Field lines.sku', message: 'Enter a field name.' },
+				{ fieldId: 'f-lines', target: 'field-type-f-lines.1', where: 'Field lines.meta', message: 'A field inside a json field cannot be relation.' },
+				{ fieldId: 'f-slug', target: 'slug-source-f-slug', where: 'Field slug', message: 'Choose another field.' },
+				{ fieldId: 'f-count', target: 'read-only-f-count', where: 'Field count', message: 'A relation field cannot be read-only.' },
+				{ fieldId: 'f-lines', target: 'json-repeatable-f-lines', where: 'Field lines', message: 'Add a field for each item to hold, or clear Repeatable.' },
+				{ fieldId: null, target: 'index-fields-0', where: 'Index 1', message: 'Choose at least two fields.' },
+			],
+		});
+		const said = (id: string) => {
+			const el = document.getElementById(id) as HTMLElement;
+			return document.getElementById(el.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim();
+		};
+		// The options box opens its band while it has a problem to show.
+		expect(said('options-f-title')).toBe('Remove the empty line between the options.');
+		expect(said('field-name-f-lines.0')).toBe('Enter a field name.');
+		expect(document.body.textContent).toContain('A field inside a json field cannot be relation.');
+		expect(document.body.textContent).toContain('Choose another field.');
+		expect(document.body.textContent).toContain('A relation field cannot be read-only.');
+		expect(document.body.textContent).toContain('Add a field for each item to hold, or clear Repeatable.');
+		expect(document.body.textContent).toContain('Choose at least two fields.');
+		// A problem of the type itself is not the machine name's.
+		expect(screen.getByRole('textbox', { name: 'Machine name' }).getAttribute('aria-invalid')).not.toBe('true');
 	});
 });
