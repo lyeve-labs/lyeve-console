@@ -24,6 +24,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { page } from '$app/state';
 	import { flowBack } from '#lib/flow/back.ts';
 	import { untrack } from 'svelte';
@@ -43,6 +44,9 @@
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	const submit = submitter(() => (open = false));
 
@@ -413,7 +417,7 @@
 	{/snippet}
 
 	<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
-		<form
+		<form {@attach unsaved.form}
 			method="POST"
 			action={editing ? '?/update' : '?/create'}
 			id="datasource-form"

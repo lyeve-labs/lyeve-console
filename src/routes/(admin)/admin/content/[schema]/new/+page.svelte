@@ -12,8 +12,12 @@
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	let userFields = $derived(
 		(data.schemaDef?.fields ?? []).filter((f: SchemaField) => !f.system),
@@ -124,6 +128,7 @@
 	{/if}
 
 	<form
+		{@attach unsaved.form}
 		method="POST"
 		use:enhance={create.enhance}
 		onsubmit={handleSubmit}

@@ -31,6 +31,7 @@
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { untrack } from 'svelte';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -98,6 +99,7 @@
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 
 	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
+	guardUnsaved({ dirty: () => canUpdate && serialized !== pristine });
 	// A field whose links could not be read opened empty, and posting it would
 	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(

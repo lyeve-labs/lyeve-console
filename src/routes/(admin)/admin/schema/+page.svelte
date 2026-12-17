@@ -15,7 +15,8 @@
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
 	import { enhance } from '#lib/enhance.ts';
-	import { beforeNavigate, goto, invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
@@ -563,27 +564,12 @@
 		}
 	}
 
-	function beforeUnload(e: BeforeUnloadEvent) {
-		if (dirty) e.preventDefault();
-	}
-
-	// A link out of the page asks first while there are edits. The navigation
-	// is canceled, the question asked, and the same destination taken again
-	// once the answer is yes.
-	let leaving = false;
-	beforeNavigate(({ cancel, to, type }) => {
-		if (leaving || !dirty || type === 'leave' || !to) return;
-		cancel();
-		void (async () => {
-			if (!(await mayDiscard())) return;
-			leaving = true;
-			await goto(to.url);
-			leaving = false;
-		})();
-	});
+	// Leaving the page asks first while there are edits, the same question a
+	// switch to another content type asks.
+	guardUnsaved({ dirty: () => dirty, ask: mayDiscard });
 </script>
 
-<svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
+<svelte:window onkeydown={onKey} />
 
 <!-- The editor for one schema, beside the rail in the list and beside the
      diagram on the canvas, so both edit the same way. -->

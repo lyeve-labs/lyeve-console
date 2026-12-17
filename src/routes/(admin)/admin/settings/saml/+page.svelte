@@ -21,6 +21,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -44,6 +45,9 @@
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	// The drawer shows a failed save, and the rest show above the list.
 	type Failure = { error?: string; action?: string } | null;
@@ -417,6 +421,7 @@
 
 <Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New provider'}>
 	<form
+		{@attach unsaved.form}
 		id="saml-provider-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}

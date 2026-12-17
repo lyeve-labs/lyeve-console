@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageData } from './$types';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/content/article/e1') } }));
 vi.mock('$app/state', () => state);
+type Leave = (n: { cancel: () => void; to: { url: URL } | null; willUnload: boolean }) => void;
+const nav = vi.hoisted(() => ({ guards: [] as unknown[], goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (fn: unknown) => nav.guards.push(fn),
+	goto: nav.goto,
+	refreshAll: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+}));
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>(), confirm: vi.fn(async () => false) }));
 vi.mock('$app/forms', () => ({
 	enhance: (node: HTMLFormElement, submit?: unknown) => {
@@ -734,5 +742,64 @@ describe('content entry editor, edits across a sibling post', () => {
 		await tick();
 		expect(title().value).toBe('Restored');
 		forms.confirm.mockResolvedValue(false);
+	});
+});
+
+describe('content entry editor, leaving with unsaved edits', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const list = new URL('http://localhost/admin/content/article');
+	const leave = () => {
+		const cancel = vi.fn();
+		for (const guard of nav.guards) (guard as Leave)({ cancel, to: { url: list }, willUnload: false });
+		return cancel;
+	};
+	const draft = () =>
+		data({
+			schemaDef: { name: 'article', display_name: 'Articles', with_draft_publish: true, fields: [{ name: 'title', field_type: 'text' }] },
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: { title: 'One', _status: 'draft' } },
+		});
+
+	beforeEach(() => {
+		nav.guards = [];
+	});
+
+	afterEach(() => {
+		nav.goto.mockClear();
+		forms.confirm.mockReset();
+		forms.confirm.mockResolvedValue(false);
+	});
+
+	it('lets the reader leave an entry with nothing typed', () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('asks before a link leaves typed edits, and goes on once the reader discards them', async () => {
+		forms.confirm.mockResolvedValue(true);
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		expect(leave()).toHaveBeenCalled();
+		expect(forms.confirm).toHaveBeenCalledWith('Discard your unsaved changes?', 'They have not been saved. Save first to keep them.', expect.objectContaining({ confirmLabel: 'Discard' }));
+		await vi.waitFor(() => expect(nav.goto).toHaveBeenCalledWith(list));
+	});
+
+	it('asks the browser before a reload drops typed edits', async () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+	});
+
+	it('lets the address a Publish answers with through without asking', async () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		const form = screen.getByRole('button', { name: /Publish/ }).closest('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		let cancel = vi.fn();
+		await after({ result: { type: 'redirect' }, update: async () => void (cancel = leave()) });
+		expect(cancel).not.toHaveBeenCalled();
+		expect(forms.confirm).not.toHaveBeenCalled();
 	});
 });

@@ -23,6 +23,7 @@
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import AlertChannelFields from '#lib/components/AlertChannelFields.svelte';
@@ -61,6 +62,9 @@
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 	// A failure from a drawer stays in that drawer. The channels drawer marks
 	// its own, and a probe save names the probe drawer. Every other failure is
 	// the page's.
@@ -473,7 +477,7 @@
 </PageShell>
 
 <Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New probe'}>
-	<form
+	<form {@attach unsaved.form}
 		id="probe-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}

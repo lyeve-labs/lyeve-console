@@ -14,6 +14,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -43,6 +44,9 @@
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	// Every form on this page reports through one result, so each failure is
 	// tagged with its action and shown only where that action was made. A
@@ -409,7 +413,7 @@
 </PageShell>
 
 <Drawer bind:open={addingPolicy} title="New retention policy">
-	<form id="policy-form" method="POST" action="?/createPolicy" use:enhance={savePolicySubmit.enhance}>
+	<form {@attach unsaved.form} id="policy-form" method="POST" action="?/createPolicy" use:enhance={savePolicySubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={policyError || undefined} />
 			<Input
@@ -463,7 +467,7 @@
 </Drawer>
 
 <Drawer bind:open={addingHold} title="New legal hold">
-	<form id="hold-form" method="POST" action="?/createHold" use:enhance={saveHoldSubmit.enhance}>
+	<form {@attach unsaved.form} id="hold-form" method="POST" action="?/createHold" use:enhance={saveHoldSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={holdError || undefined} />
 			<Alert tone="warn">

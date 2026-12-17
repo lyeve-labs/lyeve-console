@@ -35,10 +35,14 @@
 	import type { ActionData, PageData } from './$types';
 	import { API_METHODS, BODY_PLACEHOLDERS, WEBHOOK_EVENTS, webhookPath, type EmailProvider } from '#lib/api/email.ts';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	/*
 	 * The provider drawer, the delete and every mail setting report through the
@@ -372,6 +376,7 @@
 
 <Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New provider'}>
 	<form
+		{@attach unsaved.form}
 		method="POST"
 		action={editing ? '?/update' : '?/create'}
 		id="provider-form"
