@@ -643,6 +643,21 @@ describe('schema builder rail', () => {
 
 		expect(screen.getByText('No content types match this filter.')).toBeTruthy();
 	});
+
+	// A computed style read while the click builds the editor makes a browser
+	// recalculate the style of the whole page before the click can paint.
+	it('reads no computed style while a click opens a content type', async () => {
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const posts = screen.getByRole('button', { name: 'Posts' });
+		const reads = vi.spyOn(window, 'getComputedStyle');
+		try {
+			await fireEvent.click(posts);
+			expect(reads).not.toHaveBeenCalled();
+		} finally {
+			reads.mockRestore();
+		}
+		expect(screen.getByRole('combobox', { name: 'Type, title' })).toBeTruthy();
+	});
 });
 
 describe('schema builder drag zone', () => {

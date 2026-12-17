@@ -303,13 +303,12 @@
 
 	/**
 	 * The reorder animation runs on the theme's base rung. The library takes a
-	 * number rather than a class, so the token is read once, and the fallback
-	 * is the token's own value for the first render on the server.
+	 * number rather than a class, so it gets the kit's own value for the
+	 * token, which the kit holds equal to its stylesheet. Reading the token
+	 * from the page instead would make the browser recalculate every style on
+	 * it inside the click that opens a type.
 	 */
-	const FLIP_MS =
-		typeof document === 'undefined'
-			? 200
-			: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--duration-base')) || 200;
+	const FLIP_MS = motion.FALLBACK.duration.base;
 
 	function handleDnd(e: CustomEvent<DndEvent<SchemaField>>) {
 		// Keep top system fields (id, etc.) at the front, timestamp fields at the back.
