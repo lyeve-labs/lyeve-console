@@ -319,10 +319,12 @@
 		</div>
 	{/snippet}
 
-	<!-- The history stays mounted and travels open: its rows below the large
-	     breakpoint, where it stacks under the form, and its width beside it.
-	     The space between the two is the history's own padding, so it closes
-	     with it. -->
+	<!-- The history stays mounted, so the toggle always has its target. It
+	     stacks under the form below the large breakpoint and sits beside it
+	     above. It takes its size at once, because a width or rows that travel
+	     lay out the whole form again on every frame, and its card enters with
+	     transform and opacity. The space between the two is the history's own
+	     padding, so it goes with it. -->
 	<div class="flex flex-col lg:flex-row lg:items-start">
 		<div class="min-w-0 flex-1">
 			{#if restored !== null}
@@ -466,85 +468,84 @@
 			id="revision-history"
 			data-testid="revision-history"
 			inert={!showHistory}
-			class="grid overflow-hidden transition-[grid-template-rows,width] duration-base ease-move lg:shrink-0 lg:grid-rows-[1fr]
-				{showHistory ? 'grid-rows-[1fr] lg:w-69' : 'grid-rows-[0fr] lg:w-0'}"
+			class="pt-5 lg:w-69 lg:shrink-0 lg:pt-0 lg:pl-5 {showHistory ? '' : 'hidden'}"
 		>
-			<div class="min-h-0 lg:w-69">
-				<div class="pt-5 lg:pt-0 lg:pl-5">
-					<Card pad="none">
-						{#snippet header()}
-							<SectionHeading level={3}>Revision history</SectionHeading>
-						{/snippet}
-						<ul class="max-h-96 divide-y divide-line overflow-y-auto">
-							{#each revisions as rev (rev.id)}
-								<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
-									<button
-										type="button"
-										class="w-full rounded text-left outline-none focus-visible:ring-2
-											focus-visible:ring-focus"
-										onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
-									>
-										<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
-										<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
-									</button>
-									{#if selectedRev === rev.id && canUpdate}
-										<div class="mt-2 grid" transition:motion.collapse>
-											<div class="min-h-0">
-												<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
-													<input type="hidden" name="rev_num" value={rev.revision_num} />
-													<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
-														<RotateCcw size={ICON.sm} /> Restore
-													</Button>
-												</form>
-											</div>
-										</div>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-						{#if openedRevision}
-							<div class="grid" transition:motion.collapse>
-								<div class="min-h-0">
-									<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
-										<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
-										<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
-										<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
-										{#if canUpdate}
-											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
-												<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
+			<div
+				class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 lg:starting:translate-x-2 lg:starting:translate-y-0"
+			>
+				<Card pad="none">
+					{#snippet header()}
+						<SectionHeading level={3}>Revision history</SectionHeading>
+					{/snippet}
+					<ul class="max-h-96 divide-y divide-line overflow-y-auto">
+						{#each revisions as rev (rev.id)}
+							<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
+								<button
+									type="button"
+									class="w-full rounded text-left outline-none focus-visible:ring-2
+										focus-visible:ring-focus"
+									onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
+								>
+									<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
+									<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
+								</button>
+								{#if selectedRev === rev.id && canUpdate}
+									<div class="mt-2 grid" transition:motion.collapse>
+										<div class="min-h-0">
+											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
+												<input type="hidden" name="rev_num" value={rev.revision_num} />
 												<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
 													<RotateCcw size={ICON.sm} /> Restore
 												</Button>
 											</form>
-										{/if}
+										</div>
 									</div>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if openedRevision}
+						<div class="grid" transition:motion.collapse>
+							<div class="min-h-0">
+								<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
+									<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
+									<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
+									<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
+									{#if canUpdate}
+										<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
+											<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
+											<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+												<RotateCcw size={ICON.sm} /> Restore
+											</Button>
+										</form>
+									{/if}
 								</div>
 							</div>
-						{/if}
-						{#if olderHidden || olderUnlisted > 0 || revisionError}
-							<div class="flex flex-col gap-3 border-t border-line p-3">
-								{#if olderUnlisted > 0 && !olderHidden}
-									<p class="text-xs text-muted">
-										Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
-									</p>
+						</div>
+					{/if}
+					{#if olderHidden || olderUnlisted > 0 || revisionError}
+						<div class="flex flex-col gap-3 border-t border-line p-3">
+							{#if olderUnlisted > 0 && !olderHidden}
+								<p class="text-xs text-muted">
+									Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
+								</p>
+								{#if nextOlder > 0}
+									{@render revisionOpener()}
+								{/if}
+							{/if}
+							{#if olderHidden}
+								<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
 									{#if nextOlder > 0}
 										{@render revisionOpener()}
 									{/if}
-								{/if}
-								{#if olderHidden}
-									<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
-										{#if nextOlder > 0}
-											{@render revisionOpener()}
-										{/if}
-									</OlderHidden>
-								{/if}
-								{#if revisionError}
-									<FormErrors message={revisionError} refused={revisionRefusal} />
-								{/if}
-							</div>
-						{/if}
-					</Card>
-				</div>
+								</OlderHidden>
+							{/if}
+							{#if revisionError}
+								<FormErrors message={revisionError} refused={revisionRefusal} />
+							{/if}
+						</div>
+					{/if}
+				</Card>
 			</div>
 		</aside>
 	</div>

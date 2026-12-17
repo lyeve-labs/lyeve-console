@@ -798,18 +798,14 @@
 					</span>
 				{/snippet}
 
-				<!-- Folds below lg only, so the rows travel there and a folded list
-				     leaves the tab order through visibility, which turns at the
-				     end of the travel. An inert attribute would hold at lg too. The
-				     grid's one column grows to its item's longest unbroken word
-				     unless the item may shrink, so min-w-0 keeps a long name inside
-				     the list, where it truncates. -->
-				<div
-					id="schema-rail"
-					class="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-base ease-move
-						{listFolded ? 'max-lg:grid-rows-[0fr] max-lg:invisible' : ''}"
-				>
-					<div class="min-h-0 min-w-0 max-lg:overflow-hidden">
+				<!-- Folds below lg only, where the list stacks above the editor. It
+				     takes its height at once, because rows that travel there move
+				     the editor below on every frame, and the rows enter with
+				     transform and opacity. A hidden list leaves the tab order with
+				     it. The item may shrink, so a long name stays inside the list,
+				     where it truncates. -->
+				<div id="schema-rail" class={listFolded ? 'max-lg:hidden' : ''}>
+					<div class="min-w-0 transition-[translate,opacity] duration-base ease-enter starting:-translate-y-1 starting:opacity-0">
 						<SchemaRail {schemas} {rowCounts} current={saved?.name} onselect={selectSchema} />
 					</div>
 				</div>

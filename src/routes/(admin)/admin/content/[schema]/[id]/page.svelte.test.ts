@@ -601,27 +601,30 @@ describe('content entry editor under the reader\'s access rules', () => {
 describe('content entry editor, history travel', () => {
 	const two = () => ({ data: data({ revisions: [revision(2), revision(1)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: null });
 
-	it('keeps the history shut and out of reach until it is opened, then travels it open', async () => {
+	it('keeps the history shut and out of reach until it is opened, then shows it at its size', async () => {
 		render(EntryPage, { props: two() });
 		const toggle = screen.getByRole('button', { name: /history/i });
 		const aside = screen.getByTestId('revision-history');
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
 		expect(toggle.getAttribute('aria-controls')).toBe(aside.id);
 		expect(aside.inert).toBe(true);
-		for (const c of ['transition-[grid-template-rows,width]', 'duration-base', 'ease-move', 'grid-rows-[0fr]', 'lg:w-0']) expect(aside.classList).toContain(c);
+		expect(aside.classList).toContain('hidden');
 		await fireEvent.click(toggle);
 		expect(toggle.getAttribute('aria-expanded')).toBe('true');
 		expect(aside.inert).toBe(false);
-		expect(aside.classList).toContain('grid-rows-[1fr]');
+		expect(aside.classList).not.toContain('hidden');
 		expect(aside.classList).toContain('lg:w-69');
 	});
 
-	it('pads the history inside the shrinking row, so a shut history leaves no band below lg', () => {
+	// A width or rows that travel beside the form lay out the whole form again
+	// on every frame, so the history takes its size at once and its card enters
+	// with transform and opacity.
+	it('never animates the size of the history, and lets its card enter', () => {
 		render(EntryPage, { props: two() });
-		const row = screen.getByTestId('revision-history').firstElementChild!;
-		expect(row.classList).toContain('min-h-0');
-		// Padding on the grid child itself is height a 0fr row cannot take back.
-		expect([...row.classList].filter((c) => /^(lg:)?p[tlbrxy]?-/.test(c))).toEqual([]);
+		const aside = screen.getByTestId('revision-history');
+		expect(aside.className).not.toMatch(/transition|grid-rows/);
+		const card = aside.firstElementChild as HTMLElement;
+		for (const c of ['transition-[translate,opacity]', 'duration-base', 'ease-enter', 'starting:opacity-0']) expect(card.classList).toContain(c);
 	});
 
 	it('opens the Restore control under a revision on its row', async () => {
