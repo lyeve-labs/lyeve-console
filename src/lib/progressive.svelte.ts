@@ -18,7 +18,8 @@ export const firstLoad = { done: false };
  * hydration that follows it. That HTML is what a reader sees before the
  * scripts run, or with scripts off, so it has to hold the whole list.
  *
- * Call it during component setup, because the growth runs in an effect.
+ * Call it during component setup, because it adds the remaining rows in an
+ * effect.
  */
 export function progressive(
 	total: () => number,
