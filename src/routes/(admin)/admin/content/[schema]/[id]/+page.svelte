@@ -149,6 +149,7 @@
 	// Without update the reader's rules let them read the entry and change
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
+	let canPublish = $derived(canUpdate && !!data.canPublish);
 	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
 	// so the page says so beside them while there are any.
 	let dirty = $derived(canUpdate && serialized !== pristine);
@@ -289,7 +290,7 @@
 								<EyeOff size={ICON.sm} /> Unpublish
 							</Button>
 						</form>
-					{:else if canUpdate}
+					{:else if canPublish}
 						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance={publish.enhance}>
 							<Button variant="primary" size="sm" type="submit" loading={publish.pending} aria-describedby={dirty ? 'publish-unsaved' : undefined}>
 								<Eye size={ICON.sm} /> Publish
@@ -297,8 +298,10 @@
 						</form>
 					{/if}
 				</div>
-				{#if canUpdate && !isPublished && dirty}
+				{#if canPublish && !isPublished && dirty}
 					<p id="publish-unsaved" class="text-xs text-muted">Publish does not include your unsaved changes. Save them first.</p>
+				{:else if canUpdate && !canPublish && !isPublished}
+					<p class="text-xs text-muted">Only an admin or a super admin can publish entries.</p>
 				{/if}
 			{/if}
 			<div class="flex items-center gap-2">
