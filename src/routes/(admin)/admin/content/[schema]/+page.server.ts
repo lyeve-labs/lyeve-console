@@ -353,7 +353,11 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 	await requireUser(event);
 	const client = authedClient(event);
 	const form = await event.request.formData();
-	const ids = [...new Set(form.getAll('id').map(String).filter(Boolean))];
+	const named = form.getAll('id');
+	// The page selects at most one page of entries, and a post naming more
+	// would hold this request open for every write it asks for.
+	if (named.length > MAX_LIMIT) return fail(400, { error: `Choose ${MAX_LIMIT} entries or fewer.` });
+	const ids = [...new Set(named.map(String).filter(Boolean))];
 	if (ids.length === 0) return fail(400, { error: 'Choose entries first.' });
 
 	const write = (id: string) => {

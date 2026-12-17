@@ -113,6 +113,22 @@ describe('acting on the selected entries', () => {
 		expect(out.bulk.done).toHaveLength(10);
 	});
 
+	it('refuses a post that names more entries than a page holds, before any write', async () => {
+		const ids = Array.from({ length: 501 }, (_, i) => `e${i}`);
+		const { event, calls } = post(ids, () => json({}, 200));
+		const out = (await actions.deleteEntries(event)) as { status: number; data: { error: string } };
+		expect(calls).toEqual([]);
+		expect(out.status).toBe(400);
+		expect(out.data.error).toBe('Choose 500 entries or fewer.');
+	});
+
+	it('takes a full page of 500 entries', async () => {
+		const ids = Array.from({ length: 500 }, (_, i) => `e${i}`);
+		const { event, calls } = post(ids, () => json({}, 200));
+		await actions.publishEntries(event);
+		expect(calls).toHaveLength(500);
+	});
+
 	it('asks for entries when the post names none', async () => {
 		const { event, calls } = post([], () => json({}, 200));
 		const out = (await actions.publishEntries(event)) as { status: number; data: { error: string } };
