@@ -168,7 +168,7 @@
 	 * failed stay selected, so trying again is one more press.
 	 */
 	function actOn(action: BulkAction): SubmitFunction {
-		return () => {
+		return ({ submitter }) => {
 			const names = new Map(chosen.map((e) => [e.id, nameOf(e)]));
 			bulkPending = action;
 			bulkFailure = null;
@@ -188,6 +188,10 @@
 						action,
 						entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
 					};
+					// The selection keeps the failed entries, so the pressed button
+					// stays, and focus goes back to it for the next try.
+					await tick();
+					if (submitter instanceof HTMLElement && submitter.isConnected) submitter.focus();
 				} else {
 					// The pressed button left with the selection, so focus goes to
 					// the control that starts the next one.
@@ -732,17 +736,17 @@
 			<X size={ICON.sm} /> Clear
 		</Button>
 		{#if canPublish}
-			<Button variant="secondary" type="submit" form="bulk-publish" loading={bulkPending === 'publish'} disabled={bulkPending !== null}>
+			<Button variant="secondary" type="submit" form="bulk-publish" loading={bulkPending === 'publish'} disabled={bulkPending !== null && bulkPending !== 'publish'}>
 				<Eye size={ICON.sm} /> Publish
 			</Button>
 		{/if}
 		{#if canSetStatus}
-			<Button variant="secondary" type="submit" form="bulk-unpublish" loading={bulkPending === 'unpublish'} disabled={bulkPending !== null}>
+			<Button variant="secondary" type="submit" form="bulk-unpublish" loading={bulkPending === 'unpublish'} disabled={bulkPending !== null && bulkPending !== 'unpublish'}>
 				<EyeOff size={ICON.sm} /> Unpublish
 			</Button>
 		{/if}
 		{#if canDelete}
-			<Button variant="danger" type="submit" form="bulk-delete" loading={bulkPending === 'delete'} disabled={bulkPending !== null}>
+			<Button variant="danger" type="submit" form="bulk-delete" loading={bulkPending === 'delete'} disabled={bulkPending !== null && bulkPending !== 'delete'}>
 				<Trash2 size={ICON.sm} /> Delete
 			</Button>
 		{/if}

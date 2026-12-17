@@ -19,6 +19,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 	return { ...actual, confirm: kit.confirm, toast: { ...(actual.toast as object), success: kit.success } };
 });
 
+import { tick } from 'svelte';
 import ContentListPage from './+page.svelte';
 import type { PageData } from './$types';
 
@@ -187,6 +188,34 @@ describe('acting on the selection', () => {
 		expect(alert).toContain('Hiring');
 		expect(posted('unpublishEntries')).toEqual(['b2', 'c3']);
 		expect(screen.getByTestId('selected-count').textContent).toBe('2 selected');
+	});
+
+	it('keeps the pressed button focusable while it posts, and focus on it after a partial failure', async () => {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+		const pressed = screen.getByRole('button', { name: /Unpublish/ });
+		pressed.focus();
+		const after = (await forms.submits.get('?/unpublishEntries')?.({
+			formData: new FormData(),
+			cancel: vi.fn(),
+			submitter: pressed,
+		} as never)) as (a: unknown) => Promise<void>;
+		await tick();
+
+		// A disabled button drops focus, so only the other two are disabled.
+		expect((pressed as HTMLButtonElement).disabled).toBe(false);
+		expect(pressed.getAttribute('aria-disabled')).toBe('true');
+		expect((screen.getByRole('button', { name: /^Publish$/ }) as HTMLButtonElement).disabled).toBe(true);
+		expect((screen.getByRole('button', { name: /^Delete$/ }) as HTMLButtonElement).disabled).toBe(true);
+
+		// The kit's confirm, or a reload, can leave focus on the page body.
+		pressed.blur();
+		await after({
+			result: { type: 'success', data: { bulk: { action: 'unpublish', done: ['a1'], failed: [{ id: 'b2', reason: 'locked' }] } } },
+			update: async () => {},
+		});
+
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: /Unpublish/ }));
 	});
 
 	it('asks before deleting, naming how many entries go', async () => {
