@@ -1,16 +1,23 @@
 <script lang="ts">
 	import '../app.css';
 	import { getThemePreference, setDocumentTitleFormat, setThemePreference, watchSystemTheme } from '@lyeve-labs/ui-kit';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { asset } from '$app/paths';
 	import { onNavigate } from '$app/navigation';
 	import { fadeRouteChange } from '#lib/page-transition.ts';
 	import { documentTitle, pageBrand } from '#lib/brand.ts';
+	import { firstLoad } from '#lib/progressive.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	onNavigate(fadeRouteChange);
+
+	// The pages below have hydrated from the server's HTML, which holds every
+	// row. A page reached after this draws its long lists in slices.
+	onMount(() => {
+		firstLoad.done = true;
+	});
 
 	// Every PageShell below titles the browser tab from its own title, ended
 	// with the name the admin goes by. It reads the nearest layout's brand, so
