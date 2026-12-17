@@ -68,6 +68,23 @@ const RAW_MOTION =
   /\b(?:duration-\d+|duration-\[[^\]]*\]|ease-(?:in|out|in-out|linear)|transition-all)\b|from '(?:svelte\/(?:transition|easing|animate))'/g;
 
 /**
+ * A transition whose property list names width. `stroke-width` and
+ * `max-width` are other properties, so the word has to stand on its own.
+ */
+const WIDTH_TRAVEL = /transition-\[[^\]]*(?<![\w-])width\b[^\]]*\]/g;
+
+/**
+ * The quoted string a class name sits in: a class attribute, or a string a
+ * script builds classes from. A bar states its rung in the same string.
+ */
+const enclosingString = (src, at) => {
+  let start = at;
+  while (start > 0 && !`"'\``.includes(src[start - 1])) start--;
+  const end = start > 0 ? src.indexOf(src[start - 1], at) : -1;
+  return src.slice(start, end === -1 ? src.length : end);
+};
+
+/**
  * What the page renders, with the script and style blocks and the HTML comments
  * taken out.
  *
@@ -442,6 +459,28 @@ export const rules = [
       [...src.matchAll(RAW_MOTION)].map(
         (m) => `${m[0]}; the theme sets the clock, use duration-base|slow|progress, ease-enter|exit|move or a motion preset`,
       ),
+  },
+  {
+    id: 'layout-motion',
+    files: ALL,
+    /**
+     * A width that travels, anywhere but on a bar.
+     *
+     * The entry's revision history, the docked asides and the schema list
+     * opened by animating their width or rows beside the page column. Each
+     * frame of that travel laid out the whole column again, every table and
+     * canvas in it. A panel takes its new size at once and what it holds
+     * enters with transform and opacity. A bar showing a value
+     * moves its width on the progress rung, which is the one width that may
+     * travel, so the rung in the same string is the way through.
+     */
+    test: (src) =>
+      [...src.matchAll(WIDTH_TRAVEL)]
+        .filter((m) => !/\bduration-progress\b/.test(enclosingString(src, m.index)))
+        .map(
+          (m) =>
+            `${m[0]} without duration-progress; a panel takes its size at once and its content enters with transform and opacity`,
+        ),
   },
   {
     id: 'style-block',
