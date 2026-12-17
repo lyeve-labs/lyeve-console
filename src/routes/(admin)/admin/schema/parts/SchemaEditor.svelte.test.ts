@@ -702,7 +702,7 @@ describe('SchemaEditor field catalog controls', () => {
 		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, count' }));
 		await fireEvent.click(screen.getByRole('option', { name: 'relation' }));
 		expect('read_only' in props.schema.fields[3]).toBe(false);
-		expect((screen.getByRole('checkbox', { name: 'Read-only, count' }) as HTMLInputElement).disabled).toBe(true);
+		expect((screen.getByRole('checkbox', { name: /^Read-only, count/ }) as HTMLInputElement).disabled).toBe(true);
 	});
 
 	it('edits the fields of a json field to the depth the engine takes, and only for json', () => {
@@ -757,9 +757,11 @@ describe('SchemaEditor field catalog controls', () => {
 		const { props } = open();
 		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
 		expect(props.schema.indexes).toEqual([{ fields: ['title', 'count'], unique: true }, { fields: [] }]);
-		await fireEvent.click(screen.getByRole('combobox', { name: 'Fields of index 2' }));
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
 		expect(options()).toEqual(['title', 'email', 'count', 'slug']);
 		await fireEvent.click(screen.getByRole('option', { name: 'slug' }));
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
+		expect(options()).toEqual(['title', 'email', 'count']);
 		await fireEvent.click(screen.getByRole('option', { name: 'title' }));
 		expect(props.schema.indexes?.[1].fields).toEqual(['slug', 'title']);
 		await fireEvent.click(screen.getByRole('button', { name: 'Remove index 2' }));
@@ -767,17 +769,94 @@ describe('SchemaEditor field catalog controls', () => {
 		expect('indexes' in props.schema).toBe(false);
 	});
 
-	it('follows a renamed field into the slug and the index', async () => {
+	it('lists an index in the order it is saved, and saves the order a move leaves', async () => {
 		const { props } = open();
-		await fireEvent.input(document.getElementById('field-name-f-title') as HTMLInputElement, { target: { value: 'heading' } });
-		expect(props.schema.fields[4].source).toBe('heading');
-		expect(props.schema.indexes?.[0].fields).toEqual(['heading', 'count']);
+		const listed = () => [...(screen.getByRole('list', { name: 'Fields of index 1' }).querySelectorAll('[data-index-member]'))].map((el) => el.textContent?.trim());
+		expect(listed()).toEqual(['title', 'count']);
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Move title' }), { key: 'ArrowDown', altKey: true });
+		expect(props.schema.indexes?.[0].fields).toEqual(['count', 'title']);
+		expect(listed()).toEqual(props.schema.indexes?.[0].fields);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove count from index 1' }));
+		expect(props.schema.indexes?.[0].fields).toEqual(['title']);
+		expect(listed()).toEqual(['title']);
+	});
+
+	it('offers a relation with no kind named in the index picker, since it is a belongs_to', async () => {
+		const s = catalog();
+		s.fields.push(text('f-author', 'author', { field_type: 'relation', relation_type: '' as Field['relation_type'], relation_to: 'authors' }));
+		open(s);
+		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Add a field to index 2' }));
+		expect(options()).toContain('author');
+	});
+
+	it('names each Required and Unique box by its field or its index', () => {
+		open();
+		expect(screen.getByRole('checkbox', { name: 'Required, lines.sku' })).toBeTruthy();
+		expect(screen.getByRole('checkbox', { name: 'Required, lines.meta.note' })).toBeTruthy();
+		expect(screen.getByRole('checkbox', { name: 'Unique, index 1' })).toBeTruthy();
+	});
+
+	it('says why a relation cannot be read-only, in its name and on screen', () => {
+		const s = catalog();
+		s.fields.push(text('f-author', 'author', { field_type: 'relation', relation_type: 'belongs_to', relation_to: 'authors' }));
+		open(s);
+		const box = screen.getByRole('checkbox', { name: /^Read-only, author/ });
+		expect((box as HTMLInputElement).disabled).toBe(true);
+		expect(screen.getByRole('checkbox', { name: 'Read-only, author. A relation field cannot be read-only.' })).toBeTruthy();
+		expect(within(screen.getByTestId('relation-panel-f-author')).getByText('A relation field cannot be read-only.')).toBeTruthy();
+	});
+
+	it('searches the fields a slug is built from', async () => {
+		open();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Built from' }));
+		expect(screen.getByPlaceholderText('Search')).toBeTruthy();
+	});
+
+	it('keeps a new line in the options box while the stored options leave it out', async () => {
+		const { props } = open();
+		await fireEvent.click(screen.getByRole('button', { name: 'Help text and options, title' }));
+		const box = screen.getByRole('textbox', { name: 'Options' }) as HTMLTextAreaElement;
+		await fireEvent.input(box, { target: { value: 'draft\nlive\n' } });
+		expect(props.schema.fields[1].options).toEqual(['draft', 'live']);
+		expect(box.value).toBe('draft\nlive\n');
+	});
+
+	it('keeps the slug and the index on a field while its name is typed, and follows it once the name is left', async () => {
+		const s = catalog();
+		s.fields.push(text('f-codes', 'codes'));
+		s.fields[4].source = 'codes';
+		s.indexes = [{ fields: ['codes', 'title'] }];
+		const { props } = open(s);
+		const name = document.getElementById('field-name-f-codes') as HTMLInputElement;
+		await fireEvent.focus(name);
+		for (const step of ['code', 'code_']) {
+			await fireEvent.input(name, { target: { value: step } });
+			expect(props.schema.fields[4].source).toBe('codes');
+		}
+		await fireEvent.blur(name);
+		expect(props.schema.fields[4].source).toBe('code_');
+		expect(props.schema.indexes?.[0].fields).toEqual(['code_', 'title']);
+
+		const title = document.getElementById('field-name-f-title') as HTMLInputElement;
+		await fireEvent.focus(title);
+		for (const step of ['titl', '', 't', 'title']) await fireEvent.input(title, { target: { value: step } });
+		await fireEvent.blur(title);
+		expect(props.schema.indexes?.[0].fields).toEqual(['code_', 'title']);
+	});
+
+	it('holds the band open while its options box shows a problem, and says so on the chevron', () => {
+		open(catalog(), { problems: [{ fieldId: 'f-title', target: 'options-f-title', where: 'Field title', message: 'Remove the second draft from the options.' }] });
+		const chevron = screen.getByRole('button', { name: 'Help text and options, title' }) as HTMLButtonElement;
+		expect(chevron.disabled).toBe(true);
+		expect(chevron.getAttribute('aria-expanded')).toBe('true');
+		expect(document.getElementById(chevron.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Fix the options before you fold this band.');
 	});
 
 	it('lands a problem or a refusal on the control that sets the key', () => {
 		open(catalog(), {
 			problems: [
-				{ fieldId: 'f-title', target: 'options-f-title', where: 'Field title', message: 'Remove the empty line from the options.' },
+				{ fieldId: 'f-title', target: 'options-f-title', where: 'Field title', message: 'Remove the empty line between the options.' },
 				{ fieldId: 'f-lines', target: 'field-name-f-lines.0', where: 'Field lines.sku', message: 'Enter a field name.' },
 				{ fieldId: 'f-lines', target: 'field-type-f-lines.1', where: 'Field lines.meta', message: 'A field inside a json field cannot be relation.' },
 				{ fieldId: 'f-slug', target: 'slug-source-f-slug', where: 'Field slug', message: 'Choose another field.' },
@@ -791,7 +870,7 @@ describe('SchemaEditor field catalog controls', () => {
 			return document.getElementById(el.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim();
 		};
 		// The options box opens its band while it has a problem to show.
-		expect(said('options-f-title')).toBe('Remove the empty line from the options.');
+		expect(said('options-f-title')).toBe('Remove the empty line between the options.');
 		expect(said('field-name-f-lines.0')).toBe('Enter a field name.');
 		expect(document.body.textContent).toContain('A field inside a json field cannot be relation.');
 		expect(document.body.textContent).toContain('Choose another field.');

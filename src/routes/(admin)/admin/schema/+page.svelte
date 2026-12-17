@@ -44,6 +44,7 @@
 		refusalProblem,
 		wireSchema,
 		type Problem,
+		type Renaming,
 		type SchemaHistory,
 	} from '#lib/schema/editor.ts';
 	import ResizableAside from '#lib/components/ResizableAside.svelte';
@@ -187,6 +188,8 @@
 	 * it refused. It shows on that control until the definition changes.
 	 */
 	let refusal = $state<{ problem: Problem; at: string } | null>(null);
+	/** The field whose name is being typed, so its references read as naming it until the name is left. */
+	let renaming = $state<Renaming | null>(null);
 
 	/**
 	 * The undo stack for the schema on screen. Rebuilt whenever another schema
@@ -246,6 +249,7 @@
 		saveError = '';
 		stale = false;
 		refusal = null;
+		renaming = null;
 		// Below lg the fold hides the list button just pressed, and focus would
 		// drop to the page. It moves to the button that shows the list again.
 		const fromRail = document.getElementById('schema-rail')?.contains(document.activeElement) ?? false;
@@ -276,7 +280,7 @@
 
 	/** What would make a save fail, checked as the operator types. */
 	const problems = $derived(
-		selected ? problemsOf(selected, schemas.filter((s) => s.name !== saved?.name), isNewSchema) : [],
+		selected ? problemsOf(selected, schemas.filter((s) => s.name !== saved?.name), isNewSchema, renaming) : [],
 	);
 	const problemItems = $derived(problems.map((p, i) => ({ key: `${i}:${p.target}`, where: p.where, what: p.message, target: p.target })));
 	/** The problems the editor marks: the builder's own, and the engine's refusal while it still applies. */
@@ -345,6 +349,9 @@
 	 */
 	function requestSave() {
 		if (!selected || !canWrite || saving) return;
+		// A name still being typed is committed first, which moves the slugs
+		// and indexes that name its field onto the new name.
+		if (renaming && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		if (problems.length > 0) {
 			showProblems = true;
 			focusProblem(problems[0].target);
@@ -623,6 +630,7 @@
 			{isSuperAdmin}
 			{ddl}
 			bind:tab={editorTab}
+			bind:renaming
 			onrename={() => renameModal?.show()}
 		/>
 	{/if}

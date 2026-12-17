@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Schema, SchemaField } from '@lyeve-labs/client';
-import { appliedMessage, canonical, changesOf, clearForType, createSchemaHistory, dropFieldRefs, isRisky, optionsText, problemsOf, refusalProblem, renameField, setOptions, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
+import { appliedMessage, canonical, changesOf, clearForType, createSchemaHistory, commitRename, dropFieldRefs, isRisky, optionsText, problemsOf, refusalProblem, setOptions, startRename, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
 
 const field = (id: string, name: string, over: Partial<SchemaField> = {}): SchemaField => ({
 	id,
@@ -305,9 +305,9 @@ describe('the field catalog keys', () => {
 
 	it('refuses options with an empty value, a value twice or a default outside them', () => {
 		const s = catalog();
-		s.fields[0].options = ['draft', ''];
+		s.fields[0].options = ['draft', '', 'live'];
 		expect(problemsOf(s, [], false)).toEqual([
-			{ fieldId: 'a', target: 'options-a', where: 'Field title', message: 'Remove the empty line from the options.' },
+			{ fieldId: 'a', target: 'options-a', where: 'Field title', message: 'Remove the empty line between the options.' },
 		]);
 		s.fields[0].options = ['draft', 'live', 'draft'];
 		expect(problemsOf(s, [], false)[0].message).toBe('Remove the second draft from the options.');
@@ -392,23 +392,73 @@ describe('the field catalog keys', () => {
 		expect('read_only' in rel).toBe(false);
 	});
 
-	it('follows a renamed field into the slug and the indexes, and drops a removed one from both', () => {
-		const s = catalog();
-		renameField(s, s.fields[0], 'heading');
-		expect(s.fields[0].name).toBe('heading');
-		expect(s.fields[1].source).toBe('heading');
-		expect(s.indexes![0].fields).toEqual(['heading', 'code']);
-		s.fields.splice(0, 1);
-		dropFieldRefs(s, 'heading');
-		expect('source' in s.fields[0]).toBe(false);
-		expect(s.indexes![0].fields).toEqual(['code']);
+	it('clears a format and a default once the type changes, since each was checked against the old type', () => {
+		const doc = field('e', 'body', { field_type: 'text', format: 'document' } as Partial<SchemaField>);
+		clearForType(doc);
+		expect('format' in doc).toBe(false);
+		const kept = field('f', 'body', { field_type: 'rich_text', format: 'document' } as Partial<SchemaField>);
+		clearForType(kept);
+		expect((kept as { format?: string }).format).toBe('document');
+		const state = field('g', 'state', { field_type: 'integer', default: 'draft' });
+		clearForType(state);
+		expect('default' in state).toBe(false);
 	});
 
-	it('keeps the references while another field still holds the old name', () => {
+	/** Types a name one value at a time, the way the name box reports each keystroke. */
+	const typeName = (s: Schema, f: SchemaField, ...steps: string[]) => {
+		for (const step of steps) f.name = step;
+	};
+
+	it('follows a field renamed into the slug and the indexes once the name is committed, never while it is typed', () => {
+		const s = catalog();
+		const renaming = startRename(s, s.fields[0]);
+		typeName(s, s.fields[0], 'titl', 'tit', '', 'h', 'he', 'heading');
+		expect(s.fields[1].source).toBe('title');
+		expect(problemsOf(s, [], false, renaming)).toEqual([]);
+		commitRename(s, renaming);
+		expect(s.fields[1].source).toBe('heading');
+		expect(s.indexes![0].fields).toEqual(['heading', 'code']);
+	});
+
+	it('keeps the references on their field when the typed name passes through another field', () => {
+		const s = catalog();
+		s.fields.push(field('e', 'codes'));
+		s.fields[1].source = 'codes';
+		s.indexes = [{ fields: ['codes', 'title'] }];
+		const renaming = startRename(s, s.fields[4]);
+		typeName(s, s.fields[4], 'code', 'code_');
+		expect(problemsOf(s, [], false, renaming)).toEqual([]);
+		commitRename(s, renaming);
+		expect(s.fields[1].source).toBe('code_');
+		expect(s.indexes[0].fields).toEqual(['code_', 'title']);
+	});
+
+	it('leaves the references alone when the committed name is empty or taken', () => {
+		const s = catalog();
+		let renaming = startRename(s, s.fields[0]);
+		typeName(s, s.fields[0], '');
+		commitRename(s, renaming);
+		expect(s.fields[1].source).toBe('title');
+		s.fields[0].name = 'title';
+		renaming = startRename(s, s.fields[0]);
+		typeName(s, s.fields[0], 'code');
+		commitRename(s, renaming);
+		expect(s.fields[1].source).toBe('title');
+		expect(s.indexes![0].fields).toEqual(['title', 'code']);
+	});
+
+	it('takes no references for a field whose name another field shares', () => {
 		const s = catalog();
 		s.fields.push(field('e', 'title'));
-		renameField(s, s.fields[0], 'heading');
-		expect(s.fields[1].source).toBe('title');
+		expect(startRename(s, s.fields[0])).toBeNull();
+	});
+
+	it('drops a removed field from the slugs and indexes that name it', () => {
+		const s = catalog();
+		s.fields.splice(0, 1);
+		dropFieldRefs(s, 'title');
+		expect('source' in s.fields[0]).toBe(false);
+		expect(s.indexes![0].fields).toEqual(['code']);
 	});
 
 	it('writes options from one value a line, and stores none for an empty box', () => {
@@ -418,6 +468,19 @@ describe('the field catalog keys', () => {
 		expect(optionsText(f)).toBe('draft\nlive');
 		setOptions(f, '');
 		expect('options' in f).toBe(false);
+	});
+
+	it('stores no empty line at the end, no carriage return, and reports only an empty line between values', () => {
+		const f = field('a', 'state');
+		setOptions(f, 'draft\n');
+		expect(f.options).toEqual(['draft']);
+		setOptions(f, 'draft\r\nlive\r\n\r\n');
+		expect(f.options).toEqual(['draft', 'live']);
+		setOptions(f, '\n\n');
+		expect('options' in f).toBe(false);
+		setOptions(f, 'draft\n\nlive');
+		expect(f.options).toEqual(['draft', '', 'live']);
+		expect(problemsOf(schema('posts', [f]), [], false)[0].message).toBe('Remove the empty line between the options.');
 	});
 
 	describe('refusalProblem', () => {
@@ -440,7 +503,7 @@ describe('the field catalog keys', () => {
 			expect(at('field "slug": validation error: source "x" names no field of this content type')).toBe('slug-source-b');
 			expect(at('field "title": validation error: a relation field cannot be read_only')).toBe('read-only-a');
 			expect(at('field "lines": validation error: repeatable needs fields, the fields each item holds')).toBe('json-repeatable-c');
-			expect(at('indexes[0]: validation error: index _ix over title, code takes up to 2048 bytes an entry, and this database keys at most 1700')).toBe('index-fields-0');
+			expect(at('indexes[0]: validation error: index _cuidx_orders_title_code_9f86d081 over title, code takes up to 2048 bytes an entry, and this database keys at most 1700')).toBe('index-fields-0');
 			expect(at('field "code": validation error: the default is not a whole number within the int64 range')).toBe('field-name-d');
 		});
 

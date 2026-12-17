@@ -8,13 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- The schema builder sets every key of the field catalog. A text field takes a list of options, one value a line, under its help text. The slug type builds a new entry's slug from a text, email or url field you choose. A Read-only box keeps a field's value from changing after the entry is created, and is off for a relation. A json field lists the fields of the object it holds, three levels deep at most, and Repeatable makes it hold a list of them. Indexes over two or more fields, unique or not, sit under the fields. Each key needs an engine that knows it.
+- The schema builder sets every key of the field catalog. A text field takes a list of options, one value a line, under its help text. The slug type builds a new entry's slug from a text, email or url field you choose. A Read-only box keeps a field's value from changing after the entry is created, and is off for a relation. A json field lists the fields of the object it holds, three levels deep at most, and Repeatable makes it hold a list of them. Indexes over two or more fields, unique or not, sit under the fields, and you move their fields into the order the index keys them. Each key needs an engine that knows it.
 - The builder checks these keys as you type, with the rules the engine applies when you save. When the engine refuses a save anyway, its reason shows on the control it names, a field inside a json field included, and focus moves there.
 
 ### Changed
 
-- Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, and the fields and Repeatable of a json field. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
-- Renaming or removing a field follows it into the slugs built from it and the indexes that name it.
+- Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and the default, which was checked against the old type. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
+- Renaming a field follows it into the slugs built from it and the indexes that name it once you leave its name, and removing a field takes it out of them.
 
 ## [0.33.0] - 2026-12-16
 

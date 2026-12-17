@@ -49,6 +49,7 @@
 	}
 
 	function setType(child: SchemaField, next: string) {
+		if (next === child.field_type) return;
 		child.field_type = next as FieldType;
 		clearForType(child);
 	}
@@ -90,7 +91,16 @@
 							error={problemAt(`field-type-${path}`)}
 							class="w-36 shrink-0"
 						/>
-						<Checkbox size="sm" label="Required" checked={child.required === true} onchange={(checked) => (child.required = checked)} />
+						<span class="flex shrink-0 items-center gap-1.5">
+							<span class="text-xs text-faint" aria-hidden="true">Required</span>
+							<Checkbox
+								size="sm"
+								label="Required, {label}"
+								labelHidden
+								checked={child.required === true}
+								onchange={(checked) => (child.required = checked)}
+							/>
+						</span>
 						{#if canWrite}
 							<button
 								type="button"
@@ -109,7 +119,8 @@
 								label="Options of {label}"
 								hint="One value a line. Leave empty to accept any text."
 								rows={2}
-								bind:value={() => optionsText(child), (v: string) => setOptions(child, v)}
+								value={optionsText(child)}
+								oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) => setOptions(child, e.currentTarget.value)}
 								error={problemAt(`options-${path}`)}
 							/>
 						</div>

@@ -18,6 +18,8 @@ declare module '@lyeve-labs/client' {
 	interface SchemaField {
 		/** Never served on the public delivery routes. A system field cannot carry it. */
 		private?: boolean;
+		/** How a rich_text field stores its value: html, or a document. */
+		format?: string;
 		/** The values a text field may hold. */
 		options?: string[];
 		/** The field a slug is built from when a create leaves the slug empty. */
@@ -166,7 +168,8 @@ export const MAX_INDEX_FIELDS = 15;
 function optionsProblem(f: SchemaField): string | null {
 	const options = f.options;
 	if (!options) return null;
-	if (options.length === 0 || options.some((o) => o === '')) return 'Remove the empty line from the options.';
+	if (options.length === 0) return 'Enter at least one option, or empty the box.';
+	if (options.some((o) => o === '')) return 'Remove the empty line between the options.';
 	const twice = options.find((o, i) => options.indexOf(o) !== i);
 	if (twice !== undefined) return `Remove the second ${twice} from the options.`;
 	if (f.default !== undefined && f.default !== null && !options.includes(f.default as string)) {
@@ -176,10 +179,10 @@ function optionsProblem(f: SchemaField): string | null {
 }
 
 /** Why a slug's source cannot be saved, or null. A slug may have no source. */
-function sourceProblem(s: Schema, f: SchemaField): string | null {
+function sourceProblem(s: Schema, f: SchemaField, renaming: Renaming | null): string | null {
 	if (typeOf(f) !== 'slug' || !f.source) return null;
 	if (f.source === f.name) return 'A slug cannot be built from itself. Choose another field.';
-	const src = s.fields.find((x) => x.name === f.source);
+	const src = named(s, f.source, renaming);
 	if (!src) return `${f.source} is not a field of this content type. Choose another field.`;
 	if (!(SLUG_SOURCE_TYPES as readonly string[]).includes(src.field_type)) {
 		return `${src.name} is ${article(src.field_type)} ${src.field_type} field. Choose a text, email or url field.`;
@@ -219,14 +222,14 @@ function nestedProblems(f: SchemaField, fieldId: string, at: string, named: stri
  * MAX_INDEX_FIELDS fields of the content type that keep a column an index
  * can key, and no two name the same fields in the same order.
  */
-function indexProblems(s: Schema, out: Problem[]) {
+function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 	const seen = new Set<string>();
 	(s.indexes ?? []).forEach((ix, i) => {
 		const push = (message: string) => out.push({ fieldId: null, target: `index-fields-${i}`, where: `Index ${i + 1}`, message });
 		if (ix.fields.length < 2) return push('Choose at least two fields.');
 		if (ix.fields.length > MAX_INDEX_FIELDS) return push(`Choose at most ${MAX_INDEX_FIELDS} fields.`);
 		for (const name of ix.fields) {
-			const f = s.fields.find((x) => x.name === name && !x.system);
+			const f = named(s, name, renaming);
 			if (!f) return push(`${name} is not a field of this content type. Remove it from the index.`);
 			if (f.field_type === 'json' || f.field_type === 'rich_text') {
 				return push(`An index cannot include ${name}, ${article(f.field_type)} ${f.field_type} field. Remove it.`);
@@ -260,19 +263,53 @@ export function clearForType(f: SchemaField) {
 		delete f.repeatable;
 	}
 	if (type === 'relation') delete f.read_only;
+	if (type !== 'rich_text') delete f.format;
+	// A default was checked against the old type, and the builder has no
+	// control to change it, so one the new type refuses would block every save.
+	delete f.default;
 }
 
 /**
- * Renames a field and follows it into the slugs built from it and the indexes
- * that name it, which name it by its name. While another field still holds
- * the old name, the references stay with that one.
+ * A field whose name is being typed, and the name its references used when
+ * the typing started. The slugs and the indexes name a field by its name, so
+ * they keep that name until the new one is committed, and until then they
+ * are read as naming the field by its row.
  */
-export function renameField(s: Schema, f: SchemaField, name: string) {
-	const from = f.name;
-	f.name = name;
-	if (!from || from === name || s.fields.some((x) => x !== f && x.name === from)) return;
-	for (const x of s.fields) if (x.source === from) x.source = name;
-	for (const ix of s.indexes ?? []) ix.fields = ix.fields.map((n) => (n === from ? name : n));
+export interface Renaming {
+	fieldId: string;
+	from: string;
+}
+
+/**
+ * Starts a rename of a field, or returns null when its references cannot be
+ * told apart from another field's, because it has no name or shares one.
+ */
+export function startRename(s: Schema, f: SchemaField): Renaming | null {
+	if (!f.id || !f.name || s.fields.some((x) => x !== f && x.name === f.name)) return null;
+	return { fieldId: f.id, from: f.name };
+}
+
+/**
+ * Commits a rename: the slugs built from the field and the indexes that name
+ * it take its new name. An empty name, or one another field holds, is left
+ * for the problems list, and the references keep the old one.
+ */
+export function commitRename(s: Schema, r: Renaming | null) {
+	const f = r && s.fields.find((x) => x.id === r.fieldId);
+	if (!r || !f) return;
+	const to = f.name;
+	if (!to || to === r.from || s.fields.some((x) => x !== f && x.name === to)) return;
+	for (const x of s.fields) if (x.source === r.from) x.source = to;
+	for (const ix of s.indexes ?? []) ix.fields = ix.fields.map((n) => (n === r.from ? to : n));
+}
+
+/** The field a reference names, read through a rename in progress. */
+function named(s: Schema, name: string, renaming: Renaming | null): SchemaField | undefined {
+	if (renaming && name === renaming.from) {
+		const f = s.fields.find((x) => x.id === renaming.fieldId);
+		if (f) return f;
+	}
+	return s.fields.find((x) => x.name === name && !x.system);
 }
 
 /** Takes a removed field out of the slugs built from it and the indexes that name it. */
@@ -285,10 +322,18 @@ export function dropFieldRefs(s: Schema, name: string) {
 /** A field's options as the box shows them, one value a line. */
 export const optionsText = (f: SchemaField): string => (f.options ?? []).join('\n');
 
-/** Writes the options box into the field. An empty box stores no options, so the field takes any text. */
+/**
+ * Writes the options box into the field. Empty lines before the first value
+ * and after the last are left out, so a new line typed or pasted at the end
+ * stores nothing, and an empty box stores no options, so the field takes any
+ * text. A line ending pasted from another system loses its carriage return.
+ */
 export function setOptions(f: SchemaField, text: string) {
-	if (text === '') delete f.options;
-	else f.options = text.split('\n');
+	const lines = text.replace(/\r/g, '').split('\n');
+	while (lines.length > 0 && lines[0] === '') lines.shift();
+	while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+	if (lines.length === 0) delete f.options;
+	else f.options = lines;
 }
 
 /**
@@ -297,7 +342,7 @@ export function setOptions(f: SchemaField, text: string) {
  * Duplicates compare without case: MySQL and SQL Server fold column names, so
  * `Title` and `title` are one column there and two here.
  */
-export function problemsOf(schema: Schema, others: Schema[], isNew: boolean): Problem[] {
+export function problemsOf(schema: Schema, others: Schema[], isNew: boolean, renaming: Renaming | null = null): Problem[] {
 	const out: Problem[] = [];
 	const nameProblem = identifierProblem(schema.name, 'table');
 	const tableWhere = 'Machine name';
@@ -344,11 +389,11 @@ export function problemsOf(schema: Schema, others: Schema[], isNew: boolean): Pr
 		}
 		const options = optionsProblem(f);
 		if (options) out.push({ fieldId: id, target: `options-${id}`, where, message: options });
-		const source = sourceProblem(schema, f);
+		const source = sourceProblem(schema, f, renaming);
 		if (source) out.push({ fieldId: id, target: `slug-source-${id}`, where, message: source });
 		if (f.field_type === 'json') nestedProblems(f, id, id, f.name || 'new field', out);
 	}
-	indexProblems(schema, out);
+	indexProblems(schema, out, renaming);
 	return out;
 }
 
