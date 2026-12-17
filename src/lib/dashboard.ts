@@ -5,6 +5,9 @@
  */
 import type { StatusTone } from '@lyeve-labs/ui-kit';
 
+/** How many rows each "what changed" list on the dashboard shows. */
+export const RECENT = 5;
+
 /** The windows the page can be asked for, and the hours each one spans. */
 export const WINDOWS = { '6h': 6, '24h': 24, '7d': 168 } as const;
 export type Window = keyof typeof WINDOWS;
