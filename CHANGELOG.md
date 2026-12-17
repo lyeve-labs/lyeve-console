@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The console runs on version 0.69.0 of its component kit. A warning or a failure, in a toast or a banner, stays until you dismiss it, and a screen reader announces it at once. The page behind a drawer or a dialog is dimmed and no longer blurred, so typing in one stays quick in a remote desktop session. A list's search field keeps its width when the filters fill the row, and opening a set of tabs no longer lays out the whole page first.
 - Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and a default the new type refuses. The row then says the default was removed, and a default the new type takes stays. A url, uid, date or datetime default stays only in a form the new type stores, such as a full https address or a date written 2026-12-17. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
 - Renaming a field follows it into the slugs built from it and the indexes that name it once you leave its name, and removing a field takes it out of them.
 
