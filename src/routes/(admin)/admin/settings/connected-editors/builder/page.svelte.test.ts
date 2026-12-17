@@ -214,8 +214,7 @@ describe('the settings card', () => {
 
 	it('says a setting saved, and lets the words clear themselves', async () => {
 		render(Page, { props: props({}, { saved: { field: 'limits', settings: SETTINGS } }) });
-		await frames();
-		expect(said()).toContain('Settings saved.');
+		await vi.waitFor(() => expect(said()).toContain('Settings saved.'));
 	});
 
 	it('lands a refused value on its field', () => {
