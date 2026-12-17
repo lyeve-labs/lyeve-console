@@ -5,6 +5,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 	import {
 		ACTIONS,
 		ACTION_LABEL,
@@ -76,11 +79,11 @@
 	{@const inherited = rules.inheritedActions(role, resource)}
 	{@const noGrant = editActions.length === 0 && editFieldMask.trim() === ''}
 	{@const emptyWrite = noGrant && !rules.replacesAGrant(role, resource)}
-	<Drawer
+	<Drawer dirty={drawerEdits.dirty}
 		bind:open
 		title="Rule for {role} on {schema === null ? 'a new resource' : schemaLabel(schema)}"
 	>
-		<form
+		<form {@attach drawerEdits.form}
 			method="POST"
 			action="?/upsert"
 			id="rule-form"

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
+import { DialogContainer } from '@lyeve-labs/ui-kit';
 import RoleDrawer from './RoleDrawer.svelte';
 
 type After = (o: { result: { type: string }; update: (o?: unknown) => Promise<void> }) => Promise<void>;
@@ -55,5 +56,41 @@ describe('RoleDrawer', () => {
 		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 		await (await (forms.submit as Submit)({ cancel: () => {} }))({ result: { type: 'success' }, update });
 		await vi.waitFor(() => expect(roleForm()).toBeNull());
+	});
+});
+
+describe('RoleDrawer, closed with Escape', () => {
+	const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+	const opened = async () => {
+		render(DialogContainer);
+		render(RoleDrawer, { props: { open: true } });
+		await frame();
+	};
+	const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
+	const asked = () => document.body.textContent?.includes('Discard your unsaved changes?') ?? false;
+
+	it('asks before it drops a typed name', async () => {
+		await opened();
+		await fireEvent.input(screen.getByLabelText(/Role name/), { target: { value: 'reviewer' } });
+		await escape();
+		await tick();
+		expect(asked()).toBe(true);
+		expect(roleForm()).not.toBeNull();
+	});
+
+	it('closes an untouched form at once', async () => {
+		await opened();
+		await escape();
+		await vi.waitFor(() => expect(roleForm()).toBeNull());
+		expect(asked()).toBe(false);
+	});
+
+	it('closes at once once the typed name is deleted again', async () => {
+		await opened();
+		await fireEvent.input(screen.getByLabelText(/Role name/), { target: { value: 'reviewer' } });
+		await fireEvent.input(screen.getByLabelText(/Role name/), { target: { value: '' } });
+		await escape();
+		await vi.waitFor(() => expect(roleForm()).toBeNull());
+		expect(asked()).toBe(false);
 	});
 });

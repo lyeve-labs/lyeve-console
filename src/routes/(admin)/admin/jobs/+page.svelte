@@ -42,6 +42,9 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { actionWithQuery, filterHref, queryWithout, returnAddress } from '#lib/back.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -320,8 +323,8 @@
 	</Modal>
 {/if}
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New job'} onclose={closeDrawer}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New job'} onclose={closeDrawer}>
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action={actionWithQuery(editing ? 'update' : 'create', kept)}
 		id="job-form"

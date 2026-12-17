@@ -14,7 +14,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
+	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -42,6 +42,9 @@
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+
+	const policyEdits = unsavedEdits();
+	const holdEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -412,8 +415,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={addingPolicy} title="New retention policy">
-	<form {@attach unsaved.form} id="policy-form" method="POST" action="?/createPolicy" use:enhance={savePolicySubmit.enhance}>
+<Drawer dirty={policyEdits.dirty} bind:open={addingPolicy} title="New retention policy">
+	<form {@attach policyEdits.form} {@attach unsaved.form} id="policy-form" method="POST" action="?/createPolicy" use:enhance={savePolicySubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={policyError || undefined} />
 			<Input
@@ -466,8 +469,8 @@
 	{/snippet}
 </Drawer>
 
-<Drawer bind:open={addingHold} title="New legal hold">
-	<form {@attach unsaved.form} id="hold-form" method="POST" action="?/createHold" use:enhance={saveHoldSubmit.enhance}>
+<Drawer dirty={holdEdits.dirty} bind:open={addingHold} title="New legal hold">
+	<form {@attach holdEdits.form} {@attach unsaved.form} id="hold-form" method="POST" action="?/createHold" use:enhance={saveHoldSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={holdError || undefined} />
 			<Alert tone="warn">

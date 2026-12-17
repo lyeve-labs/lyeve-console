@@ -13,6 +13,9 @@
 	import SearchTabs from '#lib/components/SearchTabs.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { formatCount } from '#lib/format.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -97,8 +100,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={synonymOpen} title="New synonym">
-	<form method="POST" action="?/createSynonym" id="synonym-form" class="flex flex-col gap-4" use:enhance={saveSynonym}>
+<Drawer dirty={drawerEdits.dirty} bind:open={synonymOpen} title="New synonym">
+	<form {@attach drawerEdits.form} method="POST" action="?/createSynonym" id="synonym-form" class="flex flex-col gap-4" use:enhance={saveSynonym}>
 		<FormErrors message={synonymOpen ? (form?.synonymError ?? undefined) : undefined} fields={synonymOpen ? synFields : {}} />
 		<Input id="syn-base" name="base_term" label="Term" required hint="A search for exactly this term also matches the terms below." bind:value={baseTerm} error={synFields.base_term} />
 		<Input id="syn-terms" name="synonyms" label="Also matches" required hint="Separated by commas." bind:value={terms} error={synFields.synonyms} />

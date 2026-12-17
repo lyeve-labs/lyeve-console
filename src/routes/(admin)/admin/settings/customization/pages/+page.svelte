@@ -12,6 +12,9 @@
 	import CustomizationTabs from '#lib/components/CustomizationTabs.svelte';
 	import { slugify, ROLE_CHOICES } from '#lib/api/customization.ts';
 	import type { PageData, ActionData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -119,8 +122,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={pageOpen} title="New page">
-	<form method="POST" action="?/createPage" id="page-form" class="flex flex-col gap-4" use:enhance={createPage.enhance}>
+<Drawer dirty={drawerEdits.dirty} bind:open={pageOpen} title="New page">
+	<form {@attach drawerEdits.form} method="POST" action="?/createPage" id="page-form" class="flex flex-col gap-4" use:enhance={createPage.enhance}>
 		<FormErrors message={failure.drawer?.pageError} fields={failure.drawer?.pageError ? fields : {}} />
 		<Input id="page-title" name="title" label="Title" required bind:value={pageTitle} error={fields.title} />
 		<Input

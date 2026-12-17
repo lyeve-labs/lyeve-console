@@ -25,6 +25,9 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	/**
 	 * The presets are offered from the empty state and from the toolbar, the
@@ -136,11 +139,11 @@
 <!-- One form per card, so a card creates what it names and nothing has to be
      picked first. The refusal an engine sends (a schema of that name exists)
      is shown under the card it belongs to, with the drawer still open. -->
-<Drawer bind:open title="Use a preset" size="lg">
+<Drawer dirty={drawerEdits.dirty} bind:open title="Use a preset" size="lg">
 	<div class="flex flex-col gap-4">
 		<p class="text-sm text-muted">A preset creates a set of content types with their fields and relations. After that, each one is an ordinary content type.</p>
 		{#if canWrite}
-			<form method="POST" action="?/importPreset" enctype="multipart/form-data" use:enhance={presetImport} class="flex flex-col gap-3" data-testid="preset-import">
+			<form {@attach drawerEdits.form} method="POST" action="?/importPreset" enctype="multipart/form-data" use:enhance={presetImport} class="flex flex-col gap-3" data-testid="preset-import">
 				{#if imported}
 					<Alert tone="success" autoDismiss>Content types created.</Alert>
 				{/if}
@@ -159,7 +162,7 @@
 			</form>
 			{#if canSavePresets}
 				<Collapsible label="Save a preset from a URL or a file">
-					<form method="POST" action="?/savePreset" enctype="multipart/form-data" use:enhance={presetSave} class="flex flex-col gap-4 pt-2">
+					<form {@attach drawerEdits.form} method="POST" action="?/savePreset" enctype="multipart/form-data" use:enhance={presetSave} class="flex flex-col gap-4 pt-2">
 						<FormErrors message={presetSaveError || undefined} />
 						<p class="text-sm text-muted">A preset document is JSON or YAML with an id, a name, a description and its content types, each in the same shape as a new content type. Once saved, it appears here next to the built-in presets. Saving the same id again replaces it, so you can save the URL again to refresh it.</p>
 						<Input id="preset-url" name="url" type="url" label="URL" placeholder="https://example.com/presets/blog.json" hint="An http or https address. Private and loopback addresses are refused." />

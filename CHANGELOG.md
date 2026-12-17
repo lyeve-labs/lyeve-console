@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A drawer or a dialog that holds a form asks "Discard your unsaved changes?" before Escape, a click beside it or its close button drops what you typed. A form you changed and then put back as it was closes without asking, and so does one you just saved. The import wizard asks once you have chosen a source.
 - Saving an entry sends a datetime you did not change exactly as stored. Before, it went back cut to milliseconds, so an unrelated save lost the microseconds it held, and an entry with a read-only datetime that held them could not be saved at all.
 
 ## [0.33.0] - 2026-12-16

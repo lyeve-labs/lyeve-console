@@ -44,6 +44,10 @@
 	import { filterHref } from '#lib/back.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const createEdits = unsavedEdits();
+	const rotateEdits = unsavedEdits();
 	import {
 		MAX_TOKEN_DAYS,
 		STATUS_LABEL,
@@ -408,9 +412,9 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={showCreate} title="New admin token" description="The token acts as you, limited to the grants you choose.">
+<Drawer dirty={createEdits.dirty} bind:open={showCreate} title="New admin token" description="The token acts as you, limited to the grants you choose.">
 	{#key createKey}
-		<form method="POST" action="?/create" id="token-form" use:enhance={create.enhance} class="flex flex-col gap-5">
+		<form {@attach createEdits.form} method="POST" action="?/create" id="token-form" use:enhance={create.enhance} class="flex flex-col gap-5">
 			<FormErrors message={createFailure?.error} fields={createFailure?.fields} />
 
 			<Input
@@ -518,14 +522,14 @@
 {#if rotating}
 	<!-- A drawer like the create form: rotating asks for an expiry and the
 	     step-up, and a form of several fields reads as one panel here. -->
-	<Drawer
+	<Drawer dirty={rotateEdits.dirty}
 		open
 		title="Rotate {rotating.name}"
 		description="A new token replaces this one, with the same grants and addresses. The old token keeps working until {formatDateTime(oldTokenUntil)}, seven days at most, so a deployment can switch without a gap."
 		onclose={() => (rotating = null)}
 	>
 		{#key rotateKey}
-			<form method="POST" action="?/rotate" id="rotate-form" use:enhance={rotate.enhance} class="flex flex-col gap-4">
+			<form {@attach rotateEdits.form} method="POST" action="?/rotate" id="rotate-form" use:enhance={rotate.enhance} class="flex flex-col gap-4">
 				<FormErrors message={rotateFailure?.error} fields={rotateFailure?.fields} />
 				<input type="hidden" name="id" value={rotating.id} />
 				<TokenExpiryField id="rotate-expiry" error={rotateFailure?.fields.expires_at} bind:valid={rotateExpiryValid} />

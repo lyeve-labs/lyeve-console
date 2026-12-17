@@ -18,6 +18,9 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 	
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -210,8 +213,8 @@
 		{/if}
 	</PageShell>
 
-	<Drawer bind:open title={editing ? `Edit vars.${editing.key}` : 'New variable'}>
-		<form method="POST" action="?/put" id="variable-form" use:enhance={save.enhance} class="flex flex-col gap-4">
+	<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit vars.${editing.key}` : 'New variable'}>
+		<form {@attach drawerEdits.form} method="POST" action="?/put" id="variable-form" use:enhance={save.enhance} class="flex flex-col gap-4">
 			<FormErrors message={saveFailure} />
 			{#if editing}
 				<!-- The key is the variable's name in every expression, so it is not renamed here. -->

@@ -4,6 +4,9 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { refreshAll } from '$app/navigation';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const renameEdits = unsavedEdits();
 
 	/**
 	 * Renaming moves the table, so it is its own step with its own form, and
@@ -51,8 +54,8 @@
 </script>
 
 <!-- A one-field prompt: the new machine name. -->
-<Modal bind:open title="Rename {name ?? 'content type'}">
-	<form method="POST" action="?/rename" use:enhance={submitRename} id="schema-rename" class="flex flex-col gap-3">
+<Modal dirty={renameEdits.dirty} bind:open title="Rename {name ?? 'content type'}">
+	<form {@attach renameEdits.form} method="POST" action="?/rename" use:enhance={submitRename} id="schema-rename" class="flex flex-col gap-3">
 		<input type="hidden" name="from" value={name ?? ''} />
 		<Input
 			id="schema-rename-to"

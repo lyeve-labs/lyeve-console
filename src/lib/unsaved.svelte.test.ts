@@ -17,7 +17,7 @@ vi.mock('$app/navigation', () => ({
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ confirm: kit.confirm }));
 
-import { applyingResult, guardUnsaved } from './unsaved.svelte.ts';
+import { applyingResult, guardUnsaved, unsavedEdits } from './unsaved.svelte.ts';
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 const settled = async () => {
@@ -139,5 +139,75 @@ describe('guardUnsaved, after the reader discards', () => {
 		finish();
 		await answered();
 		expect(leave()).toHaveBeenCalled();
+	});
+});
+
+describe('unsavedEdits', () => {
+	let edits: ReturnType<typeof unsavedEdits>;
+	let form: HTMLFormElement;
+	let detach: (() => void) | void;
+
+	beforeEach(async () => {
+		form = document.createElement('form');
+		form.innerHTML = '<input name="name" value="Orders" /><input type="hidden" name="kind" value="list" />';
+		document.body.append(form);
+		stop = $effect.root(() => {
+			edits = unsavedEdits();
+			detach = edits.form(form);
+		});
+		await frame();
+	});
+
+	const typed = (value: string) => {
+		const input = form.elements.namedItem('name') as HTMLInputElement;
+		input.value = value;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	};
+
+	it('reads an untouched form as clean', () => {
+		expect(edits.dirty).toBe(false);
+	});
+
+	it('reads a typed value as an edit at once', () => {
+		typed('Invoices');
+		expect(edits.dirty).toBe(true);
+	});
+
+	it('reads a value typed and deleted again as clean', () => {
+		typed('Orders, archived');
+		typed('Orders');
+		expect(edits.dirty).toBe(false);
+	});
+
+	it('reads a control that writes a hidden input after a click', async () => {
+		(form.elements.namedItem('kind') as HTMLInputElement).value = 'single';
+		document.body.click();
+		await frame();
+		expect(edits.dirty).toBe(true);
+	});
+
+	it('reads the form as saved after a successful post, and keeps the edit after a refused one', async () => {
+		typed('Invoices');
+		await applyingResult(form, { type: 'failure' }, async () => {});
+		await frame();
+		expect(edits.dirty).toBe(true);
+		await applyingResult(form, { type: 'success' }, async () => {});
+		await frame();
+		expect(edits.dirty).toBe(false);
+		typed('Orders');
+		expect(edits.dirty).toBe(true);
+	});
+
+	it('reads a reset form again', async () => {
+		typed('Invoices');
+		form.reset();
+		await frame();
+		expect(edits.dirty).toBe(false);
+	});
+
+	it('drops a form that closed', () => {
+		typed('Invoices');
+		detach?.();
+		expect(edits.dirty).toBe(false);
 	});
 });

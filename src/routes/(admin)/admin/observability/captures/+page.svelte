@@ -28,6 +28,9 @@
 	import { ICON } from '#lib/icon.ts';
 	import { httpStatusTone } from '#lib/tones.ts';
 	import type { ActionData, PageData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -200,8 +203,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={setOpen} title="New replay set">
-	<form id="replay-set-form" method="POST" action="?/createSet" use:enhance={saveSet.enhance}>
+<Drawer dirty={drawerEdits.dirty} bind:open={setOpen} title="New replay set">
+	<form {@attach drawerEdits.form} id="replay-set-form" method="POST" action="?/createSet" use:enhance={saveSet.enhance}>
 		<FormErrors
 			message={fromDrawer === 'set' ? formError || undefined : undefined}
 			refused={fromDrawer === 'set' ? refusal : null}

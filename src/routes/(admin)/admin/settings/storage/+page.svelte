@@ -50,6 +50,9 @@
 	} from '#lib/api/storage.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -348,8 +351,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={drawerOpen} title={editing ? `Edit ${editing.name}` : 'New provider'}>
-	<form method="POST" action={editing ? '?/update' : '?/create'} id="provider-form" use:enhance={save.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open={drawerOpen} title={editing ? `Edit ${editing.name}` : 'New provider'}>
+	<form {@attach drawerEdits.form} method="POST" action={editing ? '?/update' : '?/create'} id="provider-form" use:enhance={save.enhance} class="flex flex-col gap-4">
 		<FormErrors message={providerError || undefined} />
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />

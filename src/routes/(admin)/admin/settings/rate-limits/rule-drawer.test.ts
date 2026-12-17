@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { render, cleanup } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RateRule } from '#lib/api/rate-limit.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
+import { DialogContainer } from '@lyeve-labs/ui-kit';
 import RuleDrawer from './RuleDrawer.svelte';
 
 afterEach(cleanup);
@@ -125,5 +126,35 @@ describe('the rule drawer', () => {
 		expect(form()?.textContent).not.toContain('Could not save the rule. Try again.');
 		await rerender({ error: 'Could not save the rule. Try again.', routes: [], superAdmin: true });
 		expect(form()?.firstElementChild?.firstElementChild?.textContent).toContain('Could not save the rule. Try again.');
+	});
+});
+
+describe('the rule drawer, closed with Escape while editing', () => {
+	const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+	const editing = async () => {
+		render(DialogContainer);
+		const { component } = setup();
+		component.openEdit(rule);
+		flushSync();
+		await frame();
+	};
+	const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
+	const asked = () => document.body.textContent?.includes('Discard your unsaved changes?') ?? false;
+	const rate = () => form()?.querySelector('input[name="rate"]') as HTMLInputElement;
+
+	it('asks before it drops a changed rate', async () => {
+		await editing();
+		await fireEvent.input(rate(), { target: { value: '5' } });
+		await escape();
+		await tick();
+		expect(asked()).toBe(true);
+		expect(form()).not.toBeNull();
+	});
+
+	it('closes a rule nobody changed at once', async () => {
+		await editing();
+		await escape();
+		await vi.waitFor(() => expect(form()).toBeNull());
+		expect(asked()).toBe(false);
 	});
 });

@@ -15,6 +15,9 @@
 	import { formatCount } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -150,8 +153,8 @@
      capability check for one model, both answered by the provider itself,
      beside the configuration they help fill in. -->
 {#if data.isSuperAdmin}
-	<Drawer bind:open title="New provider" description="A key is encrypted at rest and never shown again." onclose={() => (open = false)}>
-		<form id="provider-create" method="POST" action="?/create" use:enhance={create.enhance} class="flex flex-col gap-4">
+	<Drawer dirty={drawerEdits.dirty} bind:open title="New provider" description="A key is encrypted at rest and never shown again." onclose={() => (open = false)}>
+		<form {@attach drawerEdits.form} id="provider-create" method="POST" action="?/create" use:enhance={create.enhance} class="flex flex-col gap-4">
 			<FormErrors message={form?.error} {refused} />
 			<ProviderForm id="new" superAdmin={data.isSuperAdmin} />
 		</form>

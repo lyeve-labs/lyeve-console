@@ -47,6 +47,9 @@
 	import { plural } from '#lib/format.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -389,8 +392,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={importOpen} title="Import from URL" description="Copy a file from an http or https address into the library. Private and internal addresses are not allowed.">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open={importOpen} title="Import from URL" description="Copy a file from an http or https address into the library. Private and internal addresses are not allowed.">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/importUrl"
 		id="import-form"

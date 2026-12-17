@@ -4,6 +4,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	/**
 	 * The new role drawer. A role exists on this screen only once it has a
@@ -32,8 +35,8 @@
 	});
 </script>
 
-<Drawer bind:open title="New role">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title="New role">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/upsert"
 		id="role-form"

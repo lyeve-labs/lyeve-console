@@ -48,6 +48,9 @@
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import type { ActionData, PageData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -296,8 +299,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New destination'}>
-	<form method="POST" action="?/save" id="destination-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New destination'}>
+	<form {@attach drawerEdits.form} method="POST" action="?/save" id="destination-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
 		{#if inDrawer}
 			<FormErrors message={formError} {refused} />
 		{/if}
