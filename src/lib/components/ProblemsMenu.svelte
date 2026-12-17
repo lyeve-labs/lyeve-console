@@ -100,7 +100,7 @@
 				class="absolute start-0 z-dropdown w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-popover inset-shadow-highlight"
 			>
 				<p class="px-3 pb-1 pt-2.5 text-xs font-medium text-muted">{title}</p>
-				<ul class="flex max-h-panel-max flex-col gap-0.5 overflow-y-auto overscroll-contain px-1 pb-1">
+				<ul data-panel-list class="flex max-h-panel-max flex-col gap-0.5 overflow-y-auto overscroll-contain px-1 pb-1">
 					{#each problems as p (p.key)}
 						<li class="flex items-center gap-1">
 							<button

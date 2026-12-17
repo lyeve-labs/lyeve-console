@@ -105,4 +105,46 @@ describe('ProblemsMenu', () => {
 			rect.mockRestore();
 		}
 	});
+
+	it('keeps a long list inside a short window, scrolling inside the menu', async () => {
+		// A phone held sideways, 844 by 390, with twelve problems under the
+		// count in the toolbar. jsdom lays nothing out, so each height is
+		// given here as a browser draws it: a row is 52 px and the heading
+		// over the list 30 px.
+		const many = Array.from({ length: 12 }, (_, i) => ({ key: `p${i}`, where: `Step ${i + 1}`, what: 'Choose where this step goes next.' }));
+		const count = { left: 200, right: 296, top: 56, bottom: 88 };
+		const row = 52;
+		const heading = 30;
+		const listHeight = many.length * row;
+		const height = (el: HTMLElement) =>
+			el.tagName === 'UL' ? listHeight : el.getAttribute('role') === 'region' ? heading + listHeight : el.tagName === 'LI' ? row : 32;
+		const tall = window.innerHeight;
+		window.innerHeight = 390;
+		const screen = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(844);
+		const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(384);
+		const offset = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			return height(this);
+		});
+		const scroll = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+			return height(this as HTMLElement);
+		});
+		const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(count as DOMRect);
+		try {
+			const { getByRole, getByTestId } = setup(many);
+			const trigger = getByRole('button', { name: '12 problems' });
+			await fireEvent.click(trigger);
+			const list = getByTestId('p-list').querySelector('ul')!;
+			const cap = /(\d+)px\)$/.exec(list.style.maxHeight);
+			expect(cap, 'the list takes a height cap from the room').not.toBeNull();
+			expect(count.bottom + 4 + heading + Number(cap![1])).toBeLessThanOrEqual(390);
+			expect((trigger.parentElement as HTMLElement).style.marginBottom).toBe('');
+		} finally {
+			window.innerHeight = tall;
+			screen.mockRestore();
+			width.mockRestore();
+			offset.mockRestore();
+			scroll.mockRestore();
+			rect.mockRestore();
+		}
+	});
 });
