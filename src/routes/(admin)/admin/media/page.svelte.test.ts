@@ -381,8 +381,10 @@ describe('a refused or failed upload', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('sends a failed file again from its Retry', async () => {
-		const answers = [answer(503, {}), answer(201, {})];
+	// A refusal the engine sent stored nothing, so sending the file again
+	// cannot make a second copy.
+	it('sends a refused file again from its Retry', async () => {
+		const answers = [answer(429, { error: 'Too many uploads. Try again in a minute.', code: 'rate_limited' }), answer(201, {})];
 		const fetch = vi.fn(async () => answers.shift() as Response);
 		vi.stubGlobal('fetch', fetch);
 		setup();
@@ -397,6 +399,20 @@ describe('a refused or failed upload', () => {
 		expect(screen.queryByRole('button', { name: 'Retry flaky.png' })).toBeNull();
 		expect(document.activeElement?.hasAttribute('data-media-upload')).toBe(true);
 		expect(nav.goto).toHaveBeenCalledTimes(1);
+		vi.unstubAllGlobals();
+	});
+
+	// A 5xx or a dropped connection can follow a stored file, so a second
+	// send could make a duplicate. The row says to check the library instead.
+	it('offers no Retry for a file whose upload is unconfirmed', async () => {
+		const answers: (() => Promise<Response>)[] = [async () => answer(502, {}), async () => Promise.reject(new TypeError('Failed to fetch'))];
+		vi.stubGlobal('fetch', vi.fn(() => (answers.shift() as () => Promise<Response>)()));
+		setup();
+		await pick('gateway.png', 'offline.png');
+		await waitFor(() => expect(row('offline.png').textContent).toContain('Failed'));
+		expect(row('gateway.png').textContent).toContain('Could not confirm that gateway.png uploaded. Check the library before you try again.');
+		expect(row('offline.png').textContent).toContain('Could not confirm that offline.png uploaded. Check the library before you try again.');
+		expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull();
 		vi.unstubAllGlobals();
 	});
 

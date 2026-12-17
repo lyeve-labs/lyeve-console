@@ -68,7 +68,14 @@
 	const items = $derived<MediaItem[]>(data.items.ok ? data.items.value : []);
 	const total = $derived(data.total ?? items.length);
 	/** One picked or dropped file and where its upload stands. */
-	type QueuedFile = { key: number; file: File; state: 'waiting' | 'uploading' | 'done' | 'failed'; reason: string };
+	type QueuedFile = {
+		key: number;
+		file: File;
+		state: 'waiting' | 'uploading' | 'done' | 'failed';
+		reason: string;
+		/** A failure the engine did not confirm, after which the file may be stored. */
+		unconfirmed: boolean;
+	};
 	const UPLOAD_STATE = {
 		waiting: { label: 'Waiting', tone: 'neutral' },
 		uploading: { label: 'Uploading', tone: 'brand' },
@@ -135,38 +142,42 @@
 	 * admin server accepts, and the engine applies the limit that is meant
 	 * for uploads. The request reports no bytes sent, so a file shows that it
 	 * is uploading and not how far along it is.
+	 *
+	 * Only a refusal the engine sent says the file was not stored. After a 5xx
+	 * or a dropped connection the file may be in the library, so that failure
+	 * is unconfirmed and offers no Retry, which could store it twice.
 	 */
-	async function uploadOne(file: File): Promise<string | null> {
+	async function uploadOne(file: File): Promise<{ reason: string; unconfirmed: boolean } | null> {
+		const unconfirmed = { reason: `Could not confirm that ${file.name} uploaded. Check the library before you try again.`, unconfirmed: true };
+		const refused = (reason: string) => ({ reason, unconfirmed: false });
 		const body = new FormData();
 		body.append('file', file);
 		try {
 			const res = await renewingOnce(() => fetch('/api/admin/media', { method: 'POST', headers: csrfHeaders(), body }));
 			if (res.ok) return null;
 			// A 401 after a renewal is a session that ended.
-			if (res.status === 401) return SIGN_IN_AGAIN;
+			if (res.status === 401) return refused(SIGN_IN_AGAIN);
 			const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
 			// Only the engine's refusals carry a code, and their sentence is
-			// written for the operator. A 5xx can come from a proxy after the
-			// engine stored the file, so it names the file and claims nothing.
-			// A file over a size limit gets a sentence of its own, with the
+			// written for the operator. A file over a size limit gets a sentence of its own, with the
 			// limit when the refusal states it. The plugin's refusal carries
 			// no code, so its raw text would otherwise reach the page.
 			const limit = refusedUploadLimit(res.status, j.error ?? '');
-			if (res.status >= 500) return `Could not confirm that ${file.name} uploaded. Check the library before you try again.`;
+			if (res.status >= 500) return unconfirmed;
 			if (res.status === 413 || limit !== null) {
 				const ceiling = limit !== null ? `the ${formatBytes(limit)} limit` : 'the upload limit';
-				return `${file.name} is larger than ${ceiling} and was not uploaded.`;
+				return refused(`${file.name} is larger than ${ceiling} and was not uploaded.`);
 			}
-			return j.code && j.error ? j.error : `${file.name} was refused and was not uploaded.`;
+			return refused(j.code && j.error ? j.error : `${file.name} was refused and was not uploaded.`);
 		} catch {
-			return 'Could not upload the file. Check your connection and try again.';
+			return unconfirmed;
 		}
 	}
 
 	/** Adds the files to the list, which drops the ones already uploaded, and starts sending. */
 	function queue(files: FileList | null) {
 		if (!files || files.length === 0) return;
-		const added = Array.from(files, (file): QueuedFile => ({ key: uploadKey++, file, state: 'waiting', reason: '' }));
+		const added = Array.from(files, (file): QueuedFile => ({ key: uploadKey++, file, state: 'waiting', reason: '', unconfirmed: false }));
 		uploads = [...uploads.filter((u) => u.state !== 'done'), ...added];
 		void sendQueued();
 	}
@@ -181,8 +192,7 @@
 	// The Retry pressed leaves with the failure, so focus goes to the
 	// library's own upload control.
 	async function retry(upload: QueuedFile) {
-		upload.state = 'waiting';
-		upload.reason = '';
+		Object.assign(upload, { state: 'waiting', reason: '', unconfirmed: false });
 		void sendQueued();
 		await tick();
 		document.querySelector<HTMLElement>('[data-media-upload]')?.focus();
@@ -202,19 +212,18 @@
 		let stored = 0;
 		for (let u = uploads.find((x) => x.state === 'waiting'); u; u = uploads.find((x) => x.state === 'waiting')) {
 			u.state = 'uploading';
-			const reason = await uploadOne(u.file);
-			if (reason === null) {
+			const failure = await uploadOne(u.file);
+			if (failure === null) {
 				u.state = 'done';
 				stored += 1;
 				uploadNote = `${u.file.name} uploaded.`;
 				continue;
 			}
-			u.state = 'failed';
-			u.reason = reason;
-			uploadNote = `${u.file.name} failed. ${reason}`;
-			if (reason === SIGN_IN_AGAIN) {
+			Object.assign(u, { state: 'failed', ...failure });
+			uploadNote = `${u.file.name} failed. ${failure.reason}`;
+			if (failure.reason === SIGN_IN_AGAIN) {
 				for (const rest of uploads) {
-					if (rest.state === 'waiting') Object.assign(rest, { state: 'failed', reason });
+					if (rest.state === 'waiting') Object.assign(rest, { state: 'failed', ...failure });
 				}
 			}
 		}
@@ -285,10 +294,12 @@
 					<span class="min-w-0 flex-1 truncate text-sm text-fg">{upload.file.name}</span>
 					<span class="text-xs text-faint">{formatBytes(upload.file.size)}</span>
 					<Badge tone={UPLOAD_STATE[upload.state].tone}>{UPLOAD_STATE[upload.state].label}</Badge>
-					{#if upload.state === 'failed'}
+					{#if upload.state === 'failed' && !upload.unconfirmed}
 						<Button variant="ghost" size="sm" onclick={() => retry(upload)} aria-label="Retry {upload.file.name}">
 							<RotateCcw size={ICON.sm} /> Retry
 						</Button>
+					{/if}
+					{#if upload.state === 'failed'}
 						<p class="w-full text-sm text-danger">{upload.reason}</p>
 					{/if}
 				</li>
