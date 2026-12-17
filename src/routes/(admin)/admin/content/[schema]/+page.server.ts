@@ -334,8 +334,11 @@ async function nameRelatedEntries(
 	}
 }
 
-/** What a post on the selection asked for. */
-type BulkAction = 'publish' | 'unpublish' | 'delete';
+/** What a post on the selection asked for. A restore is an Undo of a publish or an unpublish. */
+type BulkAction = 'publish' | 'unpublish' | 'delete' | 'restore';
+
+/** The statuses an Undo may put back on an entry. */
+const RESTORABLE = new Set(['draft', 'published', 'archived']);
 
 /**
  * Writes in flight at once for one selection. The engine takes one entry per
@@ -365,10 +368,17 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 	if (named.length > MAX_LIMIT) return fail(400, { error: `Choose ${MAX_LIMIT} entries or fewer.` });
 	const ids = [...new Set(named.map(String).filter(Boolean))];
 	if (ids.length === 0) return fail(400, { error: 'Choose entries first.' });
+	// An Undo sends each entry's earlier status after its id, in the same order.
+	const statuses = action === 'restore' ? form.getAll('status').map(String) : [];
+	if (action === 'restore' && (statuses.length !== named.length || !statuses.every((s) => RESTORABLE.has(s)))) {
+		return fail(400, { error: 'This form is missing the earlier statuses. Reload the page and try again.' });
+	}
+	const earlier = new Map(named.map((id, i) => [String(id), statuses[i]]));
 
 	const write = (id: string) => {
 		const path = `/api/admin/content/${encodeURIComponent(id)}`;
 		if (action === 'delete') return client.delete(path);
+		if (action === 'restore') return client.put(path, { status: earlier.get(id) });
 		return client.put(path, { status: action === 'publish' ? 'published' : 'draft' });
 	};
 	const outcome = new Map<string, string | null>();
@@ -402,6 +412,8 @@ export const actions: Actions = {
 	publishEntries: (event) => actOnEntries(event, 'publish'),
 
 	unpublishEntries: (event) => actOnEntries(event, 'unpublish'),
+
+	restoreEntries: (event) => actOnEntries(event, 'restore'),
 
 	deleteEntries: asked(
 		{

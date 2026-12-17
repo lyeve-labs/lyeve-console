@@ -160,6 +160,26 @@
 	type BulkAction = 'publish' | 'unpublish' | 'delete';
 	const BULK_DONE: Record<BulkAction, string> = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
 	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
+	/** The status a publish or an unpublish leaves an entry in. */
+	const BULK_STATUS = { publish: 'published', unpublish: 'draft' } as const;
+	type Earlier = { id: string; status: string };
+
+	/**
+	 * What an Undo of a publish or an unpublish puts back: each entry that
+	 * changed, with the status it had before. The engine lets only an admin
+	 * or a super admin set published or archived, so an Undo that needs
+	 * either is offered only to a reader who may publish. A delete has no
+	 * Undo, because the engine removes the entry with its revisions.
+	 */
+	function undoOf(action: BulkAction, done: string[], before: Map<string, string>): Earlier[] {
+		if (action === 'delete') return [];
+		const back = done.flatMap((id) => {
+			const status = before.get(id);
+			return status && status !== BULK_STATUS[action] ? [{ id, status }] : [];
+		});
+		if (!canPublish && back.some((e) => e.status !== 'draft')) return [];
+		return back;
+	}
 
 	let bulkPending = $state<BulkAction | null>(null);
 	let bulkFailure = $state<{ action: BulkAction; done: number; entries: { name: string; reason: string }[] } | null>(null);
@@ -172,6 +192,7 @@
 	function actOn(action: BulkAction): SubmitFunction {
 		return ({ submitter }) => {
 			const names = new Map(chosen.map((e) => [e.id, nameOf(e)]));
+			const before = new Map(chosen.map((e) => [e.id, String(e.data._status ?? 'published')]));
 			bulkPending = action;
 			bulkFailure = null;
 			return async ({ result, update }) => {
@@ -189,7 +210,12 @@
 					{ quiet: true },
 				);
 				const n = bulk.done.length;
-				if (bulk.failed.length === 0) toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`);
+				if (bulk.failed.length === 0) {
+					const back = undoOf(action, bulk.done, before);
+					const said = `${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`;
+					if (back.length === 0) toast.success(said);
+					else undoToasts.push(toast.success(said, { action: { label: 'Undo', run: () => void restore(back) } }));
+				}
 				if (bulk.failed.length > 0) {
 					bulkFailure = {
 						action,
@@ -209,6 +235,34 @@
 			};
 		};
 	}
+
+	// The Undo toasts this list offered. Undo posts from this page, so each
+	// one closes when the reader leaves it.
+	const undoToasts: number[] = [];
+	$effect(() => () => undoToasts.forEach((id) => toast.dismiss(id)));
+
+	let restoring = $state.raw<Earlier[]>([]);
+	let restoreForm = $state<HTMLFormElement>();
+
+	async function restore(back: Earlier[]) {
+		restoring = back;
+		await tick();
+		restoreForm?.requestSubmit();
+	}
+
+	const restoreSubmit: SubmitFunction = () => {
+		const n = restoring.length;
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
+			const failed = bulk ? bulk.failed.length : n;
+			if (failed === 0) {
+				toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} restored to ${n === 1 ? 'its' : 'their'} earlier status.`);
+			} else {
+				toast.error(`Could not restore the earlier status of ${formatCount(failed)} ${plural(failed, 'entry', 'entries')}. Check ${failed === 1 ? 'its' : 'their'} status in the list.`);
+			}
+		};
+	};
 
 	const deleteChosen: SubmitFunction = async (input) => {
 		const n = chosen.length;
@@ -783,6 +837,12 @@
 	width="wide"
 	{back}
 >
+	<!-- An Undo posts here. It sits outside the table, which a publish or an
+	     unpublish can empty under a status filter. -->
+	<form id="bulk-restore" method="POST" action="?/restoreEntries" use:enhance={restoreSubmit} bind:this={restoreForm} class="hidden">
+		{#each restoring as e (e.id)}<input type="hidden" name="id" value={e.id} /><input type="hidden" name="status" value={e.status} />{/each}
+	</form>
+
 	<!-- No description. The length of the page is not the size of the
 	     collection. Pagination below states the real total and the slice on
 	     screen, so the count belongs there and nowhere else. -->

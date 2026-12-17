@@ -21,7 +21,12 @@ function cookies(): Cookies {
 }
 
 /** A post naming `ids`, answered per entry by `answer`. */
-function post(ids: string[], answer: (id: string, method: string, body: unknown) => Response | Promise<Response>, confirmed = true) {
+function post(
+	ids: string[],
+	answer: (id: string, method: string, body: unknown) => Response | Promise<Response>,
+	confirmed = true,
+	statuses: string[] = [],
+) {
 	const calls: { method: string; path: string; body: unknown }[] = [];
 	const fetch = vi.fn(async (path: string, init?: RequestInit) => {
 		const method = init?.method ?? 'GET';
@@ -32,6 +37,7 @@ function post(ids: string[], answer: (id: string, method: string, body: unknown)
 	const fd = new FormData();
 	if (confirmed) fd.set('confirmed', 'yes');
 	for (const id of ids) fd.append('id', id);
+	for (const status of statuses) fd.append('status', status);
 	const event = {
 		fetch,
 		cookies: cookies(),
@@ -137,5 +143,27 @@ describe('acting on the selected entries', () => {
 		expect(calls).toEqual([]);
 		expect(out.status).toBe(400);
 		expect(out.data.error).toBe('Choose entries first.');
+	});
+});
+
+describe('undoing a publish or an unpublish', () => {
+	it('puts back the status each entry names', async () => {
+		const { event, calls } = post(['a', 'b'], () => json({}, 200), false, ['draft', 'archived']);
+		const out = (await actions.restoreEntries(event)) as Bulk;
+		expect(calls).toEqual([
+			{ method: 'PUT', path: '/api/admin/content/a', body: { status: 'draft' } },
+			{ method: 'PUT', path: '/api/admin/content/b', body: { status: 'archived' } },
+		]);
+		expect(out.bulk).toEqual({ action: 'restore', done: ['a', 'b'], failed: [] });
+	});
+
+	it('refuses a post whose statuses do not match its entries, and writes nothing', async () => {
+		for (const statuses of [['draft'], ['draft', 'deleted']]) {
+			const { event, calls } = post(['a', 'b'], () => json({}, 200), false, statuses);
+			const out = (await actions.restoreEntries(event)) as { status: number; data: { error: string } };
+			expect(out.status).toBe(400);
+			expect(out.data.error).toBe('This form is missing the earlier statuses. Reload the page and try again.');
+			expect(calls).toEqual([]);
+		}
 	});
 });
