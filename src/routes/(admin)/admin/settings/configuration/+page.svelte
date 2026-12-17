@@ -20,6 +20,7 @@
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import { ICON } from '#lib/icon.ts';
 	import { settingForms, settingMatches } from '#lib/config-forms.ts';
+	import { progressive } from '#lib/progressive.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -43,6 +44,11 @@
 	const scope = $derived(data.plugin ? new Set(data.plugin.keys) : null);
 	const shown = $derived(settings.filter((s) => (!scope || scope.has(s.key)) && settingMatches(s, filter)));
 	const editableCount = $derived(settings.filter((s) => s.editable).length);
+	// About two hundred settings, most of them a form with a field and a
+	// button. Reached by a client-side navigation, the page draws the rows
+	// that fill a tall window and the rest after the first paint, so drawing
+	// them does not hold the page.
+	const rows = progressive(() => shown.length, 12, 24);
 
 	// Why a setting cannot be edited here, in the operator's terms.
 	function pinnedBy(setting: ConfigSetting): string {
@@ -166,7 +172,7 @@
 				{:else}
 					<Card pad="none">
 						<div class="divide-y divide-line">
-							{#each shown as setting (setting.key)}
+							{#each shown.slice(0, rows.count) as setting (setting.key)}
 								<div class="p-4">
 									<div class="flex flex-wrap items-baseline justify-between gap-2">
 										<code class="font-mono text-sm text-fg">{setting.key}</code>

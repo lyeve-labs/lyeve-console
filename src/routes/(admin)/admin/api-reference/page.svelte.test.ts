@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The only call the page makes off the page is to the clipboard, which jsdom
@@ -13,6 +14,7 @@ import ApiReferencePage from './+page.svelte';
 import type { EndpointGroup } from '#lib/api/reference.ts';
 import type { PageData } from './$types';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { firstLoad } from '#lib/progressive.svelte.ts';
 
 afterEach(() => {
 	cleanup();
@@ -426,6 +428,70 @@ describe('api reference disclosures', () => {
 			expect(watch.left).toContain(row);
 		} finally {
 			watch.stop();
+		}
+	});
+});
+
+describe('a long reference', () => {
+	const big: EndpointGroup[] = ['content', 'media', 'users'].map((name) => ({
+		id: `admin-${name}`,
+		label: `Admin \u00b7 ${name}`,
+		description: `The ${name} routes.`,
+		server: 'admin',
+		baseUrl: '/api/admin',
+		endpoints: Array.from({ length: 20 }, (_, i) => ({ method: 'GET', path: `/api/admin/${name}/${i}`, summary: '', auth: 'cookie' })),
+	}));
+	const renderBig = () =>
+		render(ApiReferencePage, {
+			props: { data: { groups: big, collections: 0, source: 'engine' } as unknown as PageData, form: null },
+		});
+
+	afterEach(() => {
+		firstLoad.done = false;
+	});
+
+	it('draws every row at once on a full page load, as the server rendered it', () => {
+		vi.useFakeTimers();
+		const { container } = renderBig();
+		expect(disclosures(container)).toHaveLength(60);
+	});
+
+	it('after a client-side navigation, draws the first rows with the page and the rest after it paints', () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		const { container } = renderBig();
+		expect(disclosures(container)).toHaveLength(16);
+		expect(container.querySelector('#group-admin-users')).toBeNull();
+
+		for (let i = 0; i < 4; i++) {
+			vi.advanceTimersToNextFrame();
+			vi.advanceTimersToNextTimer();
+			flushSync();
+		}
+		expect(disclosures(container)).toHaveLength(60);
+		expect(screen.getByText('/api/admin/users/19')).toBeTruthy();
+	});
+
+	it('scrolls to a group the slices have not drawn yet when its rail link is pressed', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		const scrolled = vi.fn();
+		const original = Element.prototype.scrollIntoView;
+		Element.prototype.scrollIntoView = function (this: Element) {
+			scrolled(this.id);
+		};
+		try {
+			const { container } = renderBig();
+			expect(container.querySelector('#group-admin-users')).toBeNull();
+
+			await fireEvent.click(screen.getByRole('button', { name: 'users' }));
+			await Promise.resolve();
+
+			expect(container.querySelector('#group-admin-users')).not.toBeNull();
+			expect(scrolled).toHaveBeenCalledWith('group-admin-users');
+			expect(disclosures(container)).toHaveLength(60);
+		} finally {
+			Element.prototype.scrollIntoView = original;
 		}
 	});
 });

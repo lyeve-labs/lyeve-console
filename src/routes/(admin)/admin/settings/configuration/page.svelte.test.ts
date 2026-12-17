@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import ConfigurationPage from './+page.svelte';
+import { firstLoad } from '#lib/progressive.svelte.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+});
 
 const settings = [
 	{ key: 'jwt_expiry_secs', source: 'admin', value: '900', editable: true, description: 'How long a session token lives.', default: '3600' },
@@ -102,5 +107,38 @@ describe('the configuration page', () => {
 		const { container } = render(ConfigurationPage, { props: props({ provenance: { ok: false, gate: { state: 'unavailable' } } }) });
 		expect(container.textContent).not.toContain('No settings to show');
 		expect(screen.queryByLabelText('jwt_expiry_secs')).toBeNull();
+	});
+
+	describe('a long list', () => {
+		const many = Array.from({ length: 60 }, (_, i) => ({ key: `setting_${i}`, source: 'admin', value: '', editable: true }));
+		const renderMany = () =>
+			render(ConfigurationPage, {
+				props: props({ provenance: { ok: true, value: { settings: many, counts: { admin: 60 }, suppressed: [] } } }),
+			});
+
+		afterEach(() => {
+			firstLoad.done = false;
+		});
+
+		it('draws every setting at once on a full page load, as the server rendered it', () => {
+			const { container } = renderMany();
+			expect(container.querySelectorAll('form')).toHaveLength(60);
+		});
+
+		it('after a client-side navigation, draws the first settings with the page and the rest after it paints', () => {
+			vi.useFakeTimers();
+			firstLoad.done = true;
+			const { container } = renderMany();
+			const drawn = () => container.querySelectorAll('form').length;
+			expect(drawn()).toBe(12);
+
+			for (let i = 0; i < 3; i++) {
+				vi.advanceTimersToNextFrame();
+				vi.advanceTimersToNextTimer();
+				flushSync();
+			}
+			expect(drawn()).toBe(60);
+			expect(screen.getByLabelText('setting_59')).toBeTruthy();
+		});
 	});
 });
