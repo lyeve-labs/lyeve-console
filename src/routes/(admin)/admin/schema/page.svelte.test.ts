@@ -610,6 +610,7 @@ describe('schema builder localization flag', () => {
 			},
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: /localization/ }) as HTMLInputElement;
 		expect(box.checked).toBe(true);
 		expect(box.disabled).toBe(true);
