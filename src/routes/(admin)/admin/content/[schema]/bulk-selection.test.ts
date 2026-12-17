@@ -41,8 +41,9 @@ const ROWS = [
 	data: { title, _status: 'draft' },
 }));
 
-function show({ drafts = true, actions = null as string[] | null } = {}) {
+function show({ drafts = true, actions = null as string[] | null, roles = ['admin'] } = {}) {
 	const data = {
+		user: { roles },
 		schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }] },
 		schemaDef: {
 			name: 'posts',
@@ -129,6 +130,20 @@ describe('selecting entries in the list', () => {
 		await fireEvent.click(box('Select Hiring'));
 		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: /^Delete$/ })).toBeNull();
+	});
+
+	// The engine lets only an admin or a super admin publish, and lets any
+	// role that may update an entry move it back to draft.
+	it('offers Publish only to a role the engine lets publish', async () => {
+		show({ roles: ['editor'] });
+		await fireEvent.click(box('Select Hiring'));
+		expect(screen.queryByRole('button', { name: /^Publish$/ })).toBeNull();
+		expect(screen.getByRole('button', { name: /Unpublish/ })).toBeTruthy();
+		cleanup();
+
+		show({ roles: ['super_admin'] });
+		await fireEvent.click(box('Select Hiring'));
+		expect(screen.getByRole('button', { name: /^Publish$/ })).toBeTruthy();
 	});
 
 	it('draws no selection for a reader who may neither update nor delete', () => {

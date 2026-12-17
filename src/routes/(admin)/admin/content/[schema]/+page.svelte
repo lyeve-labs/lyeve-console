@@ -130,6 +130,9 @@
 	// Publish and unpublish are offered as the entry page offers them: on a
 	// type with drafts, to a reader who may update its entries.
 	const canSetStatus = $derived(!!data.schemaDef.with_draft_publish && may(data.access, 'update'));
+	// The engine refuses a publish from any role but these two, entry by
+	// entry, while a move back to draft needs only the update above.
+	const canPublish = $derived(canSetStatus && data.user.roles.some((r) => r === 'admin' || r === 'super_admin'));
 	const selectable = $derived(canSetStatus || canDelete);
 
 	// The selection holds ids, and only the ones still on the page count, so
@@ -728,10 +731,12 @@
 		<Button variant="ghost" onclick={clearSelection}>
 			<X size={ICON.sm} /> Clear
 		</Button>
-		{#if canSetStatus}
+		{#if canPublish}
 			<Button variant="secondary" type="submit" form="bulk-publish" loading={bulkPending === 'publish'} disabled={bulkPending !== null}>
 				<Eye size={ICON.sm} /> Publish
 			</Button>
+		{/if}
+		{#if canSetStatus}
 			<Button variant="secondary" type="submit" form="bulk-unpublish" loading={bulkPending === 'unpublish'} disabled={bulkPending !== null}>
 				<EyeOff size={ICON.sm} /> Unpublish
 			</Button>

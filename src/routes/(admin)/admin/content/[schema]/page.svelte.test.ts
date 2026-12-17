@@ -52,6 +52,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 	const { items: rows, ...rest } = overrides;
 	const read = Array.isArray(rows) ? { ok: true, value: rows } : (rows ?? { ok: true, value: items(100) });
 	const merged = {
+		user: { roles: ['admin'] },
 		schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }] },
 		schemaDef: {
 			name: 'posts',
