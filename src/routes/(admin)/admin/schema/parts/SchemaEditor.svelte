@@ -198,9 +198,18 @@
 	 * the event has already bubbled past the row, so stopping propagation there
 	 * stops nothing. The kit's Checkbox and Select render their own input, so
 	 * this is also the only element the page can reach.
+	 *
+	 * A picker is the exception. Its trigger and its search box read their
+	 * keys through that same delegated handler, so a key stopped here never
+	 * reaches the list. Both are a button or an input, whose Enter and Space
+	 * the drag zone leaves alone, and the zone reads an arrow only on the row
+	 * it has picked up.
 	 */
 	const keysStayInRow: Action<HTMLElement> = (node) => {
-		const stop = (e: KeyboardEvent) => e.stopPropagation();
+		const stop = (e: KeyboardEvent) => {
+			if (e.target instanceof Element && e.target.closest('[role="combobox"]')) return;
+			e.stopPropagation();
+		};
 		node.addEventListener('keydown', stop);
 		return {
 			destroy() {

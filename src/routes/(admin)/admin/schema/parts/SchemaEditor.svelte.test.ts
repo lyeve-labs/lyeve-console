@@ -903,3 +903,63 @@ describe('SchemaEditor field catalog controls', () => {
 		expect(screen.getByRole('textbox', { name: 'Machine name' }).getAttribute('aria-invalid')).not.toBe('true');
 	});
 });
+
+describe('a picker inside a field row', () => {
+	/** Opens the picker, moves two rows down and picks that row with Enter. */
+	async function pickByKeys(name: string): Promise<string> {
+		await fireEvent.click(screen.getByRole('combobox', { name }));
+		const search = document.querySelector<HTMLInputElement>('input[role="combobox"]');
+		if (!search) throw new Error(`${name} opened no search box`);
+		const before = search.getAttribute('aria-activedescendant');
+		await fireEvent.keyDown(search, { key: 'ArrowDown' });
+		await fireEvent.keyDown(search, { key: 'ArrowDown' });
+		const active = search.getAttribute('aria-activedescendant');
+		if (active === before) throw new Error(`ArrowDown left the active row of ${name} on ${before}`);
+		const row = document.getElementById(active ?? '')?.textContent?.trim() ?? '';
+		await fireEvent.keyDown(search, { key: 'Enter' });
+		return row;
+	}
+
+	it('takes the arrow keys and Enter on the type of a field', async () => {
+		const { props } = setup();
+		const picked = await pickByKeys('Type, title');
+		expect(props.schema.fields[1].field_type).toBe(picked);
+		expect(document.querySelector('input[role="combobox"]')).toBeNull();
+	});
+
+	it('closes on Escape and leaves the type as it was', async () => {
+		const { props } = setup();
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.keyDown(document.querySelector('input[role="combobox"]')!, { key: 'Escape' });
+		expect(document.querySelector('input[role="combobox"]')).toBeNull();
+		expect(screen.getByRole('combobox', { name: 'Type, title' }).getAttribute('aria-expanded')).toBe('false');
+		expect(props.schema.fields[1].field_type).toBe('text');
+	});
+
+	it('takes the keys on the source of a slug and the type of a nested field', async () => {
+		const { props } = setup({
+			schema: {
+				name: 'posts',
+				display_name: 'Posts',
+				fields: [
+					{ id: 'f-title', name: 'title', field_type: 'text', required: true, unique: false, indexed: false },
+					{ id: 'f-email', name: 'email', field_type: 'email', required: false, unique: false, indexed: false },
+					{ id: 'f-slug', name: 'slug', field_type: 'slug', required: false, unique: false, indexed: false },
+					{
+						id: 'f-lines',
+						name: 'lines',
+						field_type: 'json',
+						required: false,
+						unique: false,
+						indexed: false,
+						fields: [{ name: 'sku', field_type: 'text', required: false, unique: false, indexed: false }],
+					},
+				],
+			},
+		});
+		const source = await pickByKeys('Built from');
+		expect(props.schema.fields[2].source).toBe(source);
+		const type = await pickByKeys('Type, lines.sku');
+		expect(props.schema.fields[3].fields?.[0].field_type).toBe(type);
+	});
+});
