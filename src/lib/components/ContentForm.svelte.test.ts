@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, cleanup } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import ContentForm from './ContentForm.svelte';
 import type { Content, FieldType, SchemaField } from '@lyeve-labs/client';
@@ -135,15 +135,19 @@ describe('ContentForm', () => {
 		}
 	});
 
-	it('names the controls a label cannot bind to', () => {
+	it('names the controls a label cannot bind to', async () => {
 		// A contenteditable and a chip well are not labelable, so they carry their
-		// own accessible name rather than a `for` that points at nothing.
+		// own accessible name rather than a `for` that points at nothing. The
+		// rich text editor's one textbox is named by the visible label.
 		const richValues = $state({ f: '' });
 		const rich = render(ContentForm, {
 			props: { fields: [field('rich_text')], formValues: richValues },
 		});
+		await vi.waitFor(() => expect(rich.container.querySelectorAll('[role="textbox"]')).toHaveLength(1));
 		const box = rich.container.querySelector('[role="textbox"]');
-		expect(box?.getAttribute('aria-label')).toBe('f');
+		const named = rich.container.querySelector(`#${box?.getAttribute('aria-labelledby')}`);
+		expect(named?.tagName).toBe('LABEL');
+		expect(named?.textContent?.trim()).toBe('F');
 		expect(rich.container.querySelector('label[for]')).toBeNull();
 		rich.unmount();
 

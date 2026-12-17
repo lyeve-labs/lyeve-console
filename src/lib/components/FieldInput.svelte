@@ -209,7 +209,7 @@
 {/snippet}
 
 {#if field.field_type === 'rich_text'}
-	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} {name} hint={help} {noAI} />
+	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} labelledby={id ? `${id}-label` : undefined} {name} hint={help} {noAI} />
 	{#if error}
 		<!-- TipTap edits a contenteditable div and takes no describedby of its
 		     own, so this paragraph carries the id the control would point at. -->

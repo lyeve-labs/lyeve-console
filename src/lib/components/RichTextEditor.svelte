@@ -27,6 +27,7 @@
 		required = false,
 		id,
 		label,
+		labelledby,
 		name,
 		hint,
 		noAI = false,
@@ -40,6 +41,12 @@
 		 * control. The name is carried here instead.
 		 */
 		label?: string;
+		/**
+		 * The id of the field's visible label. The editable part is named by
+		 * it, so a screen reader reads the words on the screen rather than
+		 * the column name `label` holds.
+		 */
+		labelledby?: string;
 		/** The key a FormAssist knows the field by. Without one the editor does not register. */
 		name?: string;
 		/** A sentence under the editor, which the assistant also follows. */
@@ -142,6 +149,17 @@
 					UnderlineExt,
 				],
 				content: value ?? '',
+				// ProseMirror's editable part is the one textbox, so it carries
+				// the name. On the mount around it the name would sit on a
+				// second textbox and leave this one unnamed.
+				editorProps: {
+					attributes: () => ({
+						'aria-multiline': 'true',
+						...(labelledby ? { 'aria-labelledby': labelledby } : label ? { 'aria-label': label } : {}),
+						...(required ? { 'aria-required': 'true' } : {}),
+						...(hint && hintId ? { 'aria-describedby': hintId } : {}),
+					}),
+				},
 				onUpdate: ({ editor: e }) => {
 					value = e.getHTML();
 					syncState();
@@ -340,16 +358,7 @@
 	</div>
 
 	<!-- ProseMirror mount point -->
-	<div
-		bind:this={editorEl}
-		{id}
-		role="textbox"
-		aria-multiline="true"
-		aria-label={label}
-		aria-required={required ? 'true' : undefined}
-		aria-describedby={hint ? hintId : undefined}
-		class="rte bg-surface-2 text-fg text-sm min-h-40"
-	></div>
+	<div bind:this={editorEl} {id} class="rte bg-surface-2 text-fg text-sm min-h-40"></div>
 </div>
 {#if hint}
 	<p id={hintId} class="text-xs text-muted">{hint}</p>
