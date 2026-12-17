@@ -683,6 +683,28 @@ describe('SchemaEditor field catalog controls', () => {
 		expect('options' in props.schema.fields[1]).toBe(false);
 	});
 
+	it('keeps a default the new type takes, with no notice', async () => {
+		const s = catalog();
+		s.fields[1] = text('f-title', 'title', { default: 'news' });
+		const { props } = open(s);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'slug' }));
+		expect(props.schema.fields[1].default).toBe('news');
+		// A notice fills its text on a later frame, so the check waits as the positive case does.
+		await expect(screen.findByText('The default did not fit the new type, so it was removed.', {}, { timeout: 300 })).rejects.toThrow();
+	});
+
+	it('says on the row that a default the new type refuses was removed', async () => {
+		const s = catalog();
+		s.fields[1] = text('f-title', 'title', { default: 'draft' });
+		const { props } = open(s);
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'integer' }));
+		expect('default' in props.schema.fields[1]).toBe(false);
+		const note = await screen.findByText('The default did not fit the new type, so it was removed.');
+		expect(note.closest('[data-field-row]')).toBe(document.getElementById('field-name-f-title')?.closest('[data-field-row]'));
+	});
+
 	it('drops the options once a text field becomes another type', async () => {
 		const { props } = open();
 		await fireEvent.click(screen.getByRole('combobox', { name: 'Type, title' }));

@@ -242,7 +242,8 @@
 		// beside this one already reads as belongs_to, so the field agrees with
 		// what the operator can see rather than with an empty box behind it.
 		if (next === 'relation' && !field.relation_type) field.relation_type = 'belongs_to';
-		clearForType(field);
+		if (clearForType(field)) defaultCleared[rowId] = true;
+		else delete defaultCleared[rowId];
 		dropInertFlags(field);
 	}
 
@@ -393,6 +394,13 @@
 
 	/** The schema plugin refuses longer help text. */
 	const HELP_TEXT_MAX = 500;
+
+	/**
+	 * The rows whose default the last type change removed, by row id. The
+	 * builder shows no default, so the row says so once, and the note clears
+	 * itself.
+	 */
+	let defaultCleared = $state<Record<string, boolean>>({});
 
 	/** Which rows show their help text band, by row id. */
 	let helpOpen = $state<Record<string, boolean>>({});
@@ -897,6 +905,14 @@
 							{/if}
 						</div>
 					</div>
+				</div>
+			{/if}
+
+			{#if defaultCleared[rowId]}
+				<div class="px-3 pb-3">
+					<Alert tone="info" autoDismiss ondismiss={() => delete defaultCleared[rowId]}>
+						The default did not fit the new type, so it was removed.
+					</Alert>
 				</div>
 			{/if}
 

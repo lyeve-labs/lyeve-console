@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Schema, SchemaField } from '@lyeve-labs/client';
-import { appliedMessage, canonical, changesOf, clearForType, createSchemaHistory, commitRename, dropFieldRefs, isRisky, optionsText, problemsOf, refusalProblem, setOptions, startRename, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
+import { appliedMessage, canonical, changesOf, clearForType, defaultFits, createSchemaHistory, commitRename, dropFieldRefs, isRisky, optionsText, problemsOf, refusalProblem, setOptions, startRename, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
 
 const field = (id: string, name: string, over: Partial<SchemaField> = {}): SchemaField => ({
 	id,
@@ -390,6 +390,39 @@ describe('the field catalog keys', () => {
 		const rel = field('e', 'author', { read_only: true, field_type: 'relation' });
 		clearForType(rel);
 		expect('read_only' in rel).toBe(false);
+	});
+
+	it('keeps a default the new type takes, and clears and reports one it refuses', () => {
+		const price = field('h', 'price', { field_type: 'decimal', default: 0 });
+		expect(clearForType(price)).toBe(false);
+		expect(price.default).toBe(0);
+		const tag = field('i', 'tag', { field_type: 'slug' as SchemaField['field_type'], default: 'news' });
+		expect(clearForType(tag)).toBe(false);
+		expect(tag.default).toBe('news');
+		const shouty = field('j', 'tag', { field_type: 'slug' as SchemaField['field_type'], default: 'Big News' });
+		expect(clearForType(shouty)).toBe(true);
+		expect('default' in shouty).toBe(false);
+	});
+
+	it('reads a default the way the engine checks one at save', () => {
+		const fits = (over: Partial<SchemaField>) => defaultFits(field('k', 'value', over));
+		expect(fits({ field_type: 'boolean', default: true })).toBe(true);
+		expect(fits({ field_type: 'boolean', default: 'true' })).toBe(false);
+		expect(fits({ field_type: 'integer', default: '12' })).toBe(true);
+		expect(fits({ field_type: 'integer', default: 1.5 })).toBe(false);
+		expect(fits({ field_type: 'decimal', default: '19.90' })).toBe(true);
+		expect(fits({ field_type: 'decimal', default: '19.999' })).toBe(false);
+		expect(fits({ field_type: 'decimal', precision: 4, scale: 2, default: 100 })).toBe(false);
+		expect(fits({ field_type: 'number', default: '2.5' })).toBe(true);
+		expect(fits({ field_type: 'number', default: 1e30 })).toBe(false);
+		expect(fits({ field_type: 'text', default: 3 })).toBe(false);
+		expect(fits({ field_type: 'text', default: 'draft', options: ['live'] })).toBe(false);
+		expect(fits({ field_type: 'email', default: 'team@example.com' })).toBe(true);
+		expect(fits({ field_type: 'email', default: 'team' })).toBe(false);
+		expect(fits({ field_type: 'slug' as SchemaField['field_type'], default: 'új-hír-2' })).toBe(true);
+		expect(fits({ field_type: 'slug' as SchemaField['field_type'], default: 'news--today' })).toBe(false);
+		expect(fits({ field_type: 'json', default: { a: 1 } })).toBe(true);
+		expect(fits({ field_type: 'date', default: '' })).toBe(true);
 	});
 
 	it('clears a format and a default once the type changes, since each was checked against the old type', () => {

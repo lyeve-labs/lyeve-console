@@ -244,13 +244,84 @@ function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 	});
 }
 
+/** A plain decimal as the engine reads one: a sign, digits, a point and digits, with at least one digit. */
+const PLAIN_DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+
+/** The engine's bound on a number column: a magnitude it stores alike on every dialect. */
+const MAX_STORABLE_NUMBER = 1e28;
+
+/** The most significant digits a JSON number holds for certain. */
+const MAX_FLOAT_DIGITS = 15;
+
+/** A JSON number as plain decimal text, or null when it holds more digits than a double keeps. */
+function plainNumber(n: number): string | null {
+	if (!Number.isFinite(n)) return null;
+	const mantissa = n.toExponential().split('e')[0].replace(/[-.]/g, '');
+	if (mantissa.length > MAX_FLOAT_DIGITS) return null;
+	return n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+}
+
+/** Whether a decimal(precision, scale) column holds v, read as the engine reads it. */
+function decimalFits(v: unknown, precision: number, scale: number): boolean {
+	let text: string | null;
+	if (typeof v === 'string') text = v;
+	else if (typeof v === 'number') text = plainNumber(v);
+	else return false;
+	if (text === null || !PLAIN_DECIMAL.test(text)) return false;
+	const [whole, frac = ''] = text.replace(/^[+-]/, '').split('.');
+	return whole.replace(/^0+/, '').length <= precision - scale && frac.replace(/0+$/, '').length <= scale;
+}
+
+/** A slug as the engine takes one: lowercase words of letters and digits joined by single hyphens, at most 255 characters. */
+function isSlug(s: string): boolean {
+	if (s === '' || [...s].length > 255 || s.normalize('NFC') !== s) return false;
+	return s.split('-').every((part) => /^[\p{L}\p{Nd}][\p{L}\p{Nd}\p{M}]*$/u.test(part) && [...part].every((c) => c.toLowerCase() === c));
+}
+
 /**
- * Deletes the keys a field's type cannot carry, after its type changed. The
- * engine refuses each of them on another type rather than dropping it, and
- * the builder offers no control for them there, so a key left behind would
- * fail the save with nothing on screen to clear it.
+ * Whether a field's default is a value its type takes, by the checks the
+ * engine runs on a default at save: the value's kind, a whole number in range
+ * for an integer, the digits a decimal holds, a slug's shape, an address for
+ * an email field, and one of the options when there are any. An empty default
+ * passes, as it does there. An email address is read more strictly than the
+ * engine reads one, so a doubtful default is reported rather than kept.
  */
-export function clearForType(f: SchemaField) {
+export function defaultFits(f: SchemaField): boolean {
+	const v = f.default;
+	if (v === undefined || v === null || v === '' || f.field_type === 'relation') return true;
+	if (Array.isArray(v) ? v.length === 0 : typeof v === 'object' && Object.keys(v).length === 0) return true;
+	const type = typeOf(f);
+	switch (type) {
+		case 'boolean':
+			return typeof v === 'boolean';
+		case 'number':
+			if (typeof v === 'string') return PLAIN_DECIMAL.test(v.trim()) && Math.abs(Number(v)) < MAX_STORABLE_NUMBER;
+			return typeof v === 'number' && Math.abs(v) < MAX_STORABLE_NUMBER;
+		case 'integer':
+			if (typeof v === 'number') return Number.isInteger(v) && Math.abs(v) < 2 ** 53;
+			return typeof v === 'string' && /^[+-]?\d+$/.test(v) && Math.abs(Number(v)) <= Number.MAX_SAFE_INTEGER;
+		case 'decimal': {
+			const precision = f.precision ?? 18;
+			return decimalFits(v, precision, decimalScale(f));
+		}
+		case 'json':
+			return true;
+	}
+	if (typeof v === 'boolean' || typeof v === 'number') return false;
+	if (type === 'slug') return typeof v === 'string' && isSlug(v);
+	if (f.options?.length) return typeof v === 'string' && f.options.includes(v);
+	if (type === 'email') return typeof v === 'string' && /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/.test(v);
+	return true;
+}
+
+/**
+ * Deletes the keys a field's type cannot carry, after its type changed, and
+ * reports whether that removed the default. The engine refuses each of them
+ * on another type rather than dropping it, and the builder offers no control
+ * for them there, so a key left behind would fail the save with nothing on
+ * screen to clear it.
+ */
+export function clearForType(f: SchemaField): boolean {
 	const type = typeOf(f);
 	if (type !== 'decimal') {
 		delete f.precision;
@@ -264,9 +335,11 @@ export function clearForType(f: SchemaField) {
 	}
 	if (type === 'relation') delete f.read_only;
 	if (type !== 'rich_text') delete f.format;
-	// A default was checked against the old type, and the builder has no
+	// The default was checked against the old type, and the builder has no
 	// control to change it, so one the new type refuses would block every save.
+	if (defaultFits(f)) return false;
 	delete f.default;
+	return true;
 }
 
 /**
