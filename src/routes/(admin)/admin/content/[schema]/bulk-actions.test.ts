@@ -21,12 +21,7 @@ function cookies(): Cookies {
 }
 
 /** A post naming `ids`, answered per entry by `answer`. */
-function post(
-	ids: string[],
-	answer: (id: string, method: string, body: unknown) => Response | Promise<Response>,
-	confirmed = true,
-	statuses: string[] = [],
-) {
+function post(ids: string[], answer: (id: string, method: string, body: unknown) => Response | Promise<Response>, confirmed = true) {
 	const calls: { method: string; path: string; body: unknown }[] = [];
 	const fetch = vi.fn(async (path: string, init?: RequestInit) => {
 		const method = init?.method ?? 'GET';
@@ -37,7 +32,6 @@ function post(
 	const fd = new FormData();
 	if (confirmed) fd.set('confirmed', 'yes');
 	for (const id of ids) fd.append('id', id);
-	for (const status of statuses) fd.append('status', status);
 	const event = {
 		fetch,
 		cookies: cookies(),
@@ -146,23 +140,45 @@ describe('acting on the selected entries', () => {
 	});
 });
 
-describe('undoing a publish or an unpublish', () => {
-	it('puts back the status each entry names', async () => {
-		const { event, calls } = post(['a', 'b'], () => json({}, 200), false, ['draft', 'archived']);
-		const out = (await actions.restoreEntries(event)) as Bulk;
-		expect(calls).toEqual([
+describe('undoing a bulk publish', () => {
+	/** An Undo of entries a and b, which the engine reads as `now`, with the statuses the form sends. */
+	const send = async (now: Record<string, string>, statuses: string[], set: string[]) => {
+		const { event, calls } = post(['a', 'b'], (id, method) => json(method === 'GET' ? { id, status: now[id] } : {}, 200), false);
+		const fd = await (event as { request: { formData: () => Promise<FormData> } }).request.formData();
+		for (const s of statuses) fd.append('status', s);
+		for (const s of set) fd.append('set', s);
+		return { out: await actions.restoreEntries(event), calls };
+	};
+	it('puts back the earlier status of each entry still in the status the publish set', async () => {
+		const { out, calls } = await send({ a: 'published', b: 'published' }, ['draft', 'archived'], ['published', 'published']);
+		expect(calls.filter((c) => c.method === 'PUT')).toEqual([
 			{ method: 'PUT', path: '/api/admin/content/a', body: { status: 'draft' } },
 			{ method: 'PUT', path: '/api/admin/content/b', body: { status: 'archived' } },
 		]);
-		expect(out.bulk).toEqual({ action: 'restore', done: ['a', 'b'], failed: [] });
+		expect((out as Bulk).bulk).toEqual({ action: 'restore', done: ['a', 'b'], failed: [] });
+	});
+
+	it('leaves an entry whose status changed since the publish, and says why', async () => {
+		const { out, calls } = await send({ a: 'published', b: 'archived' }, ['draft', 'draft'], ['published', 'published']);
+		expect(calls.filter((c) => c.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/admin/content/a', body: { status: 'draft' } }]);
+		expect((out as Bulk).bulk).toEqual({
+			action: 'restore',
+			done: ['a'],
+			failed: [{ id: 'b', reason: 'Someone changed its status after you did, so it was left as it is.' }],
+		});
 	});
 
 	it('refuses a post whose statuses do not match its entries, and writes nothing', async () => {
-		for (const statuses of [['draft'], ['draft', 'deleted']]) {
-			const { event, calls } = post(['a', 'b'], () => json({}, 200), false, statuses);
-			const out = (await actions.restoreEntries(event)) as { status: number; data: { error: string } };
-			expect(out.status).toBe(400);
-			expect(out.data.error).toBe('This form is missing the earlier statuses. Reload the page and try again.');
+		const cases: [string[], string[]][] = [
+			[['draft'], ['published', 'published']],
+			[['draft', 'deleted'], ['published', 'published']],
+			[['draft', 'draft'], ['published']],
+		];
+		for (const [statuses, set] of cases) {
+			const { out, calls } = await send({}, statuses, set);
+			const refused = out as { status: number; data: { error: string } };
+			expect(refused.status).toBe(400);
+			expect(refused.data.error).toBe('This form is missing the earlier statuses. Reload the page and try again.');
 			expect(calls).toEqual([]);
 		}
 	});

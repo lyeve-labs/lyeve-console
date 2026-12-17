@@ -65,7 +65,7 @@ function show({ drafts = true, actions = null as string[] | null, roles = ['admi
 		q: '',
 		view: { filters: [], match: 'all', sort: '-updated_at', columns: ['created_at'], status: null, limit: 100 },
 	} as unknown as PageData;
-	return render(ContentListPage, { props: { data, form: null as never } });
+	return Object.assign(render(ContentListPage, { props: { data, form: null as never } }), { data });
 }
 
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
@@ -278,7 +278,7 @@ describe('acting on the selection', () => {
 	});
 });
 
-describe('undoing a publish or an unpublish', () => {
+describe('undoing a bulk publish', () => {
 	afterEach(() => vi.restoreAllMocks());
 
 	/** The rows with their statuses, in the order of ROWS. */
@@ -291,45 +291,65 @@ describe('undoing a publish or an unpublish', () => {
 		[...(document.querySelector('form[action="?/restoreEntries"]') as HTMLFormElement).querySelectorAll('input')].map(
 			(i) => `${i.name}=${i.value}`,
 		);
-
-	it('puts back the earlier status of each entry the publish changed', async () => {
-		const submitted = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
-		show({ rows: withStatus('draft', 'published', 'archived') });
+	const publishAll = async (rows = withStatus('draft', 'published', 'archived')) => {
+		const shown = show({ rows });
 		await fireEvent.click(box('Select every entry on this page'));
 		await send('publishEntries', { type: 'success', data: { bulk: { action: 'publish', done: ['a1', 'b2', 'c3'], failed: [] } } });
+		return shown;
+	};
+
+	it('puts back the earlier status of each entry the publish changed, naming the status the publish set', async () => {
+		const submitted = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		await publishAll();
 
 		undo()?.run();
 		await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(1));
-		expect(restored()).toEqual(['id=a1', 'status=draft', 'id=c3', 'status=archived']);
+		expect(restored()).toEqual(['id=a1', 'status=draft', 'set=published', 'id=c3', 'status=archived', 'set=published']);
 
 		await send('restoreEntries', { type: 'success', data: { bulk: { action: 'restore', done: ['a1', 'c3'], failed: [] } } });
 		expect(kit.success).toHaveBeenLastCalledWith('2 entries restored to their earlier status.');
 	});
 
-	it('says how many entries kept the new status when the Undo fails for some', async () => {
+	it('lists each entry the Undo could not put back with its reason, in the alert a failed publish uses', async () => {
 		vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		await publishAll(withStatus('draft', 'draft', 'draft'));
+
+		undo()?.run();
+		await vi.waitFor(() => expect(restored()).toHaveLength(9));
+		await send('restoreEntries', {
+			type: 'success',
+			data: {
+				bulk: {
+					action: 'restore',
+					done: ['a1'],
+					failed: [
+						{ id: 'b2', reason: 'Someone changed its status after you did, so it was left as it is.' },
+						{ id: 'c3', reason: 'entry is locked by a release' },
+					],
+				},
+			},
+		});
+
+		const alert = document.body.textContent ?? '';
+		expect(alert).toContain('1 entry restored to its earlier status. Could not restore the earlier status of 2 entries.');
+		expect(alert).toContain('Pricing update: Someone changed its status after you did, so it was left as it is.');
+		expect(alert).toContain('Hiring: entry is locked by a release');
+		expect(kit.success).toHaveBeenCalledTimes(1);
+		expect(kit.error).not.toHaveBeenCalled();
+	});
+
+	it('offers no Undo after an unpublish', async () => {
 		show({ rows: withStatus('published', 'published', 'draft') });
 		await fireEvent.click(box('Select every entry on this page'));
 		await send('unpublishEntries', { type: 'success', data: { bulk: { action: 'unpublish', done: ['a1', 'b2', 'c3'], failed: [] } } });
-
-		undo()?.run();
-		await vi.waitFor(() => expect(restored()).toEqual(['id=a1', 'status=published', 'id=b2', 'status=published']));
-		await send('restoreEntries', { type: 'success', data: { bulk: { action: 'restore', done: ['a1'], failed: [{ id: 'b2', reason: 'locked' }] } } });
-		expect(kit.error).toHaveBeenCalledWith('Could not restore the earlier status of 1 entry. Check its status in the list.');
-	});
-
-	it('offers no Undo of an unpublish to a role that cannot publish', async () => {
-		show({ roles: ['editor'], rows: withStatus('published', 'draft', 'draft') });
-		await fireEvent.click(box('Select every entry on this page'));
-		await send('unpublishEntries', { type: 'success', data: { bulk: { action: 'unpublish', done: ['a1', 'b2', 'c3'], failed: [] } } });
 		expect(kit.success).toHaveBeenCalledWith('3 entries unpublished.');
+		expect(kit.success.mock.calls[0]).toHaveLength(1);
 	});
 
 	it('offers no Undo when nothing changed status', async () => {
-		show({ rows: withStatus('published', 'published', 'published') });
-		await fireEvent.click(box('Select every entry on this page'));
-		await send('publishEntries', { type: 'success', data: { bulk: { action: 'publish', done: ['a1', 'b2', 'c3'], failed: [] } } });
+		await publishAll(withStatus('published', 'published', 'published'));
 		expect(kit.success).toHaveBeenCalledWith('3 entries published.');
+		expect(kit.success.mock.calls[0]).toHaveLength(1);
 	});
 
 	it('offers no Undo after a partial failure, which keeps its alert', async () => {
@@ -348,10 +368,15 @@ describe('undoing a publish or an unpublish', () => {
 		expect(kit.success).toHaveBeenCalledWith('1 entry deleted.');
 	});
 
+	it('closes its Undo when the reader switches to another content type', async () => {
+		const { rerender, data } = await publishAll();
+		expect(kit.dismiss).not.toHaveBeenCalled();
+		await rerender({ data: { ...data, activeSchema: 'pages' }, form: null as never });
+		expect(kit.dismiss).toHaveBeenCalledWith(1);
+	});
+
 	it('closes its Undo when the reader leaves the list', async () => {
-		const { unmount } = show();
-		await fireEvent.click(box('Select Hiring'));
-		await send('publishEntries', { type: 'success', data: { bulk: { action: 'publish', done: ['c3'], failed: [] } } });
+		const { unmount } = await publishAll();
 		unmount();
 		expect(kit.dismiss).toHaveBeenCalledWith(1);
 	});

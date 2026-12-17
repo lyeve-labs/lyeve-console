@@ -334,11 +334,14 @@ async function nameRelatedEntries(
 	}
 }
 
-/** What a post on the selection asked for. A restore is an Undo of a publish or an unpublish. */
+/** What a post on the selection asked for. A restore is an Undo of a publish. */
 type BulkAction = 'publish' | 'unpublish' | 'delete' | 'restore';
 
 /** The statuses an Undo may put back on an entry. */
 const RESTORABLE = new Set(['draft', 'published', 'archived']);
+
+/** Why an Undo left an entry whose status moved after the action it undoes. */
+const CHANGED_SINCE = 'Someone changed its status after you did, so it was left as it is.';
 
 /**
  * Writes in flight at once for one selection. The engine takes one entry per
@@ -368,18 +371,33 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 	if (named.length > MAX_LIMIT) return fail(400, { error: `Choose ${MAX_LIMIT} entries or fewer.` });
 	const ids = [...new Set(named.map(String).filter(Boolean))];
 	if (ids.length === 0) return fail(400, { error: 'Choose entries first.' });
-	// An Undo sends each entry's earlier status after its id, in the same order.
+	// An Undo sends, in the order of the ids, each entry's earlier status and
+	// the status the action it undoes set.
 	const statuses = action === 'restore' ? form.getAll('status').map(String) : [];
-	if (action === 'restore' && (statuses.length !== named.length || !statuses.every((s) => RESTORABLE.has(s)))) {
+	const set = action === 'restore' ? form.getAll('set').map(String) : [];
+	if (
+		action === 'restore' &&
+		(statuses.length !== named.length || set.length !== named.length || ![...statuses, ...set].every((s) => RESTORABLE.has(s)))
+	) {
 		return fail(400, { error: 'This form is missing the earlier statuses. Reload the page and try again.' });
 	}
-	const earlier = new Map(named.map((id, i) => [String(id), statuses[i]]));
+	const earlier = new Map(named.map((id, i) => [String(id), { status: statuses[i], set: set[i] }]));
 
-	const write = (id: string) => {
+	/** Writes one entry, and answers why it was left alone when it was. */
+	const write = async (id: string): Promise<string | null> => {
 		const path = `/api/admin/content/${encodeURIComponent(id)}`;
-		if (action === 'delete') return client.delete(path);
-		if (action === 'restore') return client.put(path, { status: earlier.get(id) });
-		return client.put(path, { status: action === 'publish' ? 'published' : 'draft' });
+		if (action === 'delete') {
+			await client.delete(path);
+		} else if (action === 'restore') {
+			// An entry whose status moved since the action keeps that change.
+			const { status: now } = await client.get<{ status?: string }>(path);
+			const back = earlier.get(id);
+			if ((now ?? 'published') !== back?.set) return CHANGED_SINCE;
+			await client.put(path, { status: back.status });
+		} else {
+			await client.put(path, { status: action === 'publish' ? 'published' : 'draft' });
+		}
+		return null;
 	};
 	const outcome = new Map<string, string | null>();
 	let next = 0;
@@ -387,8 +405,7 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 		while (next < ids.length) {
 			const id = ids[next++];
 			try {
-				await write(id);
-				outcome.set(id, null);
+				outcome.set(id, await write(id));
 			} catch (err) {
 				outcome.set(id, actionError(err, UNCONFIRMED_WRITE));
 			}
