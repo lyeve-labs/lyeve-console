@@ -49,27 +49,32 @@
 	// pre-action values and restore would appear to do nothing. Publish,
 	// Unpublish and the side panels post their own forms and reload the entry
 	// too, and the values they reload are the ones the reader may have typed
-	// over. So a reload refills the form only when it holds nothing typed
-	// since the last fill, or when a restore asked for it. Plain variables,
-	// not $state, so the effect does not depend on what it writes.
+	// over. So a reload refills each field the reader has not changed since
+	// the last fill, and keeps each one they have. A field someone saved from
+	// another tab shows its new value, so the next Save never writes the old
+	// one back. Another entry, or a restore, refills every field. Plain
+	// variables, not $state, so the effect does not depend on what it writes.
+	const fieldText = (values: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 	// svelte-ignore state_referenced_locally
 	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
 	// svelte-ignore state_referenced_locally
 	let seededId = data.item?.id;
 	// svelte-ignore state_referenced_locally
-	let seededValues = JSON.stringify(formValues);
+	let seededFields = fieldText(formValues);
 	let replacing = false;
 	$effect(() => {
 		const version = `${data.item?.id}:${data.item?.updated_at}`;
 		if (version === seededVersion) return;
 		seededVersion = version;
 		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
-		const typed = untrack(() => JSON.stringify(formValues)) !== seededValues;
-		seededValues = JSON.stringify(stored);
-		if (typed && !replacing && data.item?.id === seededId) return;
+		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
+		const keep = !replacing && data.item?.id === seededId;
+		const typed = (key: string) => keep && JSON.stringify(current[key]) !== seededFields[key];
+		const merged = Object.fromEntries(Object.keys(stored).map((key) => [key, typed(key) ? current[key] : stored[key]]));
+		seededFields = fieldText(stored);
 		seededId = data.item?.id;
-		replacing = false;
-		formValues = stored;
+		formValues = merged;
 	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
@@ -105,7 +110,7 @@
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 
 	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
-	guardUnsaved({ dirty: () => canUpdate && serialized !== pristine });
+	guardUnsaved({ dirty: () => dirty });
 	// A field whose links could not be read opened empty, and posting it would
 	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(
@@ -141,6 +146,9 @@
 	// Without update the reader's rules let them read the entry and change
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
+	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
+	// so the page says so beside them while there are any.
+	let dirty = $derived(canUpdate && serialized !== pristine);
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.
@@ -280,12 +288,15 @@
 						</form>
 					{:else if canUpdate}
 						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance={publish.enhance}>
-							<Button variant="primary" size="sm" type="submit" loading={publish.pending}>
+							<Button variant="primary" size="sm" type="submit" loading={publish.pending} aria-describedby={dirty ? 'publish-unsaved' : undefined}>
 								<Eye size={ICON.sm} /> Publish
 							</Button>
 						</form>
 					{/if}
 				</div>
+				{#if canUpdate && !isPublished && dirty}
+					<p id="publish-unsaved" class="text-xs text-muted">Publish does not include your unsaved changes. Save them first.</p>
+				{/if}
 			{/if}
 			<div class="flex items-center gap-2">
 				{#if revisions.length > 0 || hiddenOlder > 0}

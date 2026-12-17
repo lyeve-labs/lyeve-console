@@ -748,6 +748,41 @@ describe('content entry editor, edits across a sibling post', () => {
 	});
 });
 
+describe('content entry editor, a reload beside typed edits', () => {
+	const two = (updated: string, title: string, summary: string, status = 'draft') =>
+		data({
+			schemaDef: {
+				name: 'article',
+				display_name: 'Articles',
+				with_draft_publish: true,
+				fields: [
+					{ name: 'title', field_type: 'text' },
+					{ name: 'summary', field_type: 'text' },
+				],
+			},
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title, summary, _status: status } },
+		});
+	const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+	it('keeps only the fields the reader changed, and takes a field saved elsewhere', async () => {
+		const { rerender } = render(EntryPage, { props: { data: two('2026-09-19T10:00:00Z', 'One', 'Mine'), form: null } });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender({ data: two('2026-09-19T10:05:00Z', 'One', 'Theirs', 'published'), form: null });
+		await tick();
+		expect(input('title').value).toBe('Typed');
+		expect(input('summary').value).toBe('Theirs');
+	});
+
+	it('says beside Publish that unsaved changes are not published', async () => {
+		render(EntryPage, { props: { data: two('2026-09-19T10:00:00Z', 'One', 'Mine'), form: null } });
+		const note = 'Publish does not include your unsaved changes. Save them first.';
+		expect(screen.queryByText(note)).toBeNull();
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		const shown = screen.getByText(note);
+		expect(screen.getByRole('button', { name: /Publish/ }).getAttribute('aria-describedby')).toBe(shown.id);
+	});
+});
+
 describe('content entry editor, a restore that changed nothing', () => {
 	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
