@@ -147,7 +147,11 @@ describe('selecting entries in the list', () => {
 		expect(screen.getByRole('button', { name: /^Publish$/ })).toBeTruthy();
 	});
 
-	it('draws no selection for a reader who may neither update nor delete', () => {
+	it('draws a selection for a reader who may update, and none for one who may neither update nor delete', () => {
+		show({ actions: ['read', 'update'] });
+		expect(screen.getAllByRole('checkbox')).toHaveLength(ROWS.length + 1);
+		cleanup();
+
 		show({ actions: ['read'] });
 		expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
 	});
