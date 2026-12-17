@@ -193,6 +193,17 @@ const ALREADY_EXISTS = 'SCHEMA_EXISTS';
 const refusedAs = (err: unknown, code: string) =>
 	err instanceof ApiError && err.status === 412 && (err.body as { code?: unknown } | undefined)?.code === code;
 
+/**
+ * The code and params of a refused definition, which say where the refusal
+ * is, so the page can land it on its control without reading its words.
+ */
+function whereRefused(err: unknown): { code?: string; params?: Record<string, unknown> } {
+	if (!(err instanceof ApiError) || err.status !== 422) return {};
+	const body = err.body as { code?: unknown; params?: unknown } | undefined;
+	if (typeof body?.code !== 'string' || !body.params || typeof body.params !== 'object') return {};
+	return { code: body.code, params: body.params as Record<string, unknown> };
+}
+
 /** What the builder says when the schema changed after the reader opened it. */
 const CHANGED_SINCE_OPENED = 'Someone changed this content type after you opened it. Reload it to see the latest version, then make your change again.';
 
@@ -271,6 +282,7 @@ export const actions: Actions = {
 				renamed,
 				version,
 				stale,
+				...whereRefused(err),
 			});
 		}
 	},

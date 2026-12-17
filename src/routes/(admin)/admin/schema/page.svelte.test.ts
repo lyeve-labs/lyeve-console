@@ -1190,6 +1190,27 @@ describe('schema builder field catalog', () => {
 		expect(box.getAttribute('aria-invalid')).not.toBe('true');
 	});
 
+	it('lands a refusal by its code and params when its words name no control', async () => {
+		await openOrders();
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'The value list repeats itself.', code: 'SCHEMA_DEFINITION_INVALID', params: { field: 'lines.sku', key: 'options' } },
+			},
+		});
+		await tick();
+		const box = screen.getByRole('textbox', { name: 'Options of lines.sku' });
+		expect(box.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement).toBe(box);
+		expect(document.getElementById(box.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim()).toBe('The value list repeats itself.');
+	});
+
 	it('lands an index refusal on the fields of that index', async () => {
 		await openOrders();
 		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
