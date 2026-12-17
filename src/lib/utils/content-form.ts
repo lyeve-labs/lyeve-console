@@ -1,4 +1,5 @@
 import type { SchemaField } from '@lyeve-labs/client';
+import { typeOf } from '#lib/schema/editor.ts';
 
 /**
  * Calendar and clock components of a timestamp, with no zone applied yet.
@@ -139,6 +140,75 @@ function formatUtcInstant(dt: Date): string {
 	return `${date}T${time}.${pad(dt.getUTCMilliseconds(), 3)}Z`;
 }
 
+/**
+ * A stored datetime as the local wall clock the kit's DateTimePicker reads.
+ * A value that cannot be read is handed through, so the operator sees what
+ * is stored.
+ */
+export function datetimeInput(stored: unknown): string {
+	const dt = toInstant(stored, 'utc');
+	return dt ? formatLocalInput(dt) : String(stored);
+}
+
+/** A local wall clock from the DateTimePicker as the UTC instant the API stores. */
+export function datetimeStored(input: string): string {
+	const dt = toInstant(input, 'local');
+	return dt ? formatUtcInstant(dt) : input;
+}
+
+/** Whether a value counts as empty the way the engine counts it: absent, null, '', or an empty list or object. */
+export function isEmptyValue(v: unknown): boolean {
+	if (v === null || v === undefined || v === '') return true;
+	if (Array.isArray(v)) return v.length === 0;
+	if (typeof v === 'object') return Object.keys(v).length === 0;
+	return false;
+}
+
+/**
+ * Whether the form shows a read-only field locked: the entry exists and the
+ * field holds a value. The engine refuses an update that changes such a
+ * value, and takes one for a read-only field that holds none.
+ */
+export function isLocked(f: SchemaField, stored?: Record<string, unknown>): boolean {
+	return f.read_only === true && stored !== undefined && !isEmptyValue(stored[fieldKey(f)]);
+}
+
+/** Whether the engine builds this slug from its source when a create leaves it empty. */
+export function buildsSlug(f: SchemaField): boolean {
+	return typeOf(f) === 'slug' && Boolean(f.source);
+}
+
+/** Whether the form asks for a value: a slug the engine builds on create is not asked for. */
+export function isRequired(f: SchemaField, creating: boolean): boolean {
+	return f.required === true && !(creating && buildsSlug(f));
+}
+
+/** The longest option a SegmentedControl draws as one short segment. */
+const SHORT_OPTION = 20;
+
+/**
+ * The choices a field with options offers. An optional field adds None,
+ * which posts nothing. A value stored before the options were set stays a
+ * choice of its own, so the control shows it and the form never replaces it.
+ * Two to four short choices are segments, and more are a list.
+ */
+export function optionChoices(
+	f: SchemaField,
+	value: unknown,
+): { choices: { value: string; label: string }[]; stale: string | null; segmented: boolean } {
+	const options = f.options ?? [];
+	const held = value === null || value === undefined ? '' : String(value);
+	const stale = held !== '' && !options.includes(held) ? held : null;
+	const choices = [
+		...(f.required ? [] : [{ value: '', label: 'None' }]),
+		...options.map((o) => ({ value: o, label: o })),
+		...(stale === null ? [] : [{ value: stale, label: stale }]),
+	];
+	const count = options.length + (f.required ? 0 : 1);
+	const segmented = count <= 4 && options.every((o) => o.length <= SHORT_OPTION);
+	return { choices, stale, segmented };
+}
+
 /** A rich_text value stored as a document, as the API reads it back. */
 type RichTextDocument = { document: unknown; html: string };
 
@@ -178,6 +248,9 @@ export function buildEmpty(fields: SchemaField[]): Record<string, unknown> {
 			.map((f) => {
 				if (f.field_type === 'boolean') return [fieldKey(f), false];
 				if (f.field_type === 'relation' && (f.relation_type === 'has_many' || f.relation_type === 'many_to_many')) return [f.name, []];
+				// A choice starts on the default the engine would fill, so the
+				// control shows the value the entry is created with.
+				if (f.options?.length && typeof f.default === 'string' && f.options.includes(f.default)) return [fieldKey(f), f.default];
 				return [fieldKey(f), ''];
 			}),
 	);
@@ -201,11 +274,8 @@ export function buildFromData(
 				if (f.field_type === 'rich_text') return [key, richTextHtml(v)];
 				if (f.field_type === 'datetime' && v) {
 					// The control reads its value as local time with no zone, so a UTC
-					// wall clock would shift the stored instant on every save. A value
-					// that cannot be read is handed through so the operator sees what
-					// is stored.
-					const dt = toInstant(v, 'utc');
-					return [key, dt ? formatLocalInput(dt) : String(v)];
+					// wall clock would shift the stored instant on every save.
+					return [key, datetimeInput(v)];
 				}
 				if (f.field_type === 'json' && v !== null && v !== undefined) {
 					return [key, typeof v === 'string' ? v : JSON.stringify(v, null, 2)];
@@ -226,10 +296,11 @@ export function buildFromData(
 export function validate(
 	fields: SchemaField[],
 	formValues: Record<string, unknown>,
+	creating = false,
 ): Record<string, string> {
 	const errors: Record<string, string> = {};
 	for (const f of fields) {
-		if (!f.required || f.system) continue;
+		if (!isRequired(f, creating) || f.system) continue;
 		const v = formValues[fieldKey(f)];
 		if (f.field_type === 'boolean') continue;
 		if (v === null || v === undefined || v === '') {
@@ -265,7 +336,8 @@ function integerValue(val: unknown): unknown {
  * clock of a datetime field back to the UTC instant the API stores.
  * many_to_many / has_many fields are excluded (handled via the relations endpoint).
  * `stored` is the entry as it was read, so a document field left unedited
- * goes back as its stored document.
+ * goes back as its stored document, a datetime left unedited goes back as
+ * stored, and a read-only field that holds a value goes back unchanged.
  */
 export function serialize(
 	fields: SchemaField[],
@@ -283,7 +355,15 @@ export function serialize(
 		const key = fieldKey(f);
 		const val = formValues[key];
 		const kept = stored[key];
-		if (f.field_type === 'rich_text' && isRichTextDocument(kept) && val === kept.html) {
+		if (isLocked(f, stored)) {
+			// The engine refuses an update that changes it, and reads a full
+			// body that leaves it out as clearing it.
+			out[key] = kept;
+		} else if (f.field_type === 'datetime' && val && kept && val === datetimeInput(kept)) {
+			// The control holds milliseconds at most, so the stored text goes
+			// back whole: an unrelated save keeps the microseconds it holds.
+			out[key] = kept;
+		} else if (f.field_type === 'rich_text' && isRichTextDocument(kept) && val === kept.html) {
 			// The editor shows only the HTML. The stored document can hold what
 			// HTML cannot carry, so an unedited field sends the document back
 			// rather than HTML the engine would read into a new one.
@@ -309,8 +389,7 @@ export function serialize(
 		} else if (f.field_type === 'datetime' && val) {
 			// The form value is the operator's local wall clock. Reading it as UTC
 			// would move the stored instant on a save that changed nothing.
-			const dt = toInstant(val, 'local');
-			out[key] = dt ? formatUtcInstant(dt) : val;
+			out[key] = datetimeStored(String(val));
 		} else {
 			out[key] = val === '' ? null : (val ?? null);
 		}

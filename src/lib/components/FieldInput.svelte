@@ -13,7 +13,12 @@
 	import type { SchemaField, Content } from '@lyeve-labs/client';
 	import { ENTRY_ID, ENTRY_ID_REFUSED, entryLabel } from '#lib/utils/entry-identity.ts';
 	import RichTextEditor from './RichTextEditor.svelte';
-	import JsonFieldEditor from './JsonFieldEditor.svelte';
+	import JsonFieldEditor, { parseError } from './JsonFieldEditor.svelte';
+	import { fitsFields } from './JsonFields.svelte';
+	import JsonFieldsForm from './JsonFieldsForm.svelte';
+	import OptionsChoice from './OptionsChoice.svelte';
+	import { typeOf } from '#lib/schema/editor.ts';
+	import { richTextHtml } from '#lib/utils/content-form.ts';
 	import MediaPicker from './media/MediaPicker.svelte';
 	import type { MediaChoice } from '#lib/api/media.ts';
 	import { formatCount } from '#lib/format.ts';
@@ -36,6 +41,10 @@
 		id,
 		error,
 		errorKey,
+		pathErrors = {},
+		locked = false,
+		required = field.required,
+		slugSource = undefined,
 	}: {
 		field: SchemaField;
 		value?: unknown;
@@ -66,6 +75,14 @@
 		error?: string;
 		/** The key inside a json value that the error is about. */
 		errorKey?: string;
+		/** Each refusal of a value inside a json field, by its path, such as lines[2].sku. */
+		pathErrors?: Record<string, string>;
+		/** A read-only field of an entry that exists and holds a value: shown, never edited. */
+		locked?: boolean;
+		/** Whether the form asks for a value, which a slug the engine builds on create is not. */
+		required?: boolean;
+		/** The label of the field a new entry's empty slug is built from, on create only. */
+		slugSource?: string;
 	} = $props();
 
 	/*
@@ -190,6 +207,41 @@
 	function nameTrigger(node: HTMLElement) {
 		if (id) node.querySelector('[role="combobox"]')?.setAttribute('aria-labelledby', `${id}-label`);
 	}
+	// A json field with fields is a form over the value the text holds. A
+	// value that does not have their shape is edited as JSON.
+	const jsonValue = $derived(jsonText.trim() === '' || parseError(jsonText) ? undefined : JSON.parse(jsonText));
+	const fielded = $derived(
+		field.field_type === 'json' &&
+			!locked &&
+			(field.fields?.length ?? 0) > 0 &&
+			parseError(jsonText) === null &&
+			fitsFields(field, jsonValue),
+	);
+	const LOCKED = 'Read-only. You cannot change it once it is saved.';
+	const lockedHint = $derived(withHelp(LOCKED));
+	// A read-only field that can still be set says what follows the save.
+	const readOnlyNote = $derived(field.read_only && !locked ? 'You cannot change it once it is saved.' : undefined);
+	const shownHelp = $derived(withHelp(readOnlyNote));
+	const slugHint = $derived(
+		withHelp(
+			[
+				'Use lowercase letters and digits joined by single hyphens, up to 255 characters.',
+				slugSource ? `Leave it empty to build it from ${slugSource}.` : undefined,
+				readOnlyNote,
+			]
+				.filter(Boolean)
+				.join(' '),
+		),
+	);
+	// What a locked field shows: the text of its value, as the form holds it.
+	const lockedText = $derived(
+		field.field_type === 'rich_text'
+			? richTextHtml(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+			: field.field_type === 'json'
+				? jsonText
+				: String(value ?? ''),
+	);
+
 </script>
 
 <!-- No name, so the form never posts the half-entered text. Enter puts the ID
@@ -213,8 +265,65 @@
 	</div>
 {/snippet}
 
-{#if field.field_type === 'rich_text'}
-	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} labelledby={id ? `${id}-label` : undefined} {name} hint={help} {noAI} />
+{#if locked}
+	<!-- Nothing here is posted: the save sends the stored value, which the
+	     engine refuses to see changed. No name, so an assistant never fills it. -->
+	{#if field.field_type === 'boolean'}
+		<Checkbox {id} {error} hint={lockedHint} checked={Boolean(value)} label={field.name} labelHidden disabled />
+	{:else if field.field_type === 'date'}
+		<DatePicker {id} {error} hint={lockedHint} value={String(value ?? '')} disabled />
+	{:else if field.field_type === 'datetime'}
+		<DateTimePicker {id} {error} hint={lockedHint} value={dateTimeValue} seconds={dateTimeSeconds} disabled />
+	{:else if field.field_type === 'json' || field.field_type === 'rich_text'}
+		<Textarea {id} {error} hint={lockedHint} value={lockedText} rows={4} mono={field.field_type === 'json'} disabled />
+	{:else}
+		<Input {id} {error} hint={lockedHint} type="text" value={lockedText} autocomplete="off" disabled />
+	{/if}
+
+{:else if field.field_type === 'text' && field.options?.length}
+	<OptionsChoice
+		{field}
+		{id}
+		{error}
+		{name}
+		{noAI}
+		label={field.name}
+		labelHidden
+		labeledBy={id ? `${id}-label` : undefined}
+		hint={shownHelp}
+		bind:value={() => String(value ?? ''), (next: string) => { value = next; }}
+	/>
+
+{:else if typeOf(field) === 'slug'}
+	<Input
+		{id}
+		{error}
+		type="text"
+		{name}
+		{noAI}
+		hint={slugHint}
+		bind:value={text.get, text.set}
+		placeholder="my-first-entry"
+		{required}
+		autocomplete="off"
+	/>
+
+{:else if field.field_type === 'json' && fielded}
+	<JsonFieldsForm
+		{field}
+		id={id ?? `field-${field.name}`}
+		{error}
+		{pathErrors}
+		{name}
+		{noAI}
+		{required}
+		hint={shownHelp}
+		bind:value={() => jsonText, (next: string) => { value = next; }}
+	/>
+
+{:else if field.field_type === 'rich_text'}
+	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} labelledby={id ? `${id}-label` : undefined} {name} hint={shownHelp} {noAI} />
+
 	{#if error}
 		<!-- TipTap edits a contenteditable div and takes no describedby of its
 		     own, so this paragraph carries the id the control would point at. -->
@@ -231,7 +340,7 @@
 		{error}
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:checked={() => Boolean(value), (checked: boolean) => { value = checked; }}
 		label={field.name}
 		labelHidden
@@ -244,7 +353,11 @@
 		{error}
 		{errorKey}
 		{name}
-		hint={help}
+		hint={withHelp(
+			(field.fields?.length ?? 0) > 0
+				? `This value does not have the fields of ${field.name}, so edit it as JSON.`
+				: readOnlyNote,
+		)}
 		{noAI}
 		bind:value={() => jsonText, (next: string) => { value = next; }}
 		required={field.required}
@@ -372,7 +485,7 @@
 		{error}
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={() => numberValue, (next: number) => { value = next; }}
 		required={field.required}
 	/>
@@ -388,7 +501,7 @@
 		inputmode="numeric"
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={text.get, text.set}
 		required={field.required}
 		autocomplete="off"
@@ -405,7 +518,7 @@
 		inputmode="decimal"
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={text.get, text.set}
 		placeholder={decimalExample(field)}
 		required={field.required}
@@ -418,7 +531,7 @@
 		{error}
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={() => String(value ?? ''), (next: string) => { value = next || null; }}
 		required={field.required}
 	/>
@@ -429,7 +542,7 @@
 		{error}
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={() => dateTimeValue, (next: string) => { value = next || null; }}
 		seconds={dateTimeSeconds}
 		required={field.required}
@@ -442,7 +555,7 @@
 		type="email"
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={text.get, text.set}
 		placeholder="user@example.com"
 		required={field.required}
@@ -456,7 +569,7 @@
 		type="url"
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={text.get, text.set}
 		placeholder="https://"
 		required={field.required}
@@ -506,7 +619,7 @@
 		type="text"
 		{name}
 		{noAI}
-		hint={help}
+		hint={shownHelp}
 		bind:value={text.get, text.set}
 		required={field.required}
 		autocomplete="off"

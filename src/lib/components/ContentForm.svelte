@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { FormAssist } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { fieldKey } from '#lib/utils/content-form.ts';
+	import { buildsSlug, fieldKey, isLocked, isRequired, optionChoices } from '#lib/utils/content-form.ts';
 	import { humanizeFieldName } from '#lib/utils/entry-identity.ts';
 	import FieldInput from './FieldInput.svelte';
 	import FormErrors from './FormErrors.svelte';
@@ -15,6 +15,8 @@
 		formValues,
 		validationErrors = {},
 		errorKeys = {},
+		pathErrors = {},
+		stored = undefined,
 		relations = {},
 		linksFailed = [],
 		inverse,
@@ -28,6 +30,13 @@
 		validationErrors?: Record<string, string>;
 		/** The key inside a json field that its error is about, by field name. */
 		errorKeys?: Record<string, string>;
+		/** Each refusal of a value inside a json field, by its path, such as lines[2].sku. */
+		pathErrors?: Record<string, string>;
+		/**
+		 * The entry as it was read, when the form edits one. Absent on create,
+		 * where a read-only field takes a value and an empty slug is built.
+		 */
+		stored?: Record<string, unknown>;
 		/** What each related collection's read gave, by collection name. */
 		relations?: Record<string, RelationChoices>;
 		/** The many_to_many fields whose links could not be read, by name. */
@@ -54,6 +63,12 @@
 	type Labeling = 'for' | 'self' | 'group';
 
 	function labeling(field: SchemaField): Labeling {
+		// A locked field is a disabled input, select or textarea of the kit.
+		if (isLocked(field, stored)) return 'for';
+		// Segments are a group of buttons, which the control names itself.
+		if (field.field_type === 'text' && field.options?.length && optionChoices(field, '').segmented) return 'self';
+		// A json field with fields is a group of controls, each with its label.
+		if (field.field_type === 'json' && field.fields?.length) return 'group';
 		if (field.field_type === 'rich_text') return 'self';
 		if (
 			field.field_type === 'relation' &&
@@ -99,6 +114,14 @@
 		control?.focus();
 	});
 
+	const creating = $derived(stored === undefined);
+
+	/** The label of the field an empty slug is built from, on create only. */
+	function slugSource(field: SchemaField): string | undefined {
+		if (!creating || !buildsSlug(field)) return undefined;
+		return fieldLabel(field.source ?? '');
+	}
+
 	function relationOf(field: SchemaField): RelationChoices | undefined {
 		return relations[field.relation_to ?? ''];
 	}
@@ -143,7 +166,7 @@
 				id={bind === 'for' ? undefined : `field-${field.name}-label`}
 				class="text-sm font-medium text-fg"
 			>
-				{fieldLabel(field.name)}{#if field.required}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
+				{fieldLabel(field.name)}{#if isRequired(field, creating)}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
 			</label>
 
 			{#if bind === 'group'}
@@ -161,6 +184,10 @@
 						{mediaChoices}
 						error={validationErrors[field.name]}
 						errorKey={errorKeys[field.name]}
+						{pathErrors}
+						locked={isLocked(field, stored)}
+						required={isRequired(field, creating)}
+						slugSource={slugSource(field)}
 					/>
 				</div>
 			{:else}
@@ -184,6 +211,10 @@
 					{mediaChoices}
 					error={validationErrors[field.name]}
 					errorKey={errorKeys[field.name]}
+					{pathErrors}
+					locked={isLocked(field, stored)}
+					required={isRequired(field, creating)}
+					slugSource={slugSource(field)}
 				/>
 			{/if}
 		</div>

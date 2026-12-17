@@ -10,11 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The schema builder sets every key of the field catalog. A text field takes a list of options, one value a line, under its help text. The slug type builds a new entry's slug from a text, email or url field you choose. A Read-only box keeps a field's value from changing after the entry is created, and is off for a relation. A json field lists the fields of the object it holds, three levels deep at most, and Repeatable makes it hold a list of them. Indexes over two or more fields, unique or not, sit under the fields, and you move their fields into the order the index keys them. Each key needs an engine that knows it.
 - The builder checks these keys as you type, with the rules the engine applies when you save. When the engine refuses a save anyway, its reason shows on the control it names, a field inside a json field included, and focus moves there.
+- The entry form follows the same keys. A text field with options is a choice of them, and a value stored before the options were set stays selected with a note to choose one. A slug field shows the format the engine takes, and on a new entry it says an empty slug is built from its source and does not ask for one. A Read-only field is editable on a new entry and shown disabled with its reason once it holds a value, and a save sends it back as stored. A json field with fields is a form of them, and with Repeatable a list of such forms you add to, remove from and put in order, three levels deep at most. A refusal of a value inside one, such as the sku of the third line, shows on that control.
 
 ### Changed
 
 - Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and a default the new type refuses. The row then says the default was removed, and a default the new type takes stays. A url, uid, date or datetime default stays only in a form the new type stores, such as a full https address or a date written 2026-12-17. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
 - Renaming a field follows it into the slugs built from it and the indexes that name it once you leave its name, and removing a field takes it out of them.
+
+### Fixed
+
+- Saving an entry sends a datetime you did not change exactly as stored. Before, it went back cut to milliseconds, so an unrelated save lost the microseconds it held, and an entry with a read-only datetime that held them could not be saved at all.
 
 ## [0.33.0] - 2026-12-16
 
