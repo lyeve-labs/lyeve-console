@@ -489,6 +489,19 @@ describe('dashboard streamed lists', () => {
 		expect(screen.getByText('Hello')).toBeTruthy();
 	});
 
+	// A list that lands short or empty keeps the box its loading rows held,
+	// so the cards below it do not move up when it lands.
+	it('keeps each list in a box of the loading rows height, loading or empty', async () => {
+		const pending = new Promise(() => {});
+		render(DashboardPage, { props: { data: data({ ...quiet, entries: pending, audit: [] }), form: null } });
+
+		const box = (title: string) => card(title).querySelector('.min-h-66');
+		expect(box('Recent entries')?.textContent).toContain('Loading recent entries');
+		expect(box('Recent audit entries')?.textContent).toContain('No audit entries yet.');
+		expect(box('Dead-lettered deliveries')).toBeTruthy();
+		expect(box('Recent errors')).toBeTruthy();
+	});
+
 	it('draws a list that failed as a failure, not as an empty list', async () => {
 		const failed = Promise.resolve({ value: null, ended: false });
 		render(DashboardPage, { props: { data: data({ ...quiet, audit: failed, errors: failed }), form: null } });
