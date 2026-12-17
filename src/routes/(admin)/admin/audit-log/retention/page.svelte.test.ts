@@ -10,7 +10,7 @@ vi.mock('$app/forms', () => ({
 		return { destroy: () => {} };
 	},
 }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => {}), beforeNavigate: vi.fn() }));
 
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => false) }));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({

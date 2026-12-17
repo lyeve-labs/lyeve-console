@@ -821,3 +821,43 @@ describe('the rule set', () => {
     for (const rule of rules) expect(rule.files.length, rule.id).toBeGreaterThan(0);
   });
 });
+
+describe('layout-motion', () => {
+  it('refuses a panel whose width travels', () => {
+    expect(check('layout-motion', '<aside class="grid transition-[grid-template-rows,width] duration-base ease-move">x</aside>')).toHaveLength(1);
+    expect(check('layout-motion', '<aside class="transition-[width] duration-base">x</aside>')).toHaveLength(1);
+  });
+
+  it('reads the class strings a script builds', () => {
+    expect(check('layout-motion', "<script>const travel = 'lg:transition-[width] lg:duration-base lg:ease-move';</script>")).toHaveLength(1);
+  });
+
+  it('lets a bar move its width on the progress rung', () => {
+    expect(check('layout-motion', '<div class="h-full transition-[width] duration-progress {done ? \'bg-success\' : \'bg-brand\'}"></div>')).toEqual([]);
+  });
+
+  it('reads a stroke width as another property', () => {
+    expect(check('layout-motion', '<path class="transition-[stroke,stroke-width]" />')).toEqual([]);
+  });
+
+  it('never reads a comment', () => {
+    expect(check('layout-motion', '<!-- no transition-[width] here -->\n<div class="p-2"></div>')).toEqual([]);
+    expect(check('layout-motion', '<script>\n// was transition-[width] duration-base\nconst a = 1;\n</script>')).toEqual([]);
+  });
+
+  it('reads the class string past an earlier condition in the same attribute', () => {
+    expect(check('layout-motion', `<aside class="grid {open ? '' : 'hidden'} transition-[width] duration-base"></aside>`)).toHaveLength(1);
+  });
+
+  it('decides each branch alone, so a rung one branch adds lets nothing through', () => {
+    expect(check('layout-motion', `<aside class="transition-[width] {bar ? 'duration-progress' : 'duration-base'}"></aside>`)).toHaveLength(1);
+    expect(check('layout-motion', `<div class="h-2 {bar ? 'transition-[width] duration-progress' : ''}"></div>`)).toEqual([]);
+  });
+
+  it('refuses every size that lays the page out again', () => {
+    for (const p of ['max-width', 'height', 'max-height', 'inline-size', 'block-size']) {
+      expect(check('layout-motion', `<aside class="transition-[${p}] duration-base"></aside>`)).toHaveLength(1);
+    }
+    expect(check('layout-motion', '<div class="transition-[height] duration-progress"></div>')).toEqual([]);
+  });
+});

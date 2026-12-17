@@ -15,7 +15,8 @@
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
 	import { enhance } from '#lib/enhance.ts';
-	import { beforeNavigate, goto, invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
@@ -589,27 +590,12 @@
 		}
 	}
 
-	function beforeUnload(e: BeforeUnloadEvent) {
-		if (dirty) e.preventDefault();
-	}
-
-	// A link out of the page asks first while there are edits. The navigation
-	// is canceled, the question asked, and the same destination taken again
-	// once the answer is yes.
-	let leaving = false;
-	beforeNavigate(({ cancel, to, type }) => {
-		if (leaving || !dirty || type === 'leave' || !to) return;
-		cancel();
-		void (async () => {
-			if (!(await mayDiscard())) return;
-			leaving = true;
-			await goto(to.url);
-			leaving = false;
-		})();
-	});
+	// Leaving the page asks first while there are edits, the same question a
+	// switch to another content type asks.
+	guardUnsaved({ dirty: () => dirty, ask: mayDiscard });
 </script>
 
-<svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
+<svelte:window onkeydown={onKey} />
 
 <!-- The editor for one schema, beside the rail in the list and beside the
      diagram on the canvas, so both edit the same way. -->
@@ -839,18 +825,14 @@
 					</span>
 				{/snippet}
 
-				<!-- Folds below lg only, so the rows travel there and a folded list
-				     leaves the tab order through visibility, which turns at the
-				     end of the travel. An inert attribute would hold at lg too. The
-				     grid's one column grows to its item's longest unbroken word
-				     unless the item may shrink, so min-w-0 keeps a long name inside
-				     the list, where it truncates. -->
-				<div
-					id="schema-rail"
-					class="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-base ease-move
-						{listFolded ? 'max-lg:grid-rows-[0fr] max-lg:invisible' : ''}"
-				>
-					<div class="min-h-0 min-w-0 max-lg:overflow-hidden">
+				<!-- Folds below lg only, where the list stacks above the editor. It
+				     takes its height at once, because rows that travel there move
+				     the editor below on every frame, and the rows enter with
+				     transform and opacity. A hidden list leaves the tab order with
+				     it. The item may shrink, so a long name stays inside the list,
+				     where it truncates. -->
+				<div id="schema-rail" class={listFolded ? 'max-lg:hidden' : ''}>
+					<div class="min-w-0 transition-[translate,opacity] duration-base ease-enter starting:-translate-y-1 starting:opacity-0">
 						<SchemaRail {schemas} {rowCounts} current={saved?.name} onselect={selectSchema} />
 					</div>
 				</div>

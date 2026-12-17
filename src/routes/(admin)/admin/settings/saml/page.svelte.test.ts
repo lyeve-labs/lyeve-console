@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * enhance hands each form's submit function over here, so a test can run the
@@ -14,6 +14,14 @@ vi.mock('$app/forms', () => ({
 	},
 }));
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => false) }));
+type Leave = (n: { cancel: () => void; to: { url: URL } | null; willUnload: boolean }) => void;
+const nav = vi.hoisted(() => ({ guards: [] as unknown[], goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (fn: unknown) => nav.guards.push(fn),
+	goto: nav.goto,
+	refreshAll: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+}));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	confirm: kit.confirm,
@@ -362,5 +370,41 @@ describe('the links on a provider row', () => {
 		const between = metadata.nextElementSibling as HTMLElement;
 		expect(between.nextElementSibling).toBe(signIn);
 		expect(between.className.split(/\s+/)).toContain('coarse:mx-4');
+	});
+});
+
+describe('unsaved edits', () => {
+	const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+	const leave = () => {
+		const cancel = vi.fn();
+		for (const guard of nav.guards) (guard as Leave)({ cancel, to: { url: new URL('http://localhost/admin/users') }, willUnload: false });
+		return cancel;
+	};
+
+	beforeEach(() => {
+		nav.guards = [];
+		kit.confirm.mockClear();
+	});
+
+	it('asks before a link leaves a provider drawer holding edits', async () => {
+		render(SamlPage, { props: props() });
+		await fireEvent.click(screen.getAllByRole('button', { name: 'New provider' })[0]);
+		await frame();
+		await fireEvent.input(document.querySelector('form#saml-provider-form input[name="name"]') as HTMLInputElement, { target: { value: 'Okta' } });
+		expect(leave()).toHaveBeenCalled();
+		expect(kit.confirm).toHaveBeenCalledWith('Discard your unsaved changes?', 'They have not been saved. Save first to keep them.', expect.objectContaining({ confirmLabel: 'Discard' }));
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+	});
+
+	it('lets the reader leave a drawer nobody typed in', async () => {
+		render(SamlPage, { props: props() });
+		await fireEvent.click(screen.getAllByRole('button', { name: 'New provider' })[0]);
+		await frame();
+		expect(leave()).not.toHaveBeenCalled();
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(false);
 	});
 });

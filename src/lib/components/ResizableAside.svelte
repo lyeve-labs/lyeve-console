@@ -82,11 +82,9 @@
 	// transitions there. It resets the offset with translate-none rather than a
 	// zero offset, because any translate makes the aside the containing block
 	// for a fixed popover inside it.
-	const AT: Record<Breakpoint, Record<'dock' | 'travel' | 'still' | 'w8' | 'strip' | 'flex' | 'block' | 'hidden' | 'width' | 'noBorderB' | 'borderR' | 'borderL' | 'flexNone' | 'maxHNone', string>> = {
+	const AT: Record<Breakpoint, Record<'dock' | 'w8' | 'strip' | 'flex' | 'block' | 'hidden' | 'width' | 'noBorderB' | 'borderR' | 'borderL' | 'flexNone' | 'maxHNone', string>> = {
 		md: {
-			dock: 'md:static md:z-auto md:visible md:translate-none md:opacity-100',
-			travel: 'md:transition-[width] md:duration-base md:ease-move',
-			still: 'md:transition-none',
+			dock: 'md:static md:z-auto md:visible md:translate-none md:opacity-100 md:transition-none',
 			w8: 'md:w-8',
 			strip: 'md:flex',
 			flex: 'md:flex',
@@ -100,9 +98,7 @@
 			maxHNone: 'md:max-h-none',
 		},
 		lg: {
-			dock: 'lg:static lg:z-auto lg:visible lg:translate-none lg:opacity-100',
-			travel: 'lg:transition-[width] lg:duration-base lg:ease-move',
-			still: 'lg:transition-none',
+			dock: 'lg:static lg:z-auto lg:visible lg:translate-none lg:opacity-100 lg:transition-none',
 			w8: 'lg:w-8',
 			strip: 'lg:flex',
 			flex: 'lg:flex',
@@ -116,9 +112,7 @@
 			maxHNone: 'lg:max-h-none',
 		},
 		xl: {
-			dock: 'xl:static xl:z-auto xl:visible xl:translate-none xl:opacity-100',
-			travel: 'xl:transition-[width] xl:duration-base xl:ease-move',
-			still: 'xl:transition-none',
+			dock: 'xl:static xl:z-auto xl:visible xl:translate-none xl:opacity-100 xl:transition-none',
 			w8: 'xl:w-8',
 			strip: 'xl:flex',
 			flex: 'xl:flex',
@@ -244,13 +238,14 @@
 	const edge = $derived(side === 'start' ? at.borderR : at.borderL);
 
 	/**
-	 * Docked, the width travels between the panel and the strip on the base
-	 * rung, as the app's sidebar does. A drag turns it off, or the edge would
-	 * trail the pointer. It also waits until the first state has drawn: the
-	 * server renders the default width and fold, so a stored one lands at
-	 * hydration, which is the first paint and not a travel. One frame is not
-	 * enough, because the first frame's callbacks run before any style is
-	 * computed, so the change and the transition would land together.
+	 * Docked, the aside takes the panel's or the strip's width at once. A width
+	 * that travels beside the page lays out the whole page again on every
+	 * frame, every table and canvas in it. What it unfolds to enters with
+	 * transform and opacity instead, from the edge it docks to. That waits
+	 * until the first state has drawn: the server renders the default fold, so
+	 * a stored one lands at hydration, which is the first paint and not an
+	 * entrance. One frame is not enough, because the first frame's callbacks
+	 * run before any style is computed.
 	 */
 	let settled = $state(false);
 	$effect(() => {
@@ -259,7 +254,11 @@
 		});
 		return () => cancelAnimationFrame(frame);
 	});
-	const travel = $derived(drag || !settled ? at.still : at.travel);
+	const enter = $derived(
+		settled
+			? `transition-[translate,opacity] duration-base ease-enter starting:opacity-0 ${side === 'start' ? 'starting:-translate-x-2' : 'starting:translate-x-2'}`
+			: ''
+	);
 
 	/**
 	 * The overlay's motion under the breakpoint. It is CSS because the overlay
@@ -280,10 +279,10 @@
 		if (below === 'overlay') {
 			// Floating under the breakpoint at the panel's own width. Only the
 			// docked variant folds to the strip.
-			return `absolute inset-y-0 z-20 w-(--panel-w) max-w-full shrink-0 border-line bg-surface ${slide} ${at.dock} ${travel} ${folded ? at.w8 : ''} ${side === 'start' ? 'left-0 border-r' : 'right-0 border-l'}`;
+			return `absolute inset-y-0 z-20 w-(--panel-w) max-w-full shrink-0 border-line bg-surface ${slide} ${at.dock} ${folded ? at.w8 : ''} ${side === 'start' ? 'left-0 border-r' : 'right-0 border-l'}`;
 		}
 		const shown = below === 'hidden' ? `hidden ${at.flex}` : `flex border-b ${at.noBorderB} ${at.flexNone} ${at.maxHNone}`;
-		return `${shown} min-h-0 flex-col border-line bg-surface ${folded ? at.w8 : at.width} ${travel} ${edge} ${klass}`;
+		return `${shown} min-h-0 flex-col border-line bg-surface ${folded ? at.w8 : at.width} ${edge} ${klass}`;
 	});
 </script>
 
@@ -298,7 +297,7 @@
 >
 	{#if collapsible}
 		<!-- The strip: the name read down the edge and the one control that brings the aside back. -->
-		<div bind:this={strip} class="h-full flex-col items-center gap-2 py-1 {folded ? `hidden ${at.strip}` : 'hidden'}" data-testid="{id}-strip">
+		<div bind:this={strip} class="h-full flex-col items-center gap-2 py-1 {enter} {folded ? `hidden ${at.strip}` : 'hidden'}" data-testid="{id}-strip">
 			<Button variant="ghost" size="sm" aria-label="Expand {label}" aria-expanded={false} hint={false} onclick={() => fold(true)}>
 				<Expand size={ICON.sm} />
 			</Button>
@@ -306,7 +305,7 @@
 		</div>
 	{/if}
 
-	<div class="relative flex h-full min-h-0 flex-1 flex-col {folded ? at.hidden : ''}">
+	<div class="relative flex h-full min-h-0 flex-1 flex-col {enter} {folded ? at.hidden : ''}">
 		<div class="flex h-9 shrink-0 items-center justify-between border-b border-line pl-3 pr-1">
 			<SectionHeading level={2} variant="eyebrow" actions={meta}>{label}</SectionHeading>
 			<div bind:this={controls} class="hidden items-center {at.flex}">

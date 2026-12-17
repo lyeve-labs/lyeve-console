@@ -19,6 +19,7 @@
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
@@ -57,6 +58,9 @@
 	import CustomizationTabs from '#lib/components/CustomizationTabs.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	/*
 	 * The layout is edited as one document and sent whole, the way a custom
@@ -417,7 +421,7 @@
 		</section>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<form method="POST" action="?/save" use:enhance={save}>
+			<form {@attach unsaved.form} method="POST" action="?/save" use:enhance={save}>
 				<input type="hidden" name="widgets" value={wire} />
 				<Button variant="primary" type="submit" loading={saving} disabled={widgets.length === 0}>Save</Button>
 			</form>

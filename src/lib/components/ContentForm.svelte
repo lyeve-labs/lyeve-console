@@ -137,12 +137,17 @@
 			     body size, the required marker after it. The kit's Label is the
 			     uppercase caption style, and with the field type in brackets
 			     after the raw column name it would read "NAME (text)". -->
-			<label for={bind === 'for' ? labelTarget(field) : undefined} class="text-sm font-medium text-fg">
+			<!-- A control that names itself points at this label by its id. -->
+			<label
+				for={bind === 'for' ? labelTarget(field) : undefined}
+				id={bind === 'for' ? undefined : `field-${field.name}-label`}
+				class="text-sm font-medium text-fg"
+			>
 				{fieldLabel(field.name)}{#if field.required}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
 			</label>
 
 			{#if bind === 'group'}
-				<div role="group" aria-label={field.name}>
+				<div role="group" aria-labelledby="field-{field.name}-label">
 					<FieldInput
 						{field}
 						id="field-{field.name}"

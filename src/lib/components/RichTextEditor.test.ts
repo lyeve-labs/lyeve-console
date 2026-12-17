@@ -103,3 +103,20 @@ describe('RichTextEditor toolbar naming', () => {
 		}
 	});
 });
+
+describe('RichTextEditor, the textbox', () => {
+	it('is one textbox, named by the visible label rather than the column name', async () => {
+		const label = document.createElement('label');
+		label.id = 'field-body-label';
+		label.textContent = 'Body';
+		document.body.append(label);
+		const { container } = render(RichTextEditor, { props: { value: '<p>Hi</p>', id: 'field-body', label: 'body', labelledby: 'field-body-label', required: true } });
+		await vi.waitFor(() => expect(container.querySelector('.ProseMirror')).toBeTruthy());
+		const boxes = container.querySelectorAll('[role="textbox"]');
+		expect(boxes).toHaveLength(1);
+		expect(boxes[0].getAttribute('contenteditable')).toBe('true');
+		expect(boxes[0].getAttribute('aria-labelledby')).toBe('field-body-label');
+		expect(boxes[0].getAttribute('aria-required')).toBe('true');
+		label.remove();
+	});
+});

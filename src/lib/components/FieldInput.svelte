@@ -185,6 +185,11 @@
 		typeof value === 'string' ? value : value === null || value === undefined ? '' : JSON.stringify(value, null, 2),
 	);
 
+
+	/** Names the multi-select's trigger by the label the form draws, whose id is the field's id and `-label`. */
+	function nameTrigger(node: HTMLElement) {
+		if (id) node.querySelector('[role="combobox"]')?.setAttribute('aria-labelledby', `${id}-label`);
+	}
 </script>
 
 <!-- No name, so the form never posts the half-entered text. Enter puts the ID
@@ -209,7 +214,7 @@
 {/snippet}
 
 {#if field.field_type === 'rich_text'}
-	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} {name} hint={help} {noAI} />
+	<RichTextEditor bind:value={value as string} required={field.required} {id} label={field.name} labelledby={id ? `${id}-label` : undefined} {name} hint={help} {noAI} />
 	{#if error}
 		<!-- TipTap edits a contenteditable div and takes no describedby of its
 		     own, so this paragraph carries the id the control would point at. -->
@@ -270,7 +275,7 @@
 					<p class="mt-1 text-xs text-muted">
 						<span>Showing the first {formatCount(inverse.items.length)} of {formatCount(inverse.total)} linked entries.</span>
 						{#if inverse.listHref}
-							<a href={inverse.listHref} class="text-brand underline-offset-2 hover:underline">View all {formatCount(inverse.total)}</a>
+							<a href={inverse.listHref} class="text-brand underline underline-offset-2">View all {formatCount(inverse.total)}</a>
 						{/if}
 					</p>
 				{/if}
@@ -292,6 +297,11 @@
 				Could not load the entries in <code>{field.relation_to}</code>. Reload the page to try again.
 			</p>
 		{:else if relationItems.length > 0}
+			<!-- The kit names this trigger only by a label of its own, and the
+			     form draws the field's label itself, so the trigger is pointed
+			     at that label. Unnamed, it is a combobox a screen reader
+			     announces with no name. -->
+			<div class="contents" {@attach nameTrigger}>
 			<MultiSelect
 				{id}
 				{error}
@@ -309,6 +319,7 @@
 				noun="entries"
 				valueLabels={relationLabels}
 			/>
+			</div>
 			{#if relationCut}{@render entryId('Add ID')}{/if}
 		{:else if relationTotal === 0}
 			<p class="text-xs text-faint">

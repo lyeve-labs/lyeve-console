@@ -2,7 +2,26 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit?: unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+type Leave = (n: { cancel: () => void; to: { url: URL } | null; type: string; willUnload: boolean }) => void;
+const nav = vi.hoisted(() => ({ guards: [] as unknown[] }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (fn: unknown) => nav.guards.push(fn),
+	goto: vi.fn(async () => {}),
+	refreshAll: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+}));
+const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
+vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	confirm: kit.confirm,
+}));
 
 import EditorPage from './+page.svelte';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
@@ -247,5 +266,41 @@ describe('the dashboard tab when customization is closed', () => {
 		const { container } = render(EditorPage, { props: tab({ entitled: false }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);
+	});
+});
+
+describe('leaving after a reset', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+	const props = (custom: boolean, widgets: unknown[]) =>
+		({
+			data: {
+				layout: { entitled: true, custom, widgets, updated_at: custom ? '2026-09-26T10:00:00Z' : null },
+				schemas: ['posts', 'authors'],
+				schemasGate: { state: 'ok' },
+				plugins: { state: 'named', running: ['content'], withheld: [] },
+				user: { roles: ['admin'] },
+				gate: { state: 'ok' },
+				entitled: true,
+				pages: [],
+				homePage: '',
+			},
+			form: null,
+		}) as never;
+
+	it('leaves without asking once a reset refilled the layout', async () => {
+		nav.guards = [];
+		const custom = [{ id: 'c', type: 'links', links: [{ label: 'Docs', url: 'https://d.e' }] }];
+		const { rerender } = render(EditorPage, { props: props(true, custom) });
+		await frame();
+		const form = document.querySelector('form[action="?/reset"]') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await after({ result: { type: 'success' }, update: async () => rerender(props(false, [])), formElement: form });
+		await frame();
+		await frame();
+		const cancel = vi.fn();
+		for (const guard of nav.guards) (guard as Leave)({ cancel, to: { url: new URL('http://localhost/admin') }, type: 'link', willUnload: false });
+		expect(cancel).not.toHaveBeenCalled();
 	});
 });
