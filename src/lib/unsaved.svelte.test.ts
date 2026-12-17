@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Leave = (n: {
+	cancel: () => void;
+	to: { url: URL } | null;
+	type: string;
+	willUnload: boolean;
+	delta?: number;
+	complete?: Promise<void>;
+}) => void;
+const nav = vi.hoisted(() => ({ guards: [] as unknown[], goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (fn: unknown) => nav.guards.push(fn),
+	goto: nav.goto,
+}));
+const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
+vi.mock('@lyeve-labs/ui-kit', () => ({ confirm: kit.confirm }));
+
+import { applyingResult, guardUnsaved } from './unsaved.svelte.ts';
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+const settled = async () => {
+	await frame();
+	await frame();
+};
+
+let stop: () => void = () => {};
+let forms: HTMLFormElement[] = [];
+
+/** A guarded page with one form per value, each holding one named field. */
+async function page(...values: string[]) {
+	stop = $effect.root(() => {
+		const unsaved = guardUnsaved();
+		forms = values.map((value, i) => {
+			const form = document.createElement('form');
+			form.innerHTML = `<input name="f${i}" value="${value}" />`;
+			document.body.append(form);
+			unsaved.form(form);
+			return form;
+		});
+	});
+	await frame();
+}
+const type = (form: HTMLFormElement, value: string) => ((form.elements[0] as HTMLInputElement).value = value);
+const leave = (over: Partial<Parameters<Leave>[0]> = {}) => {
+	const cancel = vi.fn();
+	(nav.guards.at(-1) as Leave)({ cancel, to: { url: new URL('http://localhost/admin/users') }, type: 'link', willUnload: false, ...over });
+	return cancel;
+};
+/** Lets the reader's yes run. */
+const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+	nav.guards = [];
+	nav.goto.mockClear();
+	kit.confirm.mockClear();
+});
+
+afterEach(() => {
+	stop();
+	for (const form of forms) form.remove();
+	document.body.innerHTML = '';
+	vi.restoreAllMocks();
+});
+
+describe('guardUnsaved, after a post', () => {
+	it('reads a form a sibling post refilled as saved, so leaving does not ask', async () => {
+		await page('saved layout', '');
+		await applyingResult(forms[1], { type: 'success' }, async () => void type(forms[0], 'stock layout'));
+		await settled();
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('keeps the edits in a form a sibling post left alone', async () => {
+		await page('saved layout', '');
+		type(forms[0], 'typed layout');
+		await applyingResult(forms[1], { type: 'success' }, async () => {});
+		await settled();
+		expect(leave()).toHaveBeenCalled();
+	});
+});

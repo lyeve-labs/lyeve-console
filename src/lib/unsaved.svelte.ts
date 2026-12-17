@@ -33,17 +33,35 @@ function settle(form: HTMLFormElement) {
 }
 
 /**
- * Runs the part of a post that applies its result, and marks the form saved
- * when the action took it. A refused post keeps the form edited.
+ * Runs the part of a post that applies its result. Once the action took it,
+ * every guarded form reads its values again: the one that posted was saved,
+ * one nobody had edited was refilled by the reload, and one whose values the
+ * reload replaced lost its edits anyway. A form still holding what the reader
+ * typed keeps its baseline, so a preview or a sibling post never clears it.
+ * A refused post changes nothing.
  */
 export async function applyingResult(form: HTMLFormElement, result: { type: string }, apply: () => Promise<void>) {
+	const before = new Map<HTMLFormElement, { values: string; edited: boolean }>();
+	for (const [guarded, baseline] of baselines) {
+		if (!guarded.isConnected) continue;
+		const values = snapshot(guarded);
+		before.set(guarded, { values, edited: baseline !== null && values !== baseline });
+	}
 	applying++;
 	try {
 		await apply();
 	} finally {
 		applying--;
 	}
-	if (baselines.has(form) && (result.type === 'success' || result.type === 'redirect')) settle(form);
+	if (result.type !== 'success' && result.type !== 'redirect') return;
+	requestAnimationFrame(() => {
+		for (const guarded of baselines.keys()) {
+			if (!guarded.isConnected) continue;
+			const was = before.get(guarded);
+			const values = snapshot(guarded);
+			if (guarded === form || !was || !was.edited || values !== was.values) baselines.set(guarded, values);
+		}
+	});
 }
 
 function edited(): boolean {
