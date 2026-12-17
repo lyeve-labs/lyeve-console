@@ -1,9 +1,9 @@
 import type { PageServerLoad, Actions } from './$types';
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
 import { getSchemas, getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, exactParse, requireUser, withExactIntegers } from '#lib/server/authz.ts';
-import { actionFailure } from '#lib/server/action-error.ts';
+import { actionError, actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { gateOf, section, type Gate, type Section } from '#lib/api/gate.ts';
@@ -334,7 +334,74 @@ async function nameRelatedEntries(
 	}
 }
 
+/** What a post on the selection asked for. */
+type BulkAction = 'publish' | 'unpublish' | 'delete';
+
+/**
+ * Writes in flight at once for one selection. The engine takes one entry per
+ * write, and a page of 500 sent at once would hold that many of its
+ * connections.
+ */
+const BULK_CONCURRENCY = 4;
+
+/**
+ * Applies one action to every entry the post names, a few at a time. Each
+ * entry stands alone: a refused one is reported with the engine's reason, or
+ * none when the failure was not a refusal, and the rest still apply.
+ */
+async function actOnEntries(event: RequestEvent, action: BulkAction) {
+	await requireUser(event);
+	const client = authedClient(event);
+	const form = await event.request.formData();
+	const ids = [...new Set(form.getAll('id').map(String).filter(Boolean))];
+	if (ids.length === 0) return fail(400, { error: 'Choose entries first.' });
+
+	const write = (id: string) => {
+		const path = `/api/admin/content/${encodeURIComponent(id)}`;
+		if (action === 'delete') return client.delete(path);
+		return client.put(path, { status: action === 'publish' ? 'published' : 'draft' });
+	};
+	const outcome = new Map<string, string | null>();
+	let next = 0;
+	const worker = async () => {
+		while (next < ids.length) {
+			const id = ids[next++];
+			try {
+				await write(id);
+				outcome.set(id, null);
+			} catch (err) {
+				outcome.set(id, actionError(err, ''));
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(BULK_CONCURRENCY, ids.length) }, worker));
+
+	return {
+		bulk: {
+			action,
+			done: ids.filter((id) => outcome.get(id) === null),
+			failed: ids.flatMap((id) => {
+				const reason = outcome.get(id);
+				return typeof reason === 'string' ? [{ id, reason }] : [];
+			}),
+		},
+	};
+}
+
 export const actions: Actions = {
+	publishEntries: (event) => actOnEntries(event, 'publish'),
+
+	unpublishEntries: (event) => actOnEntries(event, 'unpublish'),
+
+	deleteEntries: asked(
+		{
+			question: 'Delete these entries?',
+			detail: 'Their revisions and translations are deleted too.',
+			label: 'Delete',
+		},
+		(event) => actOnEntries(event, 'delete'),
+	),
+
 	delete: asked(
 		{
 			question: 'Delete this entry?',

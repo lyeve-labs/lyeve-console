@@ -1,0 +1,202 @@
+// @vitest-environment jsdom
+import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SubmitFunction } from '$app/forms';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => {}), afterNavigate: vi.fn(), beforeNavigate: vi.fn() }));
+
+const forms = vi.hoisted(() => ({ submits: new Map<string, SubmitFunction>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (el: HTMLFormElement, fn?: SubmitFunction) => {
+		if (fn) forms.submits.set(el.getAttribute('action') ?? '', fn);
+		return { destroy: () => {} };
+	},
+}));
+
+const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => false), success: vi.fn() }));
+vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
+	const actual = await importOriginal<Record<string, unknown>>();
+	return { ...actual, confirm: kit.confirm, toast: { ...(actual.toast as object), success: kit.success } };
+});
+
+import ContentListPage from './+page.svelte';
+import type { PageData } from './$types';
+
+beforeEach(() => {
+	forms.submits.clear();
+	kit.confirm.mockReset();
+	kit.confirm.mockResolvedValue(false);
+	kit.success.mockReset();
+});
+afterEach(cleanup);
+
+const ROWS = [
+	{ id: 'a1', title: 'The launch post' },
+	{ id: 'b2', title: 'Pricing update' },
+	{ id: 'c3', title: 'Hiring' },
+].map(({ id, title }) => ({
+	id,
+	created_at: '2026-01-01T00:00:00Z',
+	updated_at: '2026-01-02T00:00:00Z',
+	data: { title, _status: 'draft' },
+}));
+
+function show({ drafts = true, actions = null as string[] | null } = {}) {
+	const data = {
+		schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }] },
+		schemaDef: {
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [{ name: 'title', field_type: 'string', system: false }],
+			with_draft_publish: drafts,
+			with_updated_at: false,
+		},
+		access: { hidden: [], actions },
+		items: { ok: true, value: ROWS },
+		activeSchema: 'posts',
+		status: null,
+		limit: 100,
+		offset: 0,
+		total: ROWS.length,
+		q: '',
+		view: { filters: [], match: 'all', sort: '-updated_at', columns: ['created_at'], status: null, limit: 100 },
+	} as unknown as PageData;
+	return render(ContentListPage, { props: { data, form: null as never } });
+}
+
+const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
+const posted = (action: string) =>
+	[...(document.querySelector(`form[action="?/${action}"]`) as HTMLFormElement).querySelectorAll('input[name="id"]')].map(
+		(i) => (i as HTMLInputElement).value,
+	);
+
+/** Runs a form's submit handler and hands it `result` as the action's answer. */
+async function send(action: string, result: unknown) {
+	const formData = new FormData();
+	const cancel = vi.fn();
+	const after = (await forms.submits.get(`?/${action}`)?.({ formData, cancel } as never)) as
+		| ((a: unknown) => Promise<void>)
+		| undefined;
+	if (after) await after({ result, update: async () => {} });
+	return { formData, cancel };
+}
+
+describe('selecting entries in the list', () => {
+	it('offers the actions only while something is selected', async () => {
+		show();
+		expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
+
+		await fireEvent.click(box('Select Pricing update'));
+
+		expect(screen.getByTestId('selected-count').textContent).toBe('1 selected');
+		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /Unpublish/ })).toBeTruthy();
+		expect(screen.getByRole('button', { name: /^Delete$/ })).toBeTruthy();
+		expect(posted('publishEntries')).toEqual(['b2']);
+	});
+
+	it('selects every entry on the page, reads the count out, and clears', async () => {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+
+		expect(posted('deleteEntries')).toEqual(['a1', 'b2', 'c3']);
+		expect(screen.getByTestId('selection-note').textContent).toBe('3 entries selected.');
+		expect(box('Select Hiring').checked).toBe(true);
+
+		await fireEvent.click(screen.getByRole('button', { name: /Clear/ }));
+
+		expect(posted('deleteEntries')).toEqual([]);
+		expect(screen.getByTestId('selection-note').textContent).toBe('No entries selected.');
+		expect(screen.queryByTestId('selected-count')).toBeNull();
+		expect(document.activeElement).toBe(box('Select every entry on this page'));
+	});
+
+	it('marks select-all as partly checked while only some entries are selected', async () => {
+		show();
+		await fireEvent.click(box('Select Hiring'));
+		expect(box('Select every entry on this page').indeterminate).toBe(true);
+	});
+
+	it('offers publish and unpublish only on a type with drafts, as the entry page does', async () => {
+		show({ drafts: false });
+		await fireEvent.click(box('Select Hiring'));
+		expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
+		expect(screen.getByRole('button', { name: /^Delete$/ })).toBeTruthy();
+	});
+
+	it('offers only what the reader may do', async () => {
+		show({ actions: ['read', 'update'] });
+		await fireEvent.click(box('Select Hiring'));
+		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /^Delete$/ })).toBeNull();
+	});
+
+	it('draws no selection for a reader who may neither update nor delete', () => {
+		show({ actions: ['read'] });
+		expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+	});
+});
+
+describe('acting on the selection', () => {
+	it('publishes at once, without asking', async () => {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+		await send('publishEntries', { type: 'success', data: { bulk: { action: 'publish', done: ['a1', 'b2', 'c3'], failed: [] } } });
+
+		expect(kit.confirm).not.toHaveBeenCalled();
+		expect(kit.success).toHaveBeenCalledWith('3 entries published.');
+		expect(posted('publishEntries')).toEqual([]);
+	});
+
+	it('names each failed entry with its reason, applies the rest and keeps the failed ones selected', async () => {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+		await send('unpublishEntries', {
+			type: 'success',
+			data: {
+				bulk: {
+					action: 'unpublish',
+					done: ['a1'],
+					failed: [
+						{ id: 'b2', reason: 'entry is locked by a release' },
+						{ id: 'c3', reason: '' },
+					],
+				},
+			},
+		});
+
+		expect(kit.success).toHaveBeenCalledWith('1 entry unpublished.');
+		const alert = document.body.textContent ?? '';
+		expect(alert).toContain('Could not unpublish 2 entries. They are still selected, so you can try again.');
+		expect(alert).toContain('Pricing update: entry is locked by a release');
+		expect(alert).toContain('Hiring');
+		expect(posted('unpublishEntries')).toEqual(['b2', 'c3']);
+		expect(screen.getByTestId('selected-count').textContent).toBe('2 selected');
+	});
+
+	it('asks before deleting, naming how many entries go', async () => {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+		const { cancel } = await send('deleteEntries', { type: 'success' });
+
+		const [title, detail, options] = kit.confirm.mock.calls[0] as unknown as [string, string, { confirmLabel?: string }];
+		expect(title).toBe('Delete 3 entries?');
+		expect(detail).toBe('Their revisions and translations are deleted too.');
+		expect(options.confirmLabel).toBe('Delete');
+		expect(cancel).toHaveBeenCalledTimes(1);
+	});
+
+	it('deletes with the confirmation once the reader agrees', async () => {
+		kit.confirm.mockResolvedValue(true);
+		show();
+		await fireEvent.click(box('Select Hiring'));
+		const { formData, cancel } = await send('deleteEntries', {
+			type: 'success',
+			data: { bulk: { action: 'delete', done: ['c3'], failed: [] } },
+		});
+
+		expect(cancel).not.toHaveBeenCalled();
+		expect(formData.get('confirmed')).toBe('yes');
+		expect(kit.success).toHaveBeenCalledWith('1 entry deleted.');
+	});
+});

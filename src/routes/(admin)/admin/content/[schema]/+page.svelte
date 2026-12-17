@@ -6,6 +6,7 @@
 		Badge,
 		Breadcrumb,
 		Button,
+		Checkbox,
 		DatePicker,
 		DateTimePicker,
 		EmptyState,
@@ -19,7 +20,9 @@
 		SegmentedControl,
 		Select,
 		Table,
+		confirm,
 		motion,
+		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { Schema, SchemaField } from '@lyeve-labs/client';
@@ -30,10 +33,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { confirmed } from '#lib/forms.svelte.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -121,6 +127,95 @@
 		!data.items.ok && data.items.gate.state === 'forbidden' && !!data.access?.actions?.includes('create'),
 	);
 	const canDelete = $derived(may(data.access, 'delete'));
+	// Publish and unpublish are offered as the entry page offers them: on a
+	// type with drafts, to a reader who may update its entries.
+	const canSetStatus = $derived(!!data.schemaDef.with_draft_publish && may(data.access, 'update'));
+	const selectable = $derived(canSetStatus || canDelete);
+
+	// The selection holds ids, and only the ones still on the page count, so
+	// a row a reload removed drops out of it.
+	let selectedIds = $state<string[]>([]);
+	const chosen = $derived(entries.filter((e) => selectedIds.includes(e.id)));
+	const allChosen = $derived(entries.length > 0 && chosen.length === entries.length);
+	// Read out at each change. Always mounted, like the count below.
+	let selectionNote = $state('');
+
+	function select(ids: string[]) {
+		selectedIds = ids;
+		const n = chosen.length;
+		selectionNote = n === 0 ? 'No entries selected.' : `${formatCount(n)} ${plural(n, 'entry', 'entries')} selected.`;
+	}
+
+	/** An entry's name in a sentence: its title, or the short id of an untitled one. */
+	function nameOf(item: EntryItem): string {
+		const title = entryTitle(item, userFields);
+		return title.source === 'none' ? `Untitled entry ${shortId(item.id)}` : title.label;
+	}
+
+	type BulkAction = 'publish' | 'unpublish' | 'delete';
+	const BULK_DONE: Record<BulkAction, string> = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
+	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
+
+	let bulkPending = $state<BulkAction | null>(null);
+	let bulkFailure = $state<{ action: BulkAction; entries: { name: string; reason: string }[] } | null>(null);
+
+	/**
+	 * Sends the selection to one action. The names are read as it is sent,
+	 * because a deleted entry is gone from the reloaded rows. The entries that
+	 * failed stay selected, so trying again is one more press.
+	 */
+	function actOn(action: BulkAction): SubmitFunction {
+		return () => {
+			const names = new Map(chosen.map((e) => [e.id, nameOf(e)]));
+			bulkPending = action;
+			bulkFailure = null;
+			return async ({ result, update }) => {
+				try {
+					await update({ reset: false });
+				} finally {
+					bulkPending = null;
+				}
+				const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
+				if (!bulk) return;
+				select(bulk.failed.map((f) => f.id));
+				const n = bulk.done.length;
+				if (n > 0) toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`);
+				if (bulk.failed.length > 0) {
+					bulkFailure = {
+						action,
+						entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
+					};
+				} else {
+					// The pressed button left with the selection, so focus goes to
+					// the control that starts the next one.
+					await tick();
+					(document.getElementById('select-page') ?? document.getElementById('add-filter'))?.focus();
+				}
+			};
+		};
+	}
+
+	const deleteChosen: SubmitFunction = async (input) => {
+		const n = chosen.length;
+		const agreed = await confirm(
+			`Delete ${formatCount(n)} ${plural(n, 'entry', 'entries')}?`,
+			'Their revisions and translations are deleted too.',
+			{ confirmLabel: 'Delete' },
+		);
+		if (!agreed) {
+			input.cancel();
+			return;
+		}
+		input.formData.set(CONFIRM_FIELD, CONFIRMED);
+		return actOn('delete')(input);
+	};
+
+	async function clearSelection() {
+		select([]);
+		bulkFailure = null;
+		await tick();
+		document.getElementById('select-page')?.focus();
+	}
 	const searchable = $derived(!hides(data.schemaDef, 'title') && !hides(data.schemaDef, 'slug'));
 
 	/**
@@ -549,6 +644,11 @@
 	// on the failure.
 	afterNavigate(({ from, to }) => {
 		if (!to?.url) return;
+		// Another page or view holds other rows, so a selection never follows it.
+		if (from?.url.href !== to.url.href) {
+			selectedIds = [];
+			bulkFailure = null;
+		}
 		if (from?.url.pathname === to.url.pathname) void announce();
 		if (!hasViewParam(to.url.searchParams) || !data.items.ok) return;
 		rememberView(data.activeSchema, viewQuery(data.view, data.schemaDef, { explicit: true }));
@@ -616,6 +716,31 @@
 			}}
 		/>
 		<Button variant="secondary" onclick={() => useTypedId(row)}>{action}</Button>
+	</div>
+{/snippet}
+
+<!-- Shown only while something is selected. Each button submits one of the
+     forms beside the table, because the toolbar sits inside the filters' GET
+     form and a form cannot hold another. -->
+{#snippet selection()}
+	<div class="flex flex-wrap items-center justify-end gap-2" transition:motion.fade>
+		<span class="text-sm text-muted" data-testid="selected-count">{formatCount(chosen.length)} selected</span>
+		<Button variant="ghost" onclick={clearSelection}>
+			<X size={ICON.sm} /> Clear
+		</Button>
+		{#if canSetStatus}
+			<Button variant="secondary" type="submit" form="bulk-publish" loading={bulkPending === 'publish'} disabled={bulkPending !== null}>
+				<Eye size={ICON.sm} /> Publish
+			</Button>
+			<Button variant="secondary" type="submit" form="bulk-unpublish" loading={bulkPending === 'unpublish'} disabled={bulkPending !== null}>
+				<EyeOff size={ICON.sm} /> Unpublish
+			</Button>
+		{/if}
+		{#if canDelete}
+			<Button variant="danger" type="submit" form="bulk-delete" loading={bulkPending === 'delete'} disabled={bulkPending !== null}>
+				<Trash2 size={ICON.sm} /> Delete
+			</Button>
+		{/if}
 	</div>
 {/snippet}
 
@@ -689,6 +814,18 @@
 		<Alert tone="danger">{form.error}</Alert>
 	{/if}
 
+	{#if bulkFailure}
+		{@const n = bulkFailure.entries.length}
+		<Alert tone="danger" dismissible ondismiss={() => (bulkFailure = null)}>
+			{`Could not ${bulkFailure.action} ${formatCount(n)} ${plural(n, 'entry', 'entries')}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`}
+			<ul class="mt-2 list-disc ps-5">
+				{#each bulkFailure.entries as failed, i (i)}
+					<li>{failed.name}{failed.reason ? `: ${failed.reason}` : ''}</li>
+				{/each}
+			</ul>
+		</Alert>
+	{/if}
+
 	<!-- The collection picker above is its own region, so without this the table
 	     and the picker sit under the page title with nothing separating them. -->
 	<section class="flex flex-col gap-4">
@@ -699,6 +836,7 @@
 		     after a change is read, where a region created holding its text is
 		     not. -->
 		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="entry-count">{announcement}</div>
+		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="selection-note">{selectionNote}</div>
 
 		{#if filterable}
 			<!-- A GET form, so Enter still searches without JavaScript. The view
@@ -719,7 +857,7 @@
 					if (String(e.formData.get('q') ?? '').trim() === '') e.formData.delete('q');
 				}}
 			>
-				<ListToolbar label="Filter entries">
+				<ListToolbar label="Filter entries" actions={chosen.length > 0 ? selection : undefined}>
 					{#snippet search()}
 						{#if searchable}
 							<label for="entry-search" class="sr-only">Search entries</label>
@@ -982,9 +1120,32 @@
 				</EmptyState>
 			{/if}
 		{:else}
+			{#if selectable}
+				<form id="bulk-publish" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+				<form id="bulk-unpublish" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+				<form id="bulk-delete" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+			{/if}
 			<Table label="Entries">
 				<thead>
 					<tr>
+						{#if selectable}
+							<th scope="col" class="w-10">
+								<Checkbox
+									id="select-page"
+									label="Select every entry on this page"
+									labelHidden
+									checked={allChosen}
+									indeterminate={chosen.length > 0 && !allChosen}
+									onchange={(on) => select(on ? entries.map((e) => e.id) : [])}
+								/>
+							</th>
+						{/if}
 						{#if sortable.has('title')}
 							{@render sortHeader('title', 'Entry')}
 						{:else}
@@ -1021,6 +1182,17 @@
 					{#each entries as item (item.id)}
 						{@const title = entryTitle(item, userFields)}
 						<tr>
+							{#if selectable}
+								<td class="w-10">
+									<Checkbox
+										label="Select {nameOf(item)}"
+										labelHidden
+										checked={selectedIds.includes(item.id)}
+										onchange={(on) =>
+											select(on ? [...selectedIds, item.id] : selectedIds.filter((id) => id !== item.id))}
+									/>
+								</td>
+							{/if}
 							<!-- Truncate rather than wrap: the kit's default breaks a cell
 							     at any character, and a schema wide enough to overflow the
 							     table would squeeze this column to one letter per line. -->
