@@ -278,15 +278,71 @@ function isSlug(s: string): boolean {
 	return s.split('-').every((part) => /^[\p{L}\p{Nd}][\p{L}\p{Nd}\p{M}]*$/u.test(part) && [...part].every((c) => c.toLowerCase() === c));
 }
 
+/** The most characters a text value holds in a column an index keys, on every database. */
+const KEYED_TEXT_CHARS = 255;
+
+/** The types stored as text, which an index bounds to KEYED_TEXT_CHARS. */
+const TEXT_LIKE_TYPES = new Set<BuilderFieldType>(['text', 'slug', 'rich_text', 'email', 'url', 'media']);
+
+/** The longest plain text a rich text default keeps here, well under every limit the engine cuts rich text at. */
+const MAX_PLAIN_RICH_TEXT_BYTES = 16384;
+
+/** Whether an index keys f: its own index or unique mark, or one of the content type's indexes. */
+function keyed(f: SchemaField, s?: Schema): boolean {
+	if (f.indexed || f.unique) return true;
+	const name = f.name.toLowerCase();
+	return (s?.indexes ?? []).some((ix) => ix.fields.some((n) => n.toLowerCase() === name));
+}
+
+/** Whether year, month and day name a day of the calendar, from year 1. */
+function realDay(year: number, month: number, day: number): boolean {
+	if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The shapes the engine reads a date or datetime in: to the minute with a T, or to the second, a fraction and a zone. */
+const INSTANT_SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})|[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
+
+function isDate(s: string): boolean {
+	const m = DATE_SHAPE.exec(s);
+	return m !== null && realDay(Number(m[1]), Number(m[2]), Number(m[3]));
+}
+
+function isInstant(s: string): boolean {
+	const m = INSTANT_SHAPE.exec(s);
+	if (m === null || !realDay(Number(m[1]), Number(m[2]), Number(m[3]))) return false;
+	const [hour, minute] = m[4] !== undefined ? [m[4], m[5]] : [m[6], m[7]];
+	if (hour !== undefined && (Number(hour) > 23 || Number(minute) > 59 || Number(m[8]) > 59)) return false;
+	return m[9] === undefined || (Number(m[9]) <= 23 && Number(m[10]) <= 59);
+}
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An http or https address with a host, and nothing a request line refuses. */
+const WEB_URL_SHAPE = /^https?:\/\/[A-Za-z0-9.-]*[A-Za-z0-9][A-Za-z0-9.-]*(?::\d{1,5})?(?:[/?#][\x21-\x7e]*)?$/i;
+
+function isWebURL(s: string): boolean {
+	return WEB_URL_SHAPE.test(s) && !/%(?![0-9a-f]{2})/i.test(s);
+}
+
 /**
  * Whether a field's default is a value its type takes, by the checks the
- * engine runs on a default at save: the value's kind, a whole number in range
- * for an integer, the digits a decimal holds, a slug's shape, an address for
- * an email field, and one of the options when there are any. An empty default
- * passes, as it does there. An email address is read more strictly than the
- * engine reads one, so a doubtful default is reported rather than kept.
+ * engine runs on a value of that type: the value's kind, a whole number in
+ * range for an integer, the digits a decimal holds, a slug's shape, an
+ * address for an email field, and one of the options when there are any. An
+ * empty default passes, as it does there.
+ *
+ * A url, uid, date or datetime default is held to the engine's own reading of
+ * such a value, because a database column or the url rule refuses the rest on
+ * the first create that leaves the field out. A text default is held to the
+ * length an indexed column stores. Where this cannot tell exactly, it answers
+ * false: the default is then removed and the row says so, rather than kept
+ * and refused later with nothing on screen to fix it.
  */
-export function defaultFits(f: SchemaField): boolean {
+export function defaultFits(f: SchemaField, s?: Schema): boolean {
 	const v = f.default;
 	if (v === undefined || v === null || v === '' || f.field_type === 'relation') return true;
 	if (Array.isArray(v) ? v.length === 0 : typeof v === 'object' && Object.keys(v).length === 0) return true;
@@ -306,12 +362,26 @@ export function defaultFits(f: SchemaField): boolean {
 		}
 		case 'json':
 			return true;
+		case 'uid':
+			return typeof v === 'string' && UUID_SHAPE.test(v);
+		case 'date':
+			return typeof v === 'string' && isDate(v);
+		case 'datetime':
+			return typeof v === 'string' && isInstant(v);
 	}
-	if (typeof v === 'boolean' || typeof v === 'number') return false;
-	if (type === 'slug') return typeof v === 'string' && isSlug(v);
-	if (f.options?.length) return typeof v === 'string' && f.options.includes(v);
-	if (type === 'email') return typeof v === 'string' && /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/.test(v);
-	return true;
+	if (typeof v !== 'string' || !TEXT_LIKE_TYPES.has(type)) return false;
+	if (keyed(f, s) && [...v].length > KEYED_TEXT_CHARS) return false;
+	switch (type) {
+		case 'slug':
+			return isSlug(v);
+		case 'email':
+			return /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/.test(v);
+		case 'url':
+			return isWebURL(v);
+		case 'rich_text':
+			return !v.includes('<') && new TextEncoder().encode(v).length <= MAX_PLAIN_RICH_TEXT_BYTES;
+	}
+	return !f.options?.length || f.options.includes(v);
 }
 
 /**
@@ -321,7 +391,7 @@ export function defaultFits(f: SchemaField): boolean {
  * for them there, so a key left behind would fail the save with nothing on
  * screen to clear it.
  */
-export function clearForType(f: SchemaField): boolean {
+export function clearForType(f: SchemaField, s?: Schema): boolean {
 	const type = typeOf(f);
 	if (type !== 'decimal') {
 		delete f.precision;
@@ -337,7 +407,7 @@ export function clearForType(f: SchemaField): boolean {
 	if (type !== 'rich_text') delete f.format;
 	// The default was checked against the old type, and the builder has no
 	// control to change it, so one the new type refuses would block every save.
-	if (defaultFits(f)) return false;
+	if (defaultFits(f, s)) return false;
 	delete f.default;
 	return true;
 }

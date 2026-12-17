@@ -242,7 +242,7 @@
 		// beside this one already reads as belongs_to, so the field agrees with
 		// what the operator can see rather than with an empty box behind it.
 		if (next === 'relation' && !field.relation_type) field.relation_type = 'belongs_to';
-		if (clearForType(field)) defaultCleared[rowId] = true;
+		if (clearForType(field, schema)) defaultCleared[rowId] = true;
 		else delete defaultCleared[rowId];
 		dropInertFlags(field);
 	}

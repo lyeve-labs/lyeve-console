@@ -425,6 +425,54 @@ describe('the field catalog keys', () => {
 		expect(fits({ field_type: 'date', default: '' })).toBe(true);
 	});
 
+	it('keeps a text default only when a url, uid, date or datetime field takes it', () => {
+		const kept = (type: string, value: string) => {
+			const f = field('m', 'value', { field_type: 'text', default: value });
+			f.field_type = type as SchemaField['field_type'];
+			return !clearForType(f) && f.default === value;
+		};
+		expect(kept('url', 'https://example.com')).toBe(true);
+		expect(kept('url', 'http://example.com/a?b=c#d')).toBe(true);
+		expect(kept('url', 'hello')).toBe(false);
+		expect(kept('url', 'ftp://example.com')).toBe(false);
+		expect(kept('url', 'https://')).toBe(false);
+		expect(kept('url', '/news/today')).toBe(false);
+		expect(kept('uid', '0b6c2b0a-6f8e-4c1a-9a57-3a1f0f5d2e11')).toBe(true);
+		expect(kept('uid', 'hello')).toBe(false);
+		expect(kept('uid', '0b6c2b0a-6f8e-4c1a-9a57-3a1f0f5d2e1')).toBe(false);
+		expect(kept('date', '2026-12-17')).toBe(true);
+		expect(kept('date', '2026-02-30')).toBe(false);
+		expect(kept('date', '17/12/2026')).toBe(false);
+		expect(kept('date', 'hello')).toBe(false);
+		expect(kept('datetime', '2026-12-17T10:30:00Z')).toBe(true);
+		expect(kept('datetime', '2026-12-17T10:30:00.123456+02:00')).toBe(true);
+		expect(kept('datetime', '2026-12-17 10:30:00')).toBe(true);
+		expect(kept('datetime', '2026-12-17T10:30')).toBe(true);
+		expect(kept('datetime', '2026-12-17')).toBe(true);
+		expect(kept('datetime', '2026-12-17T25:00:00Z')).toBe(false);
+		expect(kept('datetime', '2026-12-17 10:30')).toBe(false);
+		expect(kept('datetime', 'hello')).toBe(false);
+		expect(kept('rich_text', 'Hello there')).toBe(true);
+		expect(kept('rich_text', '<table><tr><td>a</td></tr></table>')).toBe(false);
+	});
+
+	it('removes a text default longer than an indexed text column holds', () => {
+		const long = 'a'.repeat(256);
+		const retyped = (over: Partial<SchemaField>, s?: Schema) => {
+			const f = field('n', 'code', { field_type: 'email', default: long, ...over });
+			f.field_type = 'text';
+			return clearForType(f, s);
+		};
+		expect(retyped({})).toBe(false);
+		expect(retyped({ indexed: true })).toBe(true);
+		expect(retyped({ unique: true })).toBe(true);
+		const s = { name: 'item', fields: [], indexes: [{ fields: ['code'] }] } as unknown as Schema;
+		expect(retyped({}, s)).toBe(true);
+		const short = field('o', 'code', { field_type: 'email', default: 'a'.repeat(255), indexed: true });
+		short.field_type = 'text';
+		expect(clearForType(short)).toBe(false);
+	});
+
 	it('clears a format and a default once the type changes, since each was checked against the old type', () => {
 		const doc = field('e', 'body', { field_type: 'text', format: 'document' } as Partial<SchemaField>);
 		clearForType(doc);

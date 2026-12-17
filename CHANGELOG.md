@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and a default the new type refuses. The row then says the default was removed, and a default the new type takes stays. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
+- Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and a default the new type refuses. The row then says the default was removed, and a default the new type takes stays. A url, uid, date or datetime default stays only in a form the new type stores, such as a full https address or a date written 2026-12-17. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
 - Renaming a field follows it into the slugs built from it and the indexes that name it once you leave its name, and removing a field takes it out of them.
 
 ## [0.33.0] - 2026-12-16
