@@ -30,6 +30,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
+	import { untrack } from 'svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -44,15 +45,30 @@
 	// Every action on this page ends back on this same route, by a redirect
 	// or by the data reload after an enhanced post, which swaps `data` without
 	// remounting, so a one-time initializer would go on showing the
-	// pre-action values and restore would appear to do nothing. Plain
-	// variable, not $state, so the effect does not depend on what it writes.
+	// pre-action values and restore would appear to do nothing. Publish,
+	// Unpublish and the side panels post their own forms and reload the entry
+	// too, and the values they reload are the ones the reader may have typed
+	// over. So a reload refills the form only when it holds nothing typed
+	// since the last fill, or when a restore asked for it. Plain variables,
+	// not $state, so the effect does not depend on what it writes.
 	// svelte-ignore state_referenced_locally
 	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
+	// svelte-ignore state_referenced_locally
+	let seededId = data.item?.id;
+	// svelte-ignore state_referenced_locally
+	let seededValues = JSON.stringify(formValues);
+	let replacing = false;
 	$effect(() => {
 		const version = `${data.item?.id}:${data.item?.updated_at}`;
 		if (version === seededVersion) return;
 		seededVersion = version;
-		formValues = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
+		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
+		const typed = untrack(() => JSON.stringify(formValues)) !== seededValues;
+		seededValues = JSON.stringify(stored);
+		if (typed && !replacing && data.item?.id === seededId) return;
+		seededId = data.item?.id;
+		replacing = false;
+		formValues = stored;
 	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
@@ -65,11 +81,19 @@
 	// whether it would throw away edits nobody saved.
 	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
 	const restore = tracked(async ({ cancel, formData }) => {
-		if (serialized === pristine) return;
-		const revision = String(formData.get('rev_num') ?? '');
-		if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
-			cancel();
+		if (serialized !== pristine) {
+			const revision = String(formData.get('rev_num') ?? '');
+			if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
+				cancel();
+				return;
+			}
 		}
+		// The restored values replace the form whatever it holds, which the
+		// reader agreed to above. A refused restore leaves the edits alone.
+		return async ({ result, update }) => {
+			replacing = result.type !== 'failure' && result.type !== 'error';
+			await update();
+		};
 	});
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 

@@ -693,3 +693,46 @@ describe('content entry editor, API address', () => {
 		expect(field.value).toBe('http://localhost/api/v1/content/article/e1');
 	});
 });
+
+describe('content entry editor, edits across a sibling post', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const draft = (updated: string, status: string, title = 'One') =>
+		data({ item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title, _status: status } } });
+	const title = () => document.querySelector('input[name="title"]') as HTMLInputElement;
+
+	it('keeps what the reader typed when Publish reloads the entry', async () => {
+		const { rerender } = render(EntryPage, { props: { data: draft('2026-09-19T10:00:00Z', 'draft'), form: null } });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		await rerender({ data: draft('2026-09-19T10:05:00Z', 'published'), form: null });
+		await tick();
+		expect(title().value).toBe('Typed');
+	});
+
+	it('shows the stored values after a reload when nothing was typed', async () => {
+		const { rerender } = render(EntryPage, { props: { data: draft('2026-09-19T10:00:00Z', 'draft'), form: null } });
+		await rerender({ data: draft('2026-09-19T10:05:00Z', 'published', 'Two'), form: null });
+		await tick();
+		expect(title().value).toBe('Two');
+	});
+
+	it('replaces the edits with the revision a confirmed restore wrote', async () => {
+		forms.confirm.mockResolvedValue(true);
+		const opened = (updated: string, title: string) => ({
+			data: data({
+				item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title } },
+				revisions: [revision(9)],
+				revisionWindow: { hiddenOlder: 0, windowDays: null },
+			}),
+			form: { openedRevision: revision(4) } as never,
+		});
+		const { rerender } = render(EntryPage, { props: opened('2026-09-19T10:00:00Z', 'One') });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await after({ result: { type: 'redirect' }, update: async () => rerender(opened('2026-09-19T10:05:00Z', 'Restored')) });
+		await tick();
+		expect(title().value).toBe('Restored');
+		forms.confirm.mockResolvedValue(false);
+	});
+});
