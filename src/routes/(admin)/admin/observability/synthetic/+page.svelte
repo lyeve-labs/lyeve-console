@@ -23,7 +23,7 @@
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
+	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import AlertChannelFields from '#lib/components/AlertChannelFields.svelte';
@@ -60,6 +60,9 @@
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+
+	const probeEdits = unsavedEdits();
+	const channelEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -476,8 +479,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New probe'}>
-	<form {@attach unsaved.form}
+<Drawer dirty={probeEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New probe'}>
+	<form {@attach probeEdits.form} {@attach unsaved.form}
 		id="probe-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}
@@ -632,7 +635,7 @@
 
 {#if data.channelsFor}
 	{@const target = data.channelsFor}
-	<Drawer bind:open={channelsOpen} title="Notice channels for {target.probe.name}" onclose={closeChannels}>
+	<Drawer dirty={channelEdits.dirty} bind:open={channelsOpen} title="Notice channels for {target.probe.name}" onclose={closeChannels}>
 		{#if target.gate.state !== 'ok' || !target.read}
 			{#if target.gate.state === 'locked' || target.gate.state === 'absent'}
 				<NotEnabled
@@ -645,7 +648,7 @@
 				<Alert tone="danger">Could not load notice channels. Reload the page to try again.</Alert>
 			{/if}
 		{:else}
-			<form
+			<form {@attach channelEdits.form}
 				method="POST"
 				action="?/channels"
 				id="channels-form"

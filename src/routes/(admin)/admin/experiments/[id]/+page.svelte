@@ -43,6 +43,10 @@
 	import { ICON } from '#lib/icon.ts';
 	import { page } from '$app/state';
 	import { listBack } from '#lib/back.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const variantEdits = unsavedEdits();
+	const metricEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -357,8 +361,8 @@
 	</section>
 </PageShell>
 
-<Drawer bind:open={addingVariant} title="New variant">
-	<form id="variant-form" method="POST" action="?/addVariant" use:enhance={saveVariantSubmit.enhance}>
+<Drawer dirty={variantEdits.dirty} bind:open={addingVariant} title="New variant">
+	<form {@attach variantEdits.form} id="variant-form" method="POST" action="?/addVariant" use:enhance={saveVariantSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={variantFailure} />
 			<Input id="variant-name" name="name" label="Name" bind:value={variantName} required />
@@ -399,8 +403,8 @@
 	{/snippet}
 </Drawer>
 
-<Drawer bind:open={addingMetric} title="New metric">
-	<form id="metric-form" method="POST" action="?/addMetric" use:enhance={saveMetricSubmit.enhance}>
+<Drawer dirty={metricEdits.dirty} bind:open={addingMetric} title="New metric">
+	<form {@attach metricEdits.form} id="metric-form" method="POST" action="?/addMetric" use:enhance={saveMetricSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={metricFailure} />
 			<Input id="metric-name" name="name" label="Name" bind:value={metricName} required />

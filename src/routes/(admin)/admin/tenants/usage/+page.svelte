@@ -54,6 +54,9 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The plugin serves every quota write to a super admin only. An admin reads
@@ -494,8 +497,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={editorOpen} title={editing ? `Quota for ${editing.tenant_id}` : 'New quota'}>
-	<form method="POST" action="?/quota" id="quota-form" use:enhance={saveQuota.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open={editorOpen} title={editing ? `Quota for ${editing.tenant_id}` : 'New quota'}>
+	<form {@attach drawerEdits.form} method="POST" action="?/quota" id="quota-form" use:enhance={saveQuota.enhance} class="flex flex-col gap-4">
 		<FormErrors
 			message={failure.drawer?.error || undefined}
 			fields={errors}

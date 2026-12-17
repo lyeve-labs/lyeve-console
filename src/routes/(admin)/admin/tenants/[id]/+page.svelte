@@ -34,6 +34,9 @@
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { PageData, ActionData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -334,8 +337,8 @@
 	</section>
 </PageShell>
 
-<Drawer bind:open={memberOpen} title={editingMember ? `Roles for ${editingMember.email}` : 'New member'}>
-	<form method="post" action="?/grant" id="member-form" use:enhance={saveMember} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open={memberOpen} title={editingMember ? `Roles for ${editingMember.email}` : 'New member'}>
+	<form {@attach drawerEdits.form} method="post" action="?/grant" id="member-form" use:enhance={saveMember} class="flex flex-col gap-4">
 		<FormErrors message={grantError} fields={fieldErrors(memberFailure.drawer)} refused={grantRefusal} />
 		{#if editingMember}
 			<input type="hidden" name="user_id" value={editingMember.id} />

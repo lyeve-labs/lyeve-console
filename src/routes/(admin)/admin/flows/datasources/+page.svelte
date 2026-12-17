@@ -24,7 +24,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
-	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
+	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { page } from '$app/state';
 	import { flowBack } from '#lib/flow/back.ts';
 	import { untrack } from 'svelte';
@@ -42,6 +42,8 @@
 	import { AUTH_TYPES, EMPTY_AUTH, SSL_MODES, authFieldsOf, isAuthType, isSqlKind, secretKept, sslModeFor, type AuthFields } from '#lib/flow/datasources.ts';
 	import { relativeTime, formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -416,8 +418,8 @@
 		<Input {id} {label} {value} disabled hint={GRANT_HINT} />
 	{/snippet}
 
-	<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
-		<form {@attach unsaved.form}
+	<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
+		<form {@attach drawerEdits.form} {@attach unsaved.form}
 			method="POST"
 			action={editing ? '?/update' : '?/create'}
 			id="datasource-form"

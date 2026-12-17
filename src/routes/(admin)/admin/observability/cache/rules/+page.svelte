@@ -29,6 +29,9 @@
 	import { plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -252,8 +255,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={ruleOpen} title={editing ? 'Edit rule' : 'New rule'}>
-	<form id="cache-rule-form" method="POST" action={editing ? '?/updateRule' : '?/createRule'} use:enhance={saveRule.enhance}>
+<Drawer dirty={drawerEdits.dirty} bind:open={ruleOpen} title={editing ? 'Edit rule' : 'New rule'}>
+	<form {@attach drawerEdits.form} id="cache-rule-form" method="POST" action={editing ? '?/updateRule' : '?/createRule'} use:enhance={saveRule.enhance}>
 		<FormErrors
 			message={fromDrawer === 'rule' ? formError || undefined : undefined}
 			refused={fromDrawer === 'rule' ? refusal : null}

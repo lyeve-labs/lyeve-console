@@ -6,6 +6,9 @@
 	import type { InstanceLink } from '#lib/instance.svelte.ts';
 	import type { RefusalNotice } from '#lib/flow/types.ts';
 	import InlineUpgradeLink from '#lib/components/InlineUpgradeLink.svelte';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	/** An import's own failure. The page picks it out of the form result every action shares. */
 	export interface ImportFailure {
@@ -29,8 +32,8 @@
 	const submit = submitter(() => (open = false));
 </script>
 
-<Drawer bind:open title="Import a definition">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title="Import a definition">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/import"
 		id="flow-import-form"

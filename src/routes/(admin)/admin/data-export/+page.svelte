@@ -58,6 +58,10 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const startEdits = unsavedEdits();
+	const scheduleEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -496,12 +500,12 @@
 	{/if}
 </PageShell>
 
-<Drawer
+<Drawer dirty={startEdits.dirty}
 	bind:open={startOpen}
 	title="New export"
 	description="The export runs in the background. You can download the file here when it finishes."
 >
-	<form id="start-export-form" method="post" action="?/start" use:enhance={start.enhance}>
+	<form {@attach startEdits.form} id="start-export-form" method="post" action="?/start" use:enhance={start.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={startError} />
 			<Input id="export-name" name="name" label="Name" bind:value={name} required />
@@ -523,12 +527,12 @@
 	{/snippet}
 </Drawer>
 
-<Drawer
+<Drawer dirty={scheduleEdits.dirty}
 	bind:open={scheduleOpen}
 	title="New schedule"
 	description="Run this export on a timetable, in UTC. Missed runs are caught up with a single run."
 >
-	<form id="schedule-form" method="post" action="?/createSchedule" use:enhance={createSchedule.enhance}>
+	<form {@attach scheduleEdits.form} id="schedule-form" method="post" action="?/createSchedule" use:enhance={createSchedule.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={scheduleError} />
 			<Input id="schedule-name" name="name" label="Name" bind:value={schName} required />

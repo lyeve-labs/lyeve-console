@@ -41,6 +41,9 @@
 	import { ICON } from '#lib/icon.ts';
 	import { listQuery } from '#lib/back.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -333,8 +336,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New experiment'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New experiment'}>
+	<form {@attach drawerEdits.form}
 		id="experiment-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}

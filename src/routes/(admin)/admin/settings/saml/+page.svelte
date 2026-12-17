@@ -21,7 +21,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
-	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
+	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -43,6 +43,8 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -419,8 +421,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New provider'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New provider'}>
+	<form {@attach drawerEdits.form}
 		{@attach unsaved.form}
 		id="saml-provider-form"
 		method="POST"

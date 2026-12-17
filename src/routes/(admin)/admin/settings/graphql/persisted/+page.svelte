@@ -27,6 +27,9 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -174,8 +177,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title="New persisted query">
-	<form method="POST" action="?/register" id="persisted-form" use:enhance={register.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title="New persisted query">
+	<form {@attach drawerEdits.form} method="POST" action="?/register" id="persisted-form" use:enhance={register.enhance} class="flex flex-col gap-4">
 		<FormErrors message={failure.drawer?.error || undefined} />
 		<Textarea
 			id="persisted-query"

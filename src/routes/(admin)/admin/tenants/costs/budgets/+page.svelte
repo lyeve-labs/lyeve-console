@@ -28,6 +28,9 @@
 	import { formatDate, NO_VALUE } from '#lib/format.ts';
 	import { lastDay } from '#lib/cost/forms.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -204,8 +207,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title="New budget">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title="New budget">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/createBudget"
 		id="budget-form"

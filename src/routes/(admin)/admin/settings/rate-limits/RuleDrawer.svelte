@@ -7,6 +7,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { KeyBy, RateRule } from '#lib/api/rate-limit.ts';
 	import type { RouteOption } from '#lib/api/route-options.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		/** A failure of this drawer's own save that came back after it opened. */
@@ -111,8 +114,8 @@
 	const saveRuleSubmit = tracked(saveRule);
 </script>
 
-<Drawer bind:open title={editing ? 'Edit rule' : 'New rule'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? 'Edit rule' : 'New rule'}>
+	<form {@attach drawerEdits.form}
 		id="rate-rule-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}

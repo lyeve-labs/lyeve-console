@@ -5,6 +5,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { RateRule } from '#lib/api/rate-limit.ts';
 	import { closing } from './closing';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		/** A failure of this drawer's own save that came back after it opened. */
@@ -29,8 +32,8 @@
 	const saveGlobalSubmit = tracked(closing(() => (globalOpen = false), 'Global limit saved.'));
 </script>
 
-<Drawer bind:open={globalOpen} title="Global limit">
-	<form id="rate-global-form" method="POST" action="?/global" use:enhance={saveGlobalSubmit.enhance}>
+<Drawer dirty={drawerEdits.dirty} bind:open={globalOpen} title="Global limit">
+	<form {@attach drawerEdits.form} id="rate-global-form" method="POST" action="?/global" use:enhance={saveGlobalSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={error || undefined} />
 			<div class="grid gap-4 sm:grid-cols-2">

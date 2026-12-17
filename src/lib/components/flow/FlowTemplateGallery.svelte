@@ -12,6 +12,9 @@
 	import { ICON } from '#lib/icon.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { GATE_OK, type Gate } from '#lib/api/gate.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		open?: boolean;
@@ -63,7 +66,7 @@
 
 <!-- Drawers, like the schema builder's presets and import: a gallery and a
      form are panels beside the canvas, and a Modal is for a confirmation. -->
-<Drawer bind:open title="Use a template" size="lg">
+<Drawer dirty={drawerEdits.dirty} bind:open title="Use a template" size="lg">
 	<div class="flex flex-col gap-4">
 		<p class="text-sm text-muted">A template puts its trigger and nodes on this canvas. The flow keeps its name and slug, and nothing is saved until you save.</p>
 		{#if canUpdate}
@@ -74,7 +77,7 @@
 						<input type="hidden" name="document" value={flowDocument} />
 						<Button variant="secondary" type="submit" loading={templateSaving}>Save this flow as a template</Button>
 					</form>
-					<form method="POST" action="?/saveTemplate" enctype="multipart/form-data" use:enhance={templateSave} class="flex flex-col gap-4">
+					<form {@attach drawerEdits.form} method="POST" action="?/saveTemplate" enctype="multipart/form-data" use:enhance={templateSave} class="flex flex-col gap-4">
 						<Input id="template-url" name="url" type="url" label="URL" placeholder="https://example.com/flows/welcome.yaml" hint="An http or https address. Private and loopback addresses are not allowed." />
 						<FileInput id="template-file" name="file" label="Or a file" accept=".json,.yaml,.yml,application/json,application/yaml" />
 						<Textarea id="template-document" name="document" label="Or paste the definition" rows={6} class="[&_textarea]:text-xs" mono />

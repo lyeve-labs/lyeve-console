@@ -160,9 +160,42 @@
 	type BulkAction = 'publish' | 'unpublish' | 'delete';
 	const BULK_DONE: Record<BulkAction, string> = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
 	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
+	/** An entry an Undo puts back: its earlier status, the one the action set, and its name as the action read it. */
+	type Earlier = { id: string; status: string; set: string; name: string };
+
+	/**
+	 * What an Undo of a publish puts back: each entry the publish changed,
+	 * with the status it had before. Only a publish offers Undo. Its reverse
+	 * sets draft or archived, and the publish date stays. Putting an
+	 * unpublished entry back to published would date it as published now,
+	 * and lists sorted by that date would reorder, so an unpublish offers
+	 * none. A delete has none either, because the engine removes the entry
+	 * with its revisions.
+	 */
+	function undoOf(action: BulkAction, done: string[], before: Map<string, string>, names: Map<string, string>): Earlier[] {
+		if (action !== 'publish') return [];
+		return done.flatMap((id) => {
+			const status = before.get(id);
+			return status && status !== 'published' ? [{ id, status, set: 'published', name: names.get(id) ?? shortId(id) }] : [];
+		});
+	}
 
 	let bulkPending = $state<BulkAction | null>(null);
-	let bulkFailure = $state<{ action: BulkAction; done: number; entries: { name: string; reason: string }[] } | null>(null);
+	let bulkFailure = $state<{ action: BulkAction | 'restore'; done: number; entries: { name: string; reason: string }[] } | null>(
+		null,
+	);
+
+	/** What the alert says above the entries a bulk action or an Undo could not change. */
+	function failureSentence({ action, done, entries: failed }: NonNullable<typeof bulkFailure>): string {
+		const n = failed.length;
+		const count = (k: number) => `${formatCount(k)} ${plural(k, 'entry', 'entries')}`;
+		if (action === 'restore') {
+			const restored = done > 0 ? `${count(done)} restored to ${done === 1 ? 'its' : 'their'} earlier status. ` : '';
+			return `${restored}Could not restore the earlier status of ${count(n)}.`;
+		}
+		const went = done > 0 ? `${count(done)} ${BULK_DONE[action]}. ` : '';
+		return `${went}Could not ${action} ${count(n)}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`;
+	}
 
 	/**
 	 * Sends the selection to one action. The names are read as it is sent,
@@ -172,6 +205,7 @@
 	function actOn(action: BulkAction): SubmitFunction {
 		return ({ submitter }) => {
 			const names = new Map(chosen.map((e) => [e.id, nameOf(e)]));
+			const before = new Map(chosen.map((e) => [e.id, String(e.data._status ?? 'published')]));
 			bulkPending = action;
 			bulkFailure = null;
 			return async ({ result, update }) => {
@@ -189,7 +223,12 @@
 					{ quiet: true },
 				);
 				const n = bulk.done.length;
-				if (bulk.failed.length === 0) toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`);
+				if (bulk.failed.length === 0) {
+					const back = undoOf(action, bulk.done, before, names);
+					const said = `${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`;
+					if (back.length === 0) toast.success(said);
+					else undoToasts.push(toast.success(said, { action: { label: 'Undo', run: () => void restore(back) } }));
+				}
 				if (bulk.failed.length > 0) {
 					bulkFailure = {
 						action,
@@ -209,6 +248,57 @@
 			};
 		};
 	}
+
+	// The Undo toasts this list offered. Undo posts from this page, so each
+	// one closes when the reader leaves it. Another content type reuses this
+	// page, so a change of type closes them too.
+	const undoToasts: number[] = [];
+	// A derived settles on the same value, so a load that keeps the type,
+	// such as a filter or a page turn, leaves the toasts open.
+	const undoKey = $derived(data.activeSchema);
+	$effect(() => {
+		void undoKey;
+		return () => {
+			undoToasts.forEach((id) => toast.dismiss(id));
+			undoToasts.length = 0;
+		};
+	});
+
+	let restoring = $state.raw<Earlier[]>([]);
+	let restoreForm = $state<HTMLFormElement>();
+
+	async function restore(back: Earlier[]) {
+		restoring = back;
+		await tick();
+		restoreForm?.requestSubmit();
+	}
+
+	/**
+	 * Sends an Undo. A full success says so in a toast. Entries it could not
+	 * put back go to the alert a failed bulk action uses, each with its
+	 * reason, and a refused post shows its message above the list.
+	 */
+	const restoreSubmit: SubmitFunction = () => {
+		// Names come from the publish, because a status filter can have taken
+		// the entries off the list since.
+		const names = new Map(restoring.map((e) => [e.id, e.name]));
+		bulkFailure = null;
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
+			if (!bulk) return;
+			const n = bulk.done.length;
+			if (bulk.failed.length === 0) {
+				toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} restored to ${n === 1 ? 'its' : 'their'} earlier status.`);
+				return;
+			}
+			bulkFailure = {
+				action: 'restore',
+				done: n,
+				entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
+			};
+		};
+	};
 
 	const deleteChosen: SubmitFunction = async (input) => {
 		const n = chosen.length;
@@ -783,6 +873,16 @@
 	width="wide"
 	{back}
 >
+	<!-- An Undo posts here. It sits outside the table, which a publish or an
+	     unpublish can empty under a status filter. -->
+	<form id="bulk-restore" method="POST" action="?/restoreEntries" use:enhance={restoreSubmit} bind:this={restoreForm} class="hidden">
+		{#each restoring as e (e.id)}
+			<input type="hidden" name="id" value={e.id} />
+			<input type="hidden" name="status" value={e.status} />
+			<input type="hidden" name="set" value={e.set} />
+		{/each}
+	</form>
+
 	<!-- No description. The length of the page is not the size of the
 	     collection. Pagination below states the real total and the slice on
 	     screen, so the count belongs there and nowhere else. -->
@@ -832,10 +932,8 @@
 	{/if}
 
 	{#if bulkFailure}
-		{@const n = bulkFailure.entries.length}
-		{@const done = bulkFailure.done}
 		<Alert tone="danger" dismissible ondismiss={() => (bulkFailure = null)}>
-			{`${done > 0 ? `${formatCount(done)} ${plural(done, 'entry', 'entries')} ${BULK_DONE[bulkFailure.action]}. ` : ''}Could not ${bulkFailure.action} ${formatCount(n)} ${plural(n, 'entry', 'entries')}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`}
+			{failureSentence(bulkFailure)}
 			<ul class="mt-2 list-disc ps-5">
 				{#each bulkFailure.entries as failed, i (i)}
 					<li>{failed.name}: {failed.reason}</li>

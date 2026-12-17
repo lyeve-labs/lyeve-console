@@ -3,6 +3,13 @@ import { confirm } from '@lyeve-labs/ui-kit';
 import type { Attachment } from 'svelte/attachments';
 
 /**
+ * Forms a drawer or a dialog watches, each with what reads it again as saved.
+ * A post that stays open, such as a settings panel, is saved once its result
+ * applies, and applyingResult tells the panel here.
+ */
+const panels = new Map<HTMLFormElement, () => void>();
+
+/**
  * Posts whose result is being applied. A redirect an action answers with is
  * the reader's own save or publish, never the reader leaving, so the guard
  * lets it through. enhance in src/lib/enhance.ts counts each one here.
@@ -53,7 +60,10 @@ export async function applyingResult(form: HTMLFormElement, result: { type: stri
 	} finally {
 		applying--;
 	}
-	if (baselines.size === 0 || (result?.type !== 'success' && result?.type !== 'redirect')) return;
+	if (result?.type !== 'success' && result?.type !== 'redirect') return;
+	const saved = panels.get(form);
+	if (saved) requestAnimationFrame(saved);
+	if (baselines.size === 0) return;
 	requestAnimationFrame(() => {
 		for (const guarded of baselines.keys()) {
 			if (!guarded.isConnected) continue;
@@ -160,4 +170,76 @@ export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: (
 	};
 
 	return { form };
+}
+
+/**
+ * Whether the forms in one drawer or dialog hold edits nobody saved, for the
+ * kit's `dirty`, which then asks before Escape, the scrim or the close cross
+ * drops them.
+ *
+ *     const edits = unsavedEdits();
+ *     <Drawer bind:open dirty={edits.dirty}>
+ *       <form {@attach edits.form} ...>
+ *
+ * Each form is compared with what it held when it opened, so a value typed
+ * and deleted again is no edit. A successful post reads it as saved, and a
+ * reset reads it again. A kit control keeps its value in a hidden input that
+ * fires no event, so a click or a key anywhere reads the forms again once
+ * the control has drawn, the open list of a select included.
+ */
+export function unsavedEdits() {
+	const forms = new Map<HTMLFormElement, string | null>();
+	let dirty = $state(false);
+	const read = () => {
+		let held = false;
+		for (const [node, baseline] of forms) {
+			if (baseline !== null && node.isConnected && snapshot(node) !== baseline) held = true;
+		}
+		dirty = held;
+	};
+
+	const form: Attachment<HTMLFormElement> = (node) => {
+		const take = () => {
+			if (!forms.has(node)) return;
+			forms.set(node, snapshot(node));
+			read();
+		};
+		forms.set(node, null);
+		panels.set(node, take);
+		// Read once the controls have drawn, as settle does for a page.
+		const opened = requestAnimationFrame(take);
+		let later = 0;
+		const soon = () => {
+			cancelAnimationFrame(later);
+			later = requestAnimationFrame(read);
+		};
+		const now = () => {
+			read();
+			soon();
+		};
+		document.addEventListener('input', now, true);
+		document.addEventListener('change', now, true);
+		document.addEventListener('click', soon, true);
+		document.addEventListener('keyup', soon, true);
+		node.addEventListener('reset', soon);
+		return () => {
+			cancelAnimationFrame(opened);
+			cancelAnimationFrame(later);
+			document.removeEventListener('input', now, true);
+			document.removeEventListener('change', now, true);
+			document.removeEventListener('click', soon, true);
+			document.removeEventListener('keyup', soon, true);
+			node.removeEventListener('reset', soon);
+			forms.delete(node);
+			panels.delete(node);
+			read();
+		};
+	};
+
+	return {
+		form,
+		get dirty() {
+			return dirty;
+		},
+	};
 }

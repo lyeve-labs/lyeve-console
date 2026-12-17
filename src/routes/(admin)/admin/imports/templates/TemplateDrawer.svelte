@@ -20,6 +20,9 @@
 		type TransformDraft,
 	} from '#lib/api/bulk-import.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	/**
 	 * The drawer that creates or edits a mapping template: a saved mapping an
@@ -106,8 +109,8 @@
 	});
 </script>
 
-<Drawer bind:open title={editingTemplate ? `Edit ${editingTemplate.name}` : 'New template'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editingTemplate ? `Edit ${editingTemplate.name}` : 'New template'}>
+	<form {@attach drawerEdits.form}
 		id="template-form"
 		method="POST"
 		action={editingTemplate ? '?/updateTemplate' : '?/createTemplate'}

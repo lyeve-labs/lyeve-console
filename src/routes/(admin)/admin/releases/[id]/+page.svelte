@@ -42,6 +42,10 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const releaseEdits = unsavedEdits();
+	const itemEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -334,9 +338,9 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={editOpen} title="Edit release">
+<Drawer dirty={releaseEdits.dirty} bind:open={editOpen} title="Edit release">
 	{@const own = failureOf('update')}
-	<form method="POST" action="?/update" id="release-edit" use:enhance={save.enhance} class="flex flex-col gap-4">
+	<form {@attach releaseEdits.form} method="POST" action="?/update" id="release-edit" use:enhance={save.enhance} class="flex flex-col gap-4">
 		<FormErrors message={own.message} fields={own.fields} refused={own.refused} />
 		<Input id="release-name" name="name" label="Name" required bind:value={name} error={own.fields.name} />
 		<Textarea id="release-description" name="description" label="Description" rows={3} bind:value={description} />
@@ -347,9 +351,9 @@
 	{/snippet}
 </Drawer>
 
-<Drawer bind:open={addOpen} title="Include an entry">
+<Drawer dirty={itemEdits.dirty} bind:open={addOpen} title="Include an entry">
 	{@const own = failureOf('addItem')}
-	<form method="POST" action="?/addItem" id="release-add" use:enhance={add.enhance} class="flex flex-col gap-4">
+	<form {@attach itemEdits.form} method="POST" action="?/addItem" id="release-add" use:enhance={add.enhance} class="flex flex-col gap-4">
 		<FormErrors message={own.message} fields={own.fields} refused={own.refused} />
 		{#if data.choices}
 			<Select

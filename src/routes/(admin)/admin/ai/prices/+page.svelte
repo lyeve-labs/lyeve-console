@@ -15,6 +15,9 @@
 	import { formatDateTime } from '#lib/format.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -202,8 +205,8 @@
 	</AiSection>
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.model}` : 'New price'}>
-	<form method="POST" action="?/save" id="price-form" use:enhance={save.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.model}` : 'New price'}>
+	<form {@attach drawerEdits.form} method="POST" action="?/save" id="price-form" use:enhance={save.enhance} class="flex flex-col gap-4">
 		<FormErrors message={saveFailure} />
 		{#if editing}
 			<input type="hidden" name="kind" value={editing.kind} />

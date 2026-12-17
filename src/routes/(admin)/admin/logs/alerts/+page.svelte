@@ -31,6 +31,9 @@
 	import { formatCount } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -210,8 +213,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? 'Edit rule' : 'New rule'}>
-	<form method="POST" action="?/save" id="log-rule-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? 'Edit rule' : 'New rule'}>
+	<form {@attach drawerEdits.form} method="POST" action="?/save" id="log-rule-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
 		{#if inDrawer}
 			<FormErrors message={formError} {refused} />
 		{/if}

@@ -39,6 +39,10 @@
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const userEdits = unsavedEdits();
+	const passwordEdits = unsavedEdits();
 
 	type User = Extract<PageData['users'], { ok: true }>['value'][number];
 
@@ -358,8 +362,8 @@
 <!-- Create and edit share the drawer, as every list in the admin does. The
      roles are the only field an existing account exposes for editing. The
      email and the password stay as the engine holds them. -->
-<Drawer bind:open title={editing ? `Edit ${editing.email}` : 'New user'}>
-	<form
+<Drawer dirty={userEdits.dirty} bind:open title={editing ? `Edit ${editing.email}` : 'New user'}>
+	<form {@attach userEdits.form}
 		method="POST"
 		action={editing ? '?/updateRoles' : '?/create'}
 		id="user-form"
@@ -435,12 +439,12 @@
 <!-- The engine judges the password, so the form states no rule of its own
      and shows the refusal it gets back on the control. A super admin sets a
      password here. -->
-<Drawer
+<Drawer dirty={passwordEdits.dirty}
 	bind:open={passwordOpen}
 	title={passwordFor ? `Set password for ${passwordFor.email}` : 'Set password'}
 	description="Saving signs the user out of every session."
 >
-	<form
+	<form {@attach passwordEdits.form}
 		method="POST"
 		action="?/setPassword"
 		id="password-form"

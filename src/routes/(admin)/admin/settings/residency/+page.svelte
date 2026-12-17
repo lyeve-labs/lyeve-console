@@ -37,6 +37,9 @@
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -335,8 +338,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.display_name}` : 'New region'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.display_name}` : 'New region'}>
+	<form {@attach drawerEdits.form}
 		id="region-form"
 		method="POST"
 		action={editing ? '?/update' : '?/create'}

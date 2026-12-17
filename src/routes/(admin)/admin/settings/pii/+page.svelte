@@ -35,6 +35,9 @@
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const runTest = tracked(() => {});
@@ -325,8 +328,8 @@
 	save uses and stores nothing, which is what makes this safe to press
 	repeatedly while a pattern is being worked out.
 -->
-<Drawer bind:open title={editing.id ? `Edit ${editing.name}` : 'New rule'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing.id ? `Edit ${editing.name}` : 'New rule'}>
+	<form {@attach drawerEdits.form}
 		id="pii-rule-form"
 		method="POST"
 		action={editing.id ? '?/update' : '?/create'}
@@ -399,7 +402,7 @@
 		<p class="text-xs text-muted">
 			Paste something the pattern should hide. Nothing here is stored.
 		</p>
-		<form method="POST" action="?/test" use:enhance={runTest.enhance} class="flex flex-col gap-3">
+		<form {@attach drawerEdits.form} method="POST" action="?/test" use:enhance={runTest.enhance} class="flex flex-col gap-3">
 			<input type="hidden" name="pattern" value={editing.pattern} />
 			<input type="hidden" name="replacement" value={editing.replacement} />
 			<Textarea
