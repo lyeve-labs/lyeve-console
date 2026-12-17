@@ -1,5 +1,5 @@
 // Simple in-memory per-IP rate limiter for auth endpoints (login, setup, MFA).
-// Fixed-window counter: tracks attempts per IP within a configurable window.
+// Fixed-window counter: tracks attempts per IP within a fixed window.
 // Designed for a single-process BFF. Does not coordinate across replicas.
 
 interface Bucket {
@@ -9,18 +9,12 @@ interface Bucket {
 
 const store = new Map<string, Bucket>();
 
-// A deployment behind a reverse proxy, or one whose users share an address,
-// counts many callers as one and needs to size this for its own traffic. Absent
-// or unusable settings keep the shipped numbers.
-function envInt(name: string, fallback: number): number {
-	const raw = process.env[name];
-	if (!raw) return fallback;
-	const n = Number(raw);
-	return Number.isFinite(n) && n > 0 ? n : fallback;
-}
-
-export const WINDOW_MS = envInt('RATE_LIMIT_AUTH_WINDOW_MS', 60_000); // 60 seconds
-export const MAX_ATTEMPTS = envInt('RATE_LIMIT_AUTH_MAX_ATTEMPTS', 10); // generous for normal use, restrictive for brute force
+// The numbers are fixed. A setting that could raise them would also let a
+// deployment take thousands of password guesses a minute from one address.
+// Behind a proxy the limit counts each visitor once ADDRESS_HEADER names the
+// header that carries their address.
+export const WINDOW_MS = 60_000;
+export const MAX_ATTEMPTS = 10;
 
 /**
  * Why this limit would count every visitor as one, or null when it would not.
