@@ -92,28 +92,59 @@ function discard(): Promise<boolean> {
  */
 export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: () => boolean; ask?: () => Promise<boolean> } = {}) {
 	const holding = () => dirty() || edited();
+	// Set from the reader's yes until the navigation it allowed has finished.
 	let leaving = false;
+	let unstarted: ReturnType<typeof setTimeout> | undefined;
+	// The link or search form the reader used last, which a yes uses again.
+	let link: HTMLAnchorElement | null = null;
+	let search: HTMLFormElement | null = null;
 
-	beforeNavigate(({ cancel, to, willUnload }) => {
-		if (leaving || willUnload || !to || applying > 0 || !holding()) return;
+	beforeNavigate((navigation) => {
+		const { cancel, to, type, willUnload, complete } = navigation;
+		const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
+		if (leaving) {
+			clearTimeout(unstarted);
+			void Promise.resolve(complete)
+				.catch(() => {})
+				.finally(() => (leaving = false));
+			return;
+		}
+		if (willUnload || !to || applying > 0 || !holding()) return;
 		cancel();
+		const used = type === 'link' && link?.isConnected && link.href === to.url.href ? link : null;
+		const submitted = type === 'form' && search?.isConnected ? search : null;
 		void (async () => {
 			if (!(await ask())) return;
+			// The navigation goes ahead the way it was asked for. Back and
+			// Forward move by the same step rather than adding an entry, and a
+			// link or a search form is used again, so its own replace, scroll
+			// and focus options hold. Only a call from code is taken again by
+			// its address. A navigation that never starts frees the guard here.
 			leaving = true;
-			try {
-				await goto(to.url);
-			} finally {
-				leaving = false;
-			}
+			unstarted = setTimeout(() => (leaving = false), 1000);
+			if (type === 'popstate' && delta) history.go(delta);
+			else if (used) used.click();
+			else if (submitted) submitted.requestSubmit();
+			else await goto(to.url);
 		})();
 	});
 
 	$effect(() => {
 		const unload = (e: BeforeUnloadEvent) => {
-			if (holding()) e.preventDefault();
+			if (!leaving && holding()) e.preventDefault();
+		};
+		const note = (e: Event) => {
+			if (e.type === 'submit') search = e.target as HTMLFormElement;
+			else link = (e.target as Element | null)?.closest?.('a') ?? null;
 		};
 		window.addEventListener('beforeunload', unload);
-		return () => window.removeEventListener('beforeunload', unload);
+		document.addEventListener('click', note, true);
+		document.addEventListener('submit', note, true);
+		return () => {
+			window.removeEventListener('beforeunload', unload);
+			document.removeEventListener('click', note, true);
+			document.removeEventListener('submit', note, true);
+		};
 	});
 
 	const form: Attachment<HTMLFormElement> = (node) => {

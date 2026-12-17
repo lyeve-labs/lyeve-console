@@ -80,3 +80,46 @@ describe('guardUnsaved, after a post', () => {
 		expect(leave()).toHaveBeenCalled();
 	});
 });
+
+describe('guardUnsaved, after the reader discards', () => {
+	it('takes Back again by the same step instead of adding an entry', async () => {
+		const go = vi.spyOn(history, 'go').mockImplementation(() => {});
+		await page('saved');
+		type(forms[0], 'typed');
+		expect(leave({ type: 'popstate', delta: -1 })).toHaveBeenCalled();
+		await answered();
+		expect(go).toHaveBeenCalledWith(-1);
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('uses the link again, so its own options hold', async () => {
+		await page('saved');
+		type(forms[0], 'typed');
+		const link = document.createElement('a');
+		link.href = 'http://localhost/admin/users';
+		link.dataset.sveltekitReplacestate = '';
+		document.body.append(link);
+		const clicks = vi.fn((e: Event) => e.preventDefault());
+		link.addEventListener('click', clicks);
+		link.click();
+		expect(leave()).toHaveBeenCalled();
+		await answered();
+		expect(clicks).toHaveBeenCalledTimes(2);
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('lets every step of the allowed navigation through until it finishes', async () => {
+		await page('saved');
+		type(forms[0], 'typed');
+		leave({ type: 'goto' });
+		await answered();
+		expect(nav.goto).toHaveBeenCalled();
+		let finish: () => void = () => {};
+		const complete = new Promise<void>((resolve) => (finish = resolve));
+		expect(leave({ type: 'goto', complete })).not.toHaveBeenCalled();
+		expect(leave({ type: 'goto' })).not.toHaveBeenCalled();
+		finish();
+		await answered();
+		expect(leave()).toHaveBeenCalled();
+	});
+});
