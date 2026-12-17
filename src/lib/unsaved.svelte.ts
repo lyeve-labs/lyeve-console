@@ -98,6 +98,7 @@ export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: (
 	// The link or search form the reader used last, which a yes uses again.
 	let link: HTMLAnchorElement | null = null;
 	let search: HTMLFormElement | null = null;
+	let submitter: HTMLElement | null = null;
 
 	beforeNavigate((navigation) => {
 		const { cancel, to, type, willUnload, complete } = navigation;
@@ -124,7 +125,7 @@ export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: (
 			unstarted = setTimeout(() => (leaving = false), 1000);
 			if (type === 'popstate' && delta) history.go(delta);
 			else if (used) used.click();
-			else if (submitted) submitted.requestSubmit();
+			else if (submitted) submitted.requestSubmit((submitter as HTMLButtonElement | null)?.form === submitted ? submitter : undefined);
 			else await goto(to.url);
 		})();
 	});
@@ -134,7 +135,11 @@ export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: (
 			if (!leaving && holding()) e.preventDefault();
 		};
 		const note = (e: Event) => {
-			if (e.type === 'submit') search = e.target as HTMLFormElement;
+			if (e.type === 'submit') {
+				search = e.target as HTMLFormElement;
+				// The button pressed names the value the form sends with it.
+				submitter = (e as SubmitEvent).submitter;
+			}
 			else link = (e.target as Element | null)?.closest?.('a') ?? null;
 		};
 		window.addEventListener('beforeunload', unload);

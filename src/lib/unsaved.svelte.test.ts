@@ -108,6 +108,24 @@ describe('guardUnsaved, after the reader discards', () => {
 		expect(nav.goto).not.toHaveBeenCalled();
 	});
 
+	it('submits a search form again with the button that was pressed', async () => {
+		await page('saved');
+		type(forms[0], 'typed');
+		const search = document.createElement('form');
+		search.innerHTML = '<button name="view" value="list">List</button><button name="view" value="grid">Grid</button>';
+		document.body.append(search);
+		const pressed: (string | undefined)[] = [];
+		search.addEventListener('submit', (e) => {
+			e.preventDefault();
+			pressed.push((e.submitter as HTMLButtonElement | null)?.value);
+		});
+		(search.querySelectorAll('button')[1] as HTMLButtonElement).click();
+		expect(leave({ type: 'form' })).toHaveBeenCalled();
+		await answered();
+		expect(pressed).toEqual(['grid', 'grid']);
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
 	it('lets every step of the allowed navigation through until it finishes', async () => {
 		await page('saved');
 		type(forms[0], 'typed');
