@@ -185,6 +185,11 @@
 		typeof value === 'string' ? value : value === null || value === undefined ? '' : JSON.stringify(value, null, 2),
 	);
 
+
+	/** Names the multi-select's trigger by the label the form draws, whose id is the field's id and `-label`. */
+	function nameTrigger(node: HTMLElement) {
+		if (id) node.querySelector('[role="combobox"]')?.setAttribute('aria-labelledby', `${id}-label`);
+	}
 </script>
 
 <!-- No name, so the form never posts the half-entered text. Enter puts the ID
@@ -292,6 +297,11 @@
 				Could not load the entries in <code>{field.relation_to}</code>. Reload the page to try again.
 			</p>
 		{:else if relationItems.length > 0}
+			<!-- The kit names this trigger only by a label of its own, and the
+			     form draws the field's label itself, so the trigger is pointed
+			     at that label. Unnamed, it is a combobox a screen reader
+			     announces with no name. -->
+			<div class="contents" {@attach nameTrigger}>
 			<MultiSelect
 				{id}
 				{error}
@@ -309,6 +319,7 @@
 				noun="entries"
 				valueLabels={relationLabels}
 			/>
+			</div>
 			{#if relationCut}{@render entryId('Add ID')}{/if}
 		{:else if relationTotal === 0}
 			<p class="text-xs text-faint">

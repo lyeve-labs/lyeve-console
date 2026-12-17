@@ -159,8 +159,13 @@ describe('ContentForm', () => {
 				relations: { posts: { items: [content('id-1', { title: 'One' })], total: 1, failed: false } },
 			},
 		});
+		// The group and the kit's trigger inside it are both named by the
+		// visible label, not the column name.
 		const group = many.container.querySelector('[role="group"]');
-		expect(group?.getAttribute('aria-label')).toBe('f');
+		const label = many.container.querySelector('#field-f-label');
+		expect(label?.tagName).toBe('LABEL');
+		expect(group?.getAttribute('aria-labelledby')).toBe('field-f-label');
+		expect(many.container.querySelector('[role="combobox"]')?.getAttribute('aria-labelledby')).toBe('field-f-label');
 		expect(many.container.querySelector('label[for]')).toBeNull();
 		many.unmount();
 	});

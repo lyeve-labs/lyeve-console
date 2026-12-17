@@ -140,14 +140,14 @@
 			<!-- A control that names itself points at this label by its id. -->
 			<label
 				for={bind === 'for' ? labelTarget(field) : undefined}
-				id={bind === 'self' ? `field-${field.name}-label` : undefined}
+				id={bind === 'for' ? undefined : `field-${field.name}-label`}
 				class="text-sm font-medium text-fg"
 			>
 				{fieldLabel(field.name)}{#if field.required}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
 			</label>
 
 			{#if bind === 'group'}
-				<div role="group" aria-label={field.name}>
+				<div role="group" aria-labelledby="field-{field.name}-label">
 					<FieldInput
 						{field}
 						id="field-{field.name}"
