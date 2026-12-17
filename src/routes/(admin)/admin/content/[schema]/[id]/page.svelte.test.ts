@@ -748,6 +748,34 @@ describe('content entry editor, edits across a sibling post', () => {
 	});
 });
 
+describe('content entry editor, a restore that changed nothing', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const title = () => document.querySelector('input[name="title"]') as HTMLInputElement;
+	const at = (updated: string) => ({
+		data: data({
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title: 'One' } },
+			revisions: [revision(9)],
+			revisionWindow: { hiddenOlder: 0, windowDays: null },
+		}),
+		form: { openedRevision: revision(4) } as never,
+	});
+
+	it('keeps typed edits on the next reload when the restore left the entry as it was', async () => {
+		forms.confirm.mockResolvedValue(true);
+		const { rerender } = render(EntryPage, { props: at('2026-09-19T10:00:00Z') });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await after({ result: { type: 'redirect' }, update: async () => rerender(at('2026-09-19T10:00:00Z')) });
+		await fireEvent.input(title(), { target: { value: 'Typed again' } });
+		await rerender(at('2026-09-19T10:05:00Z'));
+		await tick();
+		expect(title().value).toBe('Typed again');
+		forms.confirm.mockResolvedValue(false);
+	});
+});
+
 describe('content entry editor, leaving with unsaved edits', () => {
 	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;

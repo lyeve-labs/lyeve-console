@@ -90,10 +90,16 @@
 			}
 		}
 		// The restored values replace the form whatever it holds, which the
-		// reader agreed to above. A refused restore leaves the edits alone.
+		// reader agreed to above. A refused restore leaves the edits alone,
+		// and so does one that left the entry as it was, so the next reload
+		// from Publish never takes the restore's permission.
 		return async ({ result, update }) => {
 			replacing = result.type !== 'failure' && result.type !== 'error';
-			await update();
+			try {
+				await update();
+			} finally {
+				replacing = false;
+			}
 		};
 	});
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
