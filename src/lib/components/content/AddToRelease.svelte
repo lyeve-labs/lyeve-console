@@ -52,7 +52,7 @@
 			<p class="text-sm text-muted">
 				In {holding.length === 1 ? 'a release' : `${holding.length} releases`}:
 				{#each releases.filter((r) => holding.includes(r.id)) as r, i (r.id)}
-					{i > 0 ? ', ' : ''}<a class="text-brand" href="/admin/releases/{r.id}">{r.name}</a>
+					{i > 0 ? ', ' : ''}<a class="text-brand underline" href="/admin/releases/{r.id}">{r.name}</a>
 				{/each}
 			</p>
 		{/if}
@@ -60,7 +60,7 @@
 			<Alert tone="danger">{couldNotLoad('releases', { reload: true })}</Alert>
 		{:else if options.length === 0}
 			<p class="text-sm text-muted">
-				No release is open for changes. <a class="text-brand" href="/admin/releases">Create one</a> to publish this entry with others.
+				No release is open for changes. <a class="text-brand underline" href="/admin/releases">Create one</a> to publish this entry with others.
 			</p>
 		{:else}
 			<form method="POST" action="?/addToRelease" use:enhance={add.enhance} class="flex flex-col gap-3">
