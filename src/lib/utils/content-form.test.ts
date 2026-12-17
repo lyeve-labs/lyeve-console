@@ -513,3 +513,44 @@ describe('datetime round trip - load then save with no edit', () => {
 	});
 });
 
+
+describe('serialize, a value saved unedited', () => {
+	it('sends a datetime the operator did not change exactly as stored', () => {
+		const fields = [field({ name: 'published_at', field_type: 'datetime' })];
+		const stored = { published_at: '2026-12-17T10:20:30.123456Z' };
+
+		const sent = JSON.parse(serialize(fields, buildFromData(fields, stored), stored));
+
+		expect(sent.published_at).toBe('2026-12-17T10:20:30.123456Z');
+	});
+
+	it('sends a datetime the operator changed as the instant they chose', () => {
+		const fields = [field({ name: 'published_at', field_type: 'datetime' })];
+		const stored = { published_at: '2026-12-17T10:20:30.123456Z' };
+		const values = buildFromData(fields, stored);
+		values.published_at = String(values.published_at).replace(/^2026-12-17/, '2026-12-18');
+
+		const sent = JSON.parse(serialize(fields, values, stored));
+
+		expect(sent.published_at).toBe('2026-12-18T10:20:30.123Z');
+	});
+
+	it('sends a read-only field that holds a value as stored, whatever the form holds', () => {
+		const fields = [field({ name: 'sku', field_type: 'text', read_only: true })];
+		const stored = { sku: 'SKU-1' };
+
+		const sent = JSON.parse(serialize(fields, { sku: 'changed' }, stored));
+
+		expect(sent.sku).toBe('SKU-1');
+	});
+});
+
+describe('serialize, a number past what a double holds', () => {
+	it('sends an integer past 2^53 and a long decimal as their digits', () => {
+		const fields = [field({ name: 'count', field_type: 'integer' }), field({ name: 'amount', field_type: 'decimal' })];
+
+		const sent = JSON.parse(serialize(fields, { count: '9007199254740993', amount: '12345678901234567.89' }));
+
+		expect(sent).toEqual({ count: '9007199254740993', amount: '12345678901234567.89' });
+	});
+});

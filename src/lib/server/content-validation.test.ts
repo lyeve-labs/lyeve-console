@@ -41,6 +41,7 @@ describe('a schema refusal from the content plugin', () => {
 			error: 'Check the highlighted fields.',
 			fieldErrors: { data: 'The key email holds a masked value.' },
 			errorKeys: { data: 'email' },
+			pathErrors: { 'data.email': 'The key email holds a masked value.' },
 		});
 	});
 
@@ -51,11 +52,31 @@ describe('a schema refusal from the content plugin', () => {
 			error: 'Check the highlighted fields.',
 			fieldErrors: { data: 'is not an address' },
 			errorKeys: { data: 'email' },
+			pathErrors: { 'data.email': 'is not an address' },
 		});
 	});
 
 	it('leaves any other failure to the caller', () => {
 		expect(fieldRefusalOf(new ApiError(409, 'slug already in use'), ['title'])).toBeNull();
 		expect(fieldRefusalOf(new Error('offline'), ['title'])).toBeNull();
+	});
+});
+
+describe('a refusal of a value inside a json field', () => {
+	it('marks a path into a list of objects on the field that holds it', () => {
+		const out = fieldRefusalOf(
+			refusal([
+				{ field: 'lines[2].sku', message: 'Enter sku.' },
+				{ field: 'lines[0].meta.at', message: 'Enter a date and time.' },
+			]),
+			['title', 'lines'],
+		);
+
+		expect(out).toEqual({
+			error: 'Check the highlighted fields.',
+			fieldErrors: { lines: 'Enter sku.' },
+			errorKeys: { lines: '[2].sku' },
+			pathErrors: { 'lines[2].sku': 'Enter sku.', 'lines[0].meta.at': 'Enter a date and time.' },
+		});
 	});
 });

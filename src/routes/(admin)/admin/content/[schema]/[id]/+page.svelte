@@ -78,6 +78,7 @@
 	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
+	let pathErrors = $state<Record<string, string>>({});
 	const save = tracked(() => {});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
@@ -129,6 +130,7 @@
 		if (form && 'fieldErrors' in form && form.fieldErrors) {
 			validationErrors = form.fieldErrors as Record<string, string>;
 			errorKeys = ('errorKeys' in form && form.errorKeys ? form.errorKeys : {}) as Record<string, string>;
+			pathErrors = ('pathErrors' in form && form.pathErrors ? form.pathErrors : {}) as Record<string, string>;
 		}
 	});
 
@@ -138,6 +140,7 @@
 			e.preventDefault();
 			validationErrors = errors;
 			errorKeys = {};
+			pathErrors = {};
 		}
 	}
 
@@ -423,6 +426,8 @@
 							{formValues}
 							{validationErrors}
 							{errorKeys}
+							{pathErrors}
+							stored={data.item?.data}
 							relations={data.relations}
 							linksFailed={data.linksFailed}
 							inverse={data.inverse}
