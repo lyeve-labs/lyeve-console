@@ -110,6 +110,9 @@ describe('TranslationsPanel', () => {
 		expect(screen.getByRole('link', { name: 'locales' }).getAttribute('href')).toBe(
 			'/admin/settings/localization',
 		);
+		// A link inside a sentence that differs only by its color fails a
+		// reader who cannot tell the colors apart.
+		expect(screen.getByRole('link', { name: 'locales' }).classList).toContain('underline');
 	});
 
 	it('says so when the plugin is entitled and not answering', () => {

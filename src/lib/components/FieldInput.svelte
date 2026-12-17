@@ -275,7 +275,7 @@
 					<p class="mt-1 text-xs text-muted">
 						<span>Showing the first {formatCount(inverse.items.length)} of {formatCount(inverse.total)} linked entries.</span>
 						{#if inverse.listHref}
-							<a href={inverse.listHref} class="text-brand underline-offset-2 hover:underline">View all {formatCount(inverse.total)}</a>
+							<a href={inverse.listHref} class="text-brand underline underline-offset-2">View all {formatCount(inverse.total)}</a>
 						{/if}
 					</p>
 				{/if}

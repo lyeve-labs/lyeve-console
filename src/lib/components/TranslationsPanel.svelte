@@ -181,7 +181,7 @@
 		{:else if targets.length === 0}
 			<p class="text-sm text-muted">
 				No locales to translate into yet. Enable one under
-				<a href="/admin/settings/localization" class="text-brand underline-offset-2 hover:underline">
+				<a href="/admin/settings/localization" class="text-brand underline underline-offset-2">
 					locales
 				</a>
 				to add it here as a tab.
@@ -196,7 +196,7 @@
 				<p class="text-xs text-faint">
 					No field on this content type is marked as translated, so every text field is shown. Mark
 					the ones you translate in the
-					<a href="/admin/schema" class="text-brand underline-offset-2 hover:underline">
+					<a href="/admin/schema" class="text-brand underline underline-offset-2">
 						schema builder
 					</a>
 					to show only those.
