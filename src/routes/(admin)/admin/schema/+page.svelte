@@ -45,6 +45,7 @@
 		refusalProblem,
 		wireSchema,
 		type Problem,
+		type Refused,
 		type Renaming,
 		type SchemaHistory,
 	} from '#lib/schema/editor.ts';
@@ -392,12 +393,12 @@
 				// A save that removes a field queues its drop, and the header counts the queue.
 				void invalidate(MIGRATIONS_DEPENDENCY);
 			} else if (result.type === 'failure') {
-				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean };
+				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean } & Refused;
 				saveError = d.error ?? 'Could not save the content type. Try again.';
 				stale = d.stale === true;
 				// A refusal that names a field or an index lands on the control
 				// that sets it, and the reader is taken there.
-				const refused = selected && d.error ? refusalProblem(selected, d.error) : null;
+				const refused = selected && d.error ? refusalProblem(selected, d.error, d) : null;
 				if (selected && refused) {
 					refusal = { problem: refused, at: canonical(selected) };
 					await tick();

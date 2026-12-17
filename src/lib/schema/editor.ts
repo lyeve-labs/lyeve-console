@@ -540,17 +540,112 @@ export function problemsOf(schema: Schema, others: Schema[], isNew: boolean, ren
 	return out;
 }
 
+/** The code and params the engine answers a refused definition with. */
+export interface Refused {
+	code?: unknown;
+	params?: unknown;
+}
+
+/** The codes whose params say where a refused definition is. */
+const DEFINITION_CODES = ['SCHEMA_DEFINITION_INVALID', 'SCHEMA_SELF_MANY_TO_MANY'];
+
 /**
  * The engine's save refusal as a problem on the control that fixes it, or
- * null when it names none.
+ * null when it names none, which leaves it to the banner.
  *
- * The engine names what it refused at the start of its message: a field by
- * its path through the field names, such as lines.sku, or an index by its
- * position. The words after the path pick the control: the options box, the
- * slug's source, the read-only box, the repeatable box or the type, and the
- * name otherwise.
+ * A refusal that carries a definition code is placed by its params alone: the
+ * field's path, the definition key and an index's position. One without a
+ * code is placed by its words, because an older schema plugin answers no
+ * code and its message is all there is to read.
  */
-export function refusalProblem(s: Schema, message: string): Problem | null {
+export function refusalProblem(s: Schema, message: string, refused: Refused = {}): Problem | null {
+	if (typeof refused.code === 'string' && DEFINITION_CODES.includes(refused.code)) {
+		const params = refused.params && typeof refused.params === 'object' ? (refused.params as Record<string, unknown>) : {};
+		return codedProblem(s, message, params);
+	}
+	return wordedProblem(s, message);
+}
+
+/** A row's name as a refusal shows it: a character outside these as a question mark, cut to 64. */
+const shownName = (name: string) => Array.from(name, (c) => (/[A-Za-z0-9_\-:]/.test(c) ? c : '?')).join('').slice(0, 64);
+
+/**
+ * The row a refusal's field path names, and its path through the row indexes.
+ * A segment is matched as the engine shows a name, so a refused name that
+ * held a dot, sent back with a question mark, still finds its row.
+ */
+function rowAt(s: Schema, path: string): { fieldId: string; at: string; field: SchemaField; nested: boolean } | null {
+	const [head, ...rest] = path.split('.');
+	const top = s.fields.find((f) => !f.system && shownName(f.name) === head);
+	if (!top) return null;
+	const fieldId = top.id ?? top.name;
+	let at = fieldId;
+	let field: SchemaField = top;
+	for (const part of rest) {
+		const i = (field.fields ?? []).findIndex((n) => shownName(n.name) === part);
+		if (i < 0) return null;
+		at = `${at}.${i}`;
+		field = field.fields![i];
+	}
+	return { fieldId, at, field, nested: rest.length > 0 };
+}
+
+/**
+ * The control that sets a definition key on a row, or null when the row
+ * shows none for it. A nested row has only its name, type, options and the
+ * repeatable box of a json field.
+ */
+function keyTarget(key: unknown, f: SchemaField, at: string, nested: boolean): string | null {
+	switch (key) {
+		case 'name':
+			return fieldNameTarget(at);
+		case 'field_type':
+			return `field-type-${at}`;
+		case 'options':
+			return f.field_type === 'text' ? `options-${at}` : null;
+		case 'repeatable':
+			return f.field_type === 'json' ? `json-repeatable-${at}` : null;
+	}
+	if (nested) return null;
+	switch (key) {
+		case 'read_only':
+			return `read-only-${at}`;
+		case 'source':
+			return typeOf(f) === 'slug' ? `slug-source-${at}` : null;
+		case 'precision':
+			return f.field_type === 'decimal' ? `decimal-precision-${at}` : null;
+		case 'scale':
+			return f.field_type === 'decimal' ? `decimal-scale-${at}` : null;
+		case 'relation_to':
+			return f.field_type === 'relation' ? `relation-target-${at}` : null;
+	}
+	return null;
+}
+
+function codedProblem(s: Schema, message: string, params: Record<string, unknown>): Problem | null {
+	const why = sentence(/validation error: ([^\n]+)/.exec(message)?.[1] ?? message);
+	if (params.key === 'indexes') {
+		const i = params.index;
+		if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= (s.indexes?.length ?? 0)) return null;
+		return { fieldId: null, target: `index-fields-${i}`, where: `Index ${i + 1}`, message: why };
+	}
+	// The builder has no control for the cross-field rules, and a refusal
+	// that names no field has no row to land on.
+	if (typeof params.field !== 'string') return null;
+	const row = rowAt(s, params.field);
+	if (!row) return null;
+	const target = keyTarget(params.key, row.field, row.at, row.nested) ?? fieldNameTarget(row.at);
+	return { fieldId: row.fieldId, target, where: `Field ${params.field}`, message: why };
+}
+
+/**
+ * A refusal without a code, placed by its words. The engine names what it
+ * refused at the start of its message: a field by its path through the field
+ * names, such as lines.sku, or an index by its position. The words after the
+ * path pick the control: the options box, the slug's source, the read-only
+ * box, the repeatable box or the type, and the name otherwise.
+ */
+function wordedProblem(s: Schema, message: string): Problem | null {
 	const index = /\bindexes\[(\d+)\]: validation error: ([^\n]+)/.exec(message);
 	if (index) {
 		const i = Number(index[1]);

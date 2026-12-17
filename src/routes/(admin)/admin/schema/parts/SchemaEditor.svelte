@@ -747,6 +747,7 @@
 						options={FIELD_TYPE_OPTIONS}
 						value={field.field_type}
 						onvaluechange={(v) => setFieldType(field, v, rowId)}
+						error={problemAt(`field-type-${rowId}`)}
 						class="w-36 shrink-0"
 					/>
 
@@ -1051,6 +1052,7 @@
 								min={DECIMAL_PRECISION_MIN}
 								max={DECIMAL_PRECISION_MAX}
 								bind:value={() => field.precision ?? DECIMAL_PRECISION_DEFAULT, (next: number) => setPrecision(field, next, `decimal-precision-${rowId}`)}
+								error={problemAt(`decimal-precision-${rowId}`)}
 							/>
 							<NumberInput
 								id="decimal-scale-{rowId}"

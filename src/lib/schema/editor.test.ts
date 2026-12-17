@@ -593,5 +593,80 @@ describe('the field catalog keys', () => {
 			expect(refusalProblem(catalog(), 'Could not save the content type. Try again.')).toBeNull();
 			expect(refusalProblem(catalog(), said('field "nowhere": validation error: nope'))).toBeNull();
 		});
+
+		describe('with the code and params the engine answers', () => {
+			const invalid = (params: Record<string, unknown>) => ({ code: 'SCHEMA_DEFINITION_INVALID', params });
+			// Worded so the reading of the sentence would land it elsewhere or nowhere.
+			const reworded = 'The value list repeats itself.';
+
+			it('lands the refusal by its params, whatever the message says', () => {
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'title', key: 'options' }))).toEqual({
+					fieldId: 'a',
+					target: 'options-a',
+					where: 'Field title',
+					message: 'The value list repeats itself.',
+				});
+				expect(refusalProblem(catalog(), said('field "title": validation error: option "a" is listed twice'), invalid({ field: 'title', key: 'read_only' }))?.target).toBe('read-only-a');
+			});
+
+			it('follows a nested path to the field it names', () => {
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.sku', key: 'options' }))).toMatchObject({ fieldId: 'c', target: 'options-c.0', where: 'Field lines.sku' });
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.meta.note', key: 'field_type' }))?.target).toBe('field-type-c.1.0');
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.meta', key: 'repeatable' }))?.target).toBe('json-repeatable-c.1');
+			});
+
+			it('lands each key on the control that sets it', () => {
+				const at = (field: string, key: string) => refusalProblem(catalog(), reworded, invalid({ field, key }))?.target;
+				expect(at('title', 'name')).toBe('field-name-a');
+				expect(at('title', 'field_type')).toBe('field-type-a');
+				expect(at('slug', 'source')).toBe('slug-source-b');
+				expect(at('lines', 'repeatable')).toBe('json-repeatable-c');
+			});
+
+			it('lands an index refusal on that index by its position', () => {
+				expect(refusalProblem(catalog(), reworded, invalid({ key: 'indexes', index: 0 }))).toEqual({
+					fieldId: null,
+					target: 'index-fields-0',
+					where: 'Index 1',
+					message: 'The value list repeats itself.',
+				});
+				expect(refusalProblem(catalog(), reworded, invalid({ key: 'indexes', index: 3 }))).toBeNull();
+			});
+
+			it('leaves a cross-field rule to the banner, because the builder has no control for the rules', () => {
+				expect(refusalProblem(catalog(), said('field "title": validation error: required_if names two fields'), invalid({ key: 'cross_field_validation' }))).toBeNull();
+			});
+
+			it('lands a key with no control of its own on the name of the field', () => {
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'code', key: 'default' }))?.target).toBe('field-name-d');
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.sku', key: 'help_text' }))?.target).toBe('field-name-c.0');
+				// The read-only box is on the top row only.
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.sku', key: 'read_only' }))?.target).toBe('field-name-c.0');
+				// A key the engine names later than this console reads the same way.
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'title', key: 'something_new' }))?.target).toBe('field-name-a');
+			});
+
+			it('finds a refused name the engine marked, and leaves an unknown field to the banner', () => {
+				const s = catalog();
+				s.fields[3].name = 'co.de';
+				expect(refusalProblem(s, reworded, invalid({ field: 'co?de', key: 'name' }))?.target).toBe('field-name-d');
+				s.fields[2].fields![0].name = 'sk u';
+				expect(refusalProblem(s, reworded, invalid({ field: 'lines.sk?u', key: 'name' }))?.target).toBe('field-name-c.0');
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'nowhere', key: 'name' }))).toBeNull();
+				expect(refusalProblem(catalog(), reworded, invalid({ field: 'lines.nowhere', key: 'name' }))).toBeNull();
+				expect(refusalProblem(catalog(), reworded, invalid({ key: 'name' }))).toBeNull();
+			});
+
+			it('lands a many_to_many to its own type on the target it names', () => {
+				const s = catalog();
+				Object.assign(s.fields[3], { field_type: 'relation', relation_type: 'many_to_many', relation_to: 'orders' });
+				expect(refusalProblem(s, reworded, { code: 'SCHEMA_SELF_MANY_TO_MANY', params: { field: 'code', key: 'relation_to' } })?.target).toBe('relation-target-d');
+			});
+
+			it('reads the words when the body carries no code', () => {
+				expect(refusalProblem(catalog(), said('field "title": validation error: option "a" is listed twice'), {})?.target).toBe('options-a');
+				expect(refusalProblem(catalog(), reworded, {})).toBeNull();
+			});
+		});
 	});
 });
