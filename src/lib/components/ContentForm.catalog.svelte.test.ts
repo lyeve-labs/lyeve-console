@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import ContentForm from './ContentForm.svelte';
 import type { SchemaField } from '@lyeve-labs/client';
@@ -190,6 +190,18 @@ describe('a json field with fields', () => {
 	});
 });
 
+describe('an empty json field', () => {
+	it('is posted as null from the JSON editor and from the form of its fields', () => {
+		const fields = [field('meta', 'json'), field('lines', 'json', { repeatable: true, fields: [field('sku', 'text')] })];
+		const formValues = $state({ meta: '', lines: '' });
+		render(ContentForm, { props: { fields, formValues } });
+
+		expect(screen.getByTestId('json-field')).toBeTruthy();
+		expect(screen.getByTestId('json-fields')).toBeTruthy();
+		expect(JSON.parse(serialize(fields, formValues))).toEqual({ meta: null, lines: null });
+	});
+});
+
 describe('a json field after review', () => {
 	const lines = field('lines', 'json', {
 		repeatable: true,
@@ -315,5 +327,66 @@ describe('a datetime inside a json field', () => {
 		const sent = JSON.parse(String(formValues.events));
 		expect(sent[0].at).toBe(new Date(Date.parse('2026-12-17T10:20:30Z') + 3_600_000).toISOString());
 		expect(sent[1].at).toBe('2026-12-01T08:00:00.000001Z');
+	});
+});
+
+describe('removing an item of a json field', () => {
+	const lines = field('lines', 'json', { repeatable: true, fields: [field('sku', 'text')] });
+
+	/** Removes line 2 of three and answers the sku of the control that holds focus. */
+	async function removeSecond(): Promise<string | undefined> {
+		const formValues = $state<Record<string, unknown>>({ lines: JSON.stringify([{ sku: 'a1' }, { sku: 'b2' }, { sku: 'c3' }]) });
+		render(ContentForm, { props: { fields: [lines], formValues } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+		await tick();
+		await tick();
+		return (document.activeElement as HTMLInputElement | null)?.value;
+	}
+
+	// An exit that never finishes, so the removed item stays in the list,
+	// inert, as it does in a browser for the length of its fade.
+	const playing = () => ({ cancel() {}, finish() {}, onfinish: null, currentTime: 0, playState: 'running', effect: null }) as unknown as Animation;
+
+	const animate = Element.prototype.animate;
+	afterEach(() => {
+		Element.prototype.animate = animate;
+		vi.unstubAllGlobals();
+	});
+
+	it('moves focus to the next item while the removed one fades out', async () => {
+		Element.prototype.animate = playing;
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+
+		expect(await removeSecond()).toBe('c3');
+	});
+
+	it('moves focus to the next item under reduced motion', async () => {
+		Element.prototype.animate = playing;
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+
+		expect(await removeSecond()).toBe('c3');
+	});
+});
+
+describe('a refusal inside a json field the operator added items to', () => {
+	it('moves focus to the refused control', async () => {
+		const lines = field('lines', 'json', { repeatable: true, fields: [field('sku', 'text')] });
+		const formValues = $state<Record<string, unknown>>({ lines: '' });
+		const { rerender } = render(ContentForm, { props: { fields: [lines], formValues } });
+		for (let i = 0; i < 3; i++) await fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+		const skus = screen.getAllByLabelText(/^Sku, line/);
+		for (const [i, sku] of ['ABC-1', 'ABC-2', 'bad sku'].entries()) await fireEvent.input(skus[i], { target: { value: sku } });
+
+		await rerender({
+			fields: [lines],
+			formValues,
+			validationErrors: { lines: 'Enter a value that matches the pattern.' },
+			errorKeys: { lines: '[2].sku' },
+			pathErrors: { 'lines[2].sku': 'Enter a value that matches the pattern.' },
+		});
+		await tick();
+
+		expect(document.activeElement).toBe(screen.getByLabelText(/^Sku, line 3/));
+		expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
 	});
 });

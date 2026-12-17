@@ -248,6 +248,12 @@ describe('extractM2MRelations', () => {
 // serialize / buildFromData / validate. rich_text & JSON edge cases
 
 describe('serialize - JSON and text edge cases', () => {
+	it('sends an empty json field as null, which the column can hold', () => {
+		const fields = [field({ name: 'meta', field_type: 'json' })];
+		expect(JSON.parse(serialize(fields, { meta: '' })).meta).toBeNull();
+		expect(JSON.parse(serialize(fields, { meta: '  \n ' })).meta).toBeNull();
+	});
+
 	it('keeps the raw value when JSON is malformed', () => {
 		const json = serialize([field({ name: 'meta', field_type: 'json' })], { meta: '{ not json' });
 		expect(JSON.parse(json).meta).toBe('{ not json');

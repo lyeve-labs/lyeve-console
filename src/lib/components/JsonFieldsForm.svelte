@@ -37,13 +37,10 @@
 
 	// Adding, removing or moving an item moves every path below it, so a
 	// refusal read before that would land on another item. It is dropped
-	// until the next save answers.
-	let restructured = $state(false);
-	$effect(() => {
-		void pathErrors;
-		void error;
-		restructured = false;
-	});
+	// until the next save answers. The answer shows in the same update that
+	// brings it, so the form can move focus to the control it refuses.
+	let movedUnder = $state.raw<{ pathErrors: Record<string, string>; error: string | undefined } | null>(null);
+	const restructured = $derived(movedUnder !== null && movedUnder.pathErrors === pathErrors && movedUnder.error === error);
 	const shownErrors = $derived(restructured ? {} : pathErrors);
 
 	const doc = $derived(value.trim() === '' || parseError(value) ? undefined : JSON.parse(value));
@@ -105,7 +102,7 @@
 		depth={1}
 		idBase={id}
 		pathErrors={shownErrors}
-		onrestructure={() => (restructured = true)}
+		onrestructure={() => (movedUnder = { pathErrors, error })}
 	/>
 	{#each loose as message, i (i)}
 		<p id={i === 0 ? `${id}-error` : undefined} class="text-xs text-danger">{message}</p>

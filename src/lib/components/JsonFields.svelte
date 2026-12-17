@@ -163,10 +163,15 @@
 		onchange([...items, {}]);
 	}
 
-	/** Moves focus into the item now at index, or to the add button when none is left there. */
+	/**
+	 * Moves focus into the item now at index, or to the add button when none
+	 * is left there. The item is found by its id, because a removed item stays
+	 * in the list, inert, while it fades out.
+	 */
 	async function focusItem(index: number) {
 		await tick();
-		const left = list?.querySelectorAll('[data-testid="json-item"]')[index];
+		const id = ids[index];
+		const left = id === undefined ? undefined : list?.querySelector(`[data-item="${id}"]`);
 		focusControl(left ?? list?.querySelector('[data-add-item] button'));
 	}
 
@@ -306,7 +311,7 @@
 		{:else}
 			<SortableList label="{labelOf(field)}{suffix}" items={rows} onmove={(m) => moveItem(m.from, m.to, m.items)}>
 				{#snippet row(item, i)}
-					<fieldset class="flex min-w-0 flex-1 items-start gap-2 py-2" data-testid="json-item">
+					<fieldset class="flex min-w-0 flex-1 items-start gap-2 py-2" data-testid="json-item" data-item={item.id}>
 						<legend class="sr-only">{item.label}{suffix}</legend>
 						<div class="flex min-w-0 flex-1 flex-col gap-2">
 							<span class="text-sm font-medium text-muted" aria-hidden="true">{item.label}</span>
