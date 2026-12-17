@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Schema, SchemaField } from '@lyeve-labs/client';
-import { appliedMessage, canonical, changesOf, createSchemaHistory, isRisky, problemsOf, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
+import { appliedMessage, canonical, changesOf, clearForType, createSchemaHistory, dropFieldRefs, isRisky, optionsText, problemsOf, refusalProblem, renameField, setOptions, COALESCE_MS, localizableProblem, dropUnlocalizableMark, isLocalizableFieldType, LOCALIZABLE_FIELD_TYPES } from './editor';
 
 const field = (id: string, name: string, over: Partial<SchemaField> = {}): SchemaField => ({
 	id,
@@ -274,5 +274,180 @@ describe('dropUnlocalizableMark', () => {
 		const field = { field_type: 'number', localized: false };
 		expect(dropUnlocalizableMark(field)).toBeNull();
 		expect(field.localized).toBe(false);
+	});
+});
+
+describe('the field catalog keys', () => {
+	/** A definition that uses every key of the catalog the way the engine accepts it. */
+	const catalog = (): Schema =>
+		schema(
+			'orders',
+			[
+				field('a', 'title', { options: ['draft', 'live'], default: 'draft', read_only: true }),
+				field('b', 'slug', { field_type: 'slug' as SchemaField['field_type'], source: 'title' }),
+				field('c', 'lines', {
+					field_type: 'json',
+					repeatable: true,
+					fields: [
+						{ name: 'sku', field_type: 'text', required: true, unique: false, indexed: false, options: ['a1', 'b2'] },
+						{ name: 'meta', field_type: 'json', required: false, unique: false, indexed: false, fields: [{ name: 'note', field_type: 'text', required: false, unique: false, indexed: false }] },
+					],
+				}),
+				field('d', 'code', { field_type: 'integer' }),
+			],
+			{ indexes: [{ fields: ['title', 'code'], unique: true }] },
+		);
+	const targets = (s: Schema) => problemsOf(s, [], false).map((p) => p.target);
+
+	it('passes a definition with every key valid', () => {
+		expect(problemsOf(catalog(), [], false)).toEqual([]);
+	});
+
+	it('refuses options with an empty value, a value twice or a default outside them', () => {
+		const s = catalog();
+		s.fields[0].options = ['draft', ''];
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: 'a', target: 'options-a', where: 'Field title', message: 'Remove the empty line from the options.' },
+		]);
+		s.fields[0].options = ['draft', 'live', 'draft'];
+		expect(problemsOf(s, [], false)[0].message).toBe('Remove the second draft from the options.');
+		s.fields[0].options = ['live'];
+		expect(problemsOf(s, [], false)[0].message).toBe('Add the default value, draft, to the options.');
+	});
+
+	it('refuses a slug built from a field that is missing or holds no plain text', () => {
+		const s = catalog();
+		s.fields[1].source = 'heading';
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: 'b', target: 'slug-source-b', where: 'Field slug', message: 'heading is not a field of this content type. Choose another field.' },
+		]);
+		s.fields[1].source = 'code';
+		expect(problemsOf(s, [], false)[0].message).toBe('code is an integer field. Choose a text, email or url field.');
+		s.fields[1].source = 'slug';
+		expect(problemsOf(s, [], false)[0].message).toBe('A slug cannot be built from itself. Choose another field.');
+	});
+
+	it('refuses read-only on a relation', () => {
+		const s = catalog();
+		s.fields.push(field('e', 'author', { field_type: 'relation', relation_type: 'belongs_to', relation_to: 'authors', read_only: true }));
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: 'e', target: 'read-only-e', where: 'Field author', message: 'A relation field cannot be read-only.' },
+		]);
+	});
+
+	it('names a field inside a json field by its path, and refuses what the engine refuses there', () => {
+		const s = catalog();
+		const lines = s.fields[2];
+		lines.fields![0].name = '2sku';
+		lines.fields![1].fields![0].options = ['x', 'x'];
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: 'c', target: 'field-name-c.0', where: 'Field lines.2sku', message: 'Use only letters, digits and underscores in the field name, and do not start it with a digit.' },
+			{ fieldId: 'c', target: 'options-c.1.0', where: 'Field lines.meta.note', message: 'Remove the second x from the options.' },
+		]);
+		lines.fields![0].name = 'Meta';
+		expect(problemsOf(s, [], false).map((p) => [p.target, p.message])).toContainEqual(['field-name-c.0', 'Meta is used by more than one field here.']);
+	});
+
+	it('asks a repeatable json field for the fields each item holds', () => {
+		const s = catalog();
+		s.fields[2].fields = undefined;
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: 'c', target: 'json-repeatable-c', where: 'Field lines', message: 'Add a field for each item to hold, or clear Repeatable.' },
+		]);
+	});
+
+	it('refuses an index of fewer than two fields, a field no index can key and a repeated index', () => {
+		const s = catalog();
+		s.indexes = [{ fields: ['title'] }];
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: null, target: 'index-fields-0', where: 'Index 1', message: 'Choose at least two fields.' },
+		]);
+		s.indexes = [{ fields: ['title', 'lines'] }];
+		expect(problemsOf(s, [], false)[0].message).toBe('An index cannot include lines, a json field. Remove it.');
+		s.fields.push(field('e', 'body', { field_type: 'rich_text' }), field('f', 'tags', { field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tags' }));
+		s.indexes = [{ fields: ['title', 'body'] }, { fields: ['title', 'tags'] }, { fields: ['title', 'gone'] }];
+		expect(targets(s)).toEqual(['index-fields-0', 'index-fields-1', 'index-fields-2']);
+		expect(problemsOf(s, [], false).map((p) => p.message)).toEqual([
+			'An index cannot include body, a rich_text field. Remove it.',
+			'An index cannot include tags, a many_to_many relation, which keeps no column on this table. Remove it.',
+			'gone is not a field of this content type. Remove it from the index.',
+		]);
+		s.indexes = [{ fields: ['title', 'code'] }, { fields: ['title', 'code'], unique: true }];
+		expect(problemsOf(s, [], false)).toEqual([
+			{ fieldId: null, target: 'index-fields-1', where: 'Index 2', message: 'Another index has the same fields in the same order.' },
+		]);
+	});
+
+	it('clears what a field cannot carry once its type changes', () => {
+		const s = catalog();
+		const [title, slug, lines] = s.fields;
+		clearForType(Object.assign(lines, { field_type: 'text' }));
+		expect('fields' in lines || 'repeatable' in lines).toBe(false);
+		clearForType(Object.assign(title, { field_type: 'number' }));
+		expect('options' in title).toBe(false);
+		clearForType(Object.assign(slug, { field_type: 'text' }));
+		expect('source' in slug).toBe(false);
+		const rel = field('e', 'author', { read_only: true, field_type: 'relation' });
+		clearForType(rel);
+		expect('read_only' in rel).toBe(false);
+	});
+
+	it('follows a renamed field into the slug and the indexes, and drops a removed one from both', () => {
+		const s = catalog();
+		renameField(s, s.fields[0], 'heading');
+		expect(s.fields[0].name).toBe('heading');
+		expect(s.fields[1].source).toBe('heading');
+		expect(s.indexes![0].fields).toEqual(['heading', 'code']);
+		s.fields.splice(0, 1);
+		dropFieldRefs(s, 'heading');
+		expect('source' in s.fields[0]).toBe(false);
+		expect(s.indexes![0].fields).toEqual(['code']);
+	});
+
+	it('keeps the references while another field still holds the old name', () => {
+		const s = catalog();
+		s.fields.push(field('e', 'title'));
+		renameField(s, s.fields[0], 'heading');
+		expect(s.fields[1].source).toBe('title');
+	});
+
+	it('writes options from one value a line, and stores none for an empty box', () => {
+		const f = field('a', 'state');
+		setOptions(f, 'draft\nlive');
+		expect(f.options).toEqual(['draft', 'live']);
+		expect(optionsText(f)).toBe('draft\nlive');
+		setOptions(f, '');
+		expect('options' in f).toBe(false);
+	});
+
+	describe('refusalProblem', () => {
+		const said = (rest: string) => `invalid content type: ${rest}`;
+
+		it('lands a refusal of a field inside a json field on that field by its path', () => {
+			expect(refusalProblem(catalog(), said('field "lines.meta": validation error: a field inside a json field cannot be relation'))).toEqual({
+				fieldId: 'c',
+				target: 'field-type-c.1',
+				where: 'Field lines.meta',
+				message: 'A field inside a json field cannot be relation.',
+			});
+			expect(refusalProblem(catalog(), said('field "lines.meta.note": validation error: identifier "x y" contains invalid characters'))?.target).toBe('field-name-c.1.0');
+		});
+
+		it('lands each key refusal on the control that sets the key', () => {
+			const at = (rest: string) => refusalProblem(catalog(), said(rest))?.target;
+			expect(at('field "title": validation error: option "a" is listed twice')).toBe('options-a');
+			expect(at('field "lines.sku": validation error: the default is not one of the options')).toBe('options-c.0');
+			expect(at('field "slug": validation error: source "x" names no field of this content type')).toBe('slug-source-b');
+			expect(at('field "title": validation error: a relation field cannot be read_only')).toBe('read-only-a');
+			expect(at('field "lines": validation error: repeatable needs fields, the fields each item holds')).toBe('json-repeatable-c');
+			expect(at('indexes[0]: validation error: index _ix over title, code takes up to 2048 bytes an entry, and this database keys at most 1700')).toBe('index-fields-0');
+			expect(at('field "code": validation error: the default is not a whole number within the int64 range')).toBe('field-name-d');
+		});
+
+		it('lands nothing for a refusal that names no control', () => {
+			expect(refusalProblem(catalog(), said('cross_field_validation: validation error: required_if names two fields'))).toBeNull();
+			expect(refusalProblem(catalog(), 'Could not save the content type. Try again.')).toBeNull();
+			expect(refusalProblem(catalog(), said('field "nowhere": validation error: nope'))).toBeNull();
+		});
 	});
 });

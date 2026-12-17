@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Added
+
+- The schema builder sets every key of the field catalog. A text field takes a list of options, one value a line, under its help text. The slug type builds a new entry's slug from a text, email or url field you choose. A Read-only box keeps a field's value from changing after the entry is created, and is off for a relation. A json field lists the fields of the object it holds, three levels deep at most, and Repeatable makes it hold a list of them. Indexes over two or more fields, unique or not, sit under the fields. Each key needs an engine that knows it.
+- The builder checks these keys as you type, with the rules the engine applies when you save. When the engine refuses a save anyway, its reason shows on the control it names, a field inside a json field included, and focus moves there.
+
+### Changed
+
+- Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, and the fields and Repeatable of a json field. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
+- Renaming or removing a field follows it into the slugs built from it and the indexes that name it.
+
 ## [0.33.0] - 2026-12-16
 
 ### Added

@@ -1,4 +1,4 @@
-import type { Schema, SchemaField } from '@lyeve-labs/client';
+import type { FieldType, Schema, SchemaField } from '@lyeve-labs/client';
 
 /**
  * What the schema builder checks while the operator types, what a save would
@@ -18,8 +18,38 @@ declare module '@lyeve-labs/client' {
 	interface SchemaField {
 		/** Never served on the public delivery routes. A system field cannot carry it. */
 		private?: boolean;
+		/** The values a text field may hold. */
+		options?: string[];
+		/** The field a slug is built from when a create leaves the slug empty. */
+		source?: string;
+		/** Set when the entry is created, and refused on an update that changes it. */
+		read_only?: boolean;
+		/** The fields of the object a json field holds. */
+		fields?: SchemaField[];
+		/** The json field holds a list of those objects rather than one. */
+		repeatable?: boolean;
+	}
+	interface Schema {
+		/** Indexes over two or more fields of the content type. */
+		indexes?: SchemaIndex[];
 	}
 }
+
+/*
+ * The catalog keys above, the index shape and the slug type below are in the
+ * client's next release. This alias and those declarations go once the
+ * console depends on that release.
+ */
+export interface SchemaIndex {
+	fields: string[];
+	unique?: boolean;
+}
+
+/** Every field type the builder offers: the client's, and slug. */
+export type BuilderFieldType = FieldType | 'slug';
+
+/** A field's type, read as the builder's wider union. */
+export const typeOf = (f: { field_type: string }): BuilderFieldType => f.field_type as BuilderFieldType;
 
 /** The engine's identifier rule, which every table and column name passes. */
 const IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -113,6 +143,154 @@ export function dropUnlocalizableMark(field: {
 /** The control that edits a field's name, by the id the page gives it. */
 export const fieldNameTarget = (fieldId: string) => `field-name-${fieldId}`;
 
+/** The field types a slug may be built from: the ones whose value is plain text. */
+export const SLUG_SOURCE_TYPES = ['text', 'email', 'url'] as const;
+
+/**
+ * How many levels of fields a definition holds, counted from a field of the
+ * content type. A json field's fields are the second level and theirs the
+ * third, which take no fields of their own.
+ */
+export const MAX_FIELD_DEPTH = 3;
+
+/** The field types a field inside a json field may not have. */
+export const NESTED_REFUSED_TYPES = ['relation', 'media', 'rich_text'] as const;
+
+/** The most fields one index names. The tenant column leads every index, and MySQL keys at most 16 columns. */
+export const MAX_INDEX_FIELDS = 15;
+
+/**
+ * Why a field's options cannot be saved, or null. The engine takes options on
+ * a text field only, and the builder clears them on any other type.
+ */
+function optionsProblem(f: SchemaField): string | null {
+	const options = f.options;
+	if (!options) return null;
+	if (options.length === 0 || options.some((o) => o === '')) return 'Remove the empty line from the options.';
+	const twice = options.find((o, i) => options.indexOf(o) !== i);
+	if (twice !== undefined) return `Remove the second ${twice} from the options.`;
+	if (f.default !== undefined && f.default !== null && !options.includes(f.default as string)) {
+		return `Add the default value, ${String(f.default)}, to the options.`;
+	}
+	return null;
+}
+
+/** Why a slug's source cannot be saved, or null. A slug may have no source. */
+function sourceProblem(s: Schema, f: SchemaField): string | null {
+	if (typeOf(f) !== 'slug' || !f.source) return null;
+	if (f.source === f.name) return 'A slug cannot be built from itself. Choose another field.';
+	const src = s.fields.find((x) => x.name === f.source);
+	if (!src) return `${f.source} is not a field of this content type. Choose another field.`;
+	if (!(SLUG_SOURCE_TYPES as readonly string[]).includes(src.field_type)) {
+		return `${src.name} is ${article(src.field_type)} ${src.field_type} field. Choose a text, email or url field.`;
+	}
+	return null;
+}
+
+const article = (word: string) => (/^[aeiou]/.test(word) ? 'an' : 'a');
+
+/**
+ * The problems of the fields inside a json field, each named by its path
+ * through the field names and targeted by its path through the row indexes.
+ */
+function nestedProblems(f: SchemaField, fieldId: string, at: string, named: string, out: Problem[]) {
+	if (f.repeatable && !f.fields?.length) {
+		out.push({ fieldId, target: `json-repeatable-${at}`, where: `Field ${named}`, message: 'Add a field for each item to hold, or clear Repeatable.' });
+	}
+	const children = f.fields ?? [];
+	const count = new Map<string, number>();
+	for (const n of children) count.set(n.name.toLowerCase(), (count.get(n.name.toLowerCase()) ?? 0) + 1);
+	children.forEach((n, i) => {
+		const path = `${at}.${i}`;
+		const where = n.name ? `Field ${named}.${n.name}` : `New field in ${named}, row ${i + 1}`;
+		const name = identifierProblem(n.name, 'field');
+		if (name) out.push({ fieldId, target: fieldNameTarget(path), where, message: name });
+		else if ((count.get(n.name.toLowerCase()) ?? 0) > 1) {
+			out.push({ fieldId, target: fieldNameTarget(path), where, message: `${n.name} is used by more than one field here.` });
+		}
+		const options = optionsProblem(n);
+		if (options) out.push({ fieldId, target: `options-${path}`, where, message: options });
+		nestedProblems(n, fieldId, path, `${named}.${n.name || 'new field'}`, out);
+	});
+}
+
+/**
+ * The problems of the indexes over several fields. Each names two to
+ * MAX_INDEX_FIELDS fields of the content type that keep a column an index
+ * can key, and no two name the same fields in the same order.
+ */
+function indexProblems(s: Schema, out: Problem[]) {
+	const seen = new Set<string>();
+	(s.indexes ?? []).forEach((ix, i) => {
+		const push = (message: string) => out.push({ fieldId: null, target: `index-fields-${i}`, where: `Index ${i + 1}`, message });
+		if (ix.fields.length < 2) return push('Choose at least two fields.');
+		if (ix.fields.length > MAX_INDEX_FIELDS) return push(`Choose at most ${MAX_INDEX_FIELDS} fields.`);
+		for (const name of ix.fields) {
+			const f = s.fields.find((x) => x.name === name && !x.system);
+			if (!f) return push(`${name} is not a field of this content type. Remove it from the index.`);
+			if (f.field_type === 'json' || f.field_type === 'rich_text') {
+				return push(`An index cannot include ${name}, ${article(f.field_type)} ${f.field_type} field. Remove it.`);
+			}
+			if (f.field_type === 'relation' && f.relation_type && f.relation_type !== 'belongs_to') {
+				return push(`An index cannot include ${name}, a ${f.relation_type} relation, which keeps no column on this table. Remove it.`);
+			}
+		}
+		const key = ix.fields.join('\u0000');
+		if (seen.has(key)) return push('Another index has the same fields in the same order.');
+		seen.add(key);
+	});
+}
+
+/**
+ * Deletes the keys a field's type cannot carry, after its type changed. The
+ * engine refuses each of them on another type rather than dropping it, and
+ * the builder offers no control for them there, so a key left behind would
+ * fail the save with nothing on screen to clear it.
+ */
+export function clearForType(f: SchemaField) {
+	const type = typeOf(f);
+	if (type !== 'decimal') {
+		delete f.precision;
+		delete f.scale;
+	}
+	if (type !== 'text') delete f.options;
+	if (type !== 'slug') delete f.source;
+	if (type !== 'json') {
+		delete f.fields;
+		delete f.repeatable;
+	}
+	if (type === 'relation') delete f.read_only;
+}
+
+/**
+ * Renames a field and follows it into the slugs built from it and the indexes
+ * that name it, which name it by its name. While another field still holds
+ * the old name, the references stay with that one.
+ */
+export function renameField(s: Schema, f: SchemaField, name: string) {
+	const from = f.name;
+	f.name = name;
+	if (!from || from === name || s.fields.some((x) => x !== f && x.name === from)) return;
+	for (const x of s.fields) if (x.source === from) x.source = name;
+	for (const ix of s.indexes ?? []) ix.fields = ix.fields.map((n) => (n === from ? name : n));
+}
+
+/** Takes a removed field out of the slugs built from it and the indexes that name it. */
+export function dropFieldRefs(s: Schema, name: string) {
+	if (!name || s.fields.some((x) => x.name === name)) return;
+	for (const x of s.fields) if (x.source === name) delete x.source;
+	for (const ix of s.indexes ?? []) ix.fields = ix.fields.filter((n) => n !== name);
+}
+
+/** A field's options as the box shows them, one value a line. */
+export const optionsText = (f: SchemaField): string => (f.options ?? []).join('\n');
+
+/** Writes the options box into the field. An empty box stores no options, so the field takes any text. */
+export function setOptions(f: SchemaField, text: string) {
+	if (text === '') delete f.options;
+	else f.options = text.split('\n');
+}
+
 /**
  * Everything that would make a save fail, in the order the page shows it.
  *
@@ -162,9 +340,68 @@ export function problemsOf(schema: Schema, others: Schema[], isNew: boolean): Pr
 			} else if (f.relation_to === schema.name && f.relation_type !== 'has_many') {
 				out.push({ fieldId: id, target: `relation-type-${id}`, where, message: 'A relation to its own content type has to be Has many.' });
 			}
+			if (f.read_only) out.push({ fieldId: id, target: `read-only-${id}`, where, message: 'A relation field cannot be read-only.' });
 		}
+		const options = optionsProblem(f);
+		if (options) out.push({ fieldId: id, target: `options-${id}`, where, message: options });
+		const source = sourceProblem(schema, f);
+		if (source) out.push({ fieldId: id, target: `slug-source-${id}`, where, message: source });
+		if (f.field_type === 'json') nestedProblems(f, id, id, f.name || 'new field', out);
 	}
+	indexProblems(schema, out);
 	return out;
+}
+
+/**
+ * The engine's save refusal as a problem on the control that fixes it, or
+ * null when it names none.
+ *
+ * The engine names what it refused at the start of its message: a field by
+ * its path through the field names, such as lines.sku, or an index by its
+ * position. The words after the path pick the control: the options box, the
+ * slug's source, the read-only box, the repeatable box or the type, and the
+ * name otherwise.
+ */
+export function refusalProblem(s: Schema, message: string): Problem | null {
+	const index = /\bindexes\[(\d+)\]: validation error: ([^\n]+)/.exec(message);
+	if (index) {
+		const i = Number(index[1]);
+		if (i >= (s.indexes?.length ?? 0)) return null;
+		return { fieldId: null, target: `index-fields-${i}`, where: `Index ${i + 1}`, message: sentence(index[2]) };
+	}
+	const named = /\bfield "([^"]+)": validation error: ([^\n]+)/.exec(message);
+	if (!named) return null;
+	const [head, ...rest] = named[1].split('.');
+	const top = s.fields.find((f) => !f.system && f.name === head);
+	if (!top) return null;
+	const fieldId = top.id ?? top.name;
+	let at = fieldId;
+	let node: SchemaField = top;
+	for (const part of rest) {
+		const i = (node.fields ?? []).findIndex((n) => n.name === part);
+		if (i < 0) return null;
+		at = `${at}.${i}`;
+		node = node.fields![i];
+	}
+	const why = named[2];
+	const target = /option/.test(why)
+		? `options-${at}`
+		: /source|built from itself/.test(why)
+			? `slug-source-${at}`
+			: /read_only/.test(why)
+				? `read-only-${at}`
+				: /repeatable/.test(why)
+					? `json-repeatable-${at}`
+					: /field_type|cannot be (relation|media|rich_text)\b/.test(why)
+						? `field-type-${at}`
+						: fieldNameTarget(at);
+	return { fieldId, target, where: `Field ${named[1]}`, message: sentence(why) };
+}
+
+/** The engine's reason as a sentence: a capital first and a period last. */
+function sentence(why: string): string {
+	const t = why.trim().replace(/[.]+$/, '');
+	return `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
 }
 
 export interface Change {

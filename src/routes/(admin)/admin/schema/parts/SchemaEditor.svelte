@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-	import { Alert, Badge, Button, Checkbox, Collapsible, CopyButton, Input, NumberInput, SectionHeading, SegmentedControl, Select, Tabs, motion, type SelectOption } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Checkbox, Collapsible, CopyButton, Input, MultiSelect, NumberInput, SectionHeading, SegmentedControl, Select, Tabs, Textarea, motion, type SelectOption } from '@lyeve-labs/ui-kit';
 	import type { FieldType, Schema, SchemaField, TransportMode, TransportName } from '@lyeve-labs/client';
 	import { dndzone, type DndEvent } from 'svelte-dnd-action';
 	import { tick } from 'svelte';
@@ -21,12 +21,13 @@
 	import { collectionRoutes } from '#lib/api/collection-api.ts';
 	import { curlFor } from '#lib/api/request-preview.ts';
 	import { RELATION_KINDS, fkColumn, inverseCandidates, isInverse, planRelation, planSchemaRelations, tableName, type RelationType } from '#lib/relations.ts';
-	import { decimalScale, dropUnlocalizableMark, fieldNameTarget, localizableProblem, type Problem } from '#lib/schema/editor.ts';
+	import { SLUG_SOURCE_TYPES, clearForType, decimalScale, dropUnlocalizableMark, fieldNameTarget, localizableProblem, optionsText, renameField, setOptions, typeOf, type Problem, type SchemaIndex } from '#lib/schema/editor.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { methodTone } from '#lib/tones.ts';
+	import NestedFields from './NestedFields.svelte';
 	import SchemaHistory from './SchemaHistory.svelte';
 	import type { DdlHistory } from './ddl-history.svelte';
-	import { FIELD_TYPE_DESCRIPTIONS, addField, addRelation, contentApiPath, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
+	import { FIELD_TYPE_DESCRIPTIONS, FIELD_TYPE_OPTIONS, addField, addRelation, contentApiPath, dropInertFlags, fieldLabel, inertFlags, isTimestamp, removeField } from './schema-fields';
 
 	/**
 	 * The editor for one schema. The list view shows it beside the rail and the
@@ -97,33 +98,6 @@
 	}
 
 	type SystemColumn = 'with_created_at' | 'with_updated_at' | 'with_soft_delete' | 'with_draft_publish' | 'with_localization';
-
-	/**
-	 * The field types, grouped and searchable.
-	 *
-	 * The labels stay the machine names the API stores, so what the picker says
-	 * is what the schema holds and what the docs call it. The friendly words go
-	 * in `keywords`, where they find the row without renaming it.
-	 */
-	const FIELD_TYPE_OPTIONS: SelectOption[] = [
-		{ value: 'text', label: 'text', group: 'Text', keywords: ['string', 'varchar'] },
-		{ value: 'rich_text', label: 'rich_text', group: 'Text', keywords: ['html', 'body', 'wysiwyg'] },
-		{ value: 'email', label: 'email', group: 'Text' },
-		{ value: 'url', label: 'url', group: 'Text', keywords: ['link', 'href'] },
-		{ value: 'uid', label: 'uid', group: 'Text', keywords: ['slug', 'identifier', 'uuid'] },
-		{ value: 'number', label: 'number', group: 'Numbers and dates', keywords: ['float', 'double'] },
-		{ value: 'integer', label: 'integer', group: 'Numbers and dates', keywords: ['int', 'bigint', 'whole number'] },
-		{ value: 'decimal', label: 'decimal', group: 'Numbers and dates', keywords: ['numeric', 'money', 'price', 'currency'] },
-		{ value: 'boolean', label: 'boolean', group: 'Numbers and dates', keywords: ['true', 'false', 'flag'] },
-		{ value: 'date', label: 'date', group: 'Numbers and dates' },
-		{ value: 'datetime', label: 'datetime', group: 'Numbers and dates', keywords: ['timestamp'] },
-		{ value: 'json', label: 'json', group: 'Structured', keywords: ['object', 'array'] },
-		{ value: 'media', label: 'media', group: 'Structured', keywords: ['image', 'file', 'upload'] },
-		// Its own group, so the heading says the word. Under Structured it would
-		// sit below the fold of a picker that opens scrolled to the top, past
-		// media, where nobody looking for relations thinks to scroll.
-		{ value: 'relation', label: 'relation', group: 'Relations', keywords: ['foreign key', 'fk', 'reference', 'join', 'belongs to', 'has many'] },
-	];
 
 	/**
 	 * The relation kinds, read from the module that knows what each one does.
@@ -240,7 +214,7 @@
 	let brokenRelations = $derived(planSchemaRelations(schema, schemas).filter((r) => r.plan.problem !== null));
 
 	const problemFor = (id: string) => problems.find((p) => p.fieldId === id && p.target === fieldNameTarget(id))?.message;
-	const schemaNameProblem = $derived(problems.find((p) => p.fieldId === null)?.message);
+	const schemaNameProblem = $derived(problems.find((p) => p.target === 'schema-name')?.message);
 	const problemAt = (target: string) => problems.find((p) => p.target === target)?.message;
 
 	/**
@@ -254,19 +228,14 @@
 		else if (localizableProblem(field) === null) delete localizedCleared[key];
 	}
 
-	function setFieldType(field: SchemaField, next: FieldType, rowId: string) {
-		field.field_type = next;
+	function setFieldType(field: SchemaField, next: string, rowId: string) {
+		field.field_type = next as FieldType;
 		followLocalizable(field, rowId);
 		// A relation with no type saves as a relation to nothing. The picker
 		// beside this one already reads as belongs_to, so the field agrees with
 		// what the operator can see rather than with an empty box behind it.
 		if (next === 'relation' && !field.relation_type) field.relation_type = 'belongs_to';
-		// Only a decimal has a precision and a scale, and the engine refuses
-		// either on any other type.
-		if (next !== 'decimal') {
-			delete field.precision;
-			delete field.scale;
-		}
+		clearForType(field);
 		dropInertFlags(field);
 	}
 
@@ -359,6 +328,52 @@
 		return target.display_name || target.name;
 	}
 
+	/** What the chevron band of a row holds: help text, and a text field's options. */
+	const bandName = (field: SchemaField) => (field.field_type === 'text' ? 'Help text and options' : 'Help text');
+
+	/** The band is open when it was opened, or while its options box has a problem to show. */
+	const bandOpen = (field: SchemaField, rowId: string) =>
+		helpOpen[rowId] === true || (field.field_type === 'text' && problemAt(`options-${rowId}`) !== undefined);
+
+	/**
+	 * The fields a slug may be built from: the named text, email and url
+	 * fields of this content type. A source that no longer qualifies stays
+	 * listed, so the picker shows the value the form saves beside its problem.
+	 */
+	function sourceOptions(field: SchemaField): SelectOption[] {
+		const options: SelectOption[] = [{ value: '', label: 'None' }];
+		for (const f of schema.fields) {
+			if (f.system || !f.name || f === field) continue;
+			if ((SLUG_SOURCE_TYPES as readonly string[]).includes(f.field_type)) options.push({ value: f.name, label: f.name });
+		}
+		if (field.source && !options.some((o) => o.value === field.source)) options.push({ value: field.source, label: field.source });
+		return options;
+	}
+
+	/**
+	 * The fields an index may name: each named field that keeps a column an
+	 * index can key, and the fields the index already names, so a member that
+	 * no longer qualifies shows beside its problem and can be removed.
+	 */
+	function indexOptions(ix: SchemaIndex): SelectOption[] {
+		const keyable = (f: SchemaField) =>
+			f.field_type !== 'json' && f.field_type !== 'rich_text' && (f.field_type !== 'relation' || (f.relation_type ?? 'belongs_to') === 'belongs_to');
+		const names = schema.fields.filter((f) => !f.system && f.name && keyable(f)).map((f) => f.name);
+		for (const n of ix.fields) if (!names.includes(n)) names.push(n);
+		return names.map((n) => ({ value: n, label: n }));
+	}
+
+	function addIndex() {
+		schema.indexes = [...(schema.indexes ?? []), { fields: [] }];
+	}
+
+	/** Removes an index, and the key with the last one, so a type with none saves as it was. */
+	function removeIndex(i: number) {
+		const next = (schema.indexes ?? []).filter((_, j) => j !== i);
+		if (next.length > 0) schema.indexes = next;
+		else delete schema.indexes;
+	}
+
 	/** The schema plugin refuses longer help text. */
 	const HELP_TEXT_MAX = 500;
 
@@ -386,6 +401,7 @@
 		<span class="hidden w-10 shrink-0 @xl:block"></span>
 		<span class="hidden w-14 shrink-0 @xl:block"></span>
 		<span class="hidden w-12 shrink-0 @xl:block"></span>
+		<span class="hidden w-16 shrink-0 @xl:block"></span>
 		<span class="hidden w-8 shrink-0 @xl:block"></span>
 		<span class="hidden w-8 shrink-0 @xl:block"></span>
 	</div>
@@ -406,6 +422,7 @@
 		<span class="hidden w-10 shrink-0 @xl:block"></span>
 		<span class="hidden w-14 shrink-0 @xl:block"></span>
 		<span class="hidden w-12 shrink-0 @xl:block"></span>
+		<span class="hidden w-16 shrink-0 @xl:block"></span>
 		<span class="hidden w-8 shrink-0 @xl:block"></span>
 		<span class="hidden w-8 shrink-0 @xl:block"></span>
 	</div>
@@ -652,6 +669,7 @@
 		<span class="w-10 shrink-0 text-center" title="Translated per locale">i18n</span>
 		<span class="w-14 shrink-0 text-center" title="Never served on public delivery">Private</span>
 		<span class="w-12 shrink-0 text-center" title="Never read or filled by the assistant">No AI</span>
+		<span class="w-16 shrink-0 text-center" title="Set when the entry is created and never changed after">Read-only</span>
 		<span class="w-8 shrink-0"></span>
 		<span class="w-8 shrink-0"></span>
 	</div>
@@ -685,7 +703,7 @@
 						aria-label="Field name"
 						autocomplete="off"
 						placeholder="field_name"
-						bind:value={field.name}
+						bind:value={() => field.name, (v: string) => renameField(schema, field, v)}
 						error={problemFor(rowId)}
 						class="min-w-40 flex-1"
 					/>
@@ -698,7 +716,7 @@
 						searchable
 						options={FIELD_TYPE_OPTIONS}
 						value={field.field_type}
-						onvaluechange={(v) => setFieldType(field, v as FieldType, rowId)}
+						onvaluechange={(v) => setFieldType(field, v, rowId)}
 						class="w-36 shrink-0"
 					/>
 
@@ -767,16 +785,36 @@
 							onchange={(checked) => (field.no_ai = checked || undefined)}
 						/>
 					</div>
+					<!-- Set when the entry is created, and an update that changes it is
+					     refused. A relation is written through its key column or its
+					     link table, which that check does not read, so the box is off
+					     there. Unchecked stores no mark, as Private does. -->
+					<div
+						class="flex shrink-0 items-center gap-1.5 @xl:w-16 @xl:justify-center"
+						title={field.field_type === 'relation' ? 'A relation field cannot be read-only.' : 'Set when the entry is created and never changed after'}
+					>
+						<span class="text-xs text-faint @xl:hidden" aria-hidden="true">Read-only</span>
+						<Checkbox
+							id="read-only-{rowId}"
+							size="sm"
+							label="Read-only, {fieldLabel(field)}"
+							labelHidden
+							checked={field.read_only === true}
+							disabled={field.field_type === 'relation' && field.read_only !== true}
+							onchange={(checked) => (field.read_only = checked || undefined)}
+							error={problemAt(`read-only-${rowId}`)}
+						/>
+					</div>
 					<button
 						type="button"
 						onclick={() => (helpOpen[rowId] = !helpOpen[rowId])}
-						aria-expanded={helpOpen[rowId] === true}
+						aria-expanded={bandOpen(field, rowId)}
 						aria-controls="help-band-{rowId}"
-						aria-label="Help text, {fieldLabel(field)}"
-						title={field.help_text ? 'Help text set' : 'Add help text'}
-						class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-2 hover:text-fg {field.help_text ? 'text-brand' : 'text-faint'}"
+						aria-label="{bandName(field)}, {fieldLabel(field)}"
+						title={field.help_text || field.options ? `${bandName(field)} set` : bandName(field)}
+						class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-2 hover:text-fg {field.help_text || field.options ? 'text-brand' : 'text-faint'}"
 					>
-						<ChevronDown size={ICON.sm} class="transition-transform duration-base {helpOpen[rowId] ? 'rotate-180' : ''}" />
+						<ChevronDown size={ICON.sm} class="transition-transform duration-base {bandOpen(field, rowId) ? 'rotate-180' : ''}" />
 					</button>
 					{#if canWrite}
 					<button
@@ -797,9 +835,11 @@
 				<p class="-mt-2 px-3 pb-2 pl-9 text-xs text-muted">{FIELD_TYPE_DESCRIPTIONS[field.field_type]}</p>
 			{/if}
 
-			{#if helpOpen[rowId]}
+			{#if bandOpen(field, rowId)}
 				<!-- Its own band under the row, as the relation's is: on the row's
-				     line a sentence-long input has no room to be read. -->
+				     line a sentence-long input has no room to be read. A text
+				     field's options sit here too, folded with it, because most text
+				     fields take any text and a box under each would crowd the list. -->
 				<div class="grid" transition:motion.collapse>
 					<div class="min-h-0">
 						<div id="help-band-{rowId}" class="border-t border-line/60 bg-surface/60 p-3" use:keysStayInRow>
@@ -813,6 +853,18 @@
 								value={field.help_text ?? ''}
 								oninput={(e: Event & { currentTarget: HTMLInputElement }) => (field.help_text = e.currentTarget.value || undefined)}
 							/>
+							{#if field.field_type === 'text'}
+								<div class="mt-3">
+									<Textarea
+										id="options-{rowId}"
+										label="Options"
+										hint="The values this field accepts, one a line. Leave empty to accept any text."
+										rows={3}
+										bind:value={() => optionsText(field), (v: string) => setOptions(field, v)}
+										error={problemAt(`options-${rowId}`)}
+									/>
+								</div>
+							{/if}
 						</div>
 					</div>
 				</div>
@@ -963,6 +1015,37 @@
 						</div>
 					</div>
 				</div>
+			{:else if typeOf(field) === 'slug'}
+				<!-- The source decides what a new entry's slug is built from, so it
+				     sits in a band under the row, as a decimal's size does. -->
+				<div class="grid" transition:motion.collapse>
+					<div class="min-h-0">
+						<div class="border-t border-line/60 bg-surface/60 p-3" data-testid="slug-panel-{rowId}" use:keysStayInRow>
+							<Select
+								id="slug-source-{rowId}"
+								label="Built from"
+								hint="A new entry saved without a slug gets one made from this field. An update never changes it."
+								options={sourceOptions(field)}
+								value={field.source ?? ''}
+								onvaluechange={(v) => {
+									if (v) field.source = v;
+									else delete field.source;
+								}}
+								error={problemAt(`slug-source-${rowId}`)}
+							/>
+						</div>
+					</div>
+				</div>
+			{:else if field.field_type === 'json'}
+				<!-- The fields of the object the value holds. Without any, the
+				     field takes any JSON, as it always has. -->
+				<div class="grid" transition:motion.collapse>
+					<div class="min-h-0">
+						<div class="border-t border-line/60 bg-surface/60 p-3" data-testid="json-panel-{rowId}" use:keysStayInRow>
+							<NestedFields parent={field} at={rowId} named={field.name || 'new field'} depth={1} {canWrite} {problemAt} />
+						</div>
+					</div>
+				</div>
 			{/if}
 		</div>
 	{/each}
@@ -999,6 +1082,48 @@
 	</span>
 </div>
 {/if}
+
+<div class="flex flex-col gap-3 border-t border-line pt-4" data-testid="schema-indexes">
+	<div>
+		<SectionHeading level={3}>Indexes</SectionHeading>
+		<span class="mt-1 block text-xs text-faint">
+			Speed up queries that filter on two or more fields together. A unique index allows no two entries
+			with the same values in all of them.
+		</span>
+	</div>
+	{#each schema.indexes ?? [] as ix, i}
+		<div class="flex flex-wrap items-start gap-3 rounded-lg border border-line bg-surface-2 p-3">
+			<MultiSelect
+				id="index-fields-{i}"
+				label="Fields of index {i + 1}"
+				placeholder="Choose fields"
+				options={indexOptions(ix)}
+				value={ix.fields}
+				onchange={(v) => (ix.fields = v)}
+				error={problemAt(`index-fields-${i}`)}
+				class="min-w-48 flex-1"
+			/>
+			<div class="pt-7">
+				<Checkbox size="sm" label="Unique" checked={ix.unique === true} onchange={(checked) => (ix.unique = checked || undefined)} />
+			</div>
+			{#if canWrite}
+				<button
+					type="button"
+					onclick={() => removeIndex(i)}
+					aria-label="Remove index {i + 1}"
+					class="relative hit-area mt-6 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-danger"
+				>
+					<Trash2 size={ICON.sm} />
+				</button>
+			{/if}
+		</div>
+	{/each}
+	{#if canWrite}
+		<Button variant="outline" size="sm" class="w-fit border-dashed" onclick={addIndex}>
+			<Plus size={ICON.sm} /> Add index
+		</Button>
+	{/if}
+</div>
 
 </fieldset>
 

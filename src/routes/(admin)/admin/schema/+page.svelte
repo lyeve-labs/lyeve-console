@@ -41,7 +41,9 @@
 		createSchemaHistory,
 		isRisky,
 		problemsOf,
+		refusalProblem,
 		wireSchema,
+		type Problem,
 		type SchemaHistory,
 	} from '#lib/schema/editor.ts';
 	import ResizableAside from '#lib/components/ResizableAside.svelte';
@@ -180,6 +182,11 @@
 	let saveError = $state('');
 	/** The last save was refused because the content type changed since it was opened. */
 	let stale = $state(false);
+	/**
+	 * The control the engine's last save refusal names, beside the definition
+	 * it refused. It shows on that control until the definition changes.
+	 */
+	let refusal = $state<{ problem: Problem; at: string } | null>(null);
 
 	/**
 	 * The undo stack for the schema on screen. Rebuilt whenever another schema
@@ -238,6 +245,7 @@
 		saved = s && asSaved ? JSON.parse(JSON.stringify(selected)) : null;
 		saveError = '';
 		stale = false;
+		refusal = null;
 		// Below lg the fold hides the list button just pressed, and focus would
 		// drop to the page. It moves to the button that shows the list again.
 		const fromRail = document.getElementById('schema-rail')?.contains(document.activeElement) ?? false;
@@ -271,6 +279,8 @@
 		selected ? problemsOf(selected, schemas.filter((s) => s.name !== saved?.name), isNewSchema) : [],
 	);
 	const problemItems = $derived(problems.map((p, i) => ({ key: `${i}:${p.target}`, where: p.where, what: p.message, target: p.target })));
+	/** The problems the editor marks: the builder's own, and the engine's refusal while it still applies. */
+	const editorProblems = $derived(refusal && selected && canonical(selected) === refusal.at ? [...problems, refusal.problem] : problems);
 	let showProblems = $state(false);
 	let canvasPanelOpen = $state(true);
 	let schemaCanvas = $state<SchemaCanvasApi>();
@@ -358,6 +368,7 @@
 		saving = true;
 		saveError = '';
 		stale = false;
+		refusal = null;
 		return async ({ result }) => {
 			saving = false;
 			// The confirmation belongs to the save that asked for it, whatever the
@@ -376,6 +387,14 @@
 				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean };
 				saveError = d.error ?? 'Could not save the content type. Try again.';
 				stale = d.stale === true;
+				// A refusal that names a field or an index lands on the control
+				// that sets it, and the reader is taken there.
+				const refused = selected && d.error ? refusalProblem(selected, d.error) : null;
+				if (selected && refused) {
+					refusal = { problem: refused, at: canonical(selected) };
+					await tick();
+					await focusProblem(refused.target);
+				}
 				// A rename the engine already ran is part of the saved side now, or
 				// the next save would ask it to rename a column that has moved. The
 				// version it stored is the one the next save names.
@@ -600,7 +619,7 @@
 			{saveError}
 			onreload={stale ? reloadSchema : undefined}
 			{reloading}
-			{problems}
+			problems={editorProblems}
 			{isSuperAdmin}
 			{ddl}
 			bind:tab={editorTab}

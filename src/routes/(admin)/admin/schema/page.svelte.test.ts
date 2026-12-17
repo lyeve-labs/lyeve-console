@@ -1064,3 +1064,92 @@ describe('heading outline', () => {
 		});
 	}
 });
+
+describe('schema builder field catalog', () => {
+	/** A definition as the engine answers it, with every key of the field catalog and no client ids. */
+	const stored = () => ({
+		name: 'orders',
+		display_name: 'Orders',
+		format_version: 1,
+		fields: [
+			{ name: 'id', field_type: 'uid', required: true, unique: true, indexed: true, system: true },
+			{ name: 'title', field_type: 'text', required: true, unique: false, indexed: false, options: ['draft', 'live'], default: 'draft', read_only: true },
+			{ name: 'code', field_type: 'integer', required: false, unique: false, indexed: false },
+			{ name: 'slug', field_type: 'slug', required: false, unique: true, indexed: false, source: 'title' },
+			{
+				name: 'lines',
+				field_type: 'json',
+				required: false,
+				unique: false,
+				indexed: false,
+				repeatable: true,
+				fields: [
+					{ name: 'sku', field_type: 'text', required: true, unique: false, indexed: false, options: ['a1', 'b2'], validation: [{ rule: 'regex', value: '^[a-z0-9]+$' }] },
+					{ name: 'meta', field_type: 'json', required: false, unique: false, indexed: false, fields: [{ name: 'note', field_type: 'text', required: false, unique: false, indexed: false }] },
+				],
+			},
+		],
+		indexes: [{ fields: ['title', 'code'], unique: true }],
+	});
+
+	async function openOrders() {
+		const view = render(SchemaPage, { props: { data: data({ schemas: [stored()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Orders' }));
+		return view;
+	}
+
+	const posted = (container: HTMLElement) => JSON.parse((container.querySelector('form[action="?/save"] input[name="schema"]') as HTMLInputElement).value);
+
+	it('sends back exactly the definition it loaded when nothing was edited', async () => {
+		const { container } = await openOrders();
+		expect(screen.getByText('Saved')).toBeTruthy();
+		expect(posted(container)).toEqual(stored());
+	});
+
+	it('lands a save refusal on the control it names, a field inside a json field included', async () => {
+		await openOrders();
+		await fireEvent.input(screen.getAllByRole('textbox', { name: 'Field name, in lines' })[0], { target: { value: 'part' } });
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'invalid content type: field "lines.part": validation error: option "a1" is listed twice' },
+			},
+		});
+		await tick();
+		const box = screen.getByRole('textbox', { name: 'Options of lines.part' });
+		expect(box.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement).toBe(box);
+		expect(document.getElementById(box.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim()).toBe('Option "a1" is listed twice.');
+
+		// The refusal belongs to the definition it refused, so an edit clears it.
+		await fireEvent.input(box, { target: { value: 'a1\nc3' } });
+		expect(box.getAttribute('aria-invalid')).not.toBe('true');
+	});
+
+	it('lands an index refusal on the fields of that index', async () => {
+		await openOrders();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'invalid content type: indexes[0]: validation error: index over title, code takes up to 2048 bytes an entry, and this database keys at most 1700' },
+			},
+		});
+		await tick();
+		const fieldsOf = document.getElementById('index-fields-0')?.closest('[data-field]');
+		expect(fieldsOf?.contains(document.activeElement)).toBe(true);
+		expect(document.body.textContent).toContain('Index over title, code takes up to 2048 bytes an entry, and this database keys at most 1700.');
+	});
+});
