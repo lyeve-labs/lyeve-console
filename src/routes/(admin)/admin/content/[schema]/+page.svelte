@@ -820,7 +820,7 @@
 			{`Could not ${bulkFailure.action} ${formatCount(n)} ${plural(n, 'entry', 'entries')}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`}
 			<ul class="mt-2 list-disc ps-5">
 				{#each bulkFailure.entries as failed, i (i)}
-					<li>{failed.name}{failed.reason ? `: ${failed.reason}` : ''}</li>
+					<li>{failed.name}: {failed.reason}</li>
 				{/each}
 			</ul>
 		</Alert>

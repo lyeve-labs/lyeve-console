@@ -84,10 +84,12 @@ describe('acting on the selected entries', () => {
 		expect(out.bulk.failed).toEqual([{ id: 'b', reason: 'entry is referenced by another entry' }]);
 	});
 
-	it('keeps outage detail out of an entry failure', async () => {
+	// A 5xx or a dropped connection can follow a write that landed, so the
+	// sentence claims nothing and says how to find out.
+	it('keeps outage detail out of an entry failure and says how to check it', async () => {
 		const { event } = post(['a'], () => json({ error: 'pq: connection refused' }, 503));
 		const out = (await actions.unpublishEntries(event)) as Bulk;
-		expect(out.bulk.failed).toEqual([{ id: 'a', reason: '' }]);
+		expect(out.bulk.failed).toEqual([{ id: 'a', reason: 'Check whether it changed, then try again.' }]);
 	});
 
 	it('sends an entry named twice once', async () => {

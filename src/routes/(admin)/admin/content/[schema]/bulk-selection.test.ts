@@ -159,7 +159,7 @@ describe('acting on the selection', () => {
 					done: ['a1'],
 					failed: [
 						{ id: 'b2', reason: 'entry is locked by a release' },
-						{ id: 'c3', reason: '' },
+						{ id: 'c3', reason: 'Check whether it changed, then try again.' },
 					],
 				},
 			},

@@ -345,9 +345,15 @@ type BulkAction = 'publish' | 'unpublish' | 'delete';
 const BULK_CONCURRENCY = 4;
 
 /**
+ * Why an entry failed when the engine sent no refusal. A 5xx or a dropped
+ * connection can follow a write that landed, so it claims nothing.
+ */
+const UNCONFIRMED_WRITE = 'Check whether it changed, then try again.';
+
+/**
  * Applies one action to every entry the post names, a few at a time. Each
- * entry stands alone: a refused one is reported with the engine's reason, or
- * none when the failure was not a refusal, and the rest still apply.
+ * entry stands alone: a refused one is reported with the engine's reason, and
+ * the rest still apply.
  */
 async function actOnEntries(event: RequestEvent, action: BulkAction) {
 	await requireUser(event);
@@ -374,7 +380,7 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 				await write(id);
 				outcome.set(id, null);
 			} catch (err) {
-				outcome.set(id, actionError(err, ''));
+				outcome.set(id, actionError(err, UNCONFIRMED_WRITE));
 			}
 		}
 	};
