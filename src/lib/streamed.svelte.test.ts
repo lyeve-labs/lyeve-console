@@ -140,4 +140,50 @@ describe('streamedReads', () => {
 		await tick();
 		expect(read.value).toEqual(['new']);
 	});
+
+	it('reloads again when a later load, such as a window change, meets an ended session', async () => {
+		const first = later<StreamedRead<string[]>>();
+		const second = later<StreamedRead<string[]>>();
+		let source = $state(first.promise);
+		const read = within(() => streamedReads().read(() => source));
+		first.resolve({ value: null, ended: true });
+		await tick();
+		await tick();
+		expect(nav.calls).toBe(1);
+		expect(read.value).toBeNull();
+
+		const done = later<void>();
+		nav.reload = () => done.promise;
+		source = second.promise;
+		flushSync();
+		second.resolve({ value: null, ended: true });
+		await tick();
+		expect(nav.calls).toBe(2);
+		expect(read.value).toBeUndefined();
+		done.resolve();
+		await tick();
+		await tick();
+		expect(read.value).toBeNull();
+	});
+
+	it('draws an ended read the reload itself brought as failed, and reloads nothing more', async () => {
+		const first = later<StreamedRead<string[]>>();
+		const again = later<StreamedRead<string[]>>();
+		let source = $state(first.promise);
+		// The reload reruns the load, which hands the page a new promise.
+		nav.reload = async () => {
+			source = again.promise;
+		};
+		const read = within(() => streamedReads().read(() => source));
+		first.resolve({ value: null, ended: true });
+		await tick();
+		await tick();
+		expect(nav.calls).toBe(1);
+
+		again.resolve({ value: null, ended: true });
+		await tick();
+		await tick();
+		expect(nav.calls).toBe(1);
+		expect(read.value).toBeNull();
+	});
 });
