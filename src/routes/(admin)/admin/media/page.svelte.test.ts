@@ -213,7 +213,24 @@ describe('media library upload', () => {
 		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect((fetch.mock.calls[0] as unknown[])[0]).toBe('/api/admin/media');
-		expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file');
+		expect(screen.getByTestId('upload-note').textContent).toBe('new.png uploaded.');
+		vi.unstubAllGlobals();
+	});
+
+	// The row's state and the read-out say it, so a toast would say it twice.
+	it('reads one upload out once', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+		setup();
+		const note = screen.getByTestId('upload-note');
+		const said: string[] = [];
+		new MutationObserver(() => note.textContent && said.push(note.textContent)).observe(note, { childList: true, characterData: true, subtree: true });
+		const picker = screen.getByLabelText('Choose files to upload') as HTMLInputElement;
+		Object.defineProperty(picker, 'files', { value: [new File(['x'], 'once.png', { type: 'image/png' })], configurable: true });
+		await fireEvent.change(picker);
+
+		await waitFor(() => expect(nav.goto).toHaveBeenCalled());
+		expect(said).toEqual(['once.png uploaded.']);
+		expect(kit.success).not.toHaveBeenCalled();
 		vi.unstubAllGlobals();
 	});
 });
@@ -234,7 +251,7 @@ describe('an upload whose session ended', () => {
 		vi.stubGlobal('fetch', fetch);
 		setup();
 		await pick();
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(fetch).toHaveBeenCalledTimes(2);
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 		expect(nav.goto).toHaveBeenCalledTimes(1);
@@ -325,7 +342,7 @@ describe('a refused or failed upload', () => {
 		vi.stubGlobal('fetch', vi.fn(async () => answers.shift() as Response));
 		setup();
 		await pick('first.png', 'second.png');
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(row('first.png').textContent).toContain('Uploaded');
 		expect(row('second.png').textContent).toContain('Could not confirm that second.png uploaded.');
 		expect(document.body.textContent).not.toContain('Nothing was uploaded');
@@ -338,7 +355,7 @@ describe('a refused or failed upload', () => {
 		vi.stubGlobal('fetch', fetch);
 		setup();
 		await pick('first.png', 'second.png');
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(fetch).toHaveBeenCalledTimes(2);
 		expect(row('first.png').textContent).toContain('Failed');
 		expect(row('first.png').textContent).toContain('The file type image/x-icon is not allowed.');
@@ -360,7 +377,7 @@ describe('a refused or failed upload', () => {
 		await waitFor(() => expect(row('second.png').textContent).toContain('Uploading'));
 		expect(row('first.png').textContent).toContain('Uploaded');
 		release(answer(201, {}));
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 2 files'));
+		await waitFor(() => expect(row('second.png').textContent).toContain('Uploaded'));
 		vi.unstubAllGlobals();
 	});
 
@@ -379,7 +396,7 @@ describe('a refused or failed upload', () => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 		expect(screen.queryByRole('button', { name: 'Retry flaky.png' })).toBeNull();
 		expect(document.activeElement?.hasAttribute('data-media-upload')).toBe(true);
-		expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file');
+		expect(nav.goto).toHaveBeenCalledTimes(1);
 		vi.unstubAllGlobals();
 	});
 
@@ -419,7 +436,7 @@ describe('the drop target', () => {
 		const target = screen.getByText(/or drop them here/).closest('label') as HTMLElement;
 		await fireEvent.drop(target, { dataTransfer: { files: [new File(['x'], 'dropped.png', { type: 'image/png' })] } });
 
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(row('dropped.png').textContent).toContain('Uploaded');
 		vi.unstubAllGlobals();
 	});

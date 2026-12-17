@@ -181,9 +181,8 @@ describe('acting on the selection', () => {
 			},
 		});
 
-		expect(kit.success).toHaveBeenCalledWith('1 entry unpublished.');
 		const alert = document.body.textContent ?? '';
-		expect(alert).toContain('Could not unpublish 2 entries. They are still selected, so you can try again.');
+		expect(alert).toContain('1 entry unpublished. Could not unpublish 2 entries. They are still selected, so you can try again.');
 		expect(alert).toContain('Pricing update: entry is locked by a release');
 		expect(alert).toContain('Hiring');
 		expect(posted('unpublishEntries')).toEqual(['b2', 'c3']);
@@ -216,6 +215,34 @@ describe('acting on the selection', () => {
 		});
 
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: /Unpublish/ }));
+	});
+
+	/** What a screen reader hears for one outcome: toasts, a changed selection note and failure alerts. */
+	async function heard(result: unknown) {
+		show();
+		await fireEvent.click(box('Select every entry on this page'));
+		const note = screen.getByTestId('selection-note').textContent;
+		await send('unpublishEntries', result);
+		return (
+			kit.success.mock.calls.length +
+			(screen.getByTestId('selection-note').textContent === note ? 0 : 1) +
+			document.querySelectorAll('[role="alert"]').length
+		);
+	}
+
+	it('says a full success once, in the toast', async () => {
+		const said = await heard({ type: 'success', data: { bulk: { action: 'unpublish', done: ['a1', 'b2', 'c3'], failed: [] } } });
+		expect(said).toBe(1);
+		expect(kit.success).toHaveBeenCalledWith('3 entries unpublished.');
+	});
+
+	it('says a partial failure once, in the alert that also counts the successes', async () => {
+		const said = await heard({
+			type: 'success',
+			data: { bulk: { action: 'unpublish', done: ['a1'], failed: [{ id: 'b2', reason: 'locked' }, { id: 'c3', reason: 'locked' }] } },
+		});
+		expect(said).toBe(1);
+		expect(kit.success).not.toHaveBeenCalled();
 	});
 
 	it('asks before deleting, naming how many entries go', async () => {

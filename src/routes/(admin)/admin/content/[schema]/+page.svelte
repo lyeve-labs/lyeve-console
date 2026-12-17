@@ -143,8 +143,10 @@
 	// Read out at each change. Always mounted, like the count below.
 	let selectionNote = $state('');
 
-	function select(ids: string[]) {
+	/** Sets the selection and reads its count out, unless an action's outcome says it already. */
+	function select(ids: string[], { quiet = false } = {}) {
 		selectedIds = ids;
+		if (quiet) return;
 		const n = chosen.length;
 		selectionNote = n === 0 ? 'No entries selected.' : `${formatCount(n)} ${plural(n, 'entry', 'entries')} selected.`;
 	}
@@ -160,7 +162,7 @@
 	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
 
 	let bulkPending = $state<BulkAction | null>(null);
-	let bulkFailure = $state<{ action: BulkAction; entries: { name: string; reason: string }[] } | null>(null);
+	let bulkFailure = $state<{ action: BulkAction; done: number; entries: { name: string; reason: string }[] } | null>(null);
 
 	/**
 	 * Sends the selection to one action. The names are read as it is sent,
@@ -180,12 +182,18 @@
 				}
 				const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
 				if (!bulk) return;
-				select(bulk.failed.map((f) => f.id));
+				// One outcome is read out once: the toast for a full success, or the
+				// alert, which counts what went through as well.
+				select(
+					bulk.failed.map((f) => f.id),
+					{ quiet: true },
+				);
 				const n = bulk.done.length;
-				if (n > 0) toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`);
+				if (bulk.failed.length === 0) toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`);
 				if (bulk.failed.length > 0) {
 					bulkFailure = {
 						action,
+						done: n,
 						entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
 					};
 					// The selection keeps the failed entries, so the pressed button
@@ -825,8 +833,9 @@
 
 	{#if bulkFailure}
 		{@const n = bulkFailure.entries.length}
+		{@const done = bulkFailure.done}
 		<Alert tone="danger" dismissible ondismiss={() => (bulkFailure = null)}>
-			{`Could not ${bulkFailure.action} ${formatCount(n)} ${plural(n, 'entry', 'entries')}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`}
+			{`${done > 0 ? `${formatCount(done)} ${plural(done, 'entry', 'entries')} ${BULK_DONE[bulkFailure.action]}. ` : ''}Could not ${bulkFailure.action} ${formatCount(n)} ${plural(n, 'entry', 'entries')}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`}
 			<ul class="mt-2 list-disc ps-5">
 				{#each bulkFailure.entries as failed, i (i)}
 					<li>{failed.name}: {failed.reason}</li>

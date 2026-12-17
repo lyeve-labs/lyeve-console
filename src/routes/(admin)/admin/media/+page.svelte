@@ -223,11 +223,9 @@
 		// The engine lists newest first, so the upload is the first tile of the
 		// first unfiltered page. Going there rather than reloading in place is
 		// what makes it visible from page three or from inside a search. Focus
-		// stays on the control that sent the files.
-		if (stored > 0) {
-			await goto('/admin/media', { refreshAll: true, reset: false });
-			toast.success(`Uploaded ${stored} ${plural(stored, 'file')}`);
-		}
+		// stays on the control that sent the files. Each file's row and its
+		// read-out already said how it went, so no toast says it again.
+		if (stored > 0) await goto('/admin/media', { refreshAll: true, reset: false });
 	}
 </script>
 
