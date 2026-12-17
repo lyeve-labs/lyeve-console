@@ -288,6 +288,9 @@ export const load: PageServerLoad = async (event) => {
 		historyEnabled,
 		// The history settings take an admin, so only an admin is pointed there.
 		canManageHistory: (user?.roles ?? []).some((role) => role === 'admin' || role === 'super_admin'),
+		// The engine lets only these two roles publish an entry, while any role
+		// that may update one can move it back to draft.
+		canPublish: (user?.roles ?? []).some((role) => role === 'admin' || role === 'super_admin'),
 		localization,
 		review,
 		mediaChoices,

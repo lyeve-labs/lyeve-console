@@ -60,6 +60,22 @@ async function loadWith(revisionsBody: unknown, revisionsStatus = 200, plugins =
 	} as never)) as { revisions: unknown[]; localization: unknown };
 }
 
+describe('content editor load, publishing', () => {
+	it('lets an admin and a super admin publish, and no other role', async () => {
+		const canPublish = async (roles: string[]) =>
+			((await load({
+				fetch: fetchWith({ data: [], total: 0 }),
+				cookies: mockCookies(),
+				params: { schema: 'article', id: 'e1' },
+				parent: async () => ({ plugins: none, user: { roles } })
+			} as never)) as { canPublish: boolean }).canPublish;
+		expect(await canPublish(['admin'])).toBe(true);
+		expect(await canPublish(['super_admin'])).toBe(true);
+		expect(await canPublish(['editor'])).toBe(false);
+		expect(await canPublish(['viewer'])).toBe(false);
+	});
+});
+
 describe('content editor load, translations', () => {
 	it('reads nothing from the localization plugin while it does not run', async () => {
 		const fetchFn = fetchWith({ data: [], total: 0 });

@@ -42,6 +42,7 @@ afterEach(() => {
 
 function data(overrides: Record<string, unknown> = {}): PageData {
 	return {
+		canPublish: true,
 		schemaDef: {
 			name: 'article',
 			display_name: 'Articles',
@@ -436,6 +437,41 @@ describe('content entry editor under the reader\'s access rules', () => {
 		expect(screen.queryByText('Your role can view entries of Articles but cannot change them.')).toBeNull();
 		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
+	});
+
+	it('offers an editor no Publish on a draft, and says who can publish', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'draft' } },
+					canPublish: false,
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
+		expect(screen.getByText('Only an admin or a super admin can publish entries.')).toBeTruthy();
+	});
+
+	it('still offers an editor Unpublish on a published entry', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'published' } },
+					canPublish: false,
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.getByRole('button', { name: /Unpublish/ })).toBeTruthy();
+		expect(screen.queryByText('Only an admin or a super admin can publish entries.')).toBeNull();
 	});
 
 	it('refuses a second Publish while the first post is in flight', async () => {
