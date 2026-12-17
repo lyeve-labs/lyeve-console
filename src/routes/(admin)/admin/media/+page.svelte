@@ -182,6 +182,13 @@
 		void sendQueued();
 	}
 
+	// The drop target's own field, cleared the way the picker is.
+	function handleDrop(files: FileList | null) {
+		queue(files);
+		const field = document.getElementById('media-drop') as HTMLInputElement | null;
+		if (field) field.value = '';
+	}
+
 	function handlePick(e: Event) {
 		const input = e.target as HTMLInputElement;
 		queue(input.files);
@@ -283,7 +290,7 @@
 	{#if data.items.ok}
 		<!-- The drop target beside the title row's picker. Its own file field
 		     is the keyboard path, and it takes the same files. -->
-		<FileInput label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={queue} />
+		<FileInput id="media-drop" label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={handleDrop} />
 	{/if}
 
 	<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="upload-note">{uploadNote}</div>

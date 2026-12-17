@@ -468,6 +468,21 @@ describe('the drop target', () => {
 		await waitFor(() => expect(row('typed.png').textContent).toContain('Uploaded'));
 		vi.unstubAllGlobals();
 	});
+
+	// A field that keeps its value fires no change for the same file again.
+	it('clears its field, so the same file can be chosen again', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+		const set = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+		setup();
+		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
+		Object.defineProperty(field, 'files', { value: [new File(['x'], 'again.png', { type: 'image/png' })], configurable: true });
+		await fireEvent.change(field);
+
+		expect(set.mock.contexts.includes(field)).toBe(true);
+		expect(set.mock.calls[set.mock.contexts.indexOf(field)]).toEqual(['']);
+		set.mockRestore();
+		vi.unstubAllGlobals();
+	});
 });
 
 describe('media library controls carry a name', () => {
