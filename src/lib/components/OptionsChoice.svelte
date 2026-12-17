@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { SegmentedControl, Select } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { optionChoices } from '#lib/utils/content-form.ts';
+	import { chooseMessage, optionChoices } from '#lib/utils/content-form.ts';
 
 	/**
 	 * A text field with options, as a choice of them. Two to four short
 	 * choices are segments, and more are a list. A value stored before the
-	 * options were set stays selected and is named in the hint, so a save
-	 * never replaces it unseen.
+	 * options were set stays selected, so a save never replaces it unseen,
+	 * and it is marked as an error, because the engine refuses it on every
+	 * save.
 	 */
 	let {
 		field,
@@ -37,11 +38,7 @@
 	} = $props();
 
 	const read = $derived(optionChoices(field, value));
-	const shown = $derived(
-		[hint, read.stale === null ? undefined : `${read.stale} is not one of the options. Choose one before you save.`]
-			.filter(Boolean)
-			.join(' ') || undefined,
-	);
+	const shownError = $derived(error ?? (read.stale === null ? undefined : chooseMessage(field)));
 </script>
 
 {#if read.segmented}
@@ -52,8 +49,8 @@
 		{labeledBy}
 		{name}
 		{noAI}
-		{error}
-		hint={shown}
+		error={shownError}
+		{hint}
 		options={read.choices}
 		bind:value
 	/>
@@ -63,8 +60,8 @@
 		label={labelHidden ? undefined : label}
 		{name}
 		{noAI}
-		{error}
-		hint={shown}
+		error={shownError}
+		{hint}
 		options={read.choices}
 		searchable={read.choices.length > 10}
 		placeholder="Choose a value"

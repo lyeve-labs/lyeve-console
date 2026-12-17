@@ -8,7 +8,8 @@
 	 * stays as typed, so 0.10 or a half-typed object is not rewritten under
 	 * the caret, and the value changes only once the text reads as one. A
 	 * number that does not read as one is sent as typed, so the refusal lands
-	 * on this control.
+	 * on this control, and so is one a JSON number would round, such as an
+	 * integer past 2^53 or a decimal with more digits than a double holds.
 	 */
 	let {
 		kind,
@@ -19,6 +20,7 @@
 		required = false,
 		error = undefined,
 		hint = undefined,
+		class: klass = '',
 	}: {
 		kind: 'number' | 'json';
 		value: unknown;
@@ -29,9 +31,22 @@
 		required?: boolean;
 		error?: string;
 		hint?: string;
+		class?: string;
 	} = $props();
 
 	const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
+
+	/** The most significant digits a double holds for certain. */
+	const MAX_DIGITS = 15;
+
+	/** t as a JSON number when the number reads back as the value typed, else t itself. */
+	function exactNumber(t: string): number | string {
+		const n = Number(t);
+		if (!Number.isFinite(n)) return t;
+		if (/^-?\d+$/.test(t)) return BigInt(t) === BigInt(n) ? n : t;
+		const digits = t.replace(/[eE].*$/, '').replace(/[-.]/g, '').replace(/^0+/, '').replace(/0+$/, '');
+		return digits.length <= MAX_DIGITS ? n : t;
+	}
 
 	function show(v: unknown): string {
 		if (v === undefined || v === null) return '';
@@ -43,7 +58,7 @@
 	function read(text: string): { ok: boolean; value?: unknown } {
 		const t = text.trim();
 		if (t === '') return { ok: true, value: undefined };
-		if (kind === 'number') return { ok: true, value: NUMBER.test(t) ? Number(t) : t };
+		if (kind === 'number') return { ok: true, value: NUMBER.test(t) ? exactNumber(t) : t };
 		return parseError(t) === null ? { ok: true, value: JSON.parse(t) } : { ok: false };
 	}
 
@@ -76,6 +91,7 @@
 		{required}
 		{error}
 		{hint}
+		class={klass}
 		type="text"
 		inputmode="decimal"
 		autocomplete="off"
@@ -91,7 +107,7 @@
 		error={error ?? (invalid ? `Not valid JSON: ${invalid}` : undefined)}
 		rows={4}
 		value={text}
-		class="[&_textarea]:text-xs"
+		class="[&_textarea]:text-xs {klass}"
 		oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) => input(e.currentTarget.value)}
 		mono
 	/>

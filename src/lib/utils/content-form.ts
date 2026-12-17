@@ -183,6 +183,14 @@ export function isRequired(f: SchemaField, creating: boolean): boolean {
 	return f.required === true && !(creating && buildsSlug(f));
 }
 
+/** What a field with options asks for: each option by name when there are a few. */
+export function chooseMessage(f: SchemaField): string {
+	const options = f.options ?? [];
+	if (options.length === 0 || options.length > 5) return 'Choose one of the options.';
+	if (options.length === 1) return `Choose ${options[0]}.`;
+	return `Choose ${options.slice(0, -1).join(', ')} or ${options.at(-1)}.`;
+}
+
 /** The longest option a SegmentedControl draws as one short segment. */
 const SHORT_OPTION = 20;
 
@@ -304,7 +312,7 @@ export function validate(
 		const v = formValues[fieldKey(f)];
 		if (f.field_type === 'boolean') continue;
 		if (v === null || v === undefined || v === '') {
-			errors[f.name] = `Enter ${f.name}.`;
+			errors[f.name] = f.options?.length ? chooseMessage(f) : `Enter ${f.name}.`;
 		} else if (f.field_type === 'rich_text') {
 			if (!String(v).replace(/<[^>]*>/g, '').trim()) {
 				errors[f.name] = `Enter ${f.name}.`;

@@ -544,3 +544,13 @@ describe('serialize, a value saved unedited', () => {
 		expect(sent.sku).toBe('SKU-1');
 	});
 });
+
+describe('serialize, a number past what a double holds', () => {
+	it('sends an integer past 2^53 and a long decimal as their digits', () => {
+		const fields = [field({ name: 'count', field_type: 'integer' }), field({ name: 'amount', field_type: 'decimal' })];
+
+		const sent = JSON.parse(serialize(fields, { count: '9007199254740993', amount: '12345678901234567.89' }));
+
+		expect(sent).toEqual({ count: '9007199254740993', amount: '12345678901234567.89' });
+	});
+});

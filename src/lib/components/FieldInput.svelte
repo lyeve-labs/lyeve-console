@@ -11,10 +11,10 @@
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
 	import type { SchemaField, Content } from '@lyeve-labs/client';
-	import { ENTRY_ID, ENTRY_ID_REFUSED, entryLabel } from '#lib/utils/entry-identity.ts';
+	import { ENTRY_ID, ENTRY_ID_REFUSED, entryLabel, humanizeFieldName } from '#lib/utils/entry-identity.ts';
 	import RichTextEditor from './RichTextEditor.svelte';
-	import JsonFieldEditor, { parseError } from './JsonFieldEditor.svelte';
-	import { fitsFields } from './JsonFields.svelte';
+	import JsonFieldEditor from './JsonFieldEditor.svelte';
+	import { jsonFormDrawn } from './JsonFields.svelte';
 	import JsonFieldsForm from './JsonFieldsForm.svelte';
 	import OptionsChoice from './OptionsChoice.svelte';
 	import { typeOf } from '#lib/schema/editor.ts';
@@ -209,24 +209,21 @@
 	}
 	// A json field with fields is a form over the value the text holds. A
 	// value that does not have their shape is edited as JSON.
-	const jsonValue = $derived(jsonText.trim() === '' || parseError(jsonText) ? undefined : JSON.parse(jsonText));
-	const fielded = $derived(
-		field.field_type === 'json' &&
-			!locked &&
-			(field.fields?.length ?? 0) > 0 &&
-			parseError(jsonText) === null &&
-			fitsFields(field, jsonValue),
-	);
-	const LOCKED = 'Read-only. You cannot change it once it is saved.';
-	const lockedHint = $derived(withHelp(LOCKED));
+	const fielded = $derived(!locked && jsonFormDrawn(field, jsonText));
+	const fieldLabel = $derived.by(() => {
+		const words = humanizeFieldName(field.name);
+		return words.charAt(0) + words.slice(1).toLowerCase();
+	});
+	const lockedHint = $derived(withHelp('You cannot change a read-only value once it is saved.'));
 	// A read-only field that can still be set says what follows the save.
-	const readOnlyNote = $derived(field.read_only && !locked ? 'You cannot change it once it is saved.' : undefined);
+	const readOnlyNote = $derived(field.read_only && !locked ? 'You cannot change it once you save it.' : undefined);
 	const shownHelp = $derived(withHelp(readOnlyNote));
 	const slugHint = $derived(
 		withHelp(
 			[
-				'Use lowercase letters and digits joined by single hyphens, up to 255 characters.',
-				slugSource ? `Leave it empty to build it from ${slugSource}.` : undefined,
+				slugSource
+					? `Use up to 255 lowercase letters and digits joined by hyphens, or leave it empty to build it from ${slugSource}.`
+					: 'Use up to 255 lowercase letters and digits joined by hyphens.',
 				readOnlyNote,
 			]
 				.filter(Boolean)
@@ -355,7 +352,7 @@
 		{name}
 		hint={withHelp(
 			(field.fields?.length ?? 0) > 0
-				? `This value does not have the fields of ${field.name}, so edit it as JSON.`
+				? `Edit it as JSON until it matches the fields of ${fieldLabel}.`
 				: readOnlyNote,
 		)}
 		{noAI}

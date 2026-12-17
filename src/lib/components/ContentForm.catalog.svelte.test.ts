@@ -37,7 +37,7 @@ describe('a text field with options', () => {
 
 		const group = screen.getByRole('radiogroup', { name: 'Status' });
 		expect(within(group).getByRole('radio', { name: 'legacy' }).getAttribute('aria-checked')).toBe('true');
-		expect(screen.getByText(/legacy is not one of the options/)).toBeTruthy();
+		expect(screen.getByText('Choose draft or live.')).toBeTruthy();
 		expect(formValues.status).toBe('legacy');
 	});
 
@@ -56,8 +56,7 @@ describe('a slug field', () => {
 
 		const input = screen.getByLabelText('Handle');
 		const hint = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
-		expect(hint).toContain('lowercase letters and digits joined by single hyphens');
-		expect(hint).toContain('Leave it empty to build it from Title.');
+		expect(hint).toContain('Use up to 255 lowercase letters and digits joined by hyphens, or leave it empty to build it from Title.');
 		expect(input.hasAttribute('required')).toBe(false);
 		expect(validate(fields, formValues, true)).toEqual({});
 	});
@@ -68,7 +67,8 @@ describe('a slug field', () => {
 
 		const input = screen.getByLabelText(/^Handle/);
 		const hint = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
-		expect(hint).not.toContain('Leave it empty');
+		expect(hint).toContain('Use up to 255 lowercase letters and digits joined by hyphens.');
+		expect(hint).not.toContain('leave it empty');
 		expect(input.hasAttribute('required')).toBe(true);
 		expect(validate(fields, formValues)).toEqual({ handle: 'Enter handle.' });
 	});
@@ -83,7 +83,7 @@ describe('a read-only field', () => {
 
 		const input = screen.getByLabelText('Sku') as HTMLInputElement;
 		expect(input.disabled).toBe(false);
-		expect(screen.getByText('You cannot change it once it is saved.')).toBeTruthy();
+		expect(screen.getByText('You cannot change it once you save it.')).toBeTruthy();
 	});
 
 	it('is disabled on edit with its reason in text, and the save sends the stored value', async () => {
@@ -95,7 +95,7 @@ describe('a read-only field', () => {
 		expect(input.disabled).toBe(true);
 		expect(input.value).toBe('SKU-1');
 		const reason = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
-		expect(reason).toContain('Read-only. You cannot change it once it is saved.');
+		expect(reason).toContain('You cannot change a read-only value once it is saved.');
 
 		formValues.sku = 'changed';
 		expect(JSON.parse(serialize(fields, formValues, stored)).sku).toBe('SKU-1');
@@ -127,25 +127,25 @@ describe('a json field with fields', () => {
 		render(ContentForm, { props: { fields: [lines], formValues } });
 
 		expect(screen.getAllByTestId('json-item')).toHaveLength(3);
-		expect(screen.getAllByRole('radiogroup', { name: 'Sku' })).toHaveLength(3);
-		expect(screen.getAllByLabelText('Note')).toHaveLength(3);
-		expect((screen.getAllByLabelText('Note')[1] as HTMLInputElement).value).toBe('gift');
-		expect(screen.getAllByLabelText('Extra')[0].tagName).toBe('TEXTAREA');
+		expect(screen.getAllByRole('radiogroup', { name: /^Sku, line/ })).toHaveLength(3);
+		expect(screen.getAllByLabelText(/^Note/)).toHaveLength(3);
+		expect((screen.getAllByLabelText(/^Note/)[1] as HTMLInputElement).value).toBe('gift');
+		expect(screen.getAllByLabelText(/^Extra/)[0].tagName).toBe('TEXTAREA');
 	});
 
 	it('adds, edits and removes items in the value it saves', async () => {
 		const formValues = $state<Record<string, unknown>>({ lines: value });
 		render(ContentForm, { props: { fields: [lines], formValues } });
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
 		await tick();
 		expect(JSON.parse(String(formValues.lines))).toHaveLength(4);
 
-		await fireEvent.input(screen.getAllByLabelText('Qty')[3], { target: { value: '7' } });
+		await fireEvent.input(screen.getAllByLabelText(/^Qty/)[3], { target: { value: '7' } });
 		await tick();
 		expect(JSON.parse(String(formValues.lines))[3]).toEqual({ qty: 7 });
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Remove item 1' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove line 1' }));
 		await tick();
 		const after = JSON.parse(String(formValues.lines));
 		expect(after).toEqual([{ sku: 'b2', qty: 1, meta: { note: 'gift' } }, { sku: 'a1' }, { qty: 7 }]);
@@ -156,7 +156,7 @@ describe('a json field with fields', () => {
 		render(ContentForm, { props: { fields: [lines], formValues } });
 
 		const row = screen.getAllByTestId('json-item')[0].closest('li') as HTMLElement;
-		await fireEvent.keyDown(within(row).getByRole('button', { name: 'Remove item 1' }), { key: 'ArrowDown', altKey: true });
+		await fireEvent.keyDown(within(row).getByRole('button', { name: 'Remove line 1' }), { key: 'ArrowDown', altKey: true });
 		await tick();
 		expect(JSON.parse(String(formValues.lines)).map((x: { qty?: number }) => x.qty)).toEqual([1, 2, undefined]);
 	});
@@ -174,7 +174,7 @@ describe('a json field with fields', () => {
 		});
 		await tick();
 
-		const groups = screen.getAllByRole('radiogroup', { name: 'Sku' });
+		const groups = screen.getAllByRole('radiogroup', { name: /^Sku, line/ });
 		const third = groups[2].closest('[data-field]') ?? groups[2].parentElement;
 		expect(third?.textContent).toContain('Choose a1 or b2.');
 		expect(groups[0].closest('[data-field]')?.textContent ?? '').not.toContain('Choose a1 or b2.');
@@ -186,6 +186,134 @@ describe('a json field with fields', () => {
 		render(ContentForm, { props: { fields: [lines], formValues } });
 
 		expect(screen.queryByTestId('json-fields')).toBeNull();
-		expect(screen.getByText(/does not have the fields of lines/)).toBeTruthy();
+		expect(screen.getByText('Edit it as JSON until it matches the fields of Lines.')).toBeTruthy();
+	});
+});
+
+describe('a json field after review', () => {
+	const lines = field('lines', 'json', {
+		repeatable: true,
+		fields: [
+			field('sku', 'text', { required: true, options: ['a1', 'b2'] }),
+			field('qty', 'integer'),
+			field('price', 'decimal'),
+			field('meta', 'json', { fields: [field('note', 'text'), field('at', 'datetime')] }),
+		],
+	});
+
+	it('edits a value holding a key no field declares as JSON, at the top', () => {
+		const formValues = $state({ lines: JSON.stringify([{ sku: 'a1', extra: 1 }]) });
+		render(ContentForm, { props: { fields: [lines], formValues } });
+
+		expect(screen.queryByTestId('json-fields')).toBeNull();
+		expect(screen.getByTestId('json-field')).toBeTruthy();
+	});
+
+	it('edits a nested value holding a key no field declares as JSON, inside the form', () => {
+		const formValues = $state({ lines: JSON.stringify([{ sku: 'a1', meta: { note: 'x', bogus: 2 } }]) });
+		render(ContentForm, { props: { fields: [lines], formValues } });
+
+		const item = screen.getAllByTestId('json-item')[0];
+		expect(within(item).queryByLabelText(/^Note/)).toBeNull();
+		expect(within(item).getByLabelText(/^Meta/).tagName).toBe('TEXTAREA');
+	});
+
+	it('moves focus to a refused options field', async () => {
+		const status = field('status', 'text', { options: ['draft', 'live'] });
+		const formValues = $state({ status: 'draft' });
+		const { rerender } = render(ContentForm, { props: { fields: [status], formValues } });
+		await rerender({ fields: [status], formValues, validationErrors: { status: 'Choose draft or live.' } });
+		await tick();
+
+		expect(document.activeElement?.getAttribute('role')).toBe('radio');
+	});
+
+	it('moves focus to the refused options control of the third item', async () => {
+		const formValues = $state({ lines: JSON.stringify([{ sku: 'a1' }, { sku: 'b2' }, { sku: 'zz' }]) });
+		const { rerender } = render(ContentForm, { props: { fields: [lines], formValues } });
+		await rerender({
+			fields: [lines],
+			formValues,
+			validationErrors: { lines: 'Choose a1 or b2.' },
+			errorKeys: { lines: '[2].sku' },
+			pathErrors: { 'lines[2].sku': 'Choose a1 or b2.' },
+		});
+		await tick();
+
+		const third = screen.getAllByTestId('json-item')[2];
+		expect(third.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement?.getAttribute('role')).toBe('radio');
+	});
+
+	it('keeps a nested integer past 2^53 as typed, so the engine refuses it rather than storing another number', async () => {
+		const formValues = $state<Record<string, unknown>>({ lines: JSON.stringify([{ sku: 'a1' }]) });
+		render(ContentForm, { props: { fields: [lines], formValues } });
+
+		const item = screen.getAllByTestId('json-item')[0];
+		await fireEvent.input(within(item).getByLabelText(/^Qty/), { target: { value: '9007199254740993' } });
+		await fireEvent.input(within(item).getByLabelText(/^Price/), { target: { value: '12345678901234567.89' } });
+		await tick();
+
+		const sent = JSON.parse(String(formValues.lines))[0];
+		expect(sent.qty).toBe('9007199254740993');
+		expect(sent.price).toBe('12345678901234567.89');
+	});
+
+	it('sends a nested number that reads back as typed as a number', async () => {
+		const formValues = $state<Record<string, unknown>>({ lines: JSON.stringify([{ sku: 'a1' }]) });
+		render(ContentForm, { props: { fields: [lines], formValues } });
+
+		const item = screen.getAllByTestId('json-item')[0];
+		await fireEvent.input(within(item).getByLabelText(/^Qty/), { target: { value: '9007199254740992' } });
+		await fireEvent.input(within(item).getByLabelText(/^Price/), { target: { value: '12.50' } });
+		await tick();
+
+		const sent = JSON.parse(String(formValues.lines))[0];
+		expect(sent.qty).toBe(9007199254740992);
+		expect(sent.price).toBe(12.5);
+	});
+
+	it('drops a refusal from the items once one is removed, focuses the next item and offers undo', async () => {
+		const four = [{ sku: 'a1', qty: 1 }, { sku: 'b2', qty: 2 }, { sku: 'a1', qty: 3 }, { sku: 'a1', qty: 4 }];
+		const formValues = $state<Record<string, unknown>>({ lines: JSON.stringify(four) });
+		render(ContentForm, {
+			props: {
+				fields: [lines],
+				formValues,
+				validationErrors: { lines: 'Enter a whole number.' },
+				errorKeys: { lines: '[2].qty' },
+				pathErrors: { 'lines[2].qty': 'Enter a whole number.' },
+			},
+		});
+
+		expect(within(screen.getAllByTestId('json-item')[2]).getByText('Enter a whole number.')).toBeTruthy();
+		await fireEvent.click(within(screen.getAllByTestId('json-item')[0]).getAllByRole('button', { name: /^Remove/ }).at(-1)!);
+		await tick();
+		await tick();
+
+		expect(screen.queryByText('Enter a whole number.')).toBeNull();
+		expect(screen.getAllByTestId('json-item')[0].contains(document.activeElement)).toBe(true);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+		await tick();
+		expect(JSON.parse(String(formValues.lines))).toEqual(four);
+	});
+});
+
+describe('a datetime inside a json field', () => {
+	const events = field('events', 'json', { repeatable: true, fields: [field('at', 'datetime')] });
+
+	it('posts an edited value as the UTC instant the engine reads, and an untouched one as stored', async () => {
+		const stored = [{ at: '2026-12-17T10:20:30.654321Z' }, { at: '2026-12-01T08:00:00.000001Z' }];
+		const formValues = $state<Record<string, unknown>>({ events: JSON.stringify(stored) });
+		render(ContentForm, { props: { fields: [events], formValues } });
+
+		const hour = within(screen.getAllByTestId('json-item')[0]).getAllByRole('spinbutton')[0];
+		await fireEvent.keyDown(hour, { key: 'ArrowUp' });
+		await tick();
+
+		const sent = JSON.parse(String(formValues.events));
+		expect(sent[0].at).toBe(new Date(Date.parse('2026-12-17T10:20:30Z') + 3_600_000).toISOString());
+		expect(sent[1].at).toBe('2026-12-01T08:00:00.000001Z');
 	});
 });

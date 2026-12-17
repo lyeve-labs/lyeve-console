@@ -5,6 +5,8 @@
 	import { buildsSlug, fieldKey, isLocked, isRequired, optionChoices } from '#lib/utils/content-form.ts';
 	import { humanizeFieldName } from '#lib/utils/entry-identity.ts';
 	import FieldInput from './FieldInput.svelte';
+	import { jsonFormDrawn } from './JsonFields.svelte';
+	import { focusControl } from '#lib/focus-control.ts';
 	import FormErrors from './FormErrors.svelte';
 	import type { MediaChoice } from '#lib/api/media.ts';
 	import type { RelationChoices } from './content/relation-choices';
@@ -67,8 +69,9 @@
 		if (isLocked(field, stored)) return 'for';
 		// Segments are a group of buttons, which the control names itself.
 		if (field.field_type === 'text' && field.options?.length && optionChoices(field, '').segmented) return 'self';
-		// A json field with fields is a group of controls, each with its label.
-		if (field.field_type === 'json' && field.fields?.length) return 'group';
+		// A json field drawn as a form of its fields is a group that names
+		// itself by the label. Drawn as the JSON editor, the label points at it.
+		if (field.field_type === 'json' && jsonFormDrawn(field, formValues[fieldKey(field)])) return 'self';
 		if (field.field_type === 'rich_text') return 'self';
 		if (
 			field.field_type === 'relation' &&
@@ -106,12 +109,7 @@
 		const box = root.querySelector(`[data-field-name="${first.name}"]`);
 		// A field that marks a part of itself, such as one key of a json
 		// value, takes focus on that part.
-		const control =
-			box?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-			box?.querySelector<HTMLElement>(
-				'input:not([type="hidden"]), textarea, select, button, [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
-			);
-		control?.focus();
+		if (!focusControl(box?.querySelector('[aria-invalid="true"]'))) focusControl(box);
 	});
 
 	const creating = $derived(stored === undefined);

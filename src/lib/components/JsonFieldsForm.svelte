@@ -35,11 +35,23 @@
 		pathErrors?: Record<string, string>;
 	} = $props();
 
+	// Adding, removing or moving an item moves every path below it, so a
+	// refusal read before that would land on another item. It is dropped
+	// until the next save answers.
+	let restructured = $state(false);
+	$effect(() => {
+		void pathErrors;
+		void error;
+		restructured = false;
+	});
+	const shownErrors = $derived(restructured ? {} : pathErrors);
+
 	const doc = $derived(value.trim() === '' || parseError(value) ? undefined : JSON.parse(value));
 
 	// A refusal inside the value is shown on its control. One that names no
 	// control, or the field itself, is shown under the form.
 	const loose = $derived.by(() => {
+		if (restructured) return [];
 		const own = Object.entries(pathErrors).filter(([p]) => p.startsWith(`${field.name}.`) || p.startsWith(`${field.name}[`));
 		if (own.length === 0) return error ? [error] : [];
 		const placed = controlPaths(field, doc, field.name, 1);
@@ -75,7 +87,15 @@
 	});
 </script>
 
-<div class="flex flex-col gap-3" data-testid="json-fields">
+<!-- The field's label above names the group, and the hint and any refusal
+     that names no control inside describe it. -->
+<div
+	class="flex flex-col gap-3"
+	data-testid="json-fields"
+	role="group"
+	aria-labelledby="{id}-label"
+	aria-describedby={[loose.length > 0 ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined}
+>
 	<AssistChoice field={assist} />
 	<JsonFields
 		{field}
@@ -84,12 +104,13 @@
 		path={field.name}
 		depth={1}
 		idBase={id}
-		{pathErrors}
+		pathErrors={shownErrors}
+		onrestructure={() => (restructured = true)}
 	/>
 	{#each loose as message, i (i)}
 		<p id={i === 0 ? `${id}-error` : undefined} class="text-xs text-danger">{message}</p>
 	{/each}
 	{#if hint}
-		<p class="text-xs text-muted">{hint}</p>
+		<p id="{id}-hint" class="text-xs text-muted">{hint}</p>
 	{/if}
 </div>
