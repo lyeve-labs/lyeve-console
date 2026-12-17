@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { NavNode, NavTree } from '@lyeve-labs/ui-kit';
-import { adminNav, adminSection, adminTrail, customizeNav, navLeaves, pageLabel, pagePlugin } from './nav';
+import { adminNav, adminSection, adminTrail, customizeNav, navCommands, navLeaves, pageLabel, pagePlugin } from './nav';
 import type { PluginSet } from './plugins';
 
 /** Every node in the tree, depth first, so a case can look for one by id. */
@@ -601,5 +601,64 @@ describe('navLeaves', () => {
 		const leaves = navLeaves(adminNav(['super_admin']));
 		expect(leaves.find((l) => l.id === 'media')).toMatchObject({ label: 'Media library', section: '' });
 		expect(leaves.some((l) => l.id === 'customization')).toBe(false);
+	});
+});
+
+describe('navCommands', () => {
+	/** Every href the sidebar draws, with the top-level heading it sits under. */
+	function sidebarPages(tree: NavTree): { href: string; section: string | undefined }[] {
+		return tree.flatMap((top) =>
+			flatten([top])
+				.filter((node) => node.href !== undefined)
+				.map((node) => ({ href: node.href!, section: top.children ? top.label : undefined })),
+		);
+	}
+
+	const ROLES = { 'a super admin': SUPER, 'an admin': ADMIN, 'an editor': EDITOR, 'a viewer': VIEWER };
+
+	for (const [name, roles] of Object.entries(ROLES)) {
+		it(`lists every page the sidebar shows ${name}, under the same heading, and nothing else`, () => {
+			const tree = adminNav(roles);
+			const commands = navCommands(tree);
+			expect(commands.map((c) => ({ href: c.href, section: c.group }))).toEqual(sidebarPages(tree));
+			expect(new Set(commands.map((c) => c.id)).size).toBe(commands.length);
+		});
+	}
+
+	it('leaves out a page the role cannot open', () => {
+		const hrefs = (roles: string[]) => navCommands(adminNav(roles)).map((c) => c.href);
+		// gRPC answers a super admin only, and Content opens on an admin read.
+		expect(hrefs(SUPER)).toContain('/admin/settings/grpc');
+		expect(hrefs(ADMIN)).not.toContain('/admin/settings/grpc');
+		expect(hrefs(ADMIN)).toContain('/admin/content');
+		for (const roles of [EDITOR, VIEWER]) {
+			expect(hrefs(roles)).not.toContain('/admin/settings/grpc');
+			expect(hrefs(roles)).not.toContain('/admin/content');
+			expect(hrefs(roles)).toContain('/admin/flows');
+		}
+	});
+
+	it('leaves out a plugin page while its plugin does not run', () => {
+		const plugins: PluginSet = { state: 'named', running: [], withheld: [] };
+		expect(navCommands(adminNav(SUPER, { plugins })).map((c) => c.id)).not.toContain('flows');
+	});
+
+	it('follows the tenant menu: a hidden entry goes, a pinned one is listed once', () => {
+		const tree = customizeNav(adminNav(SUPER), { hidden: ['flows'], pinned: ['users'], links: [], pages: [] }, SUPER);
+		const commands = navCommands(tree);
+		expect(commands.map((c) => c.id)).not.toContain('flows');
+		expect(commands.filter((c) => c.href === '/admin/users')).toHaveLength(1);
+		expect(commands.some((c) => c.group === 'Pinned')).toBe(false);
+	});
+
+	it('names a nested entry by its parent and finds it by the parent too', () => {
+		const providers = navCommands(adminNav(SUPER)).find((c) => c.id === 'ai-providers');
+		expect(providers).toMatchObject({ group: 'Operations', hint: 'AI' });
+		expect(providers?.keywords).toContain('AI');
+	});
+
+	it('finds a page by a word the console does not use for it', () => {
+		const tenants = navCommands(adminNav(SUPER)).find((c) => c.id === 'tenants');
+		expect(tenants?.keywords).toContain('workspaces');
 	});
 });

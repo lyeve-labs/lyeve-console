@@ -36,7 +36,7 @@
 	import DbStatus from '#lib/components/DbStatus.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
 	import { appName, brandOf } from '#lib/brand.ts';
-	import { adminNav, adminSection, customizeNav, pageLabel, pagePlugin } from '#lib/nav.ts';
+	import { adminNav, adminSection, customizeNav, navCommands, pageLabel, pagePlugin } from '#lib/nav.ts';
 	import { accentStyle } from '#lib/api/customization.ts';
 	import { provideShell } from '#lib/shell.svelte.ts';
 	import { provideInstance } from '#lib/instance.svelte.ts';
@@ -73,6 +73,9 @@
 			data.user.roles,
 		),
 	);
+	// The palette lists exactly what the sidebar lists, because it reads the
+	// same tree.
+	const commands = $derived(navCommands(navItems));
 	// One brand for the frame, the titles and the icon. A load that sent
 	// none, which only a test does, reads the customization itself.
 	const brand = $derived(data.brand ?? brandOf(custom?.settings.brand));
@@ -223,6 +226,7 @@
 	bind:panelOpen={assistantOpen}
 	panelLabel="Assistant"
 	panelStorageKey="lyeve-console-assistant"
+	{commands}
 >
 	{#snippet brand({ rail })}
 		<!-- On the rail the shell centers the mark in the brand row, so the link
