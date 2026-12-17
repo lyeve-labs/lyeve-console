@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
 import { error } from '@sveltejs/kit';
-import { streamedReads, type StreamedRead } from './streamed.svelte';
+import { STREAMED_DEADLINE_MS, streamedReads, type StreamedRead } from './streamed.svelte';
 import { streamRead } from './server/streamed';
 
 // A plain function rather than a mock: a mock's return value is tracked, and
@@ -93,6 +93,45 @@ describe('streamedReads', () => {
 		expect(reads[0].value).toBeNull();
 		expect(reads[1].value).toBeNull();
 		expect(nav.calls).toBe(0);
+	});
+
+	// A connection that drops mid-stream leaves the reads still on their way
+	// pending for good, because SvelteKit never settles them, and the section
+	// waited on its skeleton forever.
+	it('draws a read the stream never delivers as failed once the deadline passes', async () => {
+		vi.useFakeTimers();
+		try {
+			const read = within(() => streamedReads().read<string[]>(() => new Promise(() => {})));
+			await vi.advanceTimersByTimeAsync(STREAMED_DEADLINE_MS - 1);
+			expect(read.value).toBeUndefined();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(read.value).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('keeps a read that lands before the deadline, and draws one that lands after it', async () => {
+		vi.useFakeTimers();
+		try {
+			const slow = later<StreamedRead<string[]>>();
+			const late = later<StreamedRead<string[]>>();
+			const reads = within(() => {
+				const r = streamedReads();
+				return [r.read(() => slow.promise), r.read(() => late.promise)];
+			});
+			await vi.advanceTimersByTimeAsync(STREAMED_DEADLINE_MS - 1);
+			slow.resolve({ value: ['slow'], ended: false });
+			await vi.advanceTimersByTimeAsync(1);
+			expect(reads[0].value).toEqual(['slow']);
+			expect(reads[1].value).toBeNull();
+
+			late.resolve({ value: ['late'], ended: false });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(reads[1].value).toEqual(['late']);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it.each([
