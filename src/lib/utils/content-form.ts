@@ -388,6 +388,10 @@ export function serialize(
 			out[key] = val === '' || val === null || val === undefined ? null : Number(val);
 		} else if (f.field_type === 'boolean') {
 			out[key] = Boolean(val);
+		} else if (f.field_type === 'json' && typeof val === 'string' && val.trim() === '') {
+			// The editor and the form of its fields both hold an empty value as
+			// empty text, and a json column cannot store an empty string.
+			out[key] = null;
 		} else if (f.field_type === 'json') {
 			try {
 				out[key] = typeof val === 'string' ? JSON.parse(val) : val;
