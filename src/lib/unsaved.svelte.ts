@@ -53,7 +53,7 @@ export async function applyingResult(form: HTMLFormElement, result: { type: stri
 	} finally {
 		applying--;
 	}
-	if (result.type !== 'success' && result.type !== 'redirect') return;
+	if (baselines.size === 0 || (result?.type !== 'success' && result?.type !== 'redirect')) return;
 	requestAnimationFrame(() => {
 		for (const guarded of baselines.keys()) {
 			if (!guarded.isConnected) continue;
