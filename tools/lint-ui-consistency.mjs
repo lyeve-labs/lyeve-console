@@ -67,21 +67,110 @@ const RAW_COLOR =
 const RAW_MOTION =
   /\b(?:duration-\d+|duration-\[[^\]]*\]|ease-(?:in|out|in-out|linear)|transition-all)\b|from '(?:svelte\/(?:transition|easing|animate))'/g;
 
-/**
- * A transition whose property list names width. `stroke-width` and
- * `max-width` are other properties, so the word has to stand on its own.
- */
-const WIDTH_TRAVEL = /transition-\[[^\]]*(?<![\w-])width\b[^\]]*\]/g;
+/** The properties whose travel lays out the page again on every frame. */
+const LAYOUT_PROPERTIES = new Set(['width', 'max-width', 'height', 'max-height', 'inline-size', 'block-size']);
+
+/** Where the string, template or comment starting at `i` ends, or -1 when nothing starts there. */
+const skipQuoted = (code, i) => {
+  const c = code[i];
+  if (c === '/' && code[i + 1] === '/') {
+    const end = code.indexOf('\n', i);
+    return end === -1 ? code.length : end;
+  }
+  if (c === '/' && code[i + 1] === '*') {
+    const end = code.indexOf('*/', i + 2);
+    return end === -1 ? code.length : end + 2;
+  }
+  if (c !== '"' && c !== "'" && c !== '`') return -1;
+  let j = i + 1;
+  while (j < code.length && code[j] !== c) {
+    if (code[j] === '\\') j++;
+    else if (c === '`' && code[j] === '$' && code[j + 1] === '{') j = closingBrace(code, j + 1);
+    j++;
+  }
+  return j + 1;
+};
+
+/** The index of the brace that closes the one at `open`, past strings and comments inside. */
+const closingBrace = (code, open) => {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    const end = skipQuoted(code, i);
+    if (end !== -1) {
+      i = end - 1;
+      continue;
+    }
+    if (code[i] === '{') depth++;
+    else if (code[i] === '}' && --depth === 0) return i;
+  }
+  return code.length;
+};
 
 /**
- * The quoted string a class name sits in: a class attribute, or a string a
- * script builds classes from. A bar states its rung in the same string.
+ * Every string literal in script code, comments skipped. A template's text
+ * outside its placeholders is one string, because it always applies whole,
+ * and each string inside a placeholder is a string of its own.
  */
-const enclosingString = (src, at) => {
-  let start = at;
-  while (start > 0 && !`"'\``.includes(src[start - 1])) start--;
-  const end = start > 0 ? src.indexOf(src[start - 1], at) : -1;
-  return src.slice(start, end === -1 ? src.length : end);
+const codeStrings = (code) => {
+  const out = [];
+  for (let i = 0; i < code.length; i++) {
+    const end = skipQuoted(code, i);
+    if (end === -1) continue;
+    const c = code[i];
+    if (c === '"' || c === "'") out.push(code.slice(i + 1, end - 1));
+    else if (c === '`') {
+      let text = '';
+      for (let j = i + 1; j < end - 1; j++) {
+        if (code[j] === '$' && code[j + 1] === '{') {
+          const close = closingBrace(code, j + 1);
+          out.push(...codeStrings(code.slice(j + 2, close)));
+          text += ' ';
+          j = close;
+        } else text += code[j];
+      }
+      out.push(text);
+    }
+    i = end - 1;
+  }
+  return out;
+};
+
+/**
+ * Every class string a component can apply: each string in its scripts and
+ * its markup expressions, and the fixed text of each quoted attribute. The
+ * fixed text applies whole, and a branch of an expression inside it applies
+ * on its own, so each one is decided alone. Comments are never read.
+ */
+export const classStrings = (src) => {
+  const out = [];
+  for (const m of src.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) out.push(...codeStrings(m[1]));
+  const body = markup(src);
+  let inTag = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '{') {
+      const close = closingBrace(body, i);
+      out.push(...codeStrings(body.slice(i + 1, close)));
+      i = close;
+    } else if (c === '<' && /[A-Za-z/]/.test(body[i + 1] ?? '')) inTag = true;
+    else if (c === '>' && inTag) inTag = false;
+    else if (inTag && c === '=' && (body[i + 1] === '"' || body[i + 1] === "'")) {
+      const quote = body[i + 1];
+      let text = '';
+      let j = i + 2;
+      while (j < body.length && body[j] !== quote) {
+        if (body[j] === '{') {
+          const close = closingBrace(body, j);
+          out.push(...codeStrings(body.slice(j + 1, close)));
+          text += ' ';
+          j = close + 1;
+        } else text += body[j++];
+      }
+      out.push(text);
+      i = j;
+    }
+  }
+  return out;
 };
 
 /**
@@ -464,23 +553,28 @@ export const rules = [
     id: 'layout-motion',
     files: ALL,
     /**
-     * A width that travels, anywhere but on a bar.
+     * A size that travels, anywhere but on a bar.
      *
      * The entry's revision history, the docked asides and the schema list
      * opened by animating their width or rows beside the page column. Each
      * frame of that travel laid out the whole column again, every table and
      * canvas in it. A panel takes its new size at once and what it holds
-     * enters with transform and opacity. A bar showing a value
-     * moves its width on the progress rung, which is the one width that may
-     * travel, so the rung in the same string is the way through.
+     * enters with transform and opacity. A bar showing a value moves its size
+     * on the progress rung, which is the one size that may travel, so the
+     * rung in the same class string is the way through. Each class string is
+     * decided alone, so a rung that only one branch of a condition adds lets
+     * nothing through, and a comment is never read.
      */
     test: (src) =>
-      [...src.matchAll(WIDTH_TRAVEL)]
-        .filter((m) => !/\bduration-progress\b/.test(enclosingString(src, m.index)))
-        .map(
-          (m) =>
-            `${m[0]} without duration-progress; a panel takes its size at once and its content enters with transform and opacity`,
-        ),
+      classStrings(src).flatMap((text) => {
+        if (/\bduration-progress\b/.test(text)) return [];
+        return [...text.matchAll(/transition-\[([^\]]*)\]/g)]
+          .filter((m) => m[1].split(',').some((p) => LAYOUT_PROPERTIES.has(p.trim())))
+          .map(
+            (m) =>
+              `${m[0]} without duration-progress; a panel takes its size at once and its content enters with transform and opacity`,
+          );
+      }),
   },
   {
     id: 'style-block',
