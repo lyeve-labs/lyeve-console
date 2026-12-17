@@ -430,6 +430,15 @@
 		if (relationsOpen) relationsBuilt = true;
 	});
 
+	/*
+	 * The guide's table scrolls sideways on a phone and holds nothing that
+	 * takes focus, so its box is the tab stop a keyboard scrolls it from. The
+	 * attributes are spread, as the kit's Table does it, because the compiler
+	 * reads a literal tabindex on a region as a defect, and here it is the fix.
+	 */
+	const RELATIONS_GUIDE = 'How relations work';
+	const relationsScroll = { tabindex: 0, role: 'region', 'aria-label': RELATIONS_GUIDE };
+
 	let topSysFields = $derived(schema.fields.filter((f) => f.system && !isTimestamp(f)));
 	let userFields = $derived(schema.fields.filter((f) => !f.system));
 	let bottomSysFields = $derived(schema.fields.filter((f) => f.system && isTimestamp(f)));
@@ -1252,7 +1261,7 @@
 <!-- The four relation kinds are four different database objects, and
      the picker shows them as four words. This is the page saying
      which is which, once, rather than each row saying it again. -->
-<Collapsible label="How relations work" icon={BookOpen} bind:open={relationsOpen}>
+<Collapsible label={RELATIONS_GUIDE} icon={BookOpen} bind:open={relationsOpen}>
 	{#if relationsOpen || relationsBuilt}
 	<div class="space-y-4 text-sm text-muted">
 		<p>
@@ -1262,7 +1271,7 @@
 			it shows which table stores the relation and what saving creates. The kinds:
 		</p>
 
-		<div class="overflow-x-auto">
+		<div class="overflow-x-auto" {...relationsScroll}>
 			<table class="w-full min-w-[36rem] border-collapse text-left text-xs">
 				<thead>
 					<tr class="border-b border-line text-faint">

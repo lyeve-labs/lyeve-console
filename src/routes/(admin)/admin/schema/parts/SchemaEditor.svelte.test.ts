@@ -446,6 +446,19 @@ describe('SchemaEditor', () => {
 		expect(within(panel).getByRole('table')).toBeTruthy();
 	});
 
+	// The table scrolls sideways at 390px and holds nothing focusable, so the
+	// box itself has to take focus for a keyboard to scroll it (SC 2.1.1).
+	it('lets a keyboard reach the relation guide table where it scrolls', async () => {
+		setup();
+		const trigger = screen.getByRole('button', { name: /How relations work/ });
+		const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+
+		await fireEvent.click(trigger);
+		const box = within(panel).getByRole('region', { name: 'How relations work' });
+		expect(box.getAttribute('tabindex')).toBe('0');
+		expect(box.contains(within(panel).getByRole('table'))).toBe(true);
+	});
+
 	it('draws no tabs for a table that is not saved yet', () => {
 		setup({ saved: null, isNewSchema: true });
 		expect(screen.queryByRole('tablist')).toBeNull();
