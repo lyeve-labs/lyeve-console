@@ -14,6 +14,25 @@ const rest = vi.hoisted(() => ({
 }));
 vi.mock('@lyeve-labs/client-rest', () => rest);
 
+// The definitions the list resolves its view against: the listed type as the
+// definition read answers it, and the related types and access a test sets.
+const definitions = vi.hoisted(() => ({
+	related: {} as Record<string, unknown>,
+	access: {} as Record<string, unknown>,
+}));
+vi.mock('#lib/server/list-definitions.ts', () => ({
+	readListDefinitions: vi.fn(async (_event: unknown, name: string) => ({
+		def: await rest.getSchema(),
+		defs: { ...definitions.related },
+		access: { ...definitions.access },
+	})),
+}));
+
+beforeEach(() => {
+	definitions.related = {};
+	definitions.access = {};
+});
+
 import { ApiError } from '@lyeve-labs/client';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
@@ -359,6 +378,23 @@ describe('content listing names linked entries', () => {
 		expect(carried.data.author).toEqual({ id: 'b2', title: 'Bo Lee' });
 	});
 
+	it('runs none of the layouts above the list on a filter, a sort or a page turn', async () => {
+		const parent = vi.fn(async () => ({}));
+		const fetch = vi.fn(
+			async () => new Response(JSON.stringify({ data: rows(3), total_count: 3 }), { status: 200, headers: { 'content-type': 'application/json' } }),
+		);
+		await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			parent,
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts?filters[headline][contains]=a&sort=-updated_at&offset=100'),
+			request: new Request('http://localhost/admin/content/posts'),
+		} as never);
+		expect(parent).not.toHaveBeenCalled();
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
 	it('reads nothing more when no row links anywhere', async () => {
 		const { fetch } = await runLoad('', { data: rows(3), total_count: 3 });
 		expect(fetch).toHaveBeenCalledTimes(1);
@@ -449,6 +485,8 @@ describe('content listing reads its view', () => {
 		relatedSchemas: Record<string, unknown> = {},
 		access: Record<string, unknown> = {},
 	) {
+		definitions.related = relatedSchemas;
+		definitions.access = access;
 		const fetch = vi.fn(
 			async (_input: string | URL | Request) =>
 				answer?.() ??
@@ -460,7 +498,7 @@ describe('content listing reads its view', () => {
 		const pending = load({
 			fetch,
 			cookies: mockCookies({ '__Host-sys_session': 'tok', ...cookies }),
-			parent: async () => ({ relatedSchemas, access }),
+			parent: async () => ({}),
 			params: { schema: 'posts' },
 			url: new URL(`http://localhost/admin/content/posts${query}`),
 			request: new Request(`http://localhost/admin/content/posts${query}`, { method }),
@@ -646,11 +684,10 @@ describe('content listing reads its view', () => {
 				}
 				return new Response(JSON.stringify(body), { status: answered, headers: { 'content-type': 'application/json' } });
 			});
-			const firstPage = { author: { items: [{ id: listedHeld, data: { title: 'Ada' } }], total: 900, failed: false } };
 			const outcome = (await load({
 				fetch,
 				cookies: mockCookies({ '__Host-sys_session': 'tok' }),
-				parent: async () => ({ relatedSchemas: {}, access: {}, relationChoices: Promise.resolve(firstPage) }),
+				parent: async () => ({}),
 				params: { schema: 'posts' },
 				url: new URL(`http://localhost/admin/content/posts?filters[author][in]=${held}&filters[author][in]=${listedHeld}`),
 				request: new Request('http://localhost/admin/content/posts'),
@@ -665,11 +702,11 @@ describe('content listing reads its view', () => {
 			return { outcome, byId, filters };
 		}
 
-		it('streams them, and reads only the ids the first page does not hold, in one id-filtered read', async () => {
+		it('streams them, read in one id-filtered read', async () => {
 			const { outcome, byId, filters } = await heldLoad(200);
 			expect(outcome.filterTitles).toBeInstanceOf(Promise);
 			expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
-			expect(filters()).toEqual([[held]]);
+			expect(filters()).toEqual([[held, listedHeld]]);
 			expect(byId()).toEqual([]);
 		});
 
@@ -689,8 +726,8 @@ describe('content listing reads its view', () => {
 
 			it('reads the held entry by id instead', async () => {
 				const { outcome, byId } = await heldLoad(200, lacking);
-				expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
-				expect(byId()).toEqual([`/api/admin/content/${held}`]);
+				expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace', [listedHeld]: 'Grace' }, failed: [] });
+				expect(byId()).toEqual([`/api/admin/content/${held}`, `/api/admin/content/${listedHeld}`]);
 			});
 
 			it('leaves an entry that no longer exists as a bare id', async () => {

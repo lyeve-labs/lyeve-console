@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
-import { getSchemas, getSchema } from '@lyeve-labs/client-rest';
+import { getSchemas } from '@lyeve-labs/client-rest';
 import { authedClient, exactParse, requireUser, withExactIntegers } from '#lib/server/authz.ts';
 import { actionError, actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
@@ -28,7 +28,8 @@ import {
 	type View,
 } from '#lib/utils/entry-view.ts';
 import { readEntries } from '#lib/server/relation-choices.ts';
-import type { HeldTitles, RelationChoices } from '#lib/components/content/relation-choices.ts';
+import { readListDefinitions } from '#lib/server/list-definitions.ts';
+import type { HeldTitles } from '#lib/components/content/relation-choices.ts';
 import { ENTRY_ID } from '#lib/utils/entry-identity.ts';
 
 /** One row of the admin content listing, before it is reshaped for the table. */
@@ -97,14 +98,18 @@ export const load: PageServerLoad = async (event) => {
 	const { limit, offset } = pageWindow(url, DEFAULT_LIMIT, MAX_LIMIT);
 	const q = (url.searchParams.get('q') ?? '').trim();
 
-	// The layout reads the related content types' definitions once per visit,
-	// and a filter path resolves against them.
-	const [schemas, fullDef, { relatedSchemas: related = {}, access: probed = {}, relationChoices }] = await Promise.all([
+	// A filter path resolves against the related content types' definitions.
+	// They are read here and not taken from the layout's data, because a page
+	// that awaits its parents makes the server run every layout above it again
+	// on each filter, sort and page turn. The layout shares this read within a
+	// request.
+	const [schemas, { def: fullDef, defs: related, access: probed }] = await Promise.all([
 		section<Schema[]>(getSchemas(client), SCHEMAS_FAILED),
-		getSchema(params.schema, client).catch((err: unknown) => readError(err, `Content type "${params.schema}" not found`)),
-		event.parent(),
+		readListDefinitions(event, params.schema).catch((err: unknown) =>
+			readError(err, `Content type "${params.schema}" not found`),
+		),
 	]);
-	// The layout read what the reader may do with the type. A field the rules hide is no column, filter or sort, so a saved
+	// What the reader may do with the type. A field the rules hide is no column, filter or sort, so a saved
 	// view that names one opens without it rather than as a refusal.
 	let access: TypeAccess = probed[params.schema] ?? UNKNOWN_ACCESS;
 	let schemaDef = withoutHidden(fullDef, access.hidden);
@@ -135,13 +140,13 @@ export const load: PageServerLoad = async (event) => {
 
 	let view = readView(url.searchParams, schemaDef, limit, related);
 	// Streamed, so the table never waits for the filter's titles.
-	const filterTitles = heldTitles(client, view, schemaDef, related, relationChoices);
+	const filterTitles = heldTitles(client, view, schemaDef, related);
 	const listed = await section(
 		client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, view, q, offset)}`),
 		entriesGate,
 	);
 	// The rows report the reader's access as it is now, which a rule written
-	// since the layout's read may have changed.
+	// since the access read above may have changed.
 	if (listed.ok && listed.value.data?.length) {
 		access = joinAccess(access, accessOf(listed.value.data[0]));
 		schemaDef = withoutHidden(fullDef, access.hidden);
@@ -198,19 +203,13 @@ export const load: PageServerLoad = async (event) => {
 };
 
 /**
- * The titles of the entries the view's relation filters hold, by id. The
- * layout's choices are a first page, so an entry past it would show a bare
- * id, and only those entries are read. One that no longer exists stays a
- * bare id. Any other failure names its content type, whose filter is then
- * drawn as failed and still applies.
+ * The titles of the entries the view's relation filters hold, by id, read
+ * by id in one request per content type, since an entry past the choices'
+ * first page would show a bare id. One that no longer exists stays a bare
+ * id. Any other failure names its content type, whose filter is then drawn
+ * as failed and still applies.
  */
-async function heldTitles(
-	client: HttpClient,
-	view: View,
-	def: Schema,
-	related: Record<string, Schema>,
-	firstPage: Promise<Record<string, RelationChoices> | null> | undefined,
-): Promise<HeldTitles> {
+async function heldTitles(client: HttpClient, view: View, def: Schema, related: Record<string, Schema>): Promise<HeldTitles> {
 	const targets = new Map(
 		filterKeys(def, related).flatMap((k) =>
 			k.family === 'relation' && k.field?.relation_to ? [[k.key, k.field.relation_to] as const] : [],
@@ -227,12 +226,10 @@ async function heldTitles(
 	const held: HeldTitles = { titles: {}, failed: [] };
 	if (![...byType.values()].some((ids) => ids.size > 0)) return held;
 
-	const listed = await Promise.resolve(firstPage).catch(() => null);
 	await Promise.all(
 		[...byType].map(async ([type, ids]) => {
-			const known = new Set((listed?.[type]?.items ?? []).map((e) => e.id));
 			try {
-				for (const e of await readEntries(client, type, [...ids].filter((id) => !known.has(id)))) {
+				for (const e of await readEntries(client, type, [...ids])) {
 					if (e.title) held.titles[e.id] = e.title;
 				}
 			} catch {

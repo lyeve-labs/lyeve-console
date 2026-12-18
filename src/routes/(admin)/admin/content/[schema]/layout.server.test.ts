@@ -3,10 +3,12 @@ import type { Cookies } from '@sveltejs/kit';
 
 const rest = vi.hoisted(() => ({
 	getSchema: vi.fn(async (name: string): Promise<unknown> => ({ name, fields: [] })),
+	getSchemas: vi.fn(async (): Promise<unknown> => []),
 }));
 vi.mock('@lyeve-labs/client-rest', () => rest);
 
 import { load } from './+layout.server';
+import { load as pageLoad } from './+page.server';
 
 const LIST = '/(admin)/admin/content/[schema]';
 
@@ -142,6 +144,28 @@ describe('the entry list layout reads the relation filter choices', () => {
 		rest.getSchema.mockRejectedValueOnce(new Error('down'));
 		const unread = (await load(event(LIST, fetch as never))) as { relationChoices: Promise<Choices> };
 		expect(await unread.relationChoices).toBeNull();
+	});
+});
+
+describe('the entry list layout and its page share one read of the definitions', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		rest.getSchema.mockImplementation(async (name: string) => (name === 'posts' ? posts : { name, fields: [] }));
+	});
+
+	it('reads each definition and each access once in a request that runs both', async () => {
+		const fetch = vi.fn(async (input: string | URL | Request) => listed(input));
+		const request = new Request('http://localhost/admin/content/posts');
+		const shared = (routeId: string) => ({ ...(event(routeId, fetch as never) as object), request, parent: async () => ({}) }) as never;
+		const [layout] = await Promise.all([load(shared(LIST)), pageLoad(shared(LIST))]);
+		await (layout as { relationChoices: Promise<Choices> }).relationChoices;
+
+		expect(rest.getSchema.mock.calls.map((c) => c[0]).sort()).toEqual(['people', 'posts', 'tag']);
+		const rights = fetch.mock.calls
+			.map((c) => new URL(String(c[0]), 'http://localhost'))
+			.filter((u) => u.pathname === '/api/admin/content/access')
+			.map((u) => u.searchParams.get('schema'));
+		expect(rights.sort()).toEqual(['people', 'posts', 'tag']);
 	});
 });
 
