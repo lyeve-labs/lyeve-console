@@ -171,9 +171,13 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	const rows = listed.value.data ?? [];
+	// The table draws the chosen columns, the entry's name and its status.
+	const shown = fields.filter((f) => view.columns.includes(f.name));
 	// The table shows an integer field's stored digits, which the plain read
-	// rounds past 2^53.
-	const exactRows = ((exactParse(listed.value) as ListEnvelope<EntryRow> | undefined)?.data ?? []) as EntryRow[];
+	// rounds past 2^53. Only a page with an integer column is read again for them.
+	const exactRows = shown.some((f) => f.field_type === 'integer')
+		? (((exactParse(listed.value) as ListEnvelope<EntryRow> | undefined)?.data ?? []) as EntryRow[])
+		: [];
 	const entries: ListedEntry[] = rows.map((e, i) => ({
 		id: e.id,
 		created_at: e.created_at,
@@ -196,10 +200,8 @@ export const load: PageServerLoad = async (event) => {
 	const back = pastEndOffset(entries.length, limit, offset, totalOf(listed.value));
 	if (back !== null) redirect(307, withOffset(url, back));
 
-	// The table draws the chosen columns, the entry's name and its status, so a
-	// row carries only those, and a link is titled only where its column shows.
-	// A body can hold a page of rich text the table never draws.
-	const shown = fields.filter((f) => view.columns.includes(f.name));
+	// A row carries only what the table draws, and a link is titled only where
+	// its column shows. A body can hold a page of rich text the table never draws.
 	await nameRelatedEntries(client, shown, entries);
 	const kept = new Set<string>(['slug', '_status', ...NAME_FIELDS, ...shown.map((f) => f.name)]);
 	for (const entry of entries) {

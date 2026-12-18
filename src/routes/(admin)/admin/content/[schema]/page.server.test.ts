@@ -3,10 +3,10 @@ import type { Cookies } from '@sveltejs/kit';
 
 // The real session client, so every read goes through the event's fetch with
 // the session's headers.
-vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/server/authz.ts')>()),
-	requireUser: vi.fn(async () => ({ id: 'u1' })),
-}));
+vi.mock('#lib/server/authz.ts', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/server/authz.ts')>();
+	return { ...original, requireUser: vi.fn(async () => ({ id: 'u1' })), exactParse: vi.fn(original.exactParse) };
+});
 
 const rest = vi.hoisted(() => ({
 	getSchemas: vi.fn(async () => [{ name: 'posts', display_name: 'Posts' }]),
@@ -36,6 +36,7 @@ beforeEach(() => {
 import { ApiError } from '@lyeve-labs/client';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
+import { exactParse } from '#lib/server/authz.ts';
 
 /**
  * The load's own return type is widened by the framework to include void, so
@@ -288,6 +289,22 @@ describe('content listing, an integer past 2^53', () => {
 		if (!result.items.ok) throw new Error('the listing failed');
 		expect(result.items.value[0].data.views).toBe('9007199254740993');
 		expect(result.items.value[0].data.stats).toEqual({ big: 1790000000000000000 });
+	});
+
+	it('reads the page a second time only when an integer column shows', async () => {
+		rest.getSchema.mockResolvedValue({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'views', field_type: 'integer' },
+			],
+		} as never);
+		await runLoad('?columns=headline', { data: rows(3), total_count: 3 });
+		expect(exactParse).not.toHaveBeenCalled();
+		await runLoad('?columns=views', { data: rows(3), total_count: 3 });
+		expect(exactParse).toHaveBeenCalledTimes(1);
+		rest.getSchema.mockResolvedValue({ name: 'posts', display_name: 'Posts', fields: [] });
 	});
 });
 
