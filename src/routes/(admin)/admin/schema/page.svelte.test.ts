@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
+import { firstLoad } from '#lib/progressive.svelte.ts';
 import type { PageData } from './$types';
 
 // Each form's submit handler, by its action, so a case can hand the page an
@@ -453,6 +454,96 @@ describe('schema builder relation panel', () => {
 		const lead = screen.getByText(/set any field's type to/);
 		const table = screen.getByRole('table');
 		expect(lead.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+});
+
+describe('schema builder opening a long content type', () => {
+	function longType(lastName = 'f9') {
+		return {
+			name: 'long',
+			display_name: 'Long',
+			fields: Array.from({ length: 10 }, (_, i) => ({
+				id: `f-${i}`,
+				name: i === 9 ? lastName : `f${i}`,
+				field_type: 'text',
+				required: false,
+				unique: false,
+				indexed: false,
+			})),
+		};
+	}
+	const rowNames = () => [...document.querySelectorAll<HTMLInputElement>('[data-field-row] input[aria-label="Field name"]')].map((i) => i.value);
+
+	function wideWindow() {
+		vi.stubGlobal('innerHeight', 900);
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+	}
+
+	afterEach(() => {
+		firstLoad.done = false;
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('draws the rows that fill the window in the click, and the rest and what follows them after the first paint', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5']);
+		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+
+		vi.advanceTimersToNextFrame();
+		vi.advanceTimersToNextTimer();
+		flushSync();
+		expect(rowNames()).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9']);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+	});
+
+	it('draws every row when a type opens before the first page has loaded', async () => {
+		vi.useFakeTimers();
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(10);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+	});
+
+	it('keeps Add field and what follows the rows when a field is added to a type the first draw held whole', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		const six = { ...longType(), fields: longType().fields.slice(0, 6) };
+		render(SchemaPage, { props: { data: data({ schemas: [six] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(6);
+		const add = screen.getByRole('button', { name: 'Add field' });
+		add.focus();
+
+		await fireEvent.click(add);
+		flushSync();
+		expect(rowNames()).toHaveLength(7);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBe(add);
+		expect(document.activeElement).toBe(add);
+		expect(screen.getByTestId('schema-indexes')).toBeTruthy();
+	});
+
+	it('draws every row before it takes the reader to a problem in a row not drawn yet', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType('f0')] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(6);
+
+		await fireEvent.click(screen.getByRole('button', { name: /2 problems/ }));
+		const jumps = within(screen.getByTestId('schema-problems')).getAllByRole('button', { name: /f0 is used by more than one field/ });
+		await fireEvent.click(jumps[1]);
+		await tick();
+		await tick();
+		expect(rowNames()).toHaveLength(10);
+		expect(document.activeElement?.id).toBe('field-name-f-9');
 	});
 });
 

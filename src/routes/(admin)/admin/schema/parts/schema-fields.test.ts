@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Schema, SchemaField } from '@lyeve-labs/client';
-import { addField, addRelation, dropInertFlags, fieldLabel, inertFlags, isTimestamp, relationFieldName, removeField } from './schema-fields';
+import { addField, addRelation, dropInertFlags, fieldLabel, firstFieldRows, inertFlags, isTimestamp, relationFieldName, removeField } from './schema-fields';
 
 function field(over: Partial<SchemaField>): SchemaField {
 	return { id: 'f', name: 'x', field_type: 'text', required: false, unique: false, indexed: false, ...over } as SchemaField;
@@ -71,5 +71,21 @@ describe('schema field helpers', () => {
 		const many = field({ field_type: 'relation', relation_type: 'has_many', indexed: true, required: true });
 		dropInertFlags(many);
 		expect(many).toMatchObject({ indexed: false, required: false });
+	});
+});
+
+describe('firstFieldRows', () => {
+	it('counts the one-line rows that fill a wide window below the header', () => {
+		expect(firstFieldRows(900, true)).toBe(6);
+		expect(firstFieldRows(1440, true)).toBe(12);
+	});
+
+	it('counts fewer rows where each row wraps', () => {
+		expect(firstFieldRows(844, false)).toBe(3);
+	});
+
+	it('draws one row in a window no taller than the header', () => {
+		expect(firstFieldRows(300, true)).toBe(1);
+		expect(firstFieldRows(0, false)).toBe(1);
 	});
 });

@@ -54,6 +54,7 @@
 		onrename,
 		tab = $bindable('definition'),
 		renaming = $bindable(null),
+		drawnRows = Number.POSITIVE_INFINITY,
 	}: {
 		schema: Schema;
 		localizedCleared: Record<string, string>;
@@ -77,6 +78,8 @@
 		 * old name until the box is left, and the page reads them through it.
 		 */
 		renaming?: Renaming | null;
+		/** How many field rows to draw. The page draws every row unless it is opening a type. */
+		drawnRows?: number;
 	} = $props();
 
 	/**
@@ -441,6 +444,15 @@
 
 	let topSysFields = $derived(schema.fields.filter((f) => f.system && !isTimestamp(f)));
 	let userFields = $derived(schema.fields.filter((f) => !f.system));
+	/*
+	 * A type picked from the list draws the rows that fill the window in the
+	 * click, and the page adds the rest after the first paint. What follows
+	 * the rows waits for the last one, so a row joins only below what is
+	 * already drawn and nothing on screen moves. Dragging waits too, because
+	 * the zone pairs its items with the rows drawn.
+	 */
+	let allRowsDrawn = $derived(drawnRows >= userFields.length);
+	let shownFields = $derived(allRowsDrawn ? userFields : userFields.slice(0, drawnRows));
 	let bottomSysFields = $derived(schema.fields.filter((f) => f.system && isTimestamp(f)));
 	let savedTsNames = $derived(new Set(bottomSysFields.map((f) => f.name)));
 </script>
@@ -744,12 +756,12 @@
 	{/if}
 
 	<div
-		use:dndzone={{ items: userFields, flipDurationMs: FLIP_MS, dragDisabled: !canWrite }}
+		use:dndzone={{ items: userFields, flipDurationMs: FLIP_MS, dragDisabled: !canWrite || !allRowsDrawn }}
 		onconsider={handleDnd}
 		onfinalize={handleDnd}
 		class="space-y-2"
 	>
-		{#each userFields as field, i (field.id ?? i)}
+		{#each shownFields as field, i (field.id ?? i)}
 		{@const rowId = field.id ?? String(i)}
 		{@const plan = planRelation(schema, field, schemas)}
 		{@const keys = keyOptions(schema, field)}
@@ -1139,6 +1151,7 @@
 	{/each}
 	</div>
 
+	{#if allRowsDrawn}
 	{#each bottomSysFields as field (field.id ?? field.name)}
 		{@render lockedField(field.name, 'datetime', 'system, set automatically')}
 	{/each}
@@ -1154,9 +1167,11 @@
 	{#if schema.with_localization}
 		{@render plannedField('_locale', 'text', 'Translations are stored per entry and locale. This column is not used.', 'system, not read')}
 	{/if}
+	{/if}
 </div>
 </div>
 
+{#if allRowsDrawn}
 {#if canWrite}
 <div class="flex flex-wrap items-center gap-2">
 	<Button variant="outline" size="sm" class="border-dashed" onclick={() => addField(schema)}>
@@ -1255,12 +1270,14 @@
 		</Button>
 	{/if}
 </div>
+{/if}
 
 </fieldset>
 
 <!-- The four relation kinds are four different database objects, and
      the picker shows them as four words. This is the page saying
      which is which, once, rather than each row saying it again. -->
+{#if allRowsDrawn}
 <Collapsible label={RELATIONS_GUIDE} icon={BookOpen} bind:open={relationsOpen}>
 	{#if relationsOpen || relationsBuilt}
 	<div class="space-y-4 text-sm text-muted">
@@ -1329,6 +1346,7 @@
 	</div>
 	{/if}
 </Collapsible>
+{/if}
 
 	</div>
 	{:else if activeTab === 'api' && saved}

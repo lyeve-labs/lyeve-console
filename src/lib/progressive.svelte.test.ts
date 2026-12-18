@@ -19,7 +19,7 @@ function nextSlice() {
 }
 
 function start(total: number, first: number, step?: number) {
-	let rows!: { readonly count: number; all(): void };
+	let rows!: ReturnType<typeof progressive>;
 	cleanup = $effect.root(() => void (rows = progressive(() => total, first, step)));
 	flushSync();
 	return rows;
@@ -56,6 +56,30 @@ describe('progressive', () => {
 		rows.all();
 		flushSync();
 		expect(rows.count).toBeGreaterThanOrEqual(100);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('draws only the first rows again on restart, then grows from there', () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		const rows = start(30, 10);
+		rows.all();
+		flushSync();
+
+		rows.restart(4);
+		flushSync();
+		expect(rows.count).toBe(4);
+		nextSlice();
+		expect(rows.count).toBe(14);
+	});
+
+	it('draws every row on restart while the first page of the tab hydrates', () => {
+		vi.useFakeTimers();
+		const rows = start(30, 10);
+
+		rows.restart(4);
+		flushSync();
+		expect(rows.count).toBeGreaterThanOrEqual(30);
 		expect(vi.getTimerCount()).toBe(0);
 	});
 

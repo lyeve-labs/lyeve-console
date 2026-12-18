@@ -41,6 +41,21 @@ export function isTimestamp(f: SchemaField) {
 	return f.name === 'created_at' || f.name === 'updated_at';
 }
 
+/**
+ * How many field rows fill a window of this height below the editor's
+ * header. A row is one line where the editor is wide and wraps where it is
+ * narrow. The sizes come from a saved type of plain fields in a 900 px tall
+ * window: its first row starts 421 px down at 1440 px wide and 600 px down at
+ * 390, and a row with its gap takes 88 px on one line and 210 px wrapped. A
+ * wrong guess only moves when a row draws: too many costs time in the click,
+ * and too few fades the last rows in on screen one frame later.
+ */
+export function firstFieldRows(windowHeight: number, wide: boolean) {
+	const header = 400;
+	const row = wide ? 88 : 210;
+	return Math.max(1, Math.ceil((windowHeight - header) / row));
+}
+
 export function addField(schema: Schema) {
 	schema.fields = [
 		...schema.fields,
