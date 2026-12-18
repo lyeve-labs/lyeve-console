@@ -29,6 +29,7 @@
 	import { AssistantSession, pageContext } from '#lib/assistant/session.svelte.ts';
 	import { provideAssistantScreen } from '#lib/assistant/screen.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { reloadIfRestored } from '#lib/back-cache.ts';
 	import ConfirmFallback from '#lib/components/ConfirmFallback.svelte';
 	import WhatsNew from '#lib/components/whats-new/WhatsNew.svelte';
 	import { RELEASES } from '#lib/whats-new/notes.ts';
@@ -201,6 +202,7 @@
      mode brings back whatever the reader had. The rail keeps every section
      one hover or one Tab away, where a hidden sidebar would leave only the
      browser. -->
+<svelte:window onpageshow={reloadIfRestored} />
 <RouteProgress active={!!navigating.to} />
 
 {#snippet assistantPanel()}
