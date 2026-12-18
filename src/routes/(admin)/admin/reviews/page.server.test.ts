@@ -36,7 +36,7 @@ beforeEach(() => {
 		}
 		if (url.startsWith('/api/admin/review/definitions/')) {
 			return {
-				definition: { id: 'd1', name: 'Editorial' },
+				definition: { id: 'd1', name: 'Editorial', content_schema: 'article' },
 				stages: [{ id: 's1', name: 'Legal', position: 1, quorum: 2, escalate_to_role: 'lead', condition: { field: 'category', op: 'in', values: ['legal', 4] } }],
 			};
 		}
@@ -147,6 +147,35 @@ describe('the assignment names', () => {
 		expect(out.entries[ids[1]]).toBe(`Entry ${ids[1].slice(0, 8)}`);
 		const reads = engine.get.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/admin/content'));
 		expect(reads.map((url) => new URL(url, 'http://localhost').searchParams.get('schema')).sort()).toEqual(['article', 'contract']);
+	});
+
+	it('reads one by one the entries of an assignment whose definition is not on the page', async () => {
+		const STRAY = 'e3e3e3e3-0000-4000-8000-000000000000';
+		const base = engine.get.getMockImplementation() as (url: string) => Promise<unknown>;
+		engine.get.mockImplementation(async (url: string) => {
+			if (url.startsWith('/api/admin/review/assignments?')) {
+				return {
+					data: [
+						{ id: 'a1', entry_id: ENTRY, definition_id: 'd1', current_stage_id: 's1', assignee_id: 'u1', status: 'in_review' },
+						{ id: 'a9', entry_id: STRAY, definition_id: 'gone', current_stage_id: 's1', assignee_id: 'u1', status: 'in_review' },
+					],
+					total_count: 2,
+				};
+			}
+			if (url.startsWith('/api/admin/content?')) {
+				const query = new URL(url, 'http://localhost').searchParams;
+				// The content list refuses a filter that names no content type.
+				if (!query.get('schema')) throw new ApiError(400, 'filters need a content type: name it with schema', {});
+				return { data: query.getAll('filters[id][in]').includes(ENTRY) ? [{ id: ENTRY, title: 'Spring launch notes' }] : [] };
+			}
+			if (url === `/api/admin/content/${STRAY}`) return { id: STRAY, title: 'Stray entry', body: {} };
+			return base(url);
+		});
+
+		const out = (await load(loadEvent())) as ReviewsPage;
+		expect(out.entries).toEqual({ [ENTRY]: 'Spring launch notes', [STRAY]: 'Stray entry' });
+		const lists = engine.get.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/admin/content?'));
+		expect(lists.every((url) => new URL(url, 'http://localhost').searchParams.get('schema'))).toBe(true);
 	});
 
 	it('reads no entry title for a reviewer the content routes refuse', async () => {

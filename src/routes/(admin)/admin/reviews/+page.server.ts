@@ -43,10 +43,11 @@ const ASSIGNMENTS_FAILED = couldNotLoad('review assignments');
 /**
  * The title each listed entry is known by. The assignment list carries only
  * the entry id, and each assignment's definition names its content type, so
- * the entries are read by id, in one read per content type on the page. An
- * assignment whose definition was not read has its entry read across every
- * content type. An entry the caller may not read, or one since deleted,
- * keeps its id.
+ * the entries are read by id, in one read per content type on the page. The
+ * content list takes an id filter only with a content type, so an entry
+ * whose definition is not on the page, or whose type's read failed, is read
+ * on its own, at most a page of them. An entry the caller may not read, or
+ * one since deleted, keeps its id.
  */
 async function loadEntryTitles(
 	client: ReturnType<typeof authedClient>,
@@ -55,15 +56,31 @@ async function loadEntryTitles(
 ): Promise<Record<string, string>> {
 	const typeOf = new Map(definitions.ok ? definitions.value.map((r) => [r.definition.id, r.definition.content_schema]) : []);
 	const byType = new Map<string, Set<string>>();
+	const alone = new Set<string>();
 	for (const a of assignments) {
-		const type = typeOf.get(a.definition_id) ?? '';
-		byType.set(type, (byType.get(type) ?? new Set<string>()).add(a.entry_id));
+		const type = typeOf.get(a.definition_id);
+		if (type) byType.set(type, (byType.get(type) ?? new Set<string>()).add(a.entry_id));
+		else alone.add(a.entry_id);
 	}
-	const read = await Promise.all(
-		[...byType].map(([type, ids]) => readEntries(client, type, [...ids]).catch(() => [])),
+	const grouped = await Promise.all(
+		[...byType].map(([type, ids]) =>
+			readEntries(client, type, [...ids]).catch(() => {
+				for (const id of ids) alone.add(id);
+				return [];
+			}),
+		),
+	);
+	const single = await Promise.all(
+		[...alone].slice(0, LIMIT).map((id) =>
+			client
+				.get<{ title?: string; slug?: string; body?: Record<string, unknown> }>(`/api/admin/content/${encodeURIComponent(id)}`)
+				.then((e) => ({ id, title: e.title, slug: e.slug, body: e.body }))
+				.catch(() => null),
+		),
 	);
 	const named: [string, string][] = [];
-	for (const entry of read.flat()) {
+	for (const entry of [...grouped.flat(), ...single]) {
+		if (!entry) continue;
 		const { label } = entryTitle({ id: entry.id, title: entry.title, slug: entry.slug, data: entry.body });
 		if (label) named.push([entry.id, label]);
 	}
