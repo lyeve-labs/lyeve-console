@@ -48,13 +48,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 		redirect(303, target);
 	}
 	await refreshSession(event);
+	// Read again after the renewal, so a page a refresh token signed in for is
+	// kept out of every cache too.
+	const sessionHeld = sessionToken(event) !== undefined;
 	// After the renewal, so a CSRF cookie the engine answered with it is kept.
 	ensureCsrfCookie(event);
 	// Before resolve, because SvelteKit runs a form action ahead of every
 	// load, so no session check in a layout comes first.
 	const refused = await limitBody(event);
 
-	return withSecurityHeaders(refused ?? (await resolve(event, { transformPageChunk: fillThemeBoot })), event.route.id === FRAMED_ROUTE);
+	return withSecurityHeaders(
+		refused ?? (await resolve(event, { transformPageChunk: fillThemeBoot })),
+		event.route.id === FRAMED_ROUTE,
+		sessionHeld
+	);
 };
 
 /**
@@ -64,7 +71,12 @@ export const handle: Handle = async ({ event, resolve }) => {
  */
 const FRAMED_ROUTE = '/(admin)/admin/settings/email/templates/preview/[key]';
 
-function setSecurityHeaders(headers: Headers, framed: boolean): void {
+function setSecurityHeaders(headers: Headers, framed: boolean, signedIn: boolean): void {
+	// A signed-in answer can carry a one-time secret, such as a new API key,
+	// or a record. No cache keeps it, and the browser does not restore it from
+	// its back and forward cache once the reader has signed out. Hashed assets
+	// are served before this hook runs, so they stay cached.
+	if (signedIn) headers.set('Cache-Control', 'private, no-store');
 	if (!(framed && headers.has('X-Frame-Options'))) headers.set('X-Frame-Options', 'DENY');
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -86,13 +98,13 @@ function setSecurityHeaders(headers: Headers, framed: boolean): void {
  * response passed through from fetch, or built by Response.redirect, has
  * immutable headers, and the first set throws before any header is written.
  */
-function withSecurityHeaders(response: Response, framed: boolean): Response {
+function withSecurityHeaders(response: Response, framed: boolean, signedIn: boolean): Response {
 	try {
-		setSecurityHeaders(response.headers, framed);
+		setSecurityHeaders(response.headers, framed, signedIn);
 		return response;
 	} catch {
 		const copy = new Response(response.body, response);
-		setSecurityHeaders(copy.headers, framed);
+		setSecurityHeaders(copy.headers, framed, signedIn);
 		return copy;
 	}
 }
