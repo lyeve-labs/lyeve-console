@@ -1294,7 +1294,10 @@
 						{/if}
 					</tr>
 				</thead>
-				<tbody>
+				<!-- Each row opens the entry editor, whose load is the heaviest in
+				     the console, so a row loads it when pressed rather than for
+				     every row the pointer rests on while the reader scans. -->
+				<tbody data-sveltekit-preload-data="tap">
 					{#each entries as item (item.id)}
 						{@const title = entryTitle(item, userFields)}
 						<tr>

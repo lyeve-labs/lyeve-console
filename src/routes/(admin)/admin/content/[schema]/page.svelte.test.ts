@@ -254,6 +254,12 @@ describe('content listing row links', () => {
 		);
 	});
 
+	it('load an entry when pressed, never while the pointer rests on its row', () => {
+		const { container } = render(ContentListPage, { props: { data: data(), form: null } });
+		const link = container.querySelector('tbody a[href^="/admin/content/posts/entry-0"]');
+		expect(link?.closest('[data-sveltekit-preload-data]')?.getAttribute('data-sveltekit-preload-data')).toBe('tap');
+	});
+
 	it('stay a clean path on the first page', () => {
 		const { container } = render(ContentListPage, { props: { data: data(), form: null } });
 		const link = container.querySelector('tbody a[href^="/admin/content/posts/entry-0"]');

@@ -120,11 +120,12 @@ describe('the accounts list', () => {
 			q: '',
 			role: '',
 			hasMore: false,
-			tenants: { ok: true, value: [] },
+			tenants: expect.any(Promise),
 			customRoles: [],
 			customRolesFailed: false,
 			mfaEnrolled: false,
 		});
+		expect(await result.tenants).toEqual({ ok: true, value: [] });
 	});
 
 	it('offers the roles the permission rules name beyond the built-in four', async () => {
@@ -752,7 +753,26 @@ describe('the tenant a new account belongs to', () => {
 			url: new URL('http://localhost/admin/users'),
 			parent: async () => ({ user: { roles: ['super_admin'] }, plugins: { state: 'named', running: ['multitenant'], withheld: [] } }),
 		} as never)) as Loaded;
-		expect(out.tenants).toEqual({ ok: true, value: [{ slug: 'acme', name: 'Acme' }] });
+		expect(await out.tenants).toEqual({ ok: true, value: [{ slug: 'acme', name: 'Acme' }] });
+	});
+
+	it('returns the accounts without waiting for the tenants, which stream to the form', async () => {
+		let release: (r: Response) => void = () => {};
+		const fetch = vi.fn((url: string) =>
+			String(url).startsWith('/api/admin/tenants')
+				? new Promise<Response>((resolve) => (release = resolve))
+				: Promise.resolve(json([{ id: 'u1', email: 'a@b.co' }])),
+		) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			url: new URL('http://localhost/admin/users'),
+			parent: async () => ({ user: { roles: ['super_admin'] }, plugins: { state: 'named', running: ['multitenant'], withheld: [] } }),
+		} as never)) as Loaded;
+		expect(out.users).toEqual({ ok: true, value: [{ id: 'u1', email: 'a@b.co' }] });
+		expect(out.tenants).toBeInstanceOf(Promise);
+		release(json({ data: [{ slug: 'acme', name: 'Acme', archived: false }], total_count: 1 }));
+		expect(await out.tenants).toEqual({ ok: true, value: [{ slug: 'acme', name: 'Acme' }] });
 	});
 
 	it('asks for no tenants on an engine without the multitenant plugin', async () => {
@@ -767,7 +787,7 @@ describe('the tenant a new account belongs to', () => {
 			url: new URL('http://localhost/admin/users'),
 			parent: async () => ({ user: { roles: ['super_admin'] }, plugins: { state: 'named', running: [], withheld: [] } }),
 		} as never)) as Loaded;
-		expect(out.tenants).toEqual({ ok: true, value: [] });
+		expect(await out.tenants).toEqual({ ok: true, value: [] });
 		expect(seen.some((u) => u.startsWith('/api/admin/tenants'))).toBe(false);
 	});
 
@@ -781,7 +801,7 @@ describe('the tenant a new account belongs to', () => {
 			url: new URL('http://localhost/admin/users'),
 			parent: async () => ({ user: { roles: ['super_admin'] }, plugins: { state: 'named', running: ['multitenant'], withheld: [] } }),
 		} as never)) as Loaded;
-		expect(out.tenants).toEqual({ ok: false, gate: { state: 'unavailable' } });
+		expect(await out.tenants).toEqual({ ok: false, gate: { state: 'unavailable' } });
 		expect(out.users.ok).toBe(true);
 	});
 

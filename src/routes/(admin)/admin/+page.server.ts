@@ -55,6 +55,12 @@ export const load: PageServerLoad = async (event) => {
 	const superAdmin = user.roles.includes('super_admin');
 	const isAdmin = superAdmin || user.roles.includes('admin');
 
+	// The tenant's own page, when it chose one, leads the dashboard. Its read
+	// needs nothing the tiles read, so it starts before them. A read of it that
+	// failed is kept, so the dashboard says the page is missing and why.
+	const homeSlug = customization?.entitled ? customization.settings.home_page : '';
+	const homeReading = homeSlug ? section(getCustomPage(client, homeSlug), couldNotLoad('the home page')) : null;
+
 	/*
 	 * Every windowed read is told the window. The analytics summary with no
 	 * `from` labels its range "24h ago" and then sums every retained hour, so
@@ -200,12 +206,7 @@ export const load: PageServerLoad = async (event) => {
 		controlFailures: controls ? controls.failures : null,
 	};
 
-	// The tenant's own page, when it chose one, leads the dashboard. A read of
-	// it that failed is kept, so the dashboard says the page is missing and why.
-	const homeSlug = customization?.entitled ? customization.settings.home_page : '';
-	const homeRead = homeSlug
-		? await section(getCustomPage(client, homeSlug), couldNotLoad('the home page'))
-		: null;
+	const homeRead = homeReading ? await homeReading : null;
 	const homePage = homeRead?.ok ? homeRead.value : null;
 	const homeBlocks = homePage ? await resolveBlocks(client, homePage.blocks) : [];
 

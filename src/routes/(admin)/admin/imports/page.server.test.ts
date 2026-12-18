@@ -70,6 +70,17 @@ beforeEach(() => {
 	api.listTemplates.mockResolvedValue({ licensed: false, templates: [template] });
 });
 
+
+describe('the import poll', () => {
+	it('runs none of the layouts above the page, so a poll reads only what the page shows', async () => {
+		api.listJobs.mockResolvedValue({ data: [], total_count: 0 });
+		api.listTemplates.mockResolvedValue({ data: [], total_count: 0 });
+		const parent = vi.fn(async () => ({}));
+		await load({ ...(loadEvent() as object), parent } as never);
+		expect(parent).not.toHaveBeenCalled();
+	});
+});
+
 describe('imports load', () => {
 	// The wizard offers the saved mappings, so the history reads them too.
 	it('hands the wizard the templates and whether this install may name a paid transform', async () => {

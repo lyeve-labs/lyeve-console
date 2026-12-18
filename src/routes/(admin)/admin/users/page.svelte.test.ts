@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { tick } from 'svelte';
 import { render, cleanup, fireEvent, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -419,6 +420,21 @@ describe('Users create, several tenants', () => {
 		await fireEvent.click(two.getAllByRole('button', { name: /new user/i })[0]);
 		expect(two.container.ownerDocument.querySelector('#new-tenant')).toBeTruthy();
 		expect(two.container.ownerDocument.querySelector('input[name="tenant_required"]')).toBeTruthy();
+	});
+
+	it('offers the tenants once they arrive after the accounts', async () => {
+		let arrive: (read: unknown) => void = () => {};
+		const tenants = new Promise((resolve) => (arrive = resolve));
+		const { getAllByRole, container } = render(UsersPage, { props: { data: { ...data(), tenants } as never, form: null as never } });
+		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
+		expect(container.ownerDocument.querySelector('#new-tenant')).toBeNull();
+		// A create sent before they arrive still meets the tenant check.
+		expect(container.ownerDocument.querySelector('input[name="tenant_required"]')).toBeTruthy();
+
+		arrive({ ok: true, value: [{ slug: 'acme', name: 'Acme' }, { slug: 'globex', name: 'Globex' }] });
+		await tenants;
+		await tick();
+		expect(container.ownerDocument.querySelector('#new-tenant')).toBeTruthy();
 	});
 });
 

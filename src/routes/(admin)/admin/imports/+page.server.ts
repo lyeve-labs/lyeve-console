@@ -2,8 +2,6 @@ import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
-import { PLUGIN } from '#lib/plugin-names.ts';
-import { notRunning } from '#lib/plugins.ts';
 import {
 	cancelJob,
 	getJob,
@@ -37,20 +35,19 @@ const DETAIL_ROWS = 100;
 
 export const load: PageServerLoad = async (event) => {
 	// Re-run while an import is still going, without reloading the layouts.
+	// The load never awaits the layouts' data either, because that makes the
+	// server run each of them again on every poll. The page draws the plugin
+	// that does not run from the shell's data, which the browser keeps.
 	event.depends('app:imports');
-	const { plugins } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
 
 	const client = authedClient(event);
-	// The shell says why the page is unavailable while its plugin does not run.
-	const jobsRead = notRunning(plugins, PLUGIN.bulkImport)
-		? null
-		: await section(
-				listJobs(client, limit + 1, offset).then((res) => pageOf(res, limit, offset)),
-				couldNotLoad('imports'),
-			);
-	const gate: Gate = !jobsRead ? { state: 'absent' } : jobsRead.ok ? GATE_OK : jobsRead.gate;
-	const page = jobsRead?.ok ? jobsRead.value : null;
+	const jobsRead = await section(
+		listJobs(client, limit + 1, offset).then((res) => pageOf(res, limit, offset)),
+		couldNotLoad('imports'),
+	);
+	const gate: Gate = jobsRead.ok ? GATE_OK : jobsRead.gate;
+	const page = jobsRead.ok ? jobsRead.value : null;
 	if (page) {
 		const back = pastEndOffset(page.rows.length, limit, offset, page.total);
 		if (back !== null) redirect(307, withOffset(event.url, back));

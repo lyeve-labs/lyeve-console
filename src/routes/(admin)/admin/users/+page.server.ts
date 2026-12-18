@@ -50,19 +50,11 @@ export const load: PageServerLoad = async (event) => {
 	 * honest thing available: it says whether a next page exists and nothing
 	 * more. Without it, a page that ends at the engine's default looks complete.
 	 */
-	const [rows, tenants, rules, mfa] = await Promise.all([
+	const reads = Promise.all([
 		section(
 			client.get<ListedUser[]>(`/api/admin/users${query({ limit: limit + 1, offset, q, role })}`),
 			couldNotLoad('the accounts')
 		),
-		// An account belongs to one tenant. With several, the engine cannot
-		// tell which one a new account is for unless the form names it.
-		notRunning(plugins, PLUGIN.multitenant)
-			? Promise.resolve<Section<Tenant[]>>({ ok: true, value: [] })
-			: section(
-					listTenants(client, 500, 0).then((r) => (Array.isArray(r?.items) ? r.items : [])),
-					couldNotLoad('the tenants')
-				),
 		// A custom role is one the permission rules name beyond the built-in
 		// four. The form offers each, so an account can be given one. An engine
 		// without the permissions plugin has none to offer.
@@ -72,6 +64,21 @@ export const load: PageServerLoad = async (event) => {
 		// Which confirmation a new super admin or a set password asks for.
 		mfaEnrolled(client),
 	]);
+	// An account belongs to one tenant. With several, the engine cannot tell
+	// which one a new account is for unless the form names it. Only the create
+	// form offers them, and it is usually closed, so the list never waits for
+	// them: they stream to the form after the accounts.
+	const tenants: Promise<Section<{ slug: string; name: string }[]>> = notRunning(plugins, PLUGIN.multitenant)
+		? Promise.resolve({ ok: true, value: [] })
+		: section(
+				listTenants(client, 500, 0).then((r) =>
+					(Array.isArray(r?.items) ? r.items : [])
+						.filter((t: Tenant) => !t.archived)
+						.map((t: Tenant) => ({ slug: t.slug, name: t.name })),
+				),
+				couldNotLoad('the tenants')
+			);
+	const [rows, rules, mfa] = await reads;
 	const page = rows.ok && Array.isArray(rows.value) ? rows.value : [];
 	const hasMore = page.length > limit;
 	if (rows.ok) {
@@ -80,12 +87,9 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	const users: Section<ListedUser[]> = rows.ok ? { ok: true, value: page.slice(0, limit) } : rows;
-	const choices: Section<{ slug: string; name: string }[]> = tenants.ok
-		? { ok: true, value: tenants.value.filter((t) => !t.archived).map((t) => ({ slug: t.slug, name: t.name })) }
-		: tenants;
 	const customRoles = rules.ok ? rules.value : [];
 	const customRolesFailed = !rules.ok && rules.gate.state !== 'absent';
-	return { users, limit, offset, q, role, hasMore, tenants: choices, customRoles, customRolesFailed, mfaEnrolled: mfa };
+	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa };
 };
 
 type Confirmation = { step: StepUpStep; body: StepUpBody } | { failure: ReturnType<typeof fail> };

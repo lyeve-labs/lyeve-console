@@ -88,12 +88,13 @@
 	let roles = $state<string[]>(['viewer']);
 	let tenant = $state('');
 	// A tenant is chosen only on an install with several. With one, the engine
-	// resolves it on its own.
-	const tenants = $derived(data.tenants.ok ? data.tenants.value : []);
-	const tenantOptions = $derived([
-		{ value: '', label: 'Choose a tenant' },
-		...tenants.map((t) => ({ value: t.slug, label: t.name && t.name !== t.slug ? `${t.name} (${t.slug})` : t.slug })),
-	]);
+	// resolves it on its own. The tenants stream in after the accounts.
+	function tenantOptions(tenants: { slug: string; name: string }[]) {
+		return [
+			{ value: '', label: 'Choose a tenant' },
+			...tenants.map((t) => ({ value: t.slug, label: t.name && t.name !== t.slug ? `${t.name} (${t.slug})` : t.slug })),
+		];
+	}
 
 	// The custom roles the rules name, and any other role the account being
 	// edited holds, so saving the drawer never drops a role it did not show.
@@ -407,27 +408,34 @@
 				hint="No email is sent, so give them this password yourself. The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
 				error={errors.password}
 			/>
-			{#if !data.tenants.ok}
-				<!-- Without the roster the form cannot offer the choice. Saying so
-				     here keeps a refusal for a missing tenant from reading as a
-				     fault in the fields the operator filled in. -->
-				<Alert tone="warn" title="Could not load the tenants">
-					You cannot choose a tenant for this account. On an engine with several tenants, each account needs one. Reload the page to try again.
-				</Alert>
-			{:else if tenants.length > 1}
+			{#await data.tenants}
+				<!-- Until the tenants arrive, a create still asks the console to
+				     check for a tenant, so one sent in that moment is not let
+				     through without the choice the form would have offered. -->
 				<input type="hidden" name="tenant_required" value="1" />
-				<Select
-					id="new-tenant"
-					name="tenant_id"
-					label="Tenant"
-					searchable
-					required
-					bind:value={tenant}
-					options={tenantOptions}
-					hint="The account signs in to this tenant only."
-					error={errors.tenant_id}
-				/>
-			{/if}
+			{:then tenants}
+				{#if !tenants.ok}
+					<!-- Without the roster the form cannot offer the choice. Saying so
+					     here keeps a refusal for a missing tenant from reading as a
+					     fault in the fields the operator filled in. -->
+					<Alert tone="warn" title="Could not load the tenants">
+						You cannot choose a tenant for this account. On an engine with several tenants, each account needs one. Reload the page to try again.
+					</Alert>
+				{:else if tenants.value.length > 1}
+					<input type="hidden" name="tenant_required" value="1" />
+					<Select
+						id="new-tenant"
+						name="tenant_id"
+						label="Tenant"
+						searchable
+						required
+						bind:value={tenant}
+						options={tenantOptions(tenants.value)}
+						hint="The account signs in to this tenant only."
+						error={errors.tenant_id}
+					/>
+				{/if}
+			{/await}
 		{/if}
 
 		<CheckboxGroup

@@ -340,6 +340,20 @@ describe('admin dashboard load', () => {
 		expect(d.home).toEqual({ slug: 'welcome', gate: { state: 'absent' } });
 	});
 
+	it('asks for the chosen home page before the tiles, not after them', async () => {
+		const chose = { customization: { ...customized.customization, settings: { ...customized.customization.settings, home_page: 'welcome' } } };
+		const { event, seen } = loadEvent(
+			{ '/api/admin/customization/dashboard': { entitled: true, custom: false, widgets: [], updated_at: null }, '/api/admin/schemas': schemaList },
+			admin,
+			'http://localhost/admin',
+			chose,
+		);
+		await load(event);
+		const home = seen.indexOf('/api/admin/customization/pages/welcome');
+		expect(home).toBeGreaterThanOrEqual(0);
+		expect(home).toBeLessThan(seen.findIndex((p) => p.startsWith('/api/admin/schemas')));
+	});
+
 	it('reports no home page failure when the tenant chose none', async () => {
 		const { event } = loadEvent({ '/api/admin/schemas': schemaList }, admin, 'http://localhost/admin', customized);
 		const d = (await load(event)) as Loaded;
