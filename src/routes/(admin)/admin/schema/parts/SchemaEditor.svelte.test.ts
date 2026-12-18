@@ -611,6 +611,38 @@ describe('SchemaEditor remove control', () => {
 	});
 });
 
+describe('SchemaEditor rows drawn after the first paint', () => {
+	function many(): Schema {
+		const s = posts();
+		for (const name of ['sku', 'price', 'stock', 'color']) {
+			s.fields.push({ id: `f-${name}`, name, field_type: 'text', required: false, unique: false, indexed: false });
+		}
+		return s;
+	}
+
+	it('draws only the rows it is given, and nothing that follows them until every row is drawn', () => {
+		const { props } = setup({ schema: many(), saved: many(), drawnRows: 2 });
+		expect(document.querySelectorAll('[data-field-row]')).toHaveLength(2);
+		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+		expect(screen.queryByTestId('schema-indexes')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'How relations work' })).toBeNull();
+
+		Object.assign(props, { drawnRows: Number.POSITIVE_INFINITY });
+		flushSync();
+		const names = [...document.querySelectorAll<HTMLInputElement>('[data-field-row] input[aria-label="Field name"]')].map((i) => i.value);
+		expect(names).toEqual(['title', 'sku', 'price', 'stock', 'color']);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+		expect(screen.getByTestId('schema-indexes')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'How relations work' })).toBeTruthy();
+	});
+
+	it('draws the first rows in their order', () => {
+		setup({ schema: many(), saved: many(), drawnRows: 3 });
+		const names = [...document.querySelectorAll<HTMLInputElement>('[data-field-row] input[aria-label="Field name"]')].map((i) => i.value);
+		expect(names).toEqual(['title', 'sku', 'price']);
+	});
+});
+
 describe('SchemaEditor rows in motion', () => {
 	function rowOf(el: Element): Element {
 		return el.closest('[data-field-row]') as Element;

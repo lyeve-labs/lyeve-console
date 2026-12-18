@@ -65,7 +65,8 @@
 	import SchemaEditor, { type EditorTab } from './parts/SchemaEditor.svelte';
 	import SchemaRail from './parts/SchemaRail.svelte';
 	import { DdlHistory } from './parts/ddl-history.svelte';
-	import { addField, addRelation } from './parts/schema-fields';
+	import { addField, addRelation, firstFieldRows } from './parts/schema-fields';
+	import { progressive } from '#lib/progressive.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The schema plugin says whether this install draws the canvas and saves
@@ -272,11 +273,28 @@
 		);
 	}
 
+	/*
+	 * A type picked from the list draws the field rows that fill the window
+	 * in the click and the rest after the first paint, so the click shows
+	 * the type without waiting on rows below the window. Once every row is
+	 * drawn, a row added later draws at once, so Add field and what follows
+	 * the rows never leave the page under the reader's focus. A save, a reload
+	 * or a rename opens the type again with every row drawn, so nothing the
+	 * reader scrolled to goes away.
+	 */
+	const userFieldCount = $derived(selected ? selected.fields.filter((f) => !f.system).length : 0);
+	const fieldRows = progressive(() => userFieldCount, 8);
+	$effect(() => {
+		if (fieldRows.count !== Number.POSITIVE_INFINITY && fieldRows.count >= userFieldCount) fieldRows.all();
+	});
+
 	async function selectSchema(s: Schema) {
 		// Picking a schema opens its editor where the reader is: beside the rail
 		// in the list, beside the diagram on the canvas.
 		if (selected && saved?.name === s.name) return;
 		if (!(await mayDiscard())) return;
+		const wide = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 64rem)').matches;
+		fieldRows.restart(firstFieldRows(window.innerHeight, wide));
 		open(s);
 	}
 
@@ -298,6 +316,10 @@
 	 * Every problem sits on the editor's Definition tab, so that tab is shown.
 	 */
 	async function focusProblem(target: string) {
+		if (fieldRows.count < userFieldCount) {
+			fieldRows.all();
+			await tick();
+		}
 		if (editorTab !== 'definition') {
 			editorTab = 'definition';
 			await tick();
@@ -619,6 +641,7 @@
 			bind:tab={editorTab}
 			bind:renaming
 			onrename={() => renameModal?.show()}
+			drawnRows={fieldRows.count}
 		/>
 	{/if}
 {/snippet}
@@ -871,6 +894,7 @@
 										if (!s) return;
 										await selectSchema(s);
 										if (saved?.name === name && selected) {
+											fieldRows.all();
 											addField(selected);
 											editorTab = 'definition';
 										}
@@ -882,6 +906,7 @@
 										if (!s) return;
 										await selectSchema(s);
 										if (saved?.name === from && selected) {
+											fieldRows.all();
 											addRelation(selected, to ?? undefined);
 											editorTab = 'definition';
 										}

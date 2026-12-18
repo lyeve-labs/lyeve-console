@@ -25,7 +25,7 @@ export function progressive(
 	total: () => number,
 	first: number,
 	step = first,
-): { readonly count: number; all(): void } {
+): { readonly count: number; all(): void; restart(rows: number): void } {
 	let count = $state(firstLoad.done ? first : Number.POSITIVE_INFINITY);
 
 	$effect(() => {
@@ -49,6 +49,13 @@ export function progressive(
 		/** Draws every row now, for a jump to a row that may not be drawn yet. */
 		all() {
 			count = Number.POSITIVE_INFINITY;
+		},
+		/**
+		 * Draws only the first rows again, for a list that now holds other
+		 * rows, such as an editor that opens another record in place.
+		 */
+		restart(rows: number) {
+			count = firstLoad.done ? rows : Number.POSITIVE_INFINITY;
 		},
 	};
 }
