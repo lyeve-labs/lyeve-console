@@ -408,7 +408,12 @@
 				hint="No email is sent, so give them this password yourself. The password policy applies. By default it needs at least 12 characters, with upper case, lower case and a digit, and no common passwords."
 				error={errors.password}
 			/>
-			{#await data.tenants then tenants}
+			{#await data.tenants}
+				<!-- Until the tenants arrive, a create still asks the console to
+				     check for a tenant, so one sent in that moment is not let
+				     through without the choice the form would have offered. -->
+				<input type="hidden" name="tenant_required" value="1" />
+			{:then tenants}
 				{#if !tenants.ok}
 					<!-- Without the roster the form cannot offer the choice. Saying so
 					     here keeps a refusal for a missing tenant from reading as a

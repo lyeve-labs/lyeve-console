@@ -428,6 +428,8 @@ describe('Users create, several tenants', () => {
 		const { getAllByRole, container } = render(UsersPage, { props: { data: { ...data(), tenants } as never, form: null as never } });
 		await fireEvent.click(getAllByRole('button', { name: /new user/i })[0]);
 		expect(container.ownerDocument.querySelector('#new-tenant')).toBeNull();
+		// A create sent before they arrive still meets the tenant check.
+		expect(container.ownerDocument.querySelector('input[name="tenant_required"]')).toBeTruthy();
 
 		arrive({ ok: true, value: [{ slug: 'acme', name: 'Acme' }, { slug: 'globex', name: 'Globex' }] });
 		await tenants;
