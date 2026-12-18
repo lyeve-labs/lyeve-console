@@ -215,6 +215,61 @@ describe('API keys create', () => {
 	});
 });
 
+// A key outlives the session that creates it, so the engine asks for a fresh
+// code or password, and the form carries the answer and shows its refusal on
+// the field.
+describe('API keys create step-up', () => {
+	function create(stepUp: Record<string, string>, engine: (body: Record<string, unknown>) => Response) {
+		const sent: Record<string, unknown>[] = [];
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			const path = String(url);
+			if (path.startsWith('/api/admin/auth/me')) return json({ id: 'u1', email: 'a@b.co', roles: ['super_admin'] });
+			const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+			sent.push(body);
+			return engine(body);
+		}) as unknown as typeof globalThis.fetch;
+		const form = new FormData();
+		form.set('name', 'svc');
+		form.set('roles', 'viewer');
+		form.set('scopes', 'content:read');
+		for (const [k, v] of Object.entries(stepUp)) form.set(k, v);
+		const url = new URL('http://localhost/admin/api-keys');
+		return { sent, run: async () => (await import('./+page.server')).actions.create({ fetch, cookies, url, request: new Request(url, { method: 'POST', body: form }) } as never) };
+	}
+
+	it('asks for the password before it calls the engine', async () => {
+		const c = create({ step: 'password' }, () => json({ raw_key: 'k', name: 'svc' }));
+		expect(await c.run()).toMatchObject({ status: 400, data: { action: 'create', fields: { step_up: 'Enter your current password.' } } });
+		expect(c.sent).toEqual([]);
+	});
+
+	it('sends the password with the key', async () => {
+		const c = create({ step: 'password', password: 'pw' }, () => json({ raw_key: 'k', name: 'svc' }));
+		expect(await c.run()).toMatchObject({ created: true, raw_key: 'k' });
+		expect(c.sent[0]).toMatchObject({ name: 'svc', password: 'pw' });
+	});
+
+	it('switches to the code when the engine asks for one', async () => {
+		const c = create({ step: 'password', password: 'pw' }, () => json({ error: 'mfa_code is required: this account has MFA enrolled.' }, 403));
+		expect(await c.run()).toMatchObject({
+			status: 403,
+			data: { action: 'create', needsMfa: true, fields: { step_up: expect.stringContaining('authenticator app') } },
+		});
+	});
+
+	it('shows a wrong password on the field', async () => {
+		const c = create({ step: 'password', password: 'nope' }, () => json({ error: 'The password is not valid.' }, 403));
+		expect(await c.run()).toMatchObject({ status: 403, data: { fields: { step_up: 'That password is not right.' } } });
+	});
+
+	it('sends a code from an account with two-factor authentication', async () => {
+		const c = create({ step: 'mfa_code', mfa_code: ' 123456 ' }, () => json({ raw_key: 'k', name: 'svc' }));
+		expect(await c.run()).toMatchObject({ created: true });
+		expect(c.sent[0]).toMatchObject({ mfa_code: '123456' });
+		expect(c.sent[0]).not.toHaveProperty('password');
+	});
+});
+
 describe('API keys of sites', () => {
 	it('marks a key bound to a site as its server key, by the site\'s name', async () => {
 		const answer = (path: string) => {

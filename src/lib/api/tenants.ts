@@ -8,6 +8,19 @@ import { linkHref } from '#lib/links.ts';
 import { query } from '#lib/api/list.ts';
 import type { Tenant } from '@lyeve-labs/client-rest';
 
+/**
+ * Deletes a tenant with all of its data. `stepUp` is the person's
+ * confirmation, the current code or their password, which the plugin asks
+ * before it deletes anything.
+ */
+export async function deleteTenantConfirmed(
+	client: HttpClient,
+	id: string,
+	stepUp: Record<string, string>,
+): Promise<void> {
+	await client.delete(`/api/admin/tenants/${encodeURIComponent(id)}`, { body: JSON.stringify(stepUp) });
+}
+
 /** The tenant list's filters: a search over the slug, name and plan, and `enabled` or `disabled`. */
 export interface TenantFilter {
 	q?: string;
