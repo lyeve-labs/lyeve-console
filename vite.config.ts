@@ -102,7 +102,13 @@ export default defineConfig({
 	],
 	// Never emit source maps in the production bundle. They expose original
 	// TypeScript source to anyone who can reach the built assets.
-	build: { sourcemap: false },
+	//
+	// Vite minifies the client build by default and leaves the server build as
+	// readable source, with every comment and a marker naming each source file.
+	// That server build bundles the editors under a commercial license, and the
+	// image ships it. Minifying both builds drops the comments and the markers,
+	// and tools/check-server-bundle.mjs fails the image build when they return.
+	build: { sourcemap: false, minify: true },
 	optimizeDeps: { include: iconImports },
 	// The runtime image ships build/ without node_modules. adapter-node leaves
 	// every package in dependencies as a bare import, and Vite keeps plain

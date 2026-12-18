@@ -58,7 +58,8 @@ RUN pnpm run build
 RUN find build -name '*.map' -delete
 # The runtime stage has no node_modules, so a package the server imports and
 # the bundle left outside would fail the first request that loads it. Refuse
-# to build that image.
+# to build that image, and one whose server build still carries its source
+# file markers because it was not minified.
 RUN node tools/check-server-bundle.mjs build
 
 # Stage 3: the node binary without its symbol tables

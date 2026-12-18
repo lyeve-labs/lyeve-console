@@ -9,6 +9,11 @@
 // name. A Node builtin is fine. A dynamic import is not read, because the
 // framework uses it for optional packages it catches the absence of.
 //
+// It also fails a server file that still carries a source file marker, the
+// line an unminified bundle writes above each module it inlines. The server
+// build bundles the editors under a commercial license, so an unminified build
+// ships their source and its comments in a public image.
+//
 //   node tools/check-server-bundle.mjs [build-dir]
 
 import { globSync, readFileSync } from 'node:fs';
@@ -18,8 +23,12 @@ import { fileURLToPath } from 'node:url';
 
 const BUILTINS = new Set(builtinModules);
 
+// A statement starts a line or follows a semicolon, because a minified
+// module writes its imports one after another with no space between.
 const STATIC_IMPORT =
-  /^\s*(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+  /(?:^|;)\s*(?:import|export)\s*(?:[^'";]*?\s*from\s*)?['"]([^'"]+)['"]/gm;
+
+const SOURCE_MARKER = /^\s*\/\/ src\//gm;
 
 /** The package a specifier names, or null when it is relative or a builtin. */
 export function externalPackage(specifier) {
@@ -41,20 +50,32 @@ export function externalImports(source) {
   return [...found].sort();
 }
 
-/** The server files under dir that import an external package, by file. */
+/** How many source file markers the source carries. */
+export function sourceMarkers(source) {
+  return source.match(SOURCE_MARKER)?.length ?? 0;
+}
+
+/**
+ * The server files under dir that import an external package, by file, and
+ * the ones that carry source file markers, with their count.
+ */
 export function scan(dir) {
   const report = {};
+  const markers = {};
   const files = globSync('**/*.js', { cwd: dir }).filter((f) => !f.startsWith('client/'));
   for (const file of files) {
-    const hits = externalImports(readFileSync(join(dir, file), 'utf8'));
+    const source = readFileSync(join(dir, file), 'utf8');
+    const hits = externalImports(source);
     if (hits.length) report[file] = hits;
+    const count = sourceMarkers(source);
+    if (count) markers[file] = count;
   }
-  return { files: files.length, report };
+  return { files: files.length, report, markers };
 }
 
 if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2] ?? 'build';
-  const { files, report } = scan(dir);
+  const { files, report, markers } = scan(dir);
   const entries = Object.entries(report).sort();
   for (const [file, hits] of entries) console.error(`${file}: ${hits.join(', ')}`);
   if (files === 0) {
@@ -68,5 +89,15 @@ if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
     );
     process.exit(1);
   }
-  console.log(`${files} server files, every import is inside ${dir}`);
+  const marked = Object.entries(markers).sort();
+  if (marked.length) {
+    const total = marked.reduce((sum, [, count]) => sum + count, 0);
+    for (const [file, count] of marked) console.error(`${file}: ${count} source file markers`);
+    console.error(
+      `\n${marked.length} of ${files} server files carry ${total} source file markers.` +
+        ' The server build is not minified. Set build.minify in vite.config.ts.',
+    );
+    process.exit(1);
+  }
+  console.log(`${files} server files, every import is inside ${dir}, no source file markers`);
 }
