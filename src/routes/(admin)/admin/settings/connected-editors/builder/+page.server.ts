@@ -50,6 +50,7 @@ import {
 import { createKey } from '#lib/api/api-keys.ts';
 import { OWNER_ROLES, isOwner, refusalSentence } from '../shared.server';
 import { asked } from '#lib/server/asked.ts';
+import { mfaEnrolled, stepUpAnswer, stepUpFailure } from '#lib/api/step-up.ts';
 
 /** Every content type with what the form settings need of it. */
 async function formSchemaRows(client: HttpClient): Promise<FormSchemaRow[]> {
@@ -102,6 +103,7 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null as Section<boolean> | null,
 			sites: null as Section<SiteOption[]> | null,
 			serverKeys: null as Section<ServerKey[]> | null,
+			mfaEnrolled: false,
 		};
 	}
 
@@ -131,6 +133,7 @@ export const load: PageServerLoad = async (event) => {
 		}),
 		'Could not load server keys.',
 	);
+	const mfa = mfaEnrolled(client);
 	const read = await section(getSettings(client), settingsGate);
 	const schemaList = await schemas;
 	// A tenant the plugin is withheld from is the page's gate, and every other
@@ -149,6 +152,7 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null,
 			sites: null,
 			serverKeys: null,
+			mfaEnrolled: false,
 		};
 	}
 	const rows = schemaList.ok ? schemaList.value : [];
@@ -165,6 +169,8 @@ export const load: PageServerLoad = async (event) => {
 		formsPreset: formsPreset ? await formsPreset : null,
 		sites: await sites,
 		serverKeys: await serverKeys,
+		// Which confirmation creating a server key asks for.
+		mfaEnrolled: await mfa,
 	};
 };
 
@@ -288,8 +294,14 @@ export const actions: Actions = {
 	createServerKey: asked(
 		{ question: 'Create a new server key for this site?', detail: SERVER_KEY_SAID.detail, label: SERVER_KEY_SAID.label },
 		async (event) => {
-			const site = String((await event.request.formData()).get('site') ?? '').trim();
+			const form = await event.request.formData();
+			const site = String(form.get('site') ?? '').trim();
 			if (!site) return fail(400, { serverKeyError: SERVER_KEY_SAID.chooseSite });
+			// The key outlives the session, so the person confirms it is them.
+			const confirmation = stepUpAnswer(form);
+			if ('missing' in confirmation) {
+				return fail(400, { serverKeyStepUp: confirmation.missing, needsMfa: confirmation.step === 'mfa_code' });
+			}
 			const client = authedClient(event);
 			let created: { id: string; raw_key: string; name: string };
 			let previous: string | undefined;
@@ -302,8 +314,17 @@ export const actions: Actions = {
 				});
 				if (!bound) return fail(404, { serverKeyError: SERVER_KEY_SAID.tooOld });
 				previous = bound.find((k) => k.site === site)?.key_id;
-				created = await createKey(client, { name: serverKeyName(name), roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null });
+				created = await createKey(client, {
+					name: serverKeyName(name),
+					roles: [],
+					schemas: [],
+					scopes: [...SERVER_KEY_SCOPES],
+					expires_at: null,
+					...confirmation.body,
+				});
 			} catch (e) {
+				const refused = stepUpFailure(e, confirmation.step);
+				if (refused) return fail(refused.status, { serverKeyStepUp: refused.message, needsMfa: refused.needsMfa });
 				if (isOutage(e)) return fail(503, { serverKeyError: SERVER_KEY_SAID.unconfirmed });
 				return fail(e instanceof ApiError ? e.status : 400, { serverKeyError: refusalSentence(e, SERVER_KEY_SAID.failed) });
 			}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * The confirmation that issuing or rotating an admin token asks for.
+	 * The confirmation the engine asks before a write a stolen session should not
+	 * be enough to make, such as issuing an admin token or an API key.
 	 *
 	 * A token acts as the person who issued it, so the engine asks that person
 	 * to prove they are still at the keyboard: the current code when the
@@ -15,9 +16,11 @@
 		mfa: boolean;
 		value?: string;
 		error?: string;
+		/** The form field the password posts as, for a form whose password field is a new one. */
+		passwordName?: string;
 	}
 
-	let { id, mfa, value = $bindable(''), error = undefined }: Props = $props();
+	let { id, mfa, value = $bindable(''), error = undefined, passwordName = 'password' }: Props = $props();
 </script>
 
 <input type="hidden" name="step" value={mfa ? 'mfa_code' : 'password'} />
@@ -36,7 +39,7 @@
 {:else}
 	<PasswordInput
 		id="{id}-password"
-		name="password"
+		name={passwordName}
 		label="Your password"
 		bind:value
 		autocomplete="current-password"

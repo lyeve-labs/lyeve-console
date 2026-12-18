@@ -35,6 +35,12 @@ describe('asked', () => {
 		expect(answer).toEqual({ deleted: 'wh-1' });
 	});
 
+	it('never writes a password or a code into the page it answers', async () => {
+		const answer = await asked(QUESTION, vi.fn())(post({ id: 'wh-1', password: 'mine', current_password: 'mine', mfa_code: '123456' }));
+
+		expect(answer).toMatchObject({ unconfirmed: { fields: [['id', 'wh-1']] } });
+	});
+
 	it('takes no other value as the confirmation', async () => {
 		const action = vi.fn(async () => undefined);
 		const answer = await asked(QUESTION, action)(post({ id: 'wh-1', [CONFIRM_FIELD]: 'true' }));
