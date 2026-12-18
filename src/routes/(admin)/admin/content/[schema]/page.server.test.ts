@@ -294,6 +294,10 @@ describe('content listing, an integer past 2^53', () => {
 // A link to an author is stored as the author's id. The table shows the
 // author's title instead, read once for the linked content type.
 describe('content listing names linked entries', () => {
+	// Entry ids, which are the only ids a read by id sends.
+	const A1 = '0a1d5c3e-2b4f-4c6a-8e9d-1f2a3b4c5d6e';
+	const MISSING = '7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f';
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
@@ -309,12 +313,12 @@ describe('content listing names linked entries', () => {
 		} as never);
 		const posts = {
 			data: [
-				{ ...rows(1)[0], body: { headline: 'h', author: 'a1' } },
-				{ ...rows(1, 1)[0], body: { headline: 'h', author: 'missing' } },
+				{ ...rows(1)[0], body: { headline: 'h', author: A1 } },
+				{ ...rows(1, 1)[0], body: { headline: 'h', author: MISSING } },
 			],
 			total_count: 2,
 		};
-		const authors = { data: [{ id: 'a1', title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
+		const authors = { data: [{ id: A1, title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const u = new URL(String(input), 'http://localhost');
 			const body = u.searchParams.get('schema') === 'author' ? authors : posts;
@@ -329,10 +333,43 @@ describe('content listing names linked entries', () => {
 		} as never)) as unknown as Loaded;
 
 		if (!result.items.ok) throw new Error('the listing failed');
-		expect(result.items.value[0].data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(result.items.value[1].data.author).toBe('missing');
+		expect(result.items.value[0].data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(result.items.value[1].data.author).toBe(MISSING);
 		const authorReads = fetch.mock.calls.filter((c) => String(c[0]).includes('schema=author'));
 		expect(authorReads).toHaveLength(1);
+	});
+
+	it('titles a linked entry however far down its content type it sits', async () => {
+		rest.getSchema.mockResolvedValueOnce({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' }],
+		} as never);
+		const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+		const far = uuid(950);
+		const posts = { data: [{ ...rows(1)[0], body: { author: far } }], total_count: 1 };
+		const fetch = vi.fn(async (input: string | URL | Request) => {
+			const u = new URL(String(input), 'http://localhost');
+			let body: unknown = posts;
+			if (u.searchParams.get('schema') === 'author') {
+				const wanted = u.searchParams.getAll('filters[id][in]');
+				// A page of the author list, capped where the engine caps it, never reaches the 950th author.
+				const page = Array.from({ length: Math.min(Number(u.searchParams.get('limit')), 500) }, (_, i) => ({ id: uuid(i), title: `Author ${i}` }));
+				body = { data: wanted.length ? wanted.map((id) => ({ id, title: 'Far Author' })) : page, total_count: 1000 };
+			}
+			return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		});
+		const result = (await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts'),
+		} as never)) as unknown as Loaded;
+
+		if (!result.items.ok) throw new Error('the listing failed');
+		expect(result.items.value[0].data.author).toEqual({ id: far, title: 'Far Author' });
+		const authorReads = fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost')).filter((u) => u.searchParams.get('schema') === 'author');
+		expect(authorReads.map((u) => u.searchParams.getAll('filters[id][in]'))).toEqual([[far]]);
 	});
 
 	it('reads a link stored under its key column, the way the console form writes it', async () => {
@@ -346,15 +383,15 @@ describe('content listing names linked entries', () => {
 		} as never);
 		const posts = {
 			data: [
-				{ ...rows(1)[0], body: { author_id: 'a1', edited_by: 'a1' } },
-				{ ...rows(1, 1)[0], body: { author: 'a1' } },
-				{ ...rows(1, 2)[0], body: { author_id: 'missing' } },
-				{ ...rows(1, 3)[0], body: { author_id: '', author: 'a1' } },
-				{ ...rows(1, 4)[0], body: { author_id: 'missing', author: { id: 'b2', title: 'Bo Lee' } } },
+				{ ...rows(1)[0], body: { author_id: A1, edited_by: A1 } },
+				{ ...rows(1, 1)[0], body: { author: A1 } },
+				{ ...rows(1, 2)[0], body: { author_id: MISSING } },
+				{ ...rows(1, 3)[0], body: { author_id: '', author: A1 } },
+				{ ...rows(1, 4)[0], body: { author_id: MISSING, author: { id: 'b2', title: 'Bo Lee' } } },
 			],
 			total_count: 5,
 		};
-		const authors = { data: [{ id: 'a1', title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
+		const authors = { data: [{ id: A1, title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const u = new URL(String(input), 'http://localhost');
 			const body = u.searchParams.get('schema') === 'author' ? authors : posts;
@@ -370,11 +407,11 @@ describe('content listing names linked entries', () => {
 
 		if (!result.items.ok) throw new Error('the listing failed');
 		const [byKey, byName, unknown, blankKey, carried] = result.items.value;
-		expect(byKey.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(byKey.data.editor).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(byName.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(unknown.data.author).toBe('missing');
-		expect(blankKey.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
+		expect(byKey.data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(byKey.data.editor).toEqual({ id: A1, title: 'Ada Park' });
+		expect(byName.data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(unknown.data.author).toBe(MISSING);
+		expect(blankKey.data.author).toEqual({ id: A1, title: 'Ada Park' });
 		expect(carried.data.author).toEqual({ id: 'b2', title: 'Bo Lee' });
 	});
 

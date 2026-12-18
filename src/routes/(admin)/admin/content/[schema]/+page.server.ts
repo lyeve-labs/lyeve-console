@@ -275,12 +275,13 @@ function withLinks(fields: SchemaField[], data: Record<string, unknown>, links: 
 
 /**
  * A link to one entry of another content type is stored as that entry's id,
- * and a column of ids tells the reader nothing. Each linked content type is
- * read once, and every id it holds is replaced by the entry's id and title,
- * the populated shape the table cell already shows by its title. An id the
- * read does not find stays as it is. The link is read under its key column,
- * where the console's form writes it, then under the field name, and is
- * always handed to the table under the field name.
+ * and a column of ids tells the reader nothing. The linked entries are read
+ * by their ids, so a read holds only the entries this page links to, however
+ * far down their content type they sit. Every id is replaced by the entry's
+ * id and title, the populated shape the table cell already shows by its
+ * title. An id the read does not find stays as it is. The link is read under
+ * its key column, where the console's form writes it, then under the field
+ * name, and is always handed to the table under the field name.
  */
 async function nameRelatedEntries(
 	client: HttpClient,
@@ -295,25 +296,23 @@ async function nameRelatedEntries(
 		const key = it.data[fieldKey(f)];
 		return key === undefined || key === null || key === '' ? it.data[f.name] : key;
 	};
-	const wanted = new Set<string>();
+	const wanted = new Map<string, Set<string>>();
 	for (const f of links) {
-		if (items.some((it) => typeof linkOf(it, f) === 'string' && linkOf(it, f) !== '')) {
-			wanted.add(f.relation_to as string);
+		for (const it of items) {
+			const id = linkOf(it, f);
+			if (typeof id !== 'string' || id === '') continue;
+			const ids = wanted.get(f.relation_to as string) ?? new Set<string>();
+			wanted.set(f.relation_to as string, ids.add(id));
 		}
 	}
 	if (wanted.size === 0) return;
 
 	const titles = new Map<string, string>();
 	await Promise.all(
-		[...wanted].map(async (schema) => {
-			const body = await client
-				.get<ListEnvelope<EntryRow> | null>(
-					`/api/admin/content?schema=${encodeURIComponent(schema)}&limit=${MAX_LIMIT}&offset=0`,
-				)
-				.catch(() => null);
-			if (!body) return;
-			for (const e of body.data ?? []) {
-				if (e.id && e.title) titles.set(e.id, e.title);
+		[...wanted].map(async ([schema, ids]) => {
+			const found = await readEntries(client, schema, [...ids]).catch(() => []);
+			for (const e of found) {
+				if (e.title) titles.set(e.id, e.title);
 			}
 		}),
 	);
