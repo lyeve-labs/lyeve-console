@@ -83,8 +83,11 @@ describe('the assignment names', () => {
 					total_count: 2,
 				};
 			}
-			if (url === `/api/admin/content/${ENTRY}`) return { id: ENTRY, title: 'Spring launch notes', body: {} };
-			if (url === `/api/admin/content/${OTHER}`) throw new ApiError(404, 'not found', {});
+			// The entries are read by id. The other one was deleted, so the read does not return it.
+			if (url.startsWith('/api/admin/content?')) {
+				const wanted = new URL(url, 'http://localhost').searchParams.getAll('filters[id][in]');
+				return { data: wanted.includes(ENTRY) ? [{ id: ENTRY, title: 'Spring launch notes', body: {} }] : [] };
+			}
 			if (url.startsWith('/api/admin/users?')) return [{ id: MIRA, email: 'mira.costa@example.com' }];
 			return base(url);
 		});
@@ -108,6 +111,44 @@ describe('the assignment names', () => {
 		expect(engine.get.mock.calls.some(([url]) => String(url).startsWith('/api/admin/users'))).toBe(false);
 	});
 
+	it('reads the titles of a page of assignments in one read per content type', async () => {
+		const ids = Array.from({ length: 50 }, (_, i) => `e${String(i).padStart(7, '0')}-0000-4000-8000-000000000000`);
+		const base = engine.get.getMockImplementation() as (url: string) => Promise<unknown>;
+		engine.get.mockImplementation(async (url: string) => {
+			if (url.startsWith('/api/admin/review/definitions?')) {
+				return {
+					data: [
+						{ id: 'd1', name: 'Editorial', slug: 'editorial', content_schema: 'article' },
+						{ id: 'd2', name: 'Legal', slug: 'legal', content_schema: 'contract' },
+					],
+					total_count: 2,
+				};
+			}
+			if (url.startsWith('/api/admin/review/definitions/')) {
+				const id = url.split('/').pop() ?? '';
+				return { definition: { id, name: id, content_schema: id === 'd1' ? 'article' : 'contract' }, stages: [] };
+			}
+			if (url.startsWith('/api/admin/review/assignments?')) {
+				return {
+					data: ids.map((entry, i) => ({ id: `a${i}`, entry_id: entry, definition_id: i % 2 ? 'd2' : 'd1', current_stage_id: 's1', assignee_id: 'u1', status: 'in_review' })),
+					total_count: 50,
+				};
+			}
+			if (url.startsWith('/api/admin/content?')) {
+				const wanted = new URL(url, 'http://localhost').searchParams.getAll('filters[id][in]');
+				return { data: wanted.map((id) => ({ id, title: `Entry ${id.slice(0, 8)}` })) };
+			}
+			if (url.startsWith('/api/admin/content/')) return { id: url.split('/').pop(), title: 'Read alone' };
+			return base(url);
+		});
+
+		const out = (await load(loadEvent())) as ReviewsPage;
+		expect(Object.keys(out.entries)).toHaveLength(50);
+		expect(out.entries[ids[1]]).toBe(`Entry ${ids[1].slice(0, 8)}`);
+		const reads = engine.get.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/admin/content'));
+		expect(reads.map((url) => new URL(url, 'http://localhost').searchParams.get('schema')).sort()).toEqual(['article', 'contract']);
+	});
+
 	it('reads no entry title for a reviewer the content routes refuse', async () => {
 		const out = (await load({
 			url: new URL('http://localhost/admin/reviews'),
@@ -118,7 +159,7 @@ describe('the assignment names', () => {
 		} as never)) as ReviewsPage;
 		expect(out.entriesNamed).toBe(false);
 		expect(out.assignments.ok && out.assignments.value).toHaveLength(2);
-		expect(engine.get.mock.calls.some(([url]) => String(url).startsWith('/api/admin/content/'))).toBe(false);
+		expect(engine.get.mock.calls.some(([url]) => String(url).startsWith('/api/admin/content'))).toBe(false);
 	});
 });
 
