@@ -4,8 +4,6 @@ import { ApiError } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
-import { PLUGIN } from '#lib/plugin-names.ts';
-import { notRunning } from '#lib/plugins.ts';
 import {
 	JOB_STATUSES,
 	cancelJob,
@@ -47,22 +45,16 @@ const MAX_LIMIT = 199;
 export const load: PageServerLoad = async (event) => {
 	// The page re-runs this while an export is still going, so it names the
 	// dependency it invalidates rather than reloading every layout above it.
+	// The load never awaits the layouts' data either, because that makes the
+	// server run each of them again on every poll. The page draws the plugin
+	// that does not run from the shell's data, which the browser keeps.
 	event.depends('app:data-export');
-	const { plugins } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
 	// The plugin narrows the jobs by status. A status it never stores would
 	// list nothing, so the page lists every job instead.
 	const named = event.url.searchParams.get('status') ?? '';
 	const status: JobStatus | '' = JOB_STATUSES.find((s) => s === named) ?? '';
 	const q = searchOf(event.url);
-
-	// The shell says why the page is unavailable while its plugin does not run.
-	if (notRunning(plugins, PLUGIN.dataExport)) {
-		const gate: Gate = { state: 'absent' };
-		const schedules: Section<ExportSchedule[]> = { ok: false, gate };
-		const schemas: Section<string[]> = { ok: false, gate };
-		return { jobs: [] as ExportJob[], schedules, schemas, total: 0, limit, offset, status, q, gate };
-	}
 
 	const client = authedClient(event);
 	let jobs: ExportJob[] = [];

@@ -69,6 +69,14 @@ function skippedLevels(): string[] {
 }
 
 describe('Imports', () => {
+	it('says imports are absent when the shell says the plugin does not run', () => {
+		const { container } = render(ImportsPage, {
+			props: props({ gate: { state: 'error', message: 'Could not load imports.' }, jobs: [], plugins: { state: 'named', running: [], withheld: [] } }),
+		});
+		expect(said(container)).toContain('Imports are not included in this build.');
+		expect(said(container)).not.toContain('Could not load imports.');
+	});
+
 	it('opens on the History tab', () => {
 		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
 		expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');

@@ -46,6 +46,12 @@ beforeEach(() => {
 });
 
 describe('data export load', () => {
+	it('runs none of the layouts above the page, so a poll reads only what the page shows', async () => {
+		const parent = vi.fn(async () => ({}));
+		await load({ ...(event() as object), parent } as never);
+		expect(parent).not.toHaveBeenCalled();
+	});
+
 	it('keeps a failed schedule read as a failure, not as no schedules', async () => {
 		api.listSchedules.mockRejectedValue(new Error('boom'));
 

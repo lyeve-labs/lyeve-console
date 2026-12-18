@@ -45,12 +45,18 @@
 	} from '#lib/api/bulk-import.ts';
 	import { NO_VALUE, formatCount, formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
+	import type { Gate } from '#lib/api/gate.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { notRunning } from '#lib/plugins.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
 	import ImportRowsDrawer from './ImportRowsDrawer.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	// The shell's data says whether the plugin runs, so the polled load never
+	// asks the layouts for it.
+	const gate = $derived<Gate>(notRunning(data.plugins, PLUGIN.bulkImport) ? { state: 'absent' } : data.gate);
 
 	/** How often the history re-reads while an import is still going. */
 	const POLL_MS = 2000;
@@ -119,7 +125,7 @@
 >
 	{#snippet actions()}
 		<RefreshButton dependency="app:imports" />
-		{#if data.gate.state === 'ok'}
+		{#if gate.state === 'ok'}
 			<Button variant="primary" size="sm" onclick={() => (wizardOpen = true)}>
 				<Plus size={ICON.sm} /> New import
 			</Button>
@@ -130,10 +136,10 @@
 
 	<ImportTabs active="history" />
 
-	{#if data.gate.state !== 'ok'}
+	{#if gate.state !== 'ok'}
 		<GateNotice
 			level={2}
-			gate={data.gate}
+			{gate}
 			title="Imports"
 			absent="Imports are not included in this build."
 		/>
