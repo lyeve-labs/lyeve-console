@@ -30,7 +30,7 @@ import {
 import { readEntries } from '#lib/server/relation-choices.ts';
 import { readListDefinitions } from '#lib/server/list-definitions.ts';
 import type { HeldTitles } from '#lib/components/content/relation-choices.ts';
-import { ENTRY_ID } from '#lib/utils/entry-identity.ts';
+import { ENTRY_ID, NAME_FIELDS } from '#lib/utils/entry-identity.ts';
 
 /** One row of the admin content listing, before it is reshaped for the table. */
 type EntryRow = {
@@ -196,7 +196,15 @@ export const load: PageServerLoad = async (event) => {
 	const back = pastEndOffset(entries.length, limit, offset, totalOf(listed.value));
 	if (back !== null) redirect(307, withOffset(url, back));
 
-	await nameRelatedEntries(client, fields, entries);
+	// The table draws the chosen columns, the entry's name and its status, so a
+	// row carries only those, and a link is titled only where its column shows.
+	// A body can hold a page of rich text the table never draws.
+	const shown = fields.filter((f) => view.columns.includes(f.name));
+	await nameRelatedEntries(client, shown, entries);
+	const kept = new Set<string>(['slug', '_status', ...NAME_FIELDS, ...shown.map((f) => f.name)]);
+	for (const entry of entries) {
+		entry.data = Object.fromEntries(Object.entries(entry.data).filter(([key]) => kept.has(key)));
+	}
 
 	const items: Section<ListedEntry[]> = { ok: true, value: entries };
 	return { ...base, items, total };

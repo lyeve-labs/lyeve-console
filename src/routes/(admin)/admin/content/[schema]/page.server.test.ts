@@ -432,6 +432,37 @@ describe('content listing names linked entries', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 
+	it('sends each row with only what the table draws', async () => {
+		rest.getSchema.mockResolvedValueOnce({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [
+				{ name: 'name', field_type: 'text' },
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'body', field_type: 'richtext' },
+				{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+			],
+		} as never);
+		const posts = {
+			data: [{ ...rows(1)[0], slug: 'first', body: { name: 'First', headline: 'h', body: '<p>long</p>'.repeat(500), author: A1, slug: 'first' } }],
+			total_count: 1,
+		};
+		const fetch = vi.fn(
+			async () => new Response(JSON.stringify(posts), { status: 200, headers: { 'content-type': 'application/json' } }),
+		);
+		const result = (await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts?columns=headline'),
+		} as never)) as unknown as Loaded;
+
+		if (!result.items.ok) throw new Error('the listing failed');
+		expect(result.items.value[0].data).toEqual({ name: 'First', headline: 'h', slug: 'first', title: 'Entry 0', _status: 'published' });
+		// The author column is not on screen, so no author is read to title it.
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
 	it('reads nothing more when no row links anywhere', async () => {
 		const { fetch } = await runLoad('', { data: rows(3), total_count: 3 });
 		expect(fetch).toHaveBeenCalledTimes(1);
