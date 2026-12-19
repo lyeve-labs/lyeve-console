@@ -2,6 +2,7 @@
 	import { Badge, Button, Drawer, EmptyState, PageShell, Pagination, SegmentedControl, Stat, Table } from '@lyeve-labs/ui-kit';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { page } from '$app/state';
 	import { submitter } from '#lib/forms.svelte.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -45,8 +46,14 @@
 
 	// The period is the address, so a reload or a shared link shows the same
 	// sums, and the links work before the page hydrates. An engine that sends
-	// no period sums all time, and a choice there would change nothing.
-	const periods = DASHBOARD_PERIODS.map((d) => ({ value: String(d), label: `${d} days`, href: `?days=${d}` }));
+	// no period sums all time, and a choice there would change nothing. A
+	// period link keeps the page of providers, which the period does not change.
+	function periodHref(days: number): string {
+		const next = new URL(page.url.href);
+		next.searchParams.set('days', String(days));
+		return `${next.pathname}${next.search}`;
+	}
+	const periods = $derived(DASHBOARD_PERIODS.map((d) => ({ value: String(d), label: `${d} days`, href: periodHref(d) })));
 	const periodShown = $derived(Boolean(data.dashboard?.from && data.dashboard?.to));
 	const pageParams = $derived<Record<string, string>>(data.days === DEFAULT_DASHBOARD_DAYS ? {} : { days: String(data.days) });
 </script>

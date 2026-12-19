@@ -5,6 +5,8 @@ import Page from './+page.svelte';
 import { fixtureLocalProvider, fixtureProvider, fixtureSettings } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/ai/providers') } }));
+vi.mock('$app/state', () => appState);
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 afterEach(cleanup);
@@ -86,7 +88,22 @@ describe('AI providers page', () => {
 			dashboard: { total_calls: 12, total_cost: '0.42', avg_latency_ms: 812.4, enabled_providers: 1, total_providers: 2, from: '2026-11-19T12:00:00Z', to: '2026-12-19T12:00:00Z' },
 		});
 		expect(getByText('Last 30 days')).toBeTruthy();
-		expect(getByRole('link', { name: '7 days' }).getAttribute('href')).toBe('?days=7');
+		expect(getByRole('link', { name: '7 days' }).getAttribute('href')).toBe('/admin/ai/providers?days=7');
+	});
+
+	it('keeps the page of providers when the period changes', () => {
+		appState.page.url = new URL('http://localhost/admin/ai/providers?limit=100&offset=200');
+		try {
+			const { getByRole } = setup({
+				days: 30,
+				limit: 100,
+				offset: 200,
+				dashboard: { total_calls: 1, total_cost: '0', avg_latency_ms: 1, enabled_providers: 1, total_providers: 1, from: '2026-11-19T12:00:00Z', to: '2026-12-19T12:00:00Z' },
+			});
+			expect(getByRole('link', { name: '7 days' }).getAttribute('href')).toBe('/admin/ai/providers?limit=100&offset=200&days=7');
+		} finally {
+			appState.page.url = new URL('http://localhost/admin/ai/providers');
+		}
 	});
 
 	it('says all time and offers no period when the engine names none', () => {
