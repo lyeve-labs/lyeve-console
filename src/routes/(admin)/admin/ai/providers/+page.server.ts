@@ -7,6 +7,7 @@ import { readProviderForm } from '#lib/server/ai-provider-form.ts';
 import { pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
 import {
 	createProvider,
+	dashboardDays,
 	getAiDashboard,
 	listProviders,
 	type AiDashboard,
@@ -21,6 +22,7 @@ const MAX_LIMIT = 200;
 export const load: PageServerLoad = async (event) => {
 	const client = authedClient(event);
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
+	const days = dashboardDays(event.url);
 
 	const page = await section(listProviders(client, { limit: limit + 1, offset }), (err) => aiGate(err, event, 'providers'));
 	const gate = page.ok ? GATE_OK : page.gate;
@@ -32,13 +34,13 @@ export const load: PageServerLoad = async (event) => {
 	if (back !== null) redirect(307, withOffset(event.url, back));
 
 	// The spend row is a courtesy. A page of providers stands without it.
-	const dashboard: AiDashboard | null = gate.state === 'ok' ? await getAiDashboard(client).catch(() => null) : null;
+	const dashboard: AiDashboard | null = gate.state === 'ok' ? await getAiDashboard(client, days).catch(() => null) : null;
 
 	// The ceiling the list answers, 0 meaning none. An answer that states
 	// none shows none, and a create past a ceiling draws the engine's refusal.
 	const ceiling: ProviderCeiling = page.ok && page.value.ceiling ? page.value.ceiling : { limit: 0, upgradeUrl: '' };
 
-	return { gate, providers, total, limit, offset, hasMore, dashboard, ceiling };
+	return { gate, providers, total, limit, offset, hasMore, dashboard, days, ceiling };
 };
 
 export const actions: Actions = {
