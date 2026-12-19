@@ -10,7 +10,7 @@ engine's API. The engine is
 |---|---|
 | **Status** | Stable |
 | **License** | MIT |
-| **Framework** | SvelteKit 2 with Svelte 5 runes |
+| **Framework** | SvelteKit 3 with Svelte 5 runes |
 | **Toolchain** | Node 26 and pnpm only, at the versions `mise.toml` pins |
 | **Image** | `ghcr.io/lyeve-labs/lyeve-console` |
 | **UI kit** | `@lyeve-labs/ui-kit` |
@@ -28,8 +28,8 @@ LyEve runs as two services, each with its own repository and image.
 | **lyeve-console**, this one | The console your team uses to manage it in a browser | `ghcr.io/lyeve-labs/lyeve-console` | `3002` |
 
 Put both behind one address. A proxy sends `/api/admin/*` to the engine's
-admin port, `/api/v1/*` to its content API, and every other path to the
-console. The [Docker Compose guide](https://lyeve.com/docs/deploy/docker-compose/)
+admin port, every other path under `/api/` and `/.well-known/` to its content
+API, and the rest to the console. The [Docker Compose guide](https://lyeve.com/docs/deploy/docker-compose/)
 sets up the whole stack, TLS included, on one host.
 
 ## Features
@@ -46,8 +46,8 @@ sets up the whole stack, TLS included, on one host.
 - **Plugin pages.** A plugin's pages appear only while the engine runs that
   plugin.
 - **No stored data.** The console stores nothing. Every page reads from the
-  engine, which authorizes each request. The browser keeps only the theme
-  and sidebar preferences.
+  engine, which authorizes each request. The browser keeps only display
+  preferences, such as the theme, the sidebar and how lists are shown.
 
 ## Quick start
 
@@ -55,30 +55,40 @@ The console needs a running engine. The
 [Docker Compose guide](https://lyeve.com/docs/deploy/docker-compose/) runs
 both on one host.
 
-The image moved from `ghcr.io/lyeve-labs/lyeve-admin` to
-`ghcr.io/lyeve-labs/lyeve-console`, and the old name receives the same
-releases until the next minor release.
+The image used to be `ghcr.io/lyeve-labs/lyeve-admin`. Each release is still
+published under that name too, with the same tags.
 
 To run the console from source against an engine on this machine (admin API
 on `3001`, content API on `3002`):
 
-```bash
-mise install        # Node and pnpm, at the versions mise.toml pins
-pnpm install
-pnpm dev            # http://localhost:5173
-```
+1. Install the toolchain and the dependencies:
 
-The development server forwards `/api/admin/*` to `3001` and `/api/v1/*` to
-`3002`. For an engine somewhere else, set the targets instead:
+   ```bash
+   mise install        # Node and pnpm, at the versions mise.toml pins
+   pnpm install
+   ```
 
-```bash
-PROXY_ADMIN_TARGET=https://engine.example.com \
-PROXY_API_TARGET=https://api.example.com \
-pnpm dev
-```
+2. Start the development server:
 
-On an engine with no accounts yet, open `/setup`, enter the setup token the
-engine logged on its first start, and create the first super admin.
+   ```bash
+   pnpm dev
+   ```
+
+   Vite prints `Local: http://localhost:5173/`. The server forwards
+   `/api/admin/*` to `3001` and every other path under `/api/` to `3002`.
+   For an engine somewhere else, set the targets instead:
+
+   ```bash
+   PROXY_ADMIN_TARGET=https://engine.example.com \
+   PROXY_API_TARGET=https://api.example.com \
+   pnpm dev
+   ```
+
+3. Open `http://localhost:5173` and sign in. On an engine with no accounts
+   yet, open `/setup` instead and create the first super admin. The setup
+   token it asks for is `LYEVE_SETUP_TOKEN` when the engine sets one, or else
+   the token the engine prints when it starts. Once an account exists,
+   `/setup` sends you to the sign-in page.
 
 ## Configuration
 
@@ -87,10 +97,10 @@ engine logged on its first start, and create the first super admin.
 | `ORIGIN` | yes | The console's public URL. Sign-in cookies and form protection depend on it. |
 | `CORE_INTERNAL_URL` | no | Where the console's server reaches the engine. Set it when the console and the engine run on different hosts. It sends both `/api/admin` and `/api/v1` calls here, so point it at the proxy in front of the engine. |
 | `CORE_API_INTERNAL_URL` | yes | Where the API reference page sends the calls you try, the engine's content API or the proxy in front of it. The console refuses to start without it. |
-| `LYEVE_CONSOLE_KEY` | no | The same secret as `LYEVE_CONSOLE_KEY` on the engine, 32 characters or more. The old name `ADMIN_CONSOLE_KEY` still works for one more minor release, and engine releases before that minor read only the old name. With it, sign-in limits count each person rather than the console. Behind a proxy, also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH` to the number of proxies. |
+| `LYEVE_CONSOLE_KEY` | no | The same secret as `LYEVE_CONSOLE_KEY` on the engine, 32 characters or more. The old name `ADMIN_CONSOLE_KEY` still works, and an engine from before the rename reads only the old name. With it, sign-in limits count each person rather than the console. Behind a proxy, also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH` to the number of proxies. |
 | `ADDRESS_HEADER` | behind a proxy | The header that carries the browser's address, usually `x-forwarded-for`, with `XFF_DEPTH` set to the number of proxies. Without it every visitor shares the proxy's address, and a few failed sign-ins lock everyone out. The console refuses to start without it when `ORIGIN` is https. |
 | `SIGN_IN_ORGANIZATION` | no | Set to `true` to show the Organization field on the sign-in, password reset and email link pages. Turn it on when the console serves more than one organization on an address that names none, so an account an identity provider created, or one with a membership in another organization, can name where it signs in. Off by default. |
-| `PORT` | no | Defaults to `3002`. |
+| `PORT` | no | The port the console listens on. The image sets `3002`. |
 | `BODY_SIZE_LIMIT` | no | The largest request the console accepts. The image sets `10M`, enough for a settings bundle or a schema import. |
 
 [`.env.example`](.env.example) explains each one, and the
@@ -125,8 +135,8 @@ docker run --rm -p 3000:3002 \
 ```
 
 Set `XFF_DEPTH` to the number of proxies in front of the console. On the
-plain http example above, leave both unset. No proxy adds the header there,
-and sign-in fails when a named header is missing.
+plain http example above, leave both unset, because nothing in front of the
+console adds the header there.
 
 ## Working on the source
 
