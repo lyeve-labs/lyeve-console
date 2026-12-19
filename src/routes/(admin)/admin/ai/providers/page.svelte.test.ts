@@ -82,6 +82,12 @@ describe('AI providers page', () => {
 		expect(getByText('812 ms')).toBeTruthy();
 	});
 
+	it('shows the cost in dollars without the trailing zeros', () => {
+		const { getByText, queryByText } = setup({ dashboard: { total_calls: 2, total_cost: '0.030000', avg_latency_ms: 10, enabled_providers: 1, total_providers: 1 } });
+		expect(getByText('$0.03')).toBeTruthy();
+		expect(queryByText('$0.030000')).toBeNull();
+	});
+
 	it('names the period the spend row covers and offers the others', () => {
 		const { getByText, getByRole } = setup({
 			days: 30,

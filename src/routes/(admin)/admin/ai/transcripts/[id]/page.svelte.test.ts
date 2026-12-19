@@ -36,6 +36,16 @@ describe('AI transcript page', () => {
 		expect(getByText('$0.0011')).toBeTruthy();
 	});
 
+	it('shows each cost in dollars without the trailing zeros', () => {
+		const [user, assistant] = fixtureTranscript.messages ?? [];
+		const transcript = { ...fixtureTranscript, messages: [{ ...user, cost_estimate: '0.010000' }, { ...assistant, cost_estimate: '0.020000' }] };
+		const { getByRole, getByText } = setup({ transcript });
+		const items = getByRole('list', { name: 'Messages' }).querySelectorAll('li');
+		expect(items[1].textContent).toContain('900 ms, $0.02');
+		expect(items[1].textContent).not.toContain('$0.020000');
+		expect(getByText('$0.03')).toBeTruthy();
+	});
+
 	it('links the two exports as plain downloads through the admin route', () => {
 		const { getByRole } = setup();
 		const json = getByRole('link', { name: /JSON/ });

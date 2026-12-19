@@ -91,6 +91,12 @@ describe('AI prices page', () => {
 		expect(getByLabelText('Delete price for gpt-4o')).toBeTruthy();
 	});
 
+	it('shows each price in dollars with at least two decimals', () => {
+		const { container } = setup();
+		const cells = [...(container.querySelector('tbody tr')?.querySelectorAll('td') ?? [])].map((td) => td.textContent?.trim());
+		expect(cells.slice(2, 5)).toEqual(['$0.0025', '$0.01', '$0.00']);
+	});
+
 	it('reads only for a tenant admin', () => {
 		const { container, queryByRole } = setup({ isSuperAdmin: false });
 		expect(container.querySelector('tbody button')).toBeNull();

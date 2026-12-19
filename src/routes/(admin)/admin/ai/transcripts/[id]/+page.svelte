@@ -9,7 +9,7 @@
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';
 	import { transcriptTotals } from '#lib/api/ai.ts';
-	import { formatCount, formatDateTime } from '#lib/format.ts';
+	import { formatCount, formatDateTime, formatUsd } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { saveDownload } from '#lib/download.ts';
 
@@ -78,7 +78,7 @@
 				<Stat size="sm" mono label="Messages" value={t.messages?.length ?? t.message_count} />
 				<Stat size="sm" mono label="Tokens in" value={formatCount(totals.tokens_in)} />
 				<Stat size="sm" mono label="Tokens out" value={formatCount(totals.tokens_out)} />
-				<Stat size="sm" mono label="Cost" value="${totals.cost.toFixed(4)}" sub="estimated from the price table" />
+				<Stat size="sm" mono label="Cost" value={formatUsd(totals.cost)} sub="estimated from the price table" />
 			</div>
 
 			<DescriptionList items={facts} />
@@ -96,7 +96,7 @@
 										<Badge tone={roleTone(m.role)} size="sm">{m.role}</Badge>
 										<span>#{m.seq}</span>
 										{#if m.role === 'assistant'}
-											<span>{m.tokens_in} in, {m.tokens_out} out, {m.latency_ms} ms, ${m.cost_estimate}</span>
+											<span>{m.tokens_in} in, {m.tokens_out} out, {m.latency_ms} ms, {formatUsd(m.cost_estimate)}</span>
 										{/if}
 										<span class="ms-auto">{formatDateTime(m.created_at)}</span>
 									</div>
