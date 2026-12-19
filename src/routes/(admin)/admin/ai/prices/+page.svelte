@@ -12,7 +12,7 @@
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { PROVIDER_KINDS, effectiveGate, providerKindDescription, providerKindLabel } from '#lib/api/ai.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatDateTime, formatUsd } from '#lib/format.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -176,9 +176,9 @@
 						<tr>
 							<td><Badge tone="violet" size="sm">{providerKindLabel(p.kind)}</Badge></td>
 							<td data-cell="nowrap" class="font-medium">{p.model}</td>
-							<td data-cell="nowrap" class="font-mono text-muted">${p.input_per_1k}</td>
-							<td data-cell="nowrap" class="font-mono text-muted">${p.output_per_1k}</td>
-							<td data-cell="nowrap" class="font-mono text-muted">${p.image_per_call}</td>
+							<td data-cell="nowrap" class="font-mono text-muted">{formatUsd(p.input_per_1k)}</td>
+							<td data-cell="nowrap" class="font-mono text-muted">{formatUsd(p.output_per_1k)}</td>
+							<td data-cell="nowrap" class="font-mono text-muted">{formatUsd(p.image_per_call)}</td>
 							<td data-cell="nowrap" class="text-muted">
 								{formatDateTime(p.updated_at)}
 								{#if mine && form && 'saved' in form}

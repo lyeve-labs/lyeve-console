@@ -43,6 +43,15 @@ describe('AssistantPanel', () => {
 		expect(reply.querySelector('a, strong, h1')).toBeNull();
 	});
 
+	it('shows the cost of the answer in dollars without the trailing zeros', async () => {
+		const { container } = await answered(
+			false,
+			sse(frame('message', { text: 'Done.' }), frame('usage', { model: 'm', tokens_in: 3, tokens_out: 4, cost: '0.010000' }), frame('done', {})),
+		);
+		expect(container.textContent).toContain('m, 7 tokens, $0.01');
+		expect(container.textContent).not.toContain('$0.010000');
+	});
+
 	it('shows a proposed request in full before it runs', async () => {
 		const { container } = await answered(
 			false,

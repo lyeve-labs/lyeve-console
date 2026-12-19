@@ -20,7 +20,7 @@
 		providerKindLabel,
 	} from '#lib/api/ai.ts';
 	import { formRefusal, type Refusal } from '#lib/api/refusal.ts';
-	import { formatCount } from '#lib/format.ts';
+	import { formatCount, formatUsd } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -84,7 +84,7 @@
 				<Stat size="sm" mono label="Providers" value="{data.dashboard.enabled_providers}/{data.dashboard.total_providers}" sub="enabled" />
 				<Stat size="sm" mono label="Calls" value={formatCount(data.dashboard.total_calls)} />
 				<Stat size="sm" mono label="Average latency" value="{Math.round(data.dashboard.avg_latency_ms)} ms" />
-				<Stat size="sm" mono label="Cost" value="${data.dashboard.total_cost}" />
+				<Stat size="sm" mono label="Cost" value={formatUsd(data.dashboard.total_cost)} />
 			</div>
 		{/if}
 
