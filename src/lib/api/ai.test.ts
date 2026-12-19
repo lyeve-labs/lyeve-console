@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { getCapabilities, listProviders, retentionDays, listTranscripts, providerKindLabel, savePromptVersion, transcriptExportPath, transcriptTotals } from './ai';
+import {
+	dashboardDays,
+	dashboardPeriodLabel,
+	getAiDashboard,
+	getCapabilities,
+	listProviders,
+	retentionDays,
+	listTranscripts,
+	providerKindLabel,
+	savePromptVersion,
+	transcriptExportPath,
+	transcriptTotals,
+} from './ai';
 import { fixtureProvider, fixtureTranscript } from '#lib/components/ai/test-support/fixtures.ts';
 
 function client(answer: unknown) {
@@ -57,5 +69,31 @@ describe('the transcript window', () => {
 		expect(retentionDays('24h')).toBe('1 day');
 		expect(retentionDays('36h')).toBe('36h');
 		expect(retentionDays('1h30m0s')).toBe('1h30m0s');
+	});
+});
+
+describe('the spend period', () => {
+	const base = { total_calls: 1, total_cost: '0', avg_latency_ms: 1, enabled_providers: 1, total_providers: 1 };
+
+	it('asks for the calls since the start of the period', async () => {
+		const answered = client(base);
+		await getAiDashboard(answered.client, 7, new Date('2026-12-19T12:00:00Z'));
+		expect(answered.get).toHaveBeenCalledWith('/api/admin/ai/dashboard?from=2026-12-12T12%3A00%3A00.000Z');
+	});
+
+	it.each([
+		['', 30],
+		['?days=7', 7],
+		['?days=90', 90],
+		['?days=365', 30],
+		['?days=abc', 30],
+	])('reads %s as %i days', (search, days) => {
+		expect(dashboardDays(new URL(`http://localhost/admin/ai/providers${search}`))).toBe(days);
+	});
+
+	it('names the period the answer covers, and all time when it names none', () => {
+		expect(dashboardPeriodLabel({ ...base, from: '2026-11-19T12:00:00.5Z', to: '2026-12-19T12:00:00Z' })).toBe('Last 30 days');
+		expect(dashboardPeriodLabel({ ...base, from: '2026-12-18T12:00:00Z', to: '2026-12-19T12:00:00Z' })).toBe('Last day');
+		expect(dashboardPeriodLabel(base)).toBe('All time');
 	});
 });

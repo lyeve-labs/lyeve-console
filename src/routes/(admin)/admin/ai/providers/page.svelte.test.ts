@@ -80,6 +80,21 @@ describe('AI providers page', () => {
 		expect(getByText('812 ms')).toBeTruthy();
 	});
 
+	it('names the period the spend row covers and offers the others', () => {
+		const { getByText, getByRole } = setup({
+			days: 30,
+			dashboard: { total_calls: 12, total_cost: '0.42', avg_latency_ms: 812.4, enabled_providers: 1, total_providers: 2, from: '2026-11-19T12:00:00Z', to: '2026-12-19T12:00:00Z' },
+		});
+		expect(getByText('Last 30 days')).toBeTruthy();
+		expect(getByRole('link', { name: '7 days' }).getAttribute('href')).toBe('?days=7');
+	});
+
+	it('says all time and offers no period when the engine names none', () => {
+		const { getByText, queryByRole } = setup({ days: 30, dashboard: { total_calls: 12, total_cost: '0.42', avg_latency_ms: 812.4, enabled_providers: 1, total_providers: 2 } });
+		expect(getByText('All time')).toBeTruthy();
+		expect(queryByRole('link', { name: '7 days' })).toBeNull();
+	});
+
 	it('hides the create control when the layout says the plugin is absent, even with an empty list answered', () => {
 		const { queryByText, getByText } = setup({ aiLayoutGate: { state: 'absent' } });
 		expect(getByText('AI is not included in this build')).toBeTruthy();

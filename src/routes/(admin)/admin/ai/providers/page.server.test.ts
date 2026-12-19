@@ -20,6 +20,25 @@ describe('admin/ai/providers load', () => {
 		expect(calls[0].url).toContain('/api/admin/ai/providers?limit=51&offset=0');
 	});
 
+	it.each([
+		['', 30],
+		['?days=7', 7],
+		['?days=12', 30],
+	])('reads the dashboard over the period %s names', async (search, days) => {
+		const { event, calls } = loadEvent(
+			{
+				'/api/admin/ai/providers': () => json({ data: [fixtureProvider], total: 1 }),
+				'/api/admin/ai/dashboard': () => json({ total_calls: 3, total_cost: '0.01', avg_latency_ms: 200, enabled_providers: 1, total_providers: 1 }),
+			},
+			{ path: `/admin/ai/providers${search}` },
+		);
+		const out = (await load(event)) as Loaded;
+		expect(out.days).toBe(days);
+		const asked = new URL(calls.find((c) => c.url.includes('/dashboard'))!.url, 'http://localhost');
+		const from = Date.parse(asked.searchParams.get('from') ?? '');
+		expect(Math.round((Date.now() - from) / 86_400_000)).toBe(days);
+	});
+
 	it('stands without the dashboard', async () => {
 		const { event } = loadEvent({
 			'/api/admin/ai/providers': () => json({ data: [fixtureProvider], total: 1 }),

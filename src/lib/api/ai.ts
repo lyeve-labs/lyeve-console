@@ -260,6 +260,31 @@ export interface AiDashboard {
 	avg_latency_ms: number;
 	enabled_providers: number;
 	total_providers: number;
+	/** The period the sums cover. An older engine sums all time and sends neither. */
+	from?: string;
+	to?: string;
+}
+
+/** The periods the spend row can be asked for, in days, and the one it shows unasked. */
+export const DASHBOARD_PERIODS = [7, 30, 90] as const;
+export const DEFAULT_DASHBOARD_DAYS = 30;
+
+/** The period a request names in `days`, or the default for anything else. */
+export function dashboardDays(url: URL): number {
+	const asked = Number(url.searchParams.get('days'));
+	return (DASHBOARD_PERIODS as readonly number[]).includes(asked) ? asked : DEFAULT_DASHBOARD_DAYS;
+}
+
+/**
+ * The period an answer says it covers, as the page names it. An answer with
+ * no period came from an engine that sums every call ever made.
+ */
+export function dashboardPeriodLabel(dashboard: AiDashboard): string {
+	const from = Date.parse(dashboard.from ?? '');
+	const to = Date.parse(dashboard.to ?? '');
+	if (Number.isNaN(from) || Number.isNaN(to)) return 'All time';
+	const days = Math.round((to - from) / 86_400_000);
+	return days === 1 ? 'Last day' : `Last ${days} days`;
 }
 
 /**
@@ -397,8 +422,10 @@ export function transcriptExportPath(id: string, format: 'json' | 'markdown'): s
 	return `${BASE}/transcripts/${encodeURIComponent(id)}/export?format=${format}`;
 }
 
-export function getAiDashboard(client: HttpClient): Promise<AiDashboard> {
-	return client.get<AiDashboard>(`${BASE}/dashboard`);
+/** The spend over the last `days` days, which the engine ends now. */
+export function getAiDashboard(client: HttpClient, days: number, now = new Date()): Promise<AiDashboard> {
+	const from = new Date(now.getTime() - days * 86_400_000).toISOString();
+	return client.get<AiDashboard>(`${BASE}/dashboard${query({ from })}`);
 }
 
 /** Tokens and cost over a transcript's messages, which the list row does not carry. */
