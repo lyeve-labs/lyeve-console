@@ -147,12 +147,13 @@ every pull request and every release tag.
 
 - Svelte 5 runes only. No `writable()`, no `$:` reactive statements.
 - Reads go through `+page.server.ts` load functions and writes through form
-  actions. A component calls the engine itself in four places only:
+  actions. A component calls the engine itself in five places only:
   - The import wizard and the media upload send a file from the browser
     straight to the engine, because a file can exceed the console's own
     body limit.
   - The flow editor validates a draft while it is edited.
-  - The live log tail keeps a stream to the engine open.
+  - The live log tail and the stream lab keep a stream to the engine open,
+    which a form action cannot hold.
 - `structuredClone` fails on Svelte 5 reactive proxies. Use
   `JSON.parse(JSON.stringify(x))` instead.
 - `svelte-dnd-action` items need stable `id` properties. Stamp them with
