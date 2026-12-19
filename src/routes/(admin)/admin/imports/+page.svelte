@@ -41,6 +41,8 @@
 		rejectedHref,
 		rejectionRate,
 		rollbackable,
+		rowsSwept,
+		ROWS_SWEPT_TEXT,
 		type ImportJob,
 	} from '#lib/api/bulk-import.ts';
 	import { NO_VALUE, formatCount, formatDateTime, plural } from '#lib/format.ts';
@@ -294,6 +296,9 @@
 												{j.error_message}
 											</div>
 										{/if}
+										{#if rowsSwept(j)}
+											<p class="max-w-xs text-xs text-muted">{ROWS_SWEPT_TEXT}</p>
+										{/if}
 									</div>
 								</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{j.dry_run ? NO_VALUE : formatCount(j.inserted_rows)}</td>
@@ -310,15 +315,17 @@
 								</td>
 								<td data-cell="nowrap">
 									<div class="flex items-center justify-end gap-1">
-										<Button
-											variant="ghost"
-											size="sm"
-											href={detailHref(j.id)}
-											aria-label="Rows of the import of {j.source_name}"
-										>
-											<ListChecks size={ICON.sm} />
-										</Button>
-										{#if j.errored_rows > 0}
+										{#if !rowsSwept(j)}
+											<Button
+												variant="ghost"
+												size="sm"
+												href={detailHref(j.id)}
+												aria-label="Rows of the import of {j.source_name}"
+											>
+												<ListChecks size={ICON.sm} />
+											</Button>
+										{/if}
+										{#if j.errored_rows > 0 && !rowsSwept(j)}
 											<Button
 												variant="ghost"
 												size="sm"
