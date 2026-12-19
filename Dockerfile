@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: install dependencies
-# node:26.12.1-alpine
-FROM node@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797 AS deps
+# node:26.15.1-alpine
+FROM node@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deps
 WORKDIR /app
 
 # Install pnpm with npm at the version package.json names in packageManager,
@@ -23,8 +23,8 @@ COPY scripts ./scripts
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: build
-# node:26.12.1-alpine
-FROM node@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797 AS builder
+# node:26.15.1-alpine
+FROM node@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 
 RUN npm install -g pnpm@11.25.0
@@ -66,8 +66,8 @@ RUN node tools/check-server-bundle.mjs build
 # The base image's node carries 24 MB of symbol tables that only a native
 # profiler reads. JavaScript stack traces do not use them, and the dynamic
 # symbols an addon links against stay. The strip tools stay in this stage.
-# node:26.12.1-alpine
-FROM node@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797 AS node-stripped
+# node:26.15.1-alpine
+FROM node@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS node-stripped
 RUN apk add --no-cache binutils \
  && strip /usr/local/bin/node
 
