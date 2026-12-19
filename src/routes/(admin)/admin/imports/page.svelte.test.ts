@@ -175,6 +175,29 @@ describe('Imports rollback by role', () => {
 	});
 });
 
+describe('an import whose rows the retention deleted', () => {
+	const finished = { status: 'completed_with_errors', errored_rows: 3, inserted_rows: 7 } as const;
+	const sentence = "This import's rows were deleted after the retention period, so you cannot roll it back or view them.";
+
+	it('offers no rows, download or rollback and says why', () => {
+		const { container } = render(ImportsPage, {
+			props: props({ jobs: [job({ ...finished, rows_swept_at: '2026-12-01T00:00:00Z' })] }),
+		});
+		expect(container.querySelector('[aria-label^="Rows of the import"]')).toBeNull();
+		expect(container.querySelector('[aria-label^="Download the rows rejected"]')).toBeNull();
+		expect(container.querySelector('[aria-label^="Roll back"]')).toBeNull();
+		expect(said(container)).toContain(sentence);
+	});
+
+	it('keeps every action for a job that carries no deletion time', () => {
+		const { container } = render(ImportsPage, { props: props({ jobs: [job(finished)] }) });
+		expect(container.querySelector('[aria-label^="Rows of the import"]')).not.toBeNull();
+		expect(container.querySelector('[aria-label^="Download the rows rejected"]')).not.toBeNull();
+		expect(container.querySelector('[aria-label^="Roll back"]')).not.toBeNull();
+		expect(said(container)).not.toContain(sentence);
+	});
+});
+
 describe('Imports controls', () => {
 	it('offers the action that fills an empty history', () => {
 		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });

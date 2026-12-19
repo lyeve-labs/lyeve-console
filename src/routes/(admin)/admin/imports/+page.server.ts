@@ -8,6 +8,7 @@ import {
 	listJobs,
 	listRows,
 	rollbackJob,
+	rowsSwept,
 	type ImportJob,
 	type ImportRow,
 	type ImportSchema,
@@ -64,17 +65,25 @@ export const load: PageServerLoad = async (event) => {
 	const jobId = event.url.searchParams.get('job');
 	if (jobId && gate.state === 'ok') {
 		detail = await section(
-			Promise.all([
+			Promise.allSettled([
 				getJob(client, jobId),
 				listRows(client, jobId, 'errored', DETAIL_ROWS),
 				listRows(client, jobId, 'skipped', DETAIL_ROWS),
-			]).then(([job, rejected, skipped]) => ({
-				job,
-				rejected: rejected.rows,
-				rejectedTotal: rejected.total,
-				skipped: skipped.rows,
-				skippedTotal: skipped.total,
-			})),
+			]).then(([job, rejected, skipped]) => {
+				if (job.status === 'rejected') throw job.reason;
+				// The row reads of a swept job answer 409, and the panel says why
+				// it lists none.
+				if (rowsSwept(job.value)) return { job: job.value, rejected: [], rejectedTotal: 0, skipped: [], skippedTotal: 0 };
+				if (rejected.status === 'rejected') throw rejected.reason;
+				if (skipped.status === 'rejected') throw skipped.reason;
+				return {
+					job: job.value,
+					rejected: rejected.value.rows,
+					rejectedTotal: rejected.value.total,
+					skipped: skipped.value.rows,
+					skippedTotal: skipped.value.total,
+				};
+			}),
 			couldNotLoad('the rows of this import')
 		);
 	}

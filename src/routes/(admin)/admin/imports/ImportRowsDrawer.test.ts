@@ -85,6 +85,13 @@ describe('ImportRowsDrawer', () => {
 		expect(screen.getByRole('region', { name: 'Skipped rows of this import' }).textContent).toContain('Skipped');
 	});
 
+	it('says the rows of a swept import were deleted and offers none of them', () => {
+		setup(read({ job: { ...job, rows_swept_at: '2026-12-01T00:00:00Z' }, rejected: [], rejectedTotal: 0, skipped: [], skippedTotal: 0 }));
+		expect(said()).toContain("This import's rows were deleted after the retention period, so you cannot roll it back or view them.");
+		expect(said()).not.toContain('No row was rejected.');
+		expect(screen.queryByRole('link', { name: /Download all/ })).toBeNull();
+	});
+
 	it('says an import that no longer exists is gone', () => {
 		setup({ ok: false, gate: { state: 'absent' } });
 		expect(said()).toContain('This import no longer exists');
