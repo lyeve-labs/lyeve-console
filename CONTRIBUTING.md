@@ -9,6 +9,7 @@ the only package manager: an install through any other one stops before it
 starts, because pnpm enforces the supply-chain policies this repository sets.
 
 ```sh
+mise install                       # Node and pnpm, at the versions mise.toml pins
 pnpm install                       # installs deps and the commitlint and svelte-check hooks
 git checkout dev && git pull
 git checkout -b feat/my-thing
@@ -31,31 +32,27 @@ Changes move through four phases.
 
 | # | Phase    | When                              | What happens                                                       |
 |---|----------|-----------------------------------|--------------------------------------------------------------------|
-| 1 | Validate | on every pull request into `dev` or `main`, on a release tag (called by `release.yml`), or dispatched by a maintainer against a branch | `ci.yml`: secret scan, svelte-check, lint:ui, pnpm audit, vitest, build |
-| 2 | Release  | release PR from `dev` into `main` | A person reviews and merges it. Nothing is automated here          |
+| 1 | Validate | on every pull request into `dev`, `main` or a `release/` branch, on a release tag (called by `release.yml`), or dispatched by a maintainer against a branch | `ci.yml`: secret scan, svelte-check, lint:ui, pnpm audit, vitest, build |
+| 2 | Release  | release PR from a release branch into `main` | A person reviews and merges it. Nothing is automated here |
 | 3 | Tag      | annotated `vX.Y.Z` on `main`      | Cut by a person, with the CHANGELOG entry in the same commit       |
-| 4 | Publish  | on tag push                       | `release.yml`: requires a green `ci` run on the tagged commit, then builds and publishes `ghcr.io/lyeve-labs/lyeve-console:<tag>` |
+| 4 | Publish  | on tag push                       | `release.yml`: runs the `ci.yml` suite on the tag, and only when it passes builds and publishes `ghcr.io/lyeve-labs/lyeve-console:<tag>` |
 
-Your commit type determines the version bump and the CHANGELOG section the
-entry lands in:
+A maintainer chooses each release's version and writes its CHANGELOG entry
+by hand, under Added, Changed, Fixed, Security and Upgrade notes. Your commit
+type tells them what the change asks for:
 
-| Commit type | Bump | CHANGELOG section |
-|-------------|------|-------------------|
-| `feat:`     | minor | Added |
-| `fix:`      | patch | Fixed |
-| `perf:` `refactor:` `revert:` `docs:` | patch | Changed |
-| `deps:`     | patch | Dependencies |
-| `feat!:` or `BREAKING CHANGE:` footer | minor, not major, while the version is below 1.0 | Added, with a breaking marker |
-| `test:` `build:` `ci:` `chore:` `style:` | none | hidden |
-
-While the version is below 1.0.0, a breaking change and a `feat:` both bump
-minor rather than major or patch. That changes the day the version reaches
-1.0.0.
+- `feat:` asks for a minor release.
+- `fix:`, `perf:`, `revert:` and `deps:` ask for a patch release.
+- `feat!:` or a `BREAKING CHANGE:` footer asks for a minor release while the
+  version is below 1.0.0, not a major one.
+- `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:` and `style:` ask
+  for no release of their own.
 
 ## Branches
 
 `dev` is the integration branch. `main` is production and
-carries the release tags. Both take merges only. **Branch off `dev` and open the
+carries the release tags. Both take merge commits only, never a squash or
+rebase merge. **Branch off `dev` and open the
 PR back into `dev`**, and rebase onto `dev` rather than merging it into your branch.
 Only a hotfix branches off `main`, and it must be merged back into `dev`.
 
@@ -97,7 +94,7 @@ Examples that fail:
 | Message | Why it fails |
 |---|---|
 | `Add new thing` | no type |
-| `feat: Added new thing` | the subject starts in upper case |
+| `feat: Add New Thing` | the subject is in title case |
 | `fix: fixed the bug.` | the subject ends with a period |
 | `update` | no type, and it says nothing |
 
@@ -114,7 +111,7 @@ merged until the commit is amended.
 
 1. Open against `dev`. Never push directly to `dev` or `main`. A PR merges once it is reviewed.
 2. Keep PRs small and focused. One logical change per PR.
-3. The PR title becomes the message of the merge commit, so it must be a
+3. The PR title goes into the message of the merge commit, so it must be a
    valid Conventional Commit. The maintainer who merges checks it.
 4. The local checks below pass, and so does `ci.yml`, which runs on every pull
    request.
@@ -131,8 +128,8 @@ A maintainer releases by hand. The flow is:
    `package.json` version are written in the release commit itself. A
    published tag is never moved or deleted. A bad release is superseded by
    the next patch.
-4. The `release.yml` workflow requires a green `ci` run on the tagged commit,
-   then publishes `ghcr.io/lyeve-labs/lyeve-console:vX.Y.Z`.
+4. The `release.yml` workflow runs the `ci.yml` suite on the tag, and only
+   when it passes publishes `ghcr.io/lyeve-labs/lyeve-console:X.Y.Z`.
 
 ## Local checks before pushing
 
@@ -150,10 +147,12 @@ every pull request and every release tag.
 
 - Svelte 5 runes only. No `writable()`, no `$:` reactive statements.
 - Reads go through `+page.server.ts` load functions and writes through form
-  actions. A component never calls the API, with three exceptions: the import
-  wizard and the media upload send a file from the browser straight to the
-  engine, because a file can exceed the console's own body limit, and the
-  flow editor validates a draft while it is edited.
+  actions. A component calls the engine itself in four places only:
+  - The import wizard and the media upload send a file from the browser
+    straight to the engine, because a file can exceed the console's own
+    body limit.
+  - The flow editor validates a draft while it is edited.
+  - The live log tail keeps a stream to the engine open.
 - `structuredClone` fails on Svelte 5 reactive proxies. Use
   `JSON.parse(JSON.stringify(x))` instead.
 - `svelte-dnd-action` items need stable `id` properties. Stamp them with
