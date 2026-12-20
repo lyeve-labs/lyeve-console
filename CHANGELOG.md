@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing a field's type clears the keys the new type cannot carry: the options of a text field, the source of a slug, the format of a rich_text field, the fields and Repeatable of a json field, and a default the new type refuses. The row then says the default was removed, and a default the new type takes stays. A url, uid, date or datetime default stays only in a form the new type stores, such as a full https address or a date written 2026-12-17. Before, a json field changed to another type kept its fields, and every save was refused with nothing on screen to clear them.
 - Renaming a field follows it into the slugs built from it and the indexes that name it once you leave its name, and removing a field takes it out of them.
 - Sign-in, setup, password reset and magic links allow 10 attempts a minute from one address, and no setting changes that. The console no longer reads `RATE_LIMIT_AUTH_WINDOW_MS` or `RATE_LIMIT_AUTH_MAX_ATTEMPTS`, so a deployment that set them gets the shipped limit. Behind a proxy, set `ADDRESS_HEADER` so each visitor is counted from their own address.
-- Opening a content type in the schema builder is faster. The fields that fill the window draw at once and the rest draw just after, below what is already on screen, so nothing moves.
+- Opening a content type in the schema builder is faster. The fields that fill the window draw at once and the rest draw just after, below what is already on screen, so nothing moves. Switching from one content type to another is as quick, because the fields of the type before leave at once instead of each fading out.
 - The API reference and the configuration page open faster from the sidebar. The rows that fill the window draw first and the rest follow just after. A full page load still draws every row.
 - The dashboard shows its figures without waiting for the lists under What changed. Each list loads after the page appears, behind placeholder rows of its final size, so nothing moves when it arrives. A list that fails, or does not arrive within 20 seconds, says so and offers to try again.
 - The entry list, the review queue, the users list and the import and export screens read less from the engine. A filter, sort or page turn on the entry list and each poll of a running import or export no longer reload the rest of the page. A link in the entry list now shows its title even when the linked entry sits far down its content type.
@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A picker in a schema builder field row, such as the field type, now takes the arrow keys, Enter and Escape, so a keyboard can choose from it.
 - A keyboard reaches the table in the schema builder's guide to relations, which scrolls sideways on a narrow screen.
 - With many problems in a short window, the flow problems menu stays inside the window and its list scrolls.
+- The open content type in the schema builder's list draws its field count and table name with enough contrast to read against its highlight, in the light and dark themes.
 
 ### Security
 
