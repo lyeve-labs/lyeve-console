@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.33.1] - 2026-12-19
+
+### Security
+
+- The image builds and runs on Node 26.15.1. It fixes CVE-2026-143945, a critical flaw in JSON parsing that a crafted request could use to run code, and takes in the November and December Node.js security releases, which close 32 more vulnerabilities in HTTP, TLS, crypto, networking, file handling, compression and the permission model. CI tests on the same version.
+
 ## [0.33.0] - 2026-12-16
 
 ### Added
