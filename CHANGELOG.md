@@ -26,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A drawer or a dialog that holds a form asks "Discard your unsaved changes?" before Escape, a click beside it or its close button drops what you typed. A form you changed and then put back as it was closes without asking, and so does one you just saved. The import wizard asks once you have chosen a source.
 - Saving an entry sends a datetime you did not change exactly as stored. Before, it went back cut to milliseconds, so an unrelated save lost the microseconds it held, and an entry with a read-only datetime that held them could not be saved at all.
 
+## [0.33.1] - 2026-12-19
+
+### Security
+
+- The image builds and runs on Node 26.15.1. It fixes CVE-2026-143945, a critical flaw in JSON parsing that a crafted request could use to run code, and takes in the November and December Node.js security releases, which close 32 more vulnerabilities in HTTP, TLS, crypto, networking, file handling, compression and the permission model. CI tests on the same version.
+
 ## [0.33.0] - 2026-12-16
 
 ### Added
@@ -691,4 +697,3 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   name and accent, read from the engine's public brand route.
 - Every tab title ends in the tenant's name once it has one, and the tab icon
   follows the tenant's.
-
