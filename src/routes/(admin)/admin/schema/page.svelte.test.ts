@@ -529,6 +529,41 @@ describe('schema builder opening a long content type', () => {
 		expect(screen.getByTestId('schema-indexes')).toBeTruthy();
 	});
 
+	it('drops the rows of the type before at once when another type opens', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		vi.stubGlobal('innerHeight', 900);
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }));
+		// A browser plays each row's exit. This animation never ends, so a row
+		// left to fade out stays on the page, as it does for a while in Chrome.
+		const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+		Object.defineProperty(Element.prototype, 'animate', {
+			configurable: true,
+			writable: true,
+			value: () => ({ onfinish: null, cancel() {}, playState: 'running', currentTime: 0 }),
+		});
+		try {
+			const other = {
+				name: 'other',
+				display_name: 'Other',
+				fields: longType().fields.map((f, i) => ({ ...f, id: `g-${i}`, name: `g${i}` })),
+			};
+			render(SchemaPage, { props: { data: data({ schemas: [longType(), other] }), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+			vi.advanceTimersToNextFrame();
+			vi.advanceTimersToNextTimer();
+			flushSync();
+			expect(rowNames()).toHaveLength(10);
+
+			await fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+			flushSync();
+			expect(rowNames()).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5']);
+		} finally {
+			if (original) Object.defineProperty(Element.prototype, 'animate', original);
+			else delete (Element.prototype as { animate?: unknown }).animate;
+		}
+	});
+
 	it('draws every row before it takes the reader to a problem in a row not drawn yet', async () => {
 		vi.useFakeTimers();
 		firstLoad.done = true;
