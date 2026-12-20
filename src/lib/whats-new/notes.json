@@ -2,6 +2,21 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.33.1",
+      "date": "2026-12-19",
+      "summary": "The console runs on Node.js 26.15.1, which fixes a critical flaw in JSON parsing that a crafted request could use to run code.",
+      "items": [
+        {
+          "kind": "security",
+          "text": "The console image runs on Node.js 26.15.1. It fixes CVE-2026-143945, a critical flaw in JSON parsing that a crafted request could use to run code, and takes in the November and December Node.js security releases, which close 32 more vulnerabilities in HTTP, TLS, crypto, networking, file handling, compression and the permission model."
+        }
+      ],
+      "upgrade": [
+        "Pull the 0.33.1 image and restart the console. The release changes nothing else, so no other step comes before it."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.33.0",
       "date": "2026-12-16",
       "summary": "The assistant panel drafts and explains flows, and What's new in the header shows what each release changed.",
@@ -29,6 +44,137 @@
       ],
       "upgrade": [
         "Upgrade the engine to 0.67.0 before or with the console, because an older engine refuses every assistant prompt sent while a flow is open."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.67.0",
+      "date": "2026-12-16",
+      "summary": "AI agents can draft builder sites, record writes keep their many-to-many links, and public flows no longer run with a visitor's rights.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "With a flow open, the assistant drafts a flow from your description or explains a node or a problem, reading the flow as it stands in the editor, and saves nothing.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "The builder's assistant works on a whole site: it proposes a new site, a page, a section, one block, a section's content or the theme, says what each proposal changes, and leaves it as a draft until a person publishes it.",
+          "docs": "/docs/builder/"
+        },
+        {
+          "kind": "new",
+          "text": "An AI agent outside LyEve can read your builder sites and save drafts, signed in as a person or with one of the tenant's API keys, and it never publishes, deletes or archives. Through MCP it also reads the page format, the presets and a site's blocks, theme and pages, and a build-a-site prompt turns a brief into drafts.",
+          "docs": "/docs/features/connect-ai-agents/"
+        },
+        {
+          "kind": "new",
+          "text": "The MCP server's API search filters by tag, alone or with words, and every result names its tags.",
+          "docs": "/docs/features/connect-ai-agents/"
+        },
+        {
+          "kind": "new",
+          "text": "Each flow template lists the datasources, variables and secret variables it needs, and whether it needs Flow Pro, before you create a flow from it.",
+          "docs": "/docs/how-to/flow-templates/"
+        },
+        {
+          "kind": "improved",
+          "text": "A flow run that names a datasource or an auth variable your tenant never created fails with a message that names it and says where to create it.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "improved",
+          "text": "On the free tier, an agent never uses up your tenant's last free site or page, or a site's last free page, so a person can always make one."
+        },
+        {
+          "kind": "fixed",
+          "text": "Creating or updating a record with a many-to-many field in its data saves those links in the same write, where they were dropped while the write still succeeded. A record you read and save back unchanged still saves."
+        },
+        {
+          "kind": "fixed",
+          "text": "Two refreshes of the tenant usage and activity figures that overlap no longer fail or store a tenant's row twice."
+        },
+        {
+          "kind": "fixed",
+          "text": "A content type save refuses two fields with the same name in any case, and a relation that names no target type. A type already stored with a repeated name takes writes again after the upgrade.",
+          "docs": "/docs/features/schema-changes/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A content type save that would pass your database's column, index or row size limit is refused before anything changes, where MySQL kept part of the change.",
+          "docs": "/docs/features/schema-changes/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A webhook takes only the events it is sent: after_create, after_update and after_delete. A webhook saved with any other event name used to stay enabled and never fire.",
+          "docs": "/docs/features/webhooks/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With SECURE_COOKIE=true and TLS ending at a proxy, the calls the engine makes to its own API, such as the console assistant's, are served instead of redirected to HTTPS."
+        },
+        {
+          "kind": "fixed",
+          "text": "On an install with no license, the public translation route serves visitors again once a read rule for the @anonymous role opens a content type, and writing that rule no longer needs Full-text Search.",
+          "docs": "/docs/features/localization/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A password reset or a password change lifts the sign-in lockout on the account at once, where it held until its window ran out.",
+          "docs": "/docs/features/password-reset/"
+        },
+        {
+          "kind": "security",
+          "text": "With Full-text Search, public search no longer serves a field marked private, under any public search rule.",
+          "docs": "/docs/features/search/"
+        },
+        {
+          "kind": "security",
+          "text": "The public translation route never serves a field marked private, including when the @anonymous rule masks no fields.",
+          "docs": "/docs/features/localization/"
+        },
+        {
+          "kind": "security",
+          "text": "Each tenant gets at most 2,000 content type changes every 5 minutes, and a change past that answers 429. A content type delete no longer reveals whether another tenant has a type of that name."
+        },
+        {
+          "kind": "security",
+          "text": "A public flow no longer passes a visitor's credentials to its nodes, so it can no longer call the engine with the visitor's rights or serve that answer to every visitor from a cache.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "A flow's answer keeps the engine's security headers, passes on only a short list of response headers, is served under a sandboxed content security policy, and redirects only to the host the request reached or a host its trigger lists in redirect_hosts.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "Testing or publishing a flow that names a datasource, reads a secret variable or uses auth: variable takes an admin signed in with a session. An editor, an admin token or an API key gets 403, and a flow published before the upgrade keeps running.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "Flow expressions on a server share one memory ceiling, 256 MiB unless FLOW_EXPRESSION_MEMORY_BYTES sets it, and one tenant's runs hold at most half of it, so one expression can no longer hold a CPU core or stop the engine for every tenant.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "With Flow Pro, a webhook trigger can require a signed X-Flow-Timestamp, and a timestamp more than five minutes from the server's clock answers 401. A custom path answers only on its own tenant's host.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "An AI agent working on builder sites acts as an editor at most, in its credential's own tenant, and a person removed from the tenant or lowered to viewer is refused at once. It never reads or saves a field marked private or No AI."
+        },
+        {
+          "kind": "security",
+          "text": "Each builder agent connection has a write limit per minute and a draft budget each hour, and every draft an agent saves writes an audit entry naming what it changed."
+        }
+      ],
+      "upgrade": [
+        "Before you upgrade, switch every published flow with a public HTTP trigger whose node uses auth: caller to auth: none or auth: variable and publish it again, because such a flow answers nothing until you do.",
+        "A create or update that sends a has_one or has_many value other than the one a read returns now answers 422 naming the field, where the value was dropped. Remove such values from those requests.",
+        "If a CDN caches your flow answers, purge it after the upgrade, because a cached answer keeps the old headers until it expires."
       ]
     },
     {
