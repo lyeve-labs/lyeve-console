@@ -146,7 +146,6 @@ describe('engine calls', () => {
 		const form = new FormData();
 		form.set('id', admin.id);
 		form.set('new_password', 'a-new-long-passphrase');
-		form.set('current_password', 'mine');
 		const req = request(ending, 'POST', form, '/admin/users');
 
 		await settle(users.setPassword(req.event()));

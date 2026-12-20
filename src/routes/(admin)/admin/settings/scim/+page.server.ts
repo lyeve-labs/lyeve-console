@@ -17,7 +17,6 @@ import { type Gate, GATE_OK, gateOf, section } from '#lib/api/gate.ts';
 import { pageOf, pageWindow, pastEndOffset, searchOf, withOffset } from '#lib/api/list.ts';
 import { listProviders as listSamlProviders } from '#lib/api/saml.ts';
 import { asked } from '#lib/server/asked.ts';
-import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -60,7 +59,6 @@ export const load: PageServerLoad = async (event) => {
 			q,
 			gate: { state: 'absent' } as Gate,
 			saml: { state: 'off' } as SamlLink,
-			mfaEnrolled: false,
 		};
 	}
 
@@ -74,10 +72,7 @@ export const load: PageServerLoad = async (event) => {
 		if (back !== null) redirect(307, withOffset(event.url, back));
 	}
 
-	const [saml, mfa] = await Promise.all([
-		read.ok ? samlLink(event, plugins) : Promise.resolve({ state: 'off' } as SamlLink),
-		mfaEnrolled(client),
-	]);
+	const saml = read.ok ? await samlLink(event, plugins) : ({ state: 'off' } as SamlLink);
 	return {
 		providers: read.ok ? read.value.rows : [],
 		total: read.ok ? read.value.total : null,
@@ -87,20 +82,8 @@ export const load: PageServerLoad = async (event) => {
 		q,
 		gate: read.ok ? GATE_OK : read.gate,
 		saml,
-		// Which confirmation creating a connection or rotating its token asks for.
-		mfaEnrolled: mfa,
 	};
 };
-
-/**
- * The engine's refusal of the person's confirmation, on its field, or null
- * for any other refusal.
- */
-function confirmationRefused(err: unknown, step: StepUpStep, action: string) {
-	const refused = stepUpFailure(err, step);
-	if (!refused) return null;
-	return fail(refused.status, { action, error: 'Check the highlighted fields.', fields: { step_up: refused.message }, needsMfa: refused.needsMfa });
-}
 
 export const actions: Actions = {
 	create: async (event) => {
@@ -121,15 +104,9 @@ export const actions: Actions = {
 		}
 		if (!action) return fail(400, { action: 'create', error: 'Choose what happens to a deprovisioned account.' });
 		const samlProvider = String(form.get('saml_provider_id') ?? '').trim();
-		// The token outlives the session, so the person confirms it is them.
-		const answer = stepUpAnswer(form);
-		if ('missing' in answer) {
-			return fail(400, { action: 'create', error: 'Check the highlighted fields.', fields: { step_up: answer.missing }, needsMfa: answer.step === 'mfa_code' });
-		}
 
 		try {
 			await createProvider(client, {
-				...answer.body,
 				name,
 				bearer_token: token,
 				deprovision_on_delete: form.get('deprovision_on_delete') === 'true',
@@ -137,8 +114,6 @@ export const actions: Actions = {
 				...(samlProvider ? { saml_provider_id: samlProvider } : {}),
 			});
 		} catch (err) {
-			const refused = confirmationRefused(err, answer.step, 'create');
-			if (refused) return refused;
 			return tagged('create', actionFailure(err, 'Could not create the connection. Try again.'));
 		}
 		return { saved: name };
@@ -157,15 +132,9 @@ export const actions: Actions = {
 				error: `Enter a token of at least ${MIN_TOKEN_LENGTH} characters. The old token stops working as soon as the new one is saved.`,
 			});
 		}
-		const answer = stepUpAnswer(form);
-		if ('missing' in answer) {
-			return fail(400, { action: 'rotate', error: 'Check the highlighted fields.', fields: { step_up: answer.missing }, needsMfa: answer.step === 'mfa_code' });
-		}
 		try {
-			await rotateToken(client, id, token, answer.body);
+			await rotateToken(client, id, token);
 		} catch (err) {
-			const refused = confirmationRefused(err, answer.step, 'rotate');
-			if (refused) return refused;
 			return tagged('rotate', actionFailure(err, 'Could not rotate the token. Try again.'));
 		}
 		return { rotated: id };

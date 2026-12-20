@@ -13,8 +13,6 @@ import { actions } from './+page.server';
 
 function event(fields: Record<string, string | string[]>, params: Record<string, string> = {}) {
 	const data = new FormData();
-	// A create is confirmed with the person's password, which these tests do not vary.
-	data.append('password', 'pw');
 	for (const [k, v] of Object.entries(fields)) for (const one of Array.isArray(v) ? v : [v]) data.append(k, one);
 	return { params, request: { formData: async () => data } } as never;
 }

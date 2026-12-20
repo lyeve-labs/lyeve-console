@@ -1,14 +1,13 @@
 import type { PageServerLoad, Actions } from './$types';
 import { ApiError } from '@lyeve-labs/client';
-import { deleteUser, listPermissions, listTenants, type Tenant } from '@lyeve-labs/client-rest';
+import { createUser, updateUserRoles, deleteUser, listPermissions, listTenants, type Tenant } from '@lyeve-labs/client-rest';
 import { fail, error, redirect } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, passwordTooLong, setAccountRoles, setUserPassword, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
-import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
+import { passwordTooLong, setUserPassword, type ListedUser } from '#lib/api/users.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
@@ -61,8 +60,6 @@ export const load: PageServerLoad = async (event) => {
 		notRunning(plugins, PLUGIN.permissions)
 			? Promise.resolve<Section<string[]>>({ ok: true, value: [] })
 			: section(listPermissions(client).then((r) => customRolesOf(Array.isArray(r) ? r : [])), couldNotLoad('the custom roles')),
-		// Which confirmation a new super admin or a set password asks for.
-		mfaEnrolled(client),
 	]);
 	// An account belongs to one tenant. With several, the engine cannot tell
 	// which one a new account is for unless the form names it. Only the create
@@ -78,7 +75,7 @@ export const load: PageServerLoad = async (event) => {
 				),
 				couldNotLoad('the tenants')
 			);
-	const [rows, rules, mfa] = await reads;
+	const [rows, rules] = await reads;
 	const page = rows.ok && Array.isArray(rows.value) ? rows.value : [];
 	const hasMore = page.length > limit;
 	if (rows.ok) {
@@ -89,32 +86,8 @@ export const load: PageServerLoad = async (event) => {
 	const users: Section<ListedUser[]> = rows.ok ? { ok: true, value: page.slice(0, limit) } : rows;
 	const customRoles = rules.ok ? rules.value : [];
 	const customRolesFailed = !rules.ok && rules.gate.state !== 'absent';
-	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa };
+	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed };
 };
-
-type Confirmation = { step: StepUpStep; body: StepUpBody } | { failure: ReturnType<typeof fail> };
-
-/**
- * The person's confirmation for a new super admin or a password set, which
- * `StepUpField` posts as `current_password` because these forms carry a new
- * password of their own. It answers the failure to return when it is empty.
- */
-function confirmation(form: FormData, action: string): Confirmation {
-	const answer = stepUpAnswer(form, 'current_password');
-	if ('missing' in answer) {
-		return {
-			failure: fail(400, { action, error: 'Check the highlighted fields.', fields: { step_up: answer.missing }, needsMfa: answer.step === 'mfa_code' }),
-		};
-	}
-	return { step: answer.step, body: answer.body };
-}
-
-/** The engine's refusal of the confirmation, on the field, or null for any other refusal. */
-function confirmationRefused(err: unknown, step: StepUpStep, action: string) {
-	const refused = stepUpFailure(err, step);
-	if (!refused) return null;
-	return fail(refused.status, { action, error: 'Check the highlighted fields.', fields: { step_up: refused.message }, needsMfa: refused.needsMfa });
-}
 
 export const actions: Actions = {
 	create: async (event) => {
@@ -152,23 +125,15 @@ export const actions: Actions = {
 		if (Object.keys(fields).length > 0) {
 			return fail(400, { action: 'create', error: 'Check the highlighted fields.', fields });
 		}
-		// A new super admin is confirmed with the person's own code or password.
-		let confirmed: Confirmation = { step: 'password', body: {} };
-		if (roles.includes('super_admin')) {
-			confirmed = confirmation(form, 'create');
-			if ('failure' in confirmed) return confirmed.failure;
-		}
 		// The engine honors X-Tenant-ID from a super admin only, and checks the
 		// slug against its roster.
 		const target = tenant ? authedClient(event, { 'X-Tenant-ID': tenant }) : client;
 		try {
 			// The engine refuses an account sent no role, so the least privileged
 			// role is named instead.
-			await createAccount(target, email, password, roles.length ? roles : ['viewer'], confirmed.body);
+			await createUser(email, password, roles.length ? roles : ['viewer'], target);
 			return { ok: true };
 		} catch (err) {
-			const stepRefused = confirmationRefused(err, confirmed.step, 'create');
-			if (stepRefused) return stepRefused;
 			const full = seatRefusal(err);
 			if (full) return fail(402, { action: 'create', error: refusalText(full), refused: full });
 			// The engine answers 422 for three things. An address its store
@@ -206,19 +171,10 @@ export const actions: Actions = {
 			.flatMap((value) => String(value).split(','))
 			.map((r) => r.trim())
 			.filter(Boolean);
-		// The drawer asks for the confirmation only where it grants super admin
-		// to an account that lacks it, and then it is required.
-		let confirmed: Confirmation = { step: 'password', body: {} };
-		if (roles.includes('super_admin') && form.has('step')) {
-			confirmed = confirmation(form, 'updateRoles');
-			if ('failure' in confirmed) return confirmed.failure;
-		}
 		try {
-			await setAccountRoles(client, id, roles, confirmed.body);
+			await updateUserRoles(id, roles, client);
 			return { ok: true };
 		} catch (err) {
-			const stepRefused = confirmationRefused(err, confirmed.step, 'updateRoles');
-			if (stepRefused) return stepRefused;
 			const full = seatRefusal(err);
 			if (full) return fail(402, { action: 'updateRoles', error: refusalText(full), refused: full });
 			return tagged('updateRoles', actionFailure(err, 'Could not save the roles. Try again.'));
@@ -263,16 +219,12 @@ export const actions: Actions = {
 				fields: { new_password: problem },
 			});
 		}
-		const confirmed = confirmation(form, 'setPassword');
-		if ('failure' in confirmed) return confirmed.failure;
 		// A checkbox posts nothing when it is cleared, so absent means keep.
 		const removePasskeys = checked(form, 'remove_passkeys');
 		try {
-			const saved = await setUserPassword(id, password, client, removePasskeys, confirmed.body);
+			const saved = await setUserPassword(id, password, client, removePasskeys);
 			return { ok: true, passkeysRemoved: saved?.passkeys_removed ?? 0 };
 		} catch (err) {
-			const stepRefused = confirmationRefused(err, confirmed.step, 'setPassword');
-			if (stepRefused) return stepRefused;
 			/*
 			 * The policy lives in the engine, and its 422 names the rule that
 			 * refused the password. That sentence belongs on the control, where

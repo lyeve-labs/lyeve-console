@@ -269,24 +269,17 @@ describe('the tenant drawer and the failures of other actions', () => {
 });
 
 describe('the tenant delete question', () => {
-	it('names the tenant, says what goes with it and asks the person to confirm it is them', async () => {
+	it('says the rows and users go and the stored files stay with the storage backend', async () => {
 		const { getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
-		await fireEvent.click(getByRole('button', { name: 'Delete Tenant 0' }));
-		const dialog = document.body.querySelector('form#tenant-delete-form');
-		expect(dialog).not.toBeNull();
-		expect(document.body.textContent).toContain('Delete Tenant 0?');
-		expect(dialog?.textContent).toContain("Its stored files stay in the storage backend until that backend's own lifecycle rules remove them. This cannot be undone.");
-		expect((dialog?.querySelector('input[name="id"]') as HTMLInputElement).value).toBe('t0');
-		expect((dialog?.querySelector('input[name="confirmed"]') as HTMLInputElement).value).toBe('yes');
-		expect(dialog?.querySelector('input[name="password"]')).not.toBeNull();
-	});
-
-	it('asks for the code when the account uses two-factor authentication', async () => {
-		const { getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1), mfaEnrolled: true }) });
-		await fireEvent.click(getByRole('button', { name: 'Delete Tenant 0' }));
-		const dialog = document.body.querySelector('form#tenant-delete-form');
-		expect(dialog?.querySelector('input[name="mfa_code"]')).not.toBeNull();
-		expect(dialog?.querySelector('input[name="password"]')).toBeNull();
+		const form = getByRole('button', { name: 'Delete Tenant 0' }).closest('form');
+		const submit = form && forms.submits.get(form);
+		expect(submit).toBeTruthy();
+		await submit?.({ cancel: vi.fn() });
+		expect(forms.confirm).toHaveBeenCalledWith(
+			'Delete Tenant 0?',
+			"All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them.",
+			{ confirmLabel: 'Delete' },
+		);
 	});
 });
 

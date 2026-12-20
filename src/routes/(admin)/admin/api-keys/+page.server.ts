@@ -24,7 +24,6 @@ import { asked } from '#lib/server/asked.ts';
 import { listServerKeys, listSites } from '#lib/api/connected-editors.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { runs } from '#lib/plugins.ts';
-import { mfaEnrolled, stepUpAnswer, stepUpFailure } from '#lib/api/step-up.ts';
 
 /**
  * A failed write tagged with the action that made it. Every action answers
@@ -94,10 +93,9 @@ export const load: PageServerLoad = async (event) => {
 	// engine's own catalog, and the schemas a key can be held to. A missing
 	// route narrows the drawer. A failed read narrows it too, and the drawer
 	// says which part could not be read.
-	const [catalogRead, schemaRead, mfa] = await Promise.all([
+	const [catalogRead, schemaRead] = await Promise.all([
 		section(fetchKeyScopeCatalog(client), couldNotLoad('the route catalog')),
 		section(listSchemaNames(client), couldNotLoad('the content types')),
-		mfaEnrolled(client),
 	]);
 	// A key bound to a site as its server key shows the site's name, or no
 	// name when the sites cannot be read. A failed read of the server keys
@@ -129,7 +127,6 @@ export const load: PageServerLoad = async (event) => {
 		catalogFailed: !catalogRead.ok && catalogRead.gate.state !== 'absent',
 		schemaNames,
 		schemasFailed: !schemaRead.ok,
-		mfaEnrolled: mfa,
 	};
 };
 
@@ -199,18 +196,6 @@ export const actions: Actions = {
 			});
 		}
 
-		// A key outlives the session that creates it, so the engine asks the
-		// person to confirm with a fresh code or password.
-		const answer = stepUpAnswer(data);
-		if ('missing' in answer) {
-			return fail(400, {
-				action: 'create',
-				error: 'Check the highlighted fields.',
-				fields: { step_up: answer.missing },
-				needsMfa: answer.step === 'mfa_code',
-			});
-		}
-
 		try {
 			const result = await createKey(client, {
 				name,
@@ -221,19 +206,9 @@ export const actions: Actions = {
 				...(limits.monthly_limit > 0 ? { monthly_limit: limits.monthly_limit } : {}),
 				...(limits.daily_limit > 0 ? { daily_limit: limits.daily_limit } : {}),
 				...(limits.hourly_limit > 0 ? { hourly_limit: limits.hourly_limit } : {}),
-				...answer.body,
 			});
 			return { created: true, raw_key: result.raw_key, key_name: result.name };
 		} catch (err) {
-			const refused = stepUpFailure(err, answer.step);
-			if (refused) {
-				return fail(refused.status, {
-					action: 'create',
-					error: 'Check the highlighted fields.',
-					fields: { step_up: refused.message },
-					needsMfa: refused.needsMfa,
-				});
-			}
 			return failed('create', err, 'Could not create the API key. Try again.');
 		}
 	},
