@@ -67,12 +67,12 @@
 		>
 			<span class="flex items-baseline justify-between gap-2">
 				<span class="truncate text-sm font-medium">{s.display_name || s.name}</span>
-				<span class="shrink-0 text-xs tabular-nums text-faint">
+				<span class="shrink-0 text-xs tabular-nums {current === s.name ? 'text-muted' : 'text-faint'}">
 					{s.fields.length}
 					{s.fields.length === 1 ? 'field' : 'fields'}
 				</span>
 			</span>
-			<span class="mt-0.5 flex items-center gap-2 truncate text-xs text-faint">
+			<span class="mt-0.5 flex items-center gap-2 truncate text-xs {current === s.name ? 'text-muted' : 'text-faint'}">
 				<span class="truncate font-mono">{tableName(s.name)}</span>
 				{#if relations > 0}
 					<span class="shrink-0">{relations} rel</span>

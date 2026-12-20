@@ -34,6 +34,19 @@ describe('SchemaRail', () => {
 		expect(screen.getByRole('button', { name: 'Authors' }).getAttribute('aria-current')).toBeNull();
 	});
 
+	it('draws the small text of the open row in the muted color, which keeps AA on its background', () => {
+		render(SchemaRail, { props: { schemas, rowCounts: { posts: 1 }, current: 'posts', onselect: vi.fn() } });
+		// The faint color reads 4.02:1 on the open row's background in light,
+		// under the 4.5:1 that text this size needs. Muted reads 5.04:1.
+		const small = (name: string) => [...screen.getByRole('button', { name }).querySelectorAll('.text-xs')];
+		expect(small('Posts').length).toBeGreaterThan(0);
+		for (const el of small('Posts')) {
+			expect(el.classList.contains('text-muted')).toBe(true);
+			expect(el.classList.contains('text-faint')).toBe(false);
+		}
+		for (const el of small('Authors')) expect(el.classList.contains('text-faint')).toBe(true);
+	});
+
 	it('leaves out a row count it could not read rather than showing 0', () => {
 		render(SchemaRail, { props: { schemas, rowCounts: {}, current: undefined, onselect: vi.fn() } });
 		expect(screen.getByRole('button', { name: 'Authors' }).textContent).not.toMatch(/\brows?\b/);
