@@ -55,6 +55,7 @@
 		tab = $bindable('definition'),
 		renaming = $bindable(null),
 		drawnRows = Number.POSITIVE_INFINITY,
+		rowsKey = 0,
 	}: {
 		schema: Schema;
 		localizedCleared: Record<string, string>;
@@ -80,6 +81,12 @@
 		renaming?: Renaming | null;
 		/** How many field rows to draw. The page draws every row unless it is opening a type. */
 		drawnRows?: number;
+		/**
+		 * Changes when the page opens another type. The rows of the type before
+		 * then go at once: each fading out on its own held every row on the page
+		 * and measured it, which cost more than drawing the new type.
+		 */
+		rowsKey?: number;
 	} = $props();
 
 	/**
@@ -761,6 +768,7 @@
 		onfinalize={handleDnd}
 		class="space-y-2"
 	>
+		{#key rowsKey}
 		{#each shownFields as field, i (field.id ?? i)}
 		{@const rowId = field.id ?? String(i)}
 		{@const plan = planRelation(schema, field, schemas)}
@@ -1149,6 +1157,7 @@
 			{/if}
 		</div>
 	{/each}
+	{/key}
 	</div>
 
 	{#if allRowsDrawn}

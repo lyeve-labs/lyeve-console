@@ -288,6 +288,9 @@
 		if (fieldRows.count !== Number.POSITIVE_INFINITY && fieldRows.count >= userFieldCount) fieldRows.all();
 	});
 
+	/** Counts the types the reader picks, from the list or the diagram, so the editor drops the rows of the one before at once. */
+	let typesOpened = $state(0);
+
 	async function selectSchema(s: Schema) {
 		// Picking a schema opens its editor where the reader is: beside the rail
 		// in the list, beside the diagram on the canvas.
@@ -295,6 +298,7 @@
 		if (!(await mayDiscard())) return;
 		const wide = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 64rem)').matches;
 		fieldRows.restart(firstFieldRows(window.innerHeight, wide));
+		typesOpened += 1;
 		open(s);
 	}
 
@@ -642,6 +646,7 @@
 			bind:renaming
 			onrename={() => renameModal?.show()}
 			drawnRows={fieldRows.count}
+			rowsKey={typesOpened}
 		/>
 	{/if}
 {/snippet}
