@@ -78,8 +78,8 @@ RUN apk add --no-cache binutils \
 # runtime is plain Alpine of the same release instead, with the node binary,
 # the libraries it links and the base image's node user and entrypoint, and
 # its packages upgraded to the release's current fixes.
-# alpine:3.24
-FROM alpine@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS runtime-root
+# alpine:3.25
+FROM alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-root
 RUN apk upgrade --no-cache \
  && apk add --no-cache libatomic libstdc++ \
  && addgroup -g 1000 node \
