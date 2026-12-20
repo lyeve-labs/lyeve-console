@@ -66,6 +66,7 @@ describe('DashboardWidgets', () => {
 		expect(screen.getByRole('link', { name: /posts/ }).getAttribute('href')).toBe('/admin/content/posts');
 		expect(widget('Entries')).toContain('1,200');
 		expect(widget('Entries')).toContain('6 changed in 14 days');
+		expect(widget('Entries')).not.toContain('6 changed in 14 days, from the latest 200');
 		expect(widget('Entries')).toContain('unknown');
 	});
 
