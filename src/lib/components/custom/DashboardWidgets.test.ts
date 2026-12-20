@@ -58,14 +58,14 @@ describe('DashboardWidgets', () => {
 				type: 'entry_counts',
 				heading: 'Entries',
 				counts: [
-					{ schema: 'posts', rows: 1200, days: [1, 2, 3], partial: true },
-					{ schema: 'orders', rows: null, days: null, partial: false },
+					{ schema: 'posts', rows: 1200, days: [1, 2, 3] },
+					{ schema: 'orders', rows: null, days: null },
 				],
 			},
 		]);
 		expect(screen.getByRole('link', { name: /posts/ }).getAttribute('href')).toBe('/admin/content/posts');
 		expect(widget('Entries')).toContain('1,200');
-		expect(widget('Entries')).toContain('6 changed in 14 days, from the latest 200');
+		expect(widget('Entries')).toContain('6 changed in 14 days');
 		expect(widget('Entries')).toContain('unknown');
 	});
 

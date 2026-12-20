@@ -98,8 +98,15 @@ function releaseURL(id: string, tail = ''): string {
 	return `${RELEASES_URL}/${encodeURIComponent(id)}${tail}`;
 }
 
-export function listReleases(client: HttpClient, status: string, limit: number, offset: number): Promise<ListEnvelope<Release>> {
-	return client.get<ListEnvelope<Release>>(`${RELEASES_URL}${query({ limit, offset, status })}`);
+/** A page of releases, only those holding the entry when entryId is given. */
+export function listReleases(
+	client: HttpClient,
+	status: string,
+	limit: number,
+	offset: number,
+	entryId = '',
+): Promise<ListEnvelope<Release>> {
+	return client.get<ListEnvelope<Release>>(`${RELEASES_URL}${query({ limit, offset, status, entry_id: entryId })}`);
 }
 
 export function getRelease(client: HttpClient, id: string): Promise<Release> {

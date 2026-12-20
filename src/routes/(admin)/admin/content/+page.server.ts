@@ -1,7 +1,8 @@
 import type { PageServerLoad } from './$types';
 import { error, redirect } from '@sveltejs/kit';
-import { getSchemaStats, getSchemas } from '@lyeve-labs/client-rest';
-import type { Schema } from '@lyeve-labs/client';
+import { getSchemas } from '@lyeve-labs/client-rest';
+import type { HttpClient, Schema } from '@lyeve-labs/client';
+import { readSchemaStats } from '#lib/api/schema-stats.ts';
 import { pageOf, pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import {
@@ -109,7 +110,7 @@ export interface CollectionStats {
  */
 async function accessFor(
 	schemas: Schema[],
-	client: Parameters<typeof getSchemaStats>[1]
+	client: HttpClient
 ): Promise<Record<string, TypeAccess>> {
 	const read = await Promise.all(
 		schemas.map((s) => readContentAccess(client, s.name).catch(() => UNKNOWN_ACCESS))
@@ -118,26 +119,21 @@ async function accessFor(
 }
 
 /**
- * Stats by collection name, asked of the endpoint one collection at a time.
- * A collection whose entries the reader may not read is not asked: a count
- * of them is what the rules keep from the reader.
+ * Stats by collection name, asked of the batch endpoint for every collection
+ * at once. A collection whose entries the reader may not read is not asked:
+ * a count of them is what the rules keep from the reader.
  */
 async function statsFor(
 	schemas: Schema[],
-	client: Parameters<typeof getSchemaStats>[1],
+	client: HttpClient,
 	access: Record<string, TypeAccess>
 ): Promise<Record<string, CollectionStats>> {
 	const readable = schemas.filter((s) => access[s.name]?.actions?.includes('read') ?? true);
-	const stats = await Promise.allSettled(
-		readable.map((s) => getSchemaStats(s.name, client) as Promise<CollectionStats>)
+	if (readable.length === 0) return {};
+	return readSchemaStats(
+		client,
+		readable.map((s) => s.name)
 	);
-	const out: Record<string, CollectionStats> = {};
-	stats.forEach((result, i) => {
-		if (result.status === 'fulfilled') {
-			out[readable[i].name] = { rows: result.value.rows, last_updated: result.value.last_updated };
-		}
-	});
-	return out;
 }
 
 /** Whether a collection belongs to a filter's subset. A collection whose rows could not be read belongs to neither rows subset. */

@@ -267,15 +267,12 @@ export interface SchemaCount {
 	rows: number | null;
 	/** Entries whose latest change fell on each of the last days, oldest first. */
 	days: number[] | null;
-	/** True when the sample ran out before the window did, so early days undercount. */
-	partial: boolean;
 }
 
 export interface MediaUsage {
 	files: number;
-	/** Bytes held by the files read, which is every file unless `sampled` is below `files`. */
+	/** Bytes held by every file of the library. */
 	bytes: number;
-	sampled: number;
 	kinds: { kind: MediaKind; count: number }[];
 }
 

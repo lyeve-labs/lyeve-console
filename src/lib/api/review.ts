@@ -94,6 +94,8 @@ export interface ReviewAssignment {
 	id: string;
 	entry_id: string;
 	definition_id: string;
+	/** The content type of the assignment's entry, from its definition. Empty when not sent. */
+	content_schema: string;
 	current_stage_id: string;
 	assignee_id: string;
 	assigned_by: string;
@@ -254,6 +256,7 @@ export function toAssignment(raw: Record<string, unknown>): ReviewAssignment {
 		id: str(raw.id),
 		entry_id: str(raw.entry_id),
 		definition_id: str(raw.definition_id),
+		content_schema: str(raw.content_schema),
 		current_stage_id: str(raw.current_stage_id),
 		assignee_id: str(raw.assignee_id),
 		assigned_by: str(raw.assigned_by),

@@ -17,6 +17,7 @@ function assignment(overrides: Partial<ReviewAssignment> = {}): ReviewAssignment
 		id: 'a1',
 		entry_id: 'e1',
 		definition_id: 'd1',
+		content_schema: 'article',
 		current_stage_id: 's2',
 		assignee_id: USER,
 		assigned_by: OTHER,

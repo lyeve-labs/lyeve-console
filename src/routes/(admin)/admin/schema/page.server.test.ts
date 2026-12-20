@@ -76,7 +76,7 @@ type Loaded = {
 const schemaRoutes: Record<string, Route> = {
 	'/api/admin/schemas/presets': () => json({ presets }),
 	'/api/admin/schemas/canvas-layout': () => json({ positions: {}, licensed: false }),
-	'/stats': () => json({ rows: 3 }),
+	'/api/admin/schemas/batch-stats': () => json([{ name: 'posts', rows: 3, table: 'posts', last_updated: null }]),
 	'/api/admin/schemas': () => json([{ name: 'posts', display_name: 'Posts', fields: [] }]),
 };
 
@@ -521,17 +521,32 @@ describe('admin/schema import', () => {
 });
 
 describe('admin/schema load streams the row counts', () => {
-	it('answers the schemas before the counts, and leaves out a count that failed', async () => {
-		const { event } = loadEvent({
+	const twoTypes = () => json([{ name: 'posts', fields: [] }, { name: 'pages', fields: [] }]);
+
+	it('answers the schemas before the counts, and leaves out a count the answer does not hold', async () => {
+		const { event, calls } = loadEvent({
 			'/api/admin/schemas/presets': () => json({ presets: [] }),
-			'/api/admin/schemas/posts/stats': () => json({ rows: 3 }),
-			'/api/admin/schemas/pages/stats': () => json({ error: 'x' }, 503),
-			'/api/admin/schemas': () => json([{ name: 'posts', fields: [] }, { name: 'pages', fields: [] }]),
+			'/api/admin/schemas/batch-stats': () => json([{ name: 'posts', rows: 3, table: 'posts', last_updated: null }]),
+			'/api/admin/schemas': twoTypes,
 		});
 		const out = (await load(event)) as unknown as { rowCounts: Promise<Record<string, number>>; isSuperAdmin: boolean };
 		expect(out.rowCounts).toBeInstanceOf(Promise);
 		expect(await out.rowCounts).toEqual({ posts: 3 });
 		expect(out.isSuperAdmin).toBe(true);
+		// One read counts every type, and no type is asked for its own stats.
+		const stats = calls.filter((c) => c.url.includes('stats'));
+		expect(stats).toHaveLength(1);
+		expect(new URL(stats[0].url, 'http://localhost').searchParams.get('names')).toBe('posts,pages');
+	});
+
+	it('shows no counts when the batch read fails, never a zero', async () => {
+		const { event } = loadEvent({
+			'/api/admin/schemas/presets': () => json({ presets: [] }),
+			'/api/admin/schemas/batch-stats': () => json({ error: 'x' }, 503),
+			'/api/admin/schemas': twoTypes,
+		});
+		const out = (await load(event)) as unknown as { rowCounts: Promise<Record<string, number>> };
+		expect(await out.rowCounts).toEqual({});
 	});
 });
 

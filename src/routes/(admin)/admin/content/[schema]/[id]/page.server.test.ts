@@ -1212,19 +1212,22 @@ describe('content editor translations', () => {
 });
 
 describe('content editor load, releases', () => {
-	function releasesFetch(membership: () => Response) {
+	function releasesFetch(membership: () => Response, paths: string[] = []) {
 		return vi.fn(async (path: string) => {
-			if (path.includes('/api/admin/content/releases/r1')) return membership();
-			if (path.includes('/api/admin/content/releases')) return json({ data: [{ id: 'r1', name: 'Spring', status: 'draft' }] });
+			paths.push(path);
+			if (path.includes('/api/admin/content/releases?') && path.includes('entry_id=e1')) return membership();
+			if (path.includes('/api/admin/content/releases')) {
+				return json({ data: [{ id: 'r1', name: 'Spring', status: 'draft' }, { id: 'r2', name: 'Summer', status: 'scheduled' }] });
+			}
 			if (path.includes('/revisions')) return json([]);
 			if (path.includes('/api/admin/content?')) return json({ data: [] });
 			return json(entry);
 		}) as unknown as typeof globalThis.fetch;
 	}
 
-	async function releasesWith(membership: () => Response) {
+	async function releasesWith(membership: () => Response, paths: string[] = []) {
 		const out = (await load({
-			fetch: releasesFetch(membership),
+			fetch: releasesFetch(membership, paths),
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: none }),
@@ -1234,14 +1237,29 @@ describe('content editor load, releases', () => {
 
 	// A release whose items could not be read was counted as one that does not
 	// hold the entry, so Add to release offered a release that already held it.
-	it('says the releases could not be read when one of them could not', async () => {
+	it('says the releases could not be read when the ones holding the entry could not', async () => {
 		const releases = await releasesWith(() => json({ error: 'unavailable' }, 503));
 		expect(releases).toMatchObject({ failed: true, holding: [] });
 	});
 
-	it('reads a release that holds the entry as holding it', async () => {
-		const releases = await releasesWith(() => json({ id: 'r1', name: 'Spring', status: 'draft', items: [{ entry_id: 'e1' }] }));
-		expect(releases).toMatchObject({ failed: false, holding: ['r1'] });
+	it('reads the releases holding the entry from the filtered list, never from each release', async () => {
+		const paths: string[] = [];
+		const releases = await releasesWith(
+			() => json({ data: [{ id: 'r1', name: 'Spring', status: 'draft' }, { id: 'r9', name: 'Old', status: 'published' }] }),
+			paths,
+		);
+		expect(releases).toEqual({
+			open: [
+				{ id: 'r1', name: 'Spring', status: 'draft' },
+				{ id: 'r2', name: 'Summer', status: 'scheduled' },
+			],
+			holding: ['r1'],
+			failed: false,
+		});
+		const releaseReads = paths.filter((p) => p.includes('/api/admin/content/releases'));
+		expect(releaseReads).toHaveLength(2);
+		expect(releaseReads.some((p) => p.includes('entry_id=e1'))).toBe(true);
+		expect(paths.some((p) => /\/api\/admin\/content\/releases\/[^?]/.test(p))).toBe(false);
 	});
 });
 
