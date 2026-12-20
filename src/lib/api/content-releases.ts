@@ -98,15 +98,19 @@ function releaseURL(id: string, tail = ''): string {
 	return `${RELEASES_URL}/${encodeURIComponent(id)}${tail}`;
 }
 
-/** A page of releases, only those holding the entry when entryId is given. */
+/**
+ * A page of releases, only those holding the entry when entryId is given. A
+ * narrowed page names the entry in entry_id. A version of the content plugin
+ * that predates the filter answers every release and names none.
+ */
 export function listReleases(
 	client: HttpClient,
 	status: string,
 	limit: number,
 	offset: number,
 	entryId = '',
-): Promise<ListEnvelope<Release>> {
-	return client.get<ListEnvelope<Release>>(`${RELEASES_URL}${query({ limit, offset, status, entry_id: entryId })}`);
+): Promise<ListEnvelope<Release> & { entry_id?: string }> {
+	return client.get<ListEnvelope<Release> & { entry_id?: string }>(`${RELEASES_URL}${query({ limit, offset, status, entry_id: entryId })}`);
 }
 
 export function getRelease(client: HttpClient, id: string): Promise<Release> {

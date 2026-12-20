@@ -193,9 +193,13 @@ export async function loadReleases(client: HttpClient, entryId: string): Promise
 			listReleases(client, '', 100, 0, entryId),
 		]);
 		const open = rowsOf(res).filter(editable);
-		const holding = rowsOf(held)
-			.filter(editable)
-			.map((r) => r.id);
+		// The held list counts as membership only when it names the entry it
+		// was narrowed to, because an engine without the filter answers every
+		// release. It is a page of its own, so only the open releases the card
+		// lists are named.
+		const openIds = new Set(open.map((r) => r.id));
+		const narrowed = held.entry_id?.toLowerCase() === entryId.toLowerCase();
+		const holding = narrowed ? rowsOf(held).map((r) => r.id).filter((id) => openIds.has(id)) : [];
 		return { open: open.map((r) => ({ id: r.id, name: r.name, status: r.status })), holding, failed: false };
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 404) return null;

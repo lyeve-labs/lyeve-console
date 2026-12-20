@@ -1245,7 +1245,15 @@ describe('content editor load, releases', () => {
 	it('reads the releases holding the entry from the filtered list, never from each release', async () => {
 		const paths: string[] = [];
 		const releases = await releasesWith(
-			() => json({ data: [{ id: 'r1', name: 'Spring', status: 'draft' }, { id: 'r9', name: 'Old', status: 'published' }] }),
+			() =>
+				json({
+					entry_id: 'e1',
+					data: [
+						{ id: 'r1', name: 'Spring', status: 'draft' },
+						{ id: 'r9', name: 'Old', status: 'published' },
+						{ id: 'r7', name: 'Beyond the open page', status: 'draft' },
+					],
+				}),
 			paths,
 		);
 		expect(releases).toEqual({
@@ -1260,6 +1268,17 @@ describe('content editor load, releases', () => {
 		expect(releaseReads).toHaveLength(2);
 		expect(releaseReads.some((p) => p.includes('entry_id=e1'))).toBe(true);
 		expect(paths.some((p) => /\/api\/admin\/content\/releases\/[^?]/.test(p))).toBe(false);
+	});
+
+	// An engine whose content plugin predates the filter ignores entry_id and
+	// answers every release. Read as membership, it would name them all.
+	it('reads no membership from a list that does not name the entry it was narrowed to', async () => {
+		for (const echo of [undefined, 'e2']) {
+			const releases = await releasesWith(() =>
+				json({ ...(echo ? { entry_id: echo } : {}), data: [{ id: 'r1', name: 'Spring', status: 'draft' }, { id: 'r2', name: 'Summer', status: 'scheduled' }] }),
+			);
+			expect(releases).toMatchObject({ failed: false, holding: [] });
+		}
 	});
 });
 
