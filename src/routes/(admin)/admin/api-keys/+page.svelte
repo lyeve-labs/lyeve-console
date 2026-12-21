@@ -54,6 +54,7 @@
 	import { accessProblem, accessScopes, defaultAccess, describeScopes, groupCatalog } from '#lib/api/key-access.ts';
 	import KeyAccess from './KeyAccess.svelte';
 	import RequestLimits from './RequestLimits.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const createEdits = unsavedEdits();
@@ -69,7 +70,7 @@
 	 * action. A drawer shows only its own action's failure, and only one that
 	 * came back after it opened. The page shows revoke and delete.
 	 */
-	type Failure = { action?: string; error?: string; fields?: Record<string, string>; refused?: unknown };
+	type Failure = { action?: string; error?: string; fields?: Record<string, string>; refused?: unknown; needsMfa?: boolean };
 	const failure = $derived(form && typeof form === 'object' && 'error' in form ? (form as Failure) : null);
 	let createOpenedOver = $state.raw<unknown>(null);
 	let limitOpenedOver = $state.raw<unknown>(null);
@@ -78,6 +79,10 @@
 	const pageFailure = $derived(failure && failure.action !== 'create' && failure.action !== 'limit' ? failure : null);
 	const errors = $derived(fieldErrors(createFailure));
 	const limitErrors = $derived(fieldErrors(limitFailure));
+	// Which confirmation the engine asks for. A refusal that names the code
+	// switches it, which covers an MFA status the load could not read.
+	const mfa = $derived(data.mfaEnrolled || !!createFailure?.needsMfa);
+	let secret = $state('');
 
 	function usagePct(keyId: string): number {
 		const key = keys.find((k) => k.id === keyId);
@@ -149,6 +154,7 @@
 		createRoles = ['viewer'];
 		createAccess = defaultAccess();
 		createExpires = '';
+		secret = '';
 		showCreate = true;
 	}
 
@@ -488,10 +494,12 @@
 			<input type="hidden" name="expires_at" value={createExpires} />
 
 			<RequestLimits bind:limits={createLimits} idPrefix="key" {errors} />
+
+			<StepUpField id="key-step" {mfa} bind:value={secret} error={errors.step_up} />
 		</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (showCreate = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="key-form" disabled={!createName.trim() || !!expiryProblem || !!scopeProblem || !!roleProblem || accessProblem(createAccess) || !!limitOrderProblem(createLimits)} loading={create.pending}>Create</Button>
+		<Button variant="primary" type="submit" form="key-form" disabled={!createName.trim() || !secret || !!expiryProblem || !!scopeProblem || !!roleProblem || accessProblem(createAccess) || !!limitOrderProblem(createLimits)} loading={create.pending}>Create</Button>
 	{/snippet}
 </Drawer>
 

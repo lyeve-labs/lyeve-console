@@ -4,12 +4,12 @@ import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
 import {
 	createTenant,
 	updateTenant,
-	deleteTenant,
 	type Tenant
 } from '@lyeve-labs/client-rest';
 import { ApiError } from '@lyeve-labs/client';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
-import { getProvisioning, listTenantPage, tenantRefusal } from '#lib/api/tenants.ts';
+import { deleteTenantConfirmed, getProvisioning, listTenantPage, tenantRefusal } from '#lib/api/tenants.ts';
+import { mfaEnrolled, stepUpAnswer, stepUpFailure } from '#lib/api/step-up.ts';
 import { refusalText } from '#lib/api/refusal.ts';
 import { section, type Gate, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, searchOf, withOffset } from '#lib/api/list.ts';
@@ -69,9 +69,11 @@ export const load: PageServerLoad = async (event) => {
 	// about the license, and any other failure is unread: each keeps its gate,
 	// so the page says what happened rather than calling the instance
 	// unlicensed.
-	const [read, provisioning] = await Promise.all([
+	const [read, provisioning, mfa] = await Promise.all([
 		section(listTenantPage(client, limit, offset, { q, status }), LIST_FAILED),
 		section(getProvisioning(client), PROVISIONING_FAILED),
+		// Which confirmation a delete asks for.
+		mfaEnrolled(client),
 	]);
 	const canProvision = provisioning.ok && provisioning.value.enabled;
 	// A read that says no and a refusal both name where creating is turned on.
@@ -85,7 +87,7 @@ export const load: PageServerLoad = async (event) => {
 			? provisioning.gate
 			: null;
 	// The page draws the gate in place of the list and offers no create.
-	if (!read.ok) return { tenants: read, limit, offset, q, status, total: 0, canProvision: false, provisionGate: null, provisioningUrl };
+	if (!read.ok) return { tenants: read, limit, offset, q, status, total: 0, canProvision: false, provisionGate: null, provisioningUrl, mfaEnrolled: mfa };
 	const result = read.value;
 	// A page past the end is not an instance with no tenants, so the request
 	// goes back to the last page that holds rows.
@@ -100,7 +102,7 @@ export const load: PageServerLoad = async (event) => {
 	// Typed, because a bare literal widens `ok` to boolean and the page could
 	// no longer tell the two cases apart.
 	const tenants: Section<Tenant[]> = { ok: true, value: result.items };
-	return { tenants, limit, offset, q, status, total, canProvision, provisionGate, provisioningUrl };
+	return { tenants, limit, offset, q, status, total, canProvision, provisionGate, provisioningUrl, mfaEnrolled: mfa };
 };
 
 export const actions: Actions = {
@@ -176,9 +178,18 @@ export const actions: Actions = {
 			const client = authedClient(event);
 			const data = await request.formData();
 			const id = String(data.get('id') ?? '');
+			// The delete cannot be undone, so the person confirms it is them.
+			const answer = stepUpAnswer(data);
+			if ('missing' in answer) {
+				return fail(400, { action: 'delete', error: 'Check the highlighted fields.', fields: { step_up: answer.missing }, needsMfa: answer.step === 'mfa_code' });
+			}
 			try {
-				await deleteTenant(id, client);
+				await deleteTenantConfirmed(client, id, answer.body);
 			} catch (err) {
+				const refused = stepUpFailure(err, answer.step);
+				if (refused) {
+					return fail(refused.status, { action: 'delete', error: 'Check the highlighted fields.', fields: { step_up: refused.message }, needsMfa: refused.needsMfa });
+				}
 				const failed = actionFailure(err, 'Could not delete the tenant. Try again.');
 				return fail(failed.status, { action: 'delete', ...failed.data });
 			}

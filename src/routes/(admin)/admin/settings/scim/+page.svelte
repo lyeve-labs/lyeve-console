@@ -42,6 +42,7 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 
 	const connectionEdits = unsavedEdits();
 	const tokenEdits = unsavedEdits();
@@ -50,9 +51,15 @@
 
 	// The create and rotate drawers each show their own failure, and the rest
 	// show above the list.
-	type Failure = { error?: string; action?: string } | null;
+	type Failure = { error?: string; action?: string; fields?: { step_up?: string }; needsMfa?: boolean } | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'rotate']);
 	const failedIn = (action: string) => (failure.drawer?.action === action ? failure.drawer.error : undefined);
+	const stepUpError = (action: string) => (failure.drawer?.action === action ? failure.drawer.fields?.step_up : undefined);
+
+	// Both writes issue a bearer token, so the person confirms it is them: with
+	// the current code once the engine asks for one, else their password.
+	const mfa = $derived(data.mfaEnrolled || !!(form as Failure)?.needsMfa);
+	let secret = $state('');
 
 	// An admin may read the connections. Every write is the super admin's, so an
 	// admin is shown the list and no control that would only be refused.
@@ -95,6 +102,7 @@
 		token = '';
 		action = 'disable';
 		samlProvider = '';
+		secret = '';
 		failure.opened();
 		creating = true;
 	}
@@ -103,6 +111,7 @@
 		failure.opened();
 		rotating = p;
 		newToken = '';
+		secret = '';
 	}
 
 	const saveConnection: SubmitFunction = () => {
@@ -346,11 +355,12 @@
 				checked={true}
 				disabled
 			/>
+			<StepUpField id="scim-step" {mfa} bind:value={secret} error={stepUpError('create')} />
 		</div>
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (creating = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="scim-connection-form" loading={saveConnectionSubmit.pending}>Create</Button>
+		<Button variant="primary" type="submit" form="scim-connection-form" disabled={!secret} loading={saveConnectionSubmit.pending}>Create</Button>
 	{/snippet}
 </Drawer>
 
@@ -374,10 +384,11 @@
 				bind:value={newToken}
 				required
 			/>
+			<StepUpField id="scim-rotate-step" {mfa} bind:value={secret} error={stepUpError('rotate')} />
 		</div>
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (rotating = null)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="scim-rotate-form" loading={saveTokenSubmit.pending}>Save</Button>
+		<Button variant="primary" type="submit" form="scim-rotate-form" disabled={!secret} loading={saveTokenSubmit.pending}>Save</Button>
 	{/snippet}
 </Drawer>

@@ -123,6 +123,7 @@ describe('the accounts list', () => {
 			tenants: expect.any(Promise),
 			customRoles: [],
 			customRolesFailed: false,
+			mfaEnrolled: false,
 		});
 		expect(await result.tenants).toEqual({ ok: true, value: [] });
 	});
@@ -484,9 +485,11 @@ describe('creating an account', () => {
  * to the control and nothing else.
  */
 describe('setting an account password', () => {
+	// The set is confirmed with the caller's own password, which most cases
+	// here do not vary.
 	function submit(fetch: unknown, data: Record<string, string>) {
 		return actions.setPassword(mockEvent({
-			request: { formData: () => Promise.resolve(form(data)) } as never,
+			request: { formData: () => Promise.resolve(form({ current_password: 'mine', ...data })) } as never,
 			fetch,
 			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
 		}) as never);
@@ -514,7 +517,7 @@ describe('setting an account password', () => {
 		const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
 		expect(url).toBe('/api/admin/users/u1/password');
 		expect(init.method).toBe('PUT');
-		expect(JSON.parse(String(init.body))).toEqual({ password: 'correct horse battery', remove_passkeys: true });
+		expect(JSON.parse(String(init.body))).toEqual({ password: 'correct horse battery', remove_passkeys: true, current_password: 'mine' });
 	});
 
 	it('keeps the passkeys when the box is cleared, and answers how many a removal took', async () => {
@@ -589,6 +592,82 @@ describe('setting an account password', () => {
 			status: 403,
 		});
 		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe('confirming a super admin write', () => {
+	const cookies = () => mockCookies({ '__Host-sys_session': 'tok' });
+	function post(action: keyof typeof actions, fetch: unknown, data: Record<string, string>) {
+		return (actions[action] as (e: unknown) => unknown)(mockEvent({
+			request: { formData: () => Promise.resolve(form(data)) } as never,
+			fetch,
+			cookies: cookies(),
+		}));
+	}
+	const created = () =>
+		vi.fn(async (_url: string, _init: RequestInit) => json({ id: 'u2', email: 'a@b.co', roles: ['super_admin'] })) as unknown as typeof globalThis.fetch;
+	const missing = (action: string, message: string, needsMfa = false) => ({
+		status: 400,
+		data: { action, error: 'Check the highlighted fields.', fields: { step_up: message }, needsMfa },
+	});
+
+	it('asks for the password before creating a super admin', async () => {
+		const fetch = vi.fn();
+		const result = await post('create', fetch, { email: 'a@b.co', password: 'password12345', roles: 'super_admin' });
+		expect(result).toEqual(missing('create', 'Enter your current password.'));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('sends the code when the account uses two-factor authentication', async () => {
+		const fetch = created();
+		await post('create', fetch, { email: 'a@b.co', password: 'password12345', roles: 'super_admin', step: 'mfa_code', mfa_code: '123456' });
+		const [, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(String(init.body))).toMatchObject({ roles: ['super_admin'], mfa_code: '123456' });
+	});
+
+	it('creates an editor with no confirmation', async () => {
+		const fetch = created();
+		expect(await post('create', fetch, { email: 'a@b.co', password: 'password12345', roles: 'editor' })).toEqual({ ok: true });
+		const [, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(String(init.body))).not.toHaveProperty('current_password');
+	});
+
+	it('asks for the code before granting super admin', async () => {
+		const fetch = vi.fn();
+		const result = await post('updateRoles', fetch, { id: 'u1', roles: 'super_admin', step: 'mfa_code' });
+		expect(result).toEqual(missing('updateRoles', 'Enter the current code from your authenticator app.', true));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('asks for the password before setting one', async () => {
+		const fetch = vi.fn();
+		const result = await post('setPassword', fetch, { id: 'u1', new_password: 'correct horse battery' });
+		expect(result).toEqual(missing('setPassword', 'Enter your current password.'));
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('puts a wrong password on the confirmation field', async () => {
+		const fetch = vi.fn(async () => {
+			throw new ApiError(403, 'The password is not valid.', { error: 'The password is not valid.', code: 'forbidden' });
+		});
+		const result = await post('setPassword', fetch, { id: 'u1', new_password: 'correct horse battery', current_password: 'wrong' });
+		expect(result).toEqual({
+			status: 403,
+			data: { action: 'setPassword', error: 'Check the highlighted fields.', fields: { step_up: 'That password is not right.' }, needsMfa: false },
+		});
+	});
+
+	it('switches to the code when the engine asks for one', async () => {
+		const fetch = vi.fn(async () => {
+			const msg = 'mfa_code is required: this account has MFA enrolled.';
+			throw new ApiError(403, msg, { error: msg, code: 'forbidden' });
+		});
+		const result = (await post('create', fetch, { email: 'a@b.co', password: 'password12345', roles: 'super_admin', current_password: 'mine' })) as {
+			status: number;
+			data: { needsMfa: boolean };
+		};
+		expect(result.status).toBe(403);
+		expect(result.data.needsMfa).toBe(true);
 	});
 });
 

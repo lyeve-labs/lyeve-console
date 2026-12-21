@@ -93,7 +93,7 @@ function write(fields: Record<string, string>, reply: Response = json({})) {
 }
 
 const TOKEN = 'x'.repeat(32);
-const CONNECTION = { id: 'c1', name: ' Okta ', bearer_token: TOKEN, new_token: TOKEN, deprovision_action: 'disable', deprovision_on_delete: 'true' };
+const CONNECTION = { id: 'c1', name: ' Okta ', bearer_token: TOKEN, new_token: TOKEN, deprovision_action: 'disable', deprovision_on_delete: 'true', password: 'mine' };
 const OUTAGE = json({ error: 'dial tcp 10.0.0.4:5432: connection refused' }, 503);
 
 describe('SCIM writes', () => {
@@ -112,7 +112,7 @@ describe('SCIM writes', () => {
 			{
 				method: 'POST',
 				path: '/api/admin/scim/providers',
-				body: { name: 'Okta', bearer_token: TOKEN, deprovision_on_delete: true, deprovision_action: 'disable' },
+				body: { password: 'mine', name: 'Okta', bearer_token: TOKEN, deprovision_on_delete: true, deprovision_action: 'disable' },
 			},
 		]);
 	});
@@ -138,7 +138,7 @@ describe('SCIM writes', () => {
 	it('rotates the named connection to the new token', async () => {
 		const { event, calls } = write(CONNECTION);
 		expect(await actions.rotate(event)).toEqual({ rotated: 'c1' });
-		expect(calls).toEqual([{ method: 'POST', path: '/api/admin/scim/providers/c1/rotate', body: { new_token: TOKEN } }]);
+		expect(calls).toEqual([{ method: 'POST', path: '/api/admin/scim/providers/c1/rotate', body: { new_token: TOKEN, password: 'mine' } }]);
 	});
 
 	it('refuses a short replacement token, which would lock the directory out', async () => {
@@ -174,5 +174,42 @@ describe('SCIM writes', () => {
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write(CONNECTION, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });
+	});
+});
+
+describe('SCIM token confirmation', () => {
+	it.each(['create', 'rotate'] as const)('asks for the password before %s sends a token', async (name) => {
+		const { event, calls } = write({ ...CONNECTION, password: '' });
+		expect(await actions[name](event)).toEqual({
+			status: 400,
+			data: { action: name, error: 'Check the highlighted fields.', fields: { step_up: 'Enter your current password.' }, needsMfa: false },
+		});
+		expect(calls).toEqual([]);
+	});
+
+	it('sends the code in place of the password when the account uses two-factor authentication', async () => {
+		const { event, calls } = write({ ...CONNECTION, step: 'mfa_code', mfa_code: ' 123456 ' });
+		expect(await actions.rotate(event)).toEqual({ rotated: 'c1' });
+		expect(calls[0].body).toEqual({ new_token: TOKEN, mfa_code: '123456' });
+	});
+
+	it('puts a refused confirmation on its field and switches to the code', async () => {
+		const { event } = write(CONNECTION, json({ error: 'mfa_code is required: this account has MFA enrolled.' }, 403));
+		const out = (await actions.create(event)) as { status: number; data: { fields: { step_up: string }; needsMfa: boolean } };
+		expect(out.status).toBe(403);
+		expect(out.data.needsMfa).toBe(true);
+		expect(out.data.fields.step_up).toContain('authenticator app');
+	});
+
+	it('says which confirmation to ask for', async () => {
+		const fetch = vi.fn(async (url: string) =>
+			String(url) === '/api/admin/mfa/status' ? json({ enabled: true }) : json({ data: [], total_count: 0 }),
+		);
+		const out = (await load({
+			fetch,
+			url: new URL('http://admin/admin/settings/scim'),
+			parent: async () => ({ plugins: { state: 'named', running: ['scim'], withheld: [] } }),
+		} as never)) as { mfaEnrolled: boolean };
+		expect(out.mfaEnrolled).toBe(true);
 	});
 });

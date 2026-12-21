@@ -491,12 +491,12 @@ describe('server keys', () => {
 	};
 
 	it('creates a key with the server scopes, binds it to the site and shows it once', async () => {
-		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...sites, [BIND]: BOUND });
+		const { event, calls } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, { ...sites, [BIND]: BOUND });
 		expect(await actions.createServerKey(event)).toEqual({
 			serverKeyCreated: { site: SITE, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: false },
 		});
 		const created = calls.find((c) => c.method === 'POST');
-		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null });
+		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null, password: 'mine' });
 		expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: `${BASE}/sites/${SITE}/server-key`, body: { key_id: 'k9' } });
 	});
 
@@ -506,9 +506,24 @@ describe('server keys', () => {
 		expect(calls).toEqual([]);
 	});
 
+	it('asks for the password before it creates a key', async () => {
+		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, sites);
+		expect(await actions.createServerKey(event)).toEqual({ status: 400, data: { serverKeyStepUp: 'Enter your current password.', needsMfa: false } });
+		expect(calls).toEqual([]);
+	});
+
+	it('puts a refused confirmation on its field and switches to the code', async () => {
+		const msg = 'mfa_code is required: this account has MFA enrolled.';
+		const { event } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, { ...sites, 'POST /api/admin/api-keys': json({ error: msg }, 403) });
+		const out = (await actions.createServerKey(event)) as { status: number; data: { needsMfa: boolean; serverKeyStepUp: string } };
+		expect(out.status).toBe(403);
+		expect(out.data.needsMfa).toBe(true);
+		expect(out.data.serverKeyStepUp).toContain('authenticator app');
+	});
+
 	it('deletes the new key when the bind is refused', async () => {
 		const { event, calls } = act(
-			{ site: SITE, confirmed: 'yes' },
+			{ site: SITE, confirmed: 'yes', password: 'mine' },
 			{ ...sites, [BIND]: refusal(409, 'server_key_taken'), 'DELETE /api/admin/api-keys/k9': new Response(null, { status: 204 }) },
 		);
 		expect(await actions.createServerKey(event)).toMatchObject({ status: 409 });
@@ -517,13 +532,13 @@ describe('server keys', () => {
 
 	it('says a plugin from before server keys is too old, and creates no key', async () => {
 		const { [`GET ${BASE}/server-keys`]: _, ...old } = sites;
-		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, old);
+		const { event, calls } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, old);
 		expect(await actions.createServerKey(event)).toMatchObject({ status: 404, data: { serverKeyError: SERVER_KEY_SAID.tooOld } });
 		expect(calls.some((c) => c.method === 'POST')).toBe(false);
 	});
 
 	it('keeps the server key the new one replaces, so the site reads content until it is deployed with the new key', async () => {
-		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...replacing, 'DELETE /api/admin/api-keys/k1': new Response(null, { status: 204 }) });
+		const { event, calls } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, { ...replacing, 'DELETE /api/admin/api-keys/k1': new Response(null, { status: 204 }) });
 		expect(await actions.createServerKey(event)).toEqual({
 			serverKeyCreated: { site: SITE, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: true },
 		});
@@ -537,13 +552,13 @@ describe('server keys', () => {
 			throw new TypeError('fetch failed');
 		}],
 	])('keeps the new key after %s on the bind, which may have landed', async (_, answer) => {
-		const { event, calls } = act({ site: SITE, confirmed: 'yes' }, { ...sites, [BIND]: answer });
+		const { event, calls } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, { ...sites, [BIND]: answer });
 		expect(await actions.createServerKey(event)).toMatchObject({ status: 503, data: { serverKeyError: SERVER_KEY_SAID.bindUnconfirmed } });
 		expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 	});
 
 	it('creates nothing for a site the tenant does not hold', async () => {
-		const { event, calls } = act({ site: '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b', confirmed: 'yes' }, sites);
+		const { event, calls } = act({ site: '7f1b2a3c-4d5e-4f60-8a9b-0c1d2e3f4a5b', confirmed: 'yes', password: 'mine' }, sites);
 		expect(await actions.createServerKey(event)).toMatchObject({ status: 404, data: { serverKeyError: FORM_KEY_SAID.siteGone } });
 		expect(calls.some((c) => c.method === 'POST')).toBe(false);
 	});
