@@ -1,13 +1,6 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { CONFIRM_FIELD, CONFIRMED, type Unconfirmed } from '#lib/confirmation.ts';
 
-/**
- * The fields that confirm the person is who they say, which the banner never
- * writes into the page. Its second post then lacks them, and the action asks
- * for them on their field.
- */
-const SECRET_FIELDS = new Set(['password', 'current_password', 'mfa_code']);
-
 /** The question the page asks when a post arrives without the reader's answer. */
 export type Question = {
 	/** Without the row's name, which the post does not carry: "Delete this webhook?" */
@@ -47,7 +40,7 @@ export function asked<E extends RequestEvent, R>(
 		for (const [name, value] of form) {
 			// The banner posts the fields again as hidden inputs, which cannot hold a file.
 			if (typeof value !== 'string') error(400, 'Could not send this form without scripts. Reload the page and try again.');
-			if (name !== CONFIRM_FIELD && !SECRET_FIELDS.has(name)) fields.push([name, value]);
+			if (name !== CONFIRM_FIELD) fields.push([name, value]);
 		}
 		return { unconfirmed: { ...question, action: `${event.url.pathname}${event.url.search}`, fields } };
 	};

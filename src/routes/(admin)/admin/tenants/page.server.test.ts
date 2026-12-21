@@ -475,13 +475,13 @@ describe('admin/tenants update, toggle and delete', () => {
 		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'true' }, refuse))).toMatchObject({
 			data: { action: 'toggle', error: 'tenant not found' },
 		});
-		expect(await actions.delete(writeEvent({ id: 't1', password: 'mine' }, refuse))).toMatchObject({
+		expect(await actions.delete(writeEvent({ id: 't1' }, refuse))).toMatchObject({
 			data: { action: 'delete', error: 'tenant not found' },
 		});
 	});
 
 	it('keeps driver text out of an outage on delete', async () => {
-		const result = await actions.delete(writeEvent({ id: 't1', password: 'mine' }, () => json({ error: 'pq: connection refused' }, 503)));
+		const result = await actions.delete(writeEvent({ id: 't1' }, () => json({ error: 'pq: connection refused' }, 503)));
 		expect(result).toEqual({ status: 400, data: { action: 'delete', error: 'Could not delete the tenant. Try again.' } });
 	});
 
@@ -497,33 +497,9 @@ describe('admin/tenants update, toggle and delete', () => {
 		});
 	});
 
-	it('deletes a tenant the engine accepts, with the confirmation', async () => {
-		const event = writeEvent({ id: 't1', password: 'mine' }, () => new Response(null, { status: 204 }));
+	it('deletes a tenant the engine accepts', async () => {
+		const event = writeEvent({ id: 't1' }, () => new Response(null, { status: 204 }));
 		expect(await actions.delete(event)).toBeUndefined();
-		expect(writtenBody(event)).toEqual({ password: 'mine' });
-	});
-
-	it('asks for the password before deleting anything', async () => {
-		const answer = vi.fn(() => new Response(null, { status: 204 }));
-		expect(await actions.delete(writeEvent({ id: 't1' }, answer))).toEqual({
-			status: 400,
-			data: { action: 'delete', error: 'Check the highlighted fields.', fields: { step_up: 'Enter your current password.' }, needsMfa: false },
-		});
-		expect(answer).not.toHaveBeenCalled();
-	});
-
-	it('sends the code when the account uses two-factor authentication', async () => {
-		const event = writeEvent({ id: 't1', step: 'mfa_code', mfa_code: '123456' }, () => new Response(null, { status: 204 }));
-		await actions.delete(event);
-		expect(writtenBody(event)).toEqual({ mfa_code: '123456' });
-	});
-
-	it('puts a wrong password on the confirmation field', async () => {
-		const refuse = () => json({ error: 'The password is not valid.' }, 403);
-		expect(await actions.delete(writeEvent({ id: 't1', password: 'nope' }, refuse))).toEqual({
-			status: 403,
-			data: { action: 'delete', error: 'Check the highlighted fields.', fields: { step_up: 'That password is not right.' }, needsMfa: false },
-		});
 	});
 
 	it.each(['create', 'update', 'toggle', 'delete'] as const)('refuses %s to an admin', async (name) => {

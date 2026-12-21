@@ -71,9 +71,6 @@ export interface CreateScimProvider {
 	attribute_map?: ScimAttributeMap;
 	deprovision_on_delete?: boolean;
 	deprovision_action?: DeprovisionAction;
-	/** The person's confirmation: the current code, or their password. */
-	mfa_code?: string;
-	password?: string;
 }
 
 export async function createProvider(
@@ -87,17 +84,13 @@ export async function deleteProvider(client: HttpClient, id: string): Promise<vo
 	await client.delete(`${PROVIDERS_URL}/${encodeURIComponent(id)}`);
 }
 
-/**
- * Replaces the bearer token. The old one stops working immediately.
- * `stepUp` is the person's confirmation, the current code or their password.
- */
+/** Replaces the bearer token. The old one stops working immediately. */
 export async function rotateToken(
 	client: HttpClient,
 	id: string,
-	newToken: string,
-	stepUp: Record<string, string> = {}
+	newToken: string
 ): Promise<void> {
-	await client.post(`${PROVIDERS_URL}/${encodeURIComponent(id)}/rotate`, { new_token: newToken, ...stepUp });
+	await client.post(`${PROVIDERS_URL}/${encodeURIComponent(id)}/rotate`, { new_token: newToken });
 }
 
 /** Whether a string is one of the two deprovision actions the engine accepts. */

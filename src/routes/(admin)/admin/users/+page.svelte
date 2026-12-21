@@ -40,7 +40,6 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
-	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 
 	const userEdits = unsavedEdits();
 	const passwordEdits = unsavedEdits();
@@ -55,7 +54,7 @@
 	 * when it came back after the drawer opened, so a failed delete never
 	 * appears inside the next New user form as if that form had failed.
 	 */
-	type Failure = { action?: string; error?: string; fields?: Record<string, string>; needsMfa?: boolean };
+	type Failure = { action?: string; error?: string; fields?: Record<string, string> };
 	const failure = $derived(form && typeof form === 'object' && 'error' in form ? (form as Failure) : null);
 	let accountOpenedOver = $state.raw<unknown>(null);
 	let passwordOpenedOver = $state.raw<unknown>(null);
@@ -74,10 +73,6 @@
 	const passwordErrors = $derived(fieldErrors(passwordFailure));
 	// A seat refusal renders with the numbers and the link the engine sent.
 	const refused = $derived(formRefusal(accountFailure));
-	// A new super admin and a set password are confirmed with your own code,
-	// or your password without one. A refusal that names the code switches it.
-	const mfa = $derived(data.mfaEnrolled || !!accountFailure?.needsMfa || !!passwordFailure?.needsMfa);
-	let secret = $state('');
 
 	// One drawer for both writes. A null target is a new account. A user is the
 	// account whose roles are being changed.
@@ -99,9 +94,6 @@
 	// The custom roles the rules name, and any other role the account being
 	// edited holds, so saving the drawer never drops a role it did not show.
 	const roleOptions = $derived(accountRoleOptions([...(data.customRoles ?? []), ...(editing?.roles ?? [])]));
-	// Making someone a super admin asks for your confirmation. An account that
-	// already is one keeps the role without it.
-	const grantsSuperAdmin = $derived(roles.includes('super_admin') && !editing?.roles.includes('super_admin'));
 
 	function openCreate() {
 		accountOpenedOver = form;
@@ -110,7 +102,6 @@
 		password = '';
 		roles = ['viewer'];
 		tenant = '';
-		secret = '';
 		open = true;
 	}
 
@@ -120,7 +111,6 @@
 		email = user.email;
 		password = '';
 		roles = [...user.roles];
-		secret = '';
 		open = true;
 	}
 
@@ -151,7 +141,6 @@
 		passwordFor = user;
 		newPassword = '';
 		removePasskeys = true;
-		secret = '';
 		passwordOpen = true;
 	}
 
@@ -448,9 +437,6 @@
 		{#if data.customRolesFailed}
 			<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>
 		{/if}
-		{#if grantsSuperAdmin}
-			<StepUpField id="user-step" {mfa} passwordName="current_password" bind:value={secret} error={errors.step_up} />
-		{/if}
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
@@ -494,7 +480,6 @@
 			description="Recommended. They can add their passkeys again after signing in."
 			bind:checked={removePasskeys}
 		/>
-		<StepUpField id="set-pw-step" {mfa} passwordName="current_password" bind:value={secret} error={passwordErrors.step_up} />
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (passwordOpen = false)}>Cancel</Button>
