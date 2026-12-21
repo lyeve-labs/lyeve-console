@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
 import type { Widget } from '#lib/api/custom-dashboard.ts';
-import { TREND_DAYS, resolveWidgets, trendOf } from './dashboard-widgets';
+import { TREND_DAYS, resolveWidgets } from './dashboard-widgets';
 import { UNNAMED } from '#lib/plugins.ts';
 
 const NOW = new Date('2026-09-26T12:00:00Z');
@@ -18,29 +18,6 @@ function client(answers: Record<string, unknown>) {
 	return { get, c: { get } as unknown as HttpClient };
 }
 
-describe('trendOf', () => {
-	it('buckets by the day of the latest change, oldest first', () => {
-		const rows = [
-			{ updated_at: '2026-09-26T09:00:00Z' },
-			{ updated_at: '2026-09-26T01:00:00Z' },
-			{ updated_at: '2026-09-25T23:59:00Z' },
-			{ updated_at: '2026-09-01T00:00:00Z' },
-		];
-		const { days, partial } = trendOf(rows, NOW, false);
-		expect(days).toHaveLength(TREND_DAYS);
-		expect(days[TREND_DAYS - 1]).toBe(2);
-		expect(days[TREND_DAYS - 2]).toBe(1);
-		expect(days.reduce((a, b) => a + b, 0)).toBe(3);
-		expect(partial).toBe(false);
-	});
-
-	it('says the early days undercount when a full sample stops inside the window', () => {
-		const rows = Array.from({ length: 5 }, () => ({ updated_at: '2026-09-25T10:00:00Z' }));
-		expect(trendOf(rows, NOW, true).partial).toBe(true);
-		expect(trendOf(rows, NOW, false).partial).toBe(false);
-	});
-});
-
 describe('resolveWidgets', () => {
 	it('drops the widgets and links the viewer does not see', async () => {
 		const { c } = client({});
@@ -55,12 +32,14 @@ describe('resolveWidgets', () => {
 		expect((await resolveWidgets(c, widgets, ['super_admin'], UNNAMED, NOW)).map((w) => w.id)).toEqual(['a', 'b', 'c']);
 	});
 
-	it('counts each schema and draws its trend, reading each list once', async () => {
+	it('counts each schema and draws its trend from the daily counts, reading each once', async () => {
+		const days = (last: number) =>
+			Array.from({ length: TREND_DAYS }, (_, i) => ({ day: `2026-09-${String(13 + i).padStart(2, '0')}`, count: i === TREND_DAYS - 1 ? last : 0 }));
 		const { c, get } = client({
 			'/api/admin/schemas/posts/stats': { rows: 12 },
 			'/api/admin/schemas/authors/stats': { rows: 3 },
-			'/api/admin/content?schema=posts': { data: [{ id: '1', updated_at: '2026-09-26T08:00:00Z' }], total_count: 1 },
-			'/api/admin/content?schema=authors': { data: [], total_count: 0 },
+			'/api/admin/content/daily-counts?schema=posts&days=14': { data: days(1) },
+			'/api/admin/content/daily-counts?schema=authors&days=14': { data: days(0) },
 		});
 		const widgets: Widget[] = [
 			{ id: 'a', type: 'entry_counts', schemas: ['posts', 'authors'] },
@@ -68,12 +47,15 @@ describe('resolveWidgets', () => {
 		];
 		const [a] = await resolveWidgets(c, widgets, ['admin'], UNNAMED, NOW);
 		expect(a.heading).toBe('Entries');
-		expect(a.counts?.map((x) => [x.schema, x.rows, x.days?.at(-1)])).toEqual([
-			['posts', 12, 1],
-			['authors', 3, 0],
+		expect(a.counts?.map((x) => [x.schema, x.rows, x.days?.length, x.days?.at(-1)])).toEqual([
+			['posts', 12, TREND_DAYS, 1],
+			['authors', 3, TREND_DAYS, 0],
 		]);
-		const statsReads = get.mock.calls.filter(([u]) => u === '/api/admin/schemas/posts/stats');
-		expect(statsReads).toHaveLength(1);
+		const urls = get.mock.calls.map(([u]) => u);
+		expect(urls.filter((u) => u === '/api/admin/schemas/posts/stats')).toHaveLength(1);
+		expect(urls.filter((u) => u.startsWith('/api/admin/content/daily-counts?schema=posts'))).toHaveLength(1);
+		// No entry is read to draw a count.
+		expect(urls.some((u) => u.startsWith('/api/admin/content?'))).toBe(false);
 	});
 
 	it('says a read failed rather than showing zero', async () => {
@@ -100,19 +82,14 @@ describe('resolveWidgets', () => {
 		expect(get).not.toHaveBeenCalled();
 	});
 
-	it('sizes the media library from its first page and names the kinds', async () => {
-		const { c } = client({
-			'/api/admin/media': {
-				data: [
-					{ id: '1', content_type: 'image/png', size: 1000 },
-					{ id: '2', content_type: 'image/jpeg', size: 500 },
-					{ id: '3', content_type: 'application/pdf', size: 2000 },
-				],
-				total_count: 900,
-			},
+	it('sizes the media library from its usage totals and names the kinds', async () => {
+		const { c, get } = client({
+			'/api/admin/media/usage': { files: 900, bytes: 3500, kinds: [{ kind: 'image', count: 600 }, { kind: 'pdf', count: 300 }] },
 		});
 		const [w] = await resolveWidgets(c, [{ id: 'm', type: 'media_usage' }], ['admin'], UNNAMED, NOW);
-		expect(w.media).toEqual({ files: 900, bytes: 3500, sampled: 3, kinds: [{ kind: 'image', count: 2 }, { kind: 'pdf', count: 1 }] });
+		expect(w.media).toEqual({ files: 900, bytes: 3500, kinds: [{ kind: 'image', count: 600 }, { kind: 'pdf', count: 300 }] });
+		// The library itself is never listed to size it.
+		expect(get.mock.calls.map(([u]) => u)).toEqual(['/api/admin/media/usage']);
 	});
 
 	it('breaks entries down by status, in one schema or all', async () => {

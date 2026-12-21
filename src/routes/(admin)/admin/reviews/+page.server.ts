@@ -41,46 +41,22 @@ export type ReviewsPage = {
 const ASSIGNMENTS_FAILED = couldNotLoad('review assignments');
 
 /**
- * The title each listed entry is known by. The assignment list carries only
- * the entry id, and each assignment's definition names its content type, so
- * the entries are read by id, in one read per content type on the page. The
- * content list takes an id filter only with a content type, so an entry
- * whose definition is not on the page, or whose type's read failed, is read
- * on its own, at most a page of them. An entry the caller may not read, or
- * one since deleted, keeps its id.
+ * The title each listed entry is known by. Each assignment carries its
+ * definition's content type, so the entries are read by id, in one read per
+ * content type on the page. An entry the caller may not read, one since
+ * deleted, and every entry of a type whose read failed keep their ids.
  */
 async function loadEntryTitles(
 	client: ReturnType<typeof authedClient>,
 	assignments: ReviewAssignment[],
-	definitions: Section<DefinitionRow[]>,
 ): Promise<Record<string, string>> {
-	const typeOf = new Map(definitions.ok ? definitions.value.map((r) => [r.definition.id, r.definition.content_schema]) : []);
 	const byType = new Map<string, Set<string>>();
-	const alone = new Set<string>();
 	for (const a of assignments) {
-		const type = typeOf.get(a.definition_id);
-		if (type) byType.set(type, (byType.get(type) ?? new Set<string>()).add(a.entry_id));
-		else alone.add(a.entry_id);
+		if (a.content_schema) byType.set(a.content_schema, (byType.get(a.content_schema) ?? new Set<string>()).add(a.entry_id));
 	}
-	const grouped = await Promise.all(
-		[...byType].map(([type, ids]) =>
-			readEntries(client, type, [...ids]).catch(() => {
-				for (const id of ids) alone.add(id);
-				return [];
-			}),
-		),
-	);
-	const single = await Promise.all(
-		[...alone].slice(0, LIMIT).map((id) =>
-			client
-				.get<{ title?: string; slug?: string; body?: Record<string, unknown> }>(`/api/admin/content/${encodeURIComponent(id)}`)
-				.then((e) => ({ id, title: e.title, slug: e.slug, body: e.body }))
-				.catch(() => null),
-		),
-	);
+	const grouped = await Promise.all([...byType].map(([type, ids]) => readEntries(client, type, [...ids]).catch(() => [])));
 	const named: [string, string][] = [];
-	for (const entry of [...grouped.flat(), ...single]) {
-		if (!entry) continue;
+	for (const entry of grouped.flat()) {
 		const { label } = entryTitle({ id: entry.id, title: entry.title, slug: entry.slug, data: entry.body });
 		if (label) named.push([entry.id, label]);
 	}
@@ -131,7 +107,7 @@ export const load: PageServerLoad = async (event) => {
 		// Titles come from the content routes, which refuse every role but an
 		// operator. Asking for them on another reader's behalf would only
 		// collect a refusal per row.
-		if (operator) page.entries = await loadEntryTitles(client, rows, definitions);
+		if (operator) page.entries = await loadEntryTitles(client, rows);
 	} else {
 		page.assignments = assignments;
 	}

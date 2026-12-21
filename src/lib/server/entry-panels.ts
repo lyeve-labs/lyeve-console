@@ -186,21 +186,20 @@ type EntryReleases = {
 
 export async function loadReleases(client: HttpClient, entryId: string): Promise<EntryReleases | null> {
 	try {
-		const res = await listReleases(client, '', 100, 0);
+		// The open releases and the releases holding the entry come from two
+		// list reads, so the card never reads a release's items.
+		const [res, held] = await Promise.all([
+			listReleases(client, '', 100, 0),
+			listReleases(client, '', 100, 0, entryId),
+		]);
 		const open = rowsOf(res).filter(editable);
-		// The list carries no items, so membership is read from each open
-		// release. A release whose items could not be read is not one that
-		// leaves the entry out, so one failed read leaves the card unread.
-		const reads = await Promise.all(
-			open.map((r) =>
-				client
-					.get<Release>(`/api/admin/content/releases/${encodeURIComponent(r.id)}`)
-					.then((full) => ((full.items ?? []).some((it) => it.entry_id === entryId) ? r.id : null))
-					.catch(() => undefined),
-			),
-		);
-		if (reads.includes(undefined)) return { open: [], holding: [], failed: true };
-		const holding = reads.filter((id): id is string => typeof id === 'string');
+		// The held list counts as membership only when it names the entry it
+		// was narrowed to, because an engine without the filter answers every
+		// release. It is a page of its own, so only the open releases the card
+		// lists are named.
+		const openIds = new Set(open.map((r) => r.id));
+		const narrowed = held.entry_id?.toLowerCase() === entryId.toLowerCase();
+		const holding = narrowed ? rowsOf(held).map((r) => r.id).filter((id) => openIds.has(id)) : [];
 		return { open: open.map((r) => ({ id: r.id, name: r.name, status: r.status })), holding, failed: false };
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 404) return null;

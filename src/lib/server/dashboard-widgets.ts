@@ -2,7 +2,7 @@ import type { HttpClient } from '@lyeve-labs/client';
 import { getSummary, getTrend } from '@lyeve-labs/client-rest';
 import { rowsOf, statedTotal, type ListEnvelope } from '#lib/api/list.ts';
 import { visibleTo } from '#lib/api/customization.ts';
-import { mediaKind, type MediaItem, type MediaKind } from '#lib/api/media.ts';
+import type { MediaKind } from '#lib/api/media.ts';
 import {
 	widgetKind,
 	widgetServed,
@@ -23,37 +23,6 @@ import { runs, type PluginSet } from '#lib/plugins.ts';
 
 /** How many days an entry count's trend covers. */
 export const TREND_DAYS = 14;
-/** The most entries read to draw one schema's trend. */
-const TREND_SAMPLE = 200;
-/** The most library files read to size the media library. */
-const MEDIA_SAMPLE = 500;
-
-/** The day an ISO time falls on, in UTC, as YYYY-MM-DD. */
-function dayOf(iso: string): string {
-	return iso.slice(0, 10);
-}
-
-/**
- * Buckets entries by the UTC day of their latest change, oldest first. The
- * list comes newest first, so when a full sample stops inside the window the
- * days before its oldest entry are unknown, and the result says so.
- */
-export function trendOf(rows: { updated_at: string }[], now: Date, full: boolean): { days: number[]; partial: boolean } {
-	const days: string[] = [];
-	for (let i = TREND_DAYS - 1; i >= 0; i--) {
-		const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
-		days.push(d.toISOString().slice(0, 10));
-	}
-	const counts = new Map(days.map((d) => [d, 0]));
-	let oldest = '';
-	for (const r of rows) {
-		if (!r.updated_at) continue;
-		const d = dayOf(r.updated_at);
-		if (!oldest || d < oldest) oldest = d;
-		if (counts.has(d)) counts.set(d, (counts.get(d) ?? 0) + 1);
-	}
-	return { days: days.map((d) => counts.get(d) ?? 0), partial: full && oldest > days[0] };
-}
 
 /**
  * Reads what each widget shows, with the viewer's own session, so a widget
@@ -91,17 +60,18 @@ export async function resolveWidgets(
 			case 'entry_counts': {
 				out.counts = await Promise.all(
 					(w.schemas ?? []).map(async (schema): Promise<SchemaCount> => {
-						const [stats, recent] = await Promise.all([
+						const [stats, trend] = await Promise.all([
 							read<{ rows?: number }>(`/api/admin/schemas/${encodeURIComponent(schema)}/stats`),
-							serves(PLUGIN.content) ? contentList({ schema, limit: String(TREND_SAMPLE), offset: '0' }) : Promise.resolve(null),
+							serves(PLUGIN.content)
+								? read<{ data?: { day: string; count: number }[] }>(
+										`/api/admin/content/daily-counts?${new URLSearchParams({ schema, days: String(TREND_DAYS) })}`,
+									)
+								: Promise.resolve(null),
 						]);
-						const rows = recent === null ? null : rowsOf(recent);
-						const trend = rows === null ? null : trendOf(rows as { updated_at: string }[], now, rows.length >= TREND_SAMPLE);
 						return {
 							schema,
 							rows: typeof stats?.rows === 'number' ? stats.rows : null,
-							days: trend?.days ?? null,
-							partial: trend?.partial ?? false,
+							days: trend?.data ? trend.data.map((d) => d.count) : null,
 						};
 					}),
 				);
@@ -140,20 +110,8 @@ export async function resolveWidgets(
 				return out;
 			}
 			case 'media_usage': {
-				const res = await read<ListEnvelope<MediaItem> | MediaItem[]>(`/api/admin/media?limit=${MEDIA_SAMPLE}&offset=0`);
-				if (res === null) {
-					out.media = null;
-					return out;
-				}
-				const items = rowsOf(res);
-				const kinds = new Map<MediaKind, number>();
-				for (const m of items) kinds.set(mediaKind(m.content_type), (kinds.get(mediaKind(m.content_type)) ?? 0) + 1);
-				out.media = {
-					files: statedTotal(res) ?? items.length,
-					bytes: items.reduce((n, m) => n + (m.size || 0), 0),
-					sampled: items.length,
-					kinds: [...kinds.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
-				};
+				const res = await read<{ files: number; bytes: number; kinds: { kind: MediaKind; count: number }[] }>('/api/admin/media/usage');
+				out.media = res === null ? null : { files: res.files, bytes: res.bytes, kinds: res.kinds ?? [] };
 				return out;
 			}
 			case 'api_usage': {

@@ -1,7 +1,8 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { ApiError, type Schema, type HttpClient } from '@lyeve-labs/client';
-import { getSchemas, getSchemaStats } from '@lyeve-labs/client-rest';
+import { getSchemas } from '@lyeve-labs/client-rest';
+import { readSchemaStats } from '#lib/api/schema-stats.ts';
 import { authedClient, authedHeaders, loadUser, requireRole } from '#lib/server/authz.ts';
 import { actionError } from '#lib/server/action-error.ts';
 import { retryBusy } from '#lib/server/retry-busy.ts';
@@ -53,27 +54,15 @@ export type ImportPlan = {
 };
 
 
-/**
- * How many stats calls run at once. One per schema all together would open as
- * many requests as a tenant has schemas before the page could paint.
- */
-const STATS_CONCURRENCY = 8;
-
+/** Row counts by content type, from one batch stats read for every two hundred types. */
 async function countRows(schemas: Schema[], client: HttpClient): Promise<Record<string, number>> {
-	const out: Record<string, number> = {};
-	let next = 0;
-	async function worker() {
-		while (next < schemas.length) {
-			const s = schemas[next++];
-			try {
-				out[s.name] = (await getSchemaStats(s.name, client)).rows;
-			} catch {
-				// A count that could not be read is left out rather than shown as 0.
-			}
-		}
-	}
-	await Promise.all(Array.from({ length: Math.min(STATS_CONCURRENCY, schemas.length) }, worker));
-	return out;
+	if (!schemas.length) return {};
+	const stats = await readSchemaStats(
+		client,
+		schemas.map((s) => s.name),
+	);
+	// A count that could not be read is left out rather than shown as 0.
+	return Object.fromEntries(Object.entries(stats).map(([name, st]) => [name, st.rows]));
 }
 
 export const load: PageServerLoad = async (event) => {
