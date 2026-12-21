@@ -700,7 +700,7 @@ describe('admin shell release notes', () => {
 	});
 });
 
-describe('admin shell search', () => {
+describe('admin shell palette', () => {
 	it('lists what the sidebar lists for the reader and the tenant menu', async () => {
 		setViewport(false);
 		state.page.url = new URL('http://localhost/admin');
@@ -720,7 +720,7 @@ describe('admin shell search', () => {
 
 		await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
 		await tick();
-		const dialog = screen.getByRole('dialog', { name: 'Search' });
+		const dialog = screen.getByRole('dialog', { name: 'Go to' });
 		// A row is a real link, so its address names the page whatever its label and note read.
 		const hrefs = within(dialog)
 			.getAllByRole('option')
@@ -731,5 +731,26 @@ describe('admin shell search', () => {
 		for (const absent of ['/admin/settings/grpc', '/admin/content', '/admin/flows']) {
 			expect(hrefs, `${absent} is listed`).not.toContain(absent);
 		}
+	});
+
+	// The console has a Search page of its own, so a palette called Search
+	// would list a row called Search inside a dialog called Search.
+	it('names its header button for going to a page, not for search', async () => {
+		await mount(SUPER);
+
+		expect(screen.getByRole('button', { name: 'Go to' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+	});
+
+	it('says no page matches when a query finds nothing', async () => {
+		await mount(SUPER);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Go to' }));
+		await tick();
+		const dialog = screen.getByRole('dialog', { name: 'Go to' });
+		await fireEvent.input(within(dialog).getByRole('combobox'), { target: { value: 'zzqxv' } });
+		await tick();
+
+		expect(within(dialog).getByText('No pages match.')).toBeTruthy();
 	});
 });
