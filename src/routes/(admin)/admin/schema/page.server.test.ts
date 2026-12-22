@@ -696,4 +696,16 @@ describe('admin/schema preset import', () => {
 		expect(await actions.importPreset(big.event)).toMatchObject({ status: 413, data: { importError: 'Paste a preset of 1 MB or less.', importField: 'text' } });
 		expect(big.calls.filter((c) => c.url.includes('/presets'))).toEqual([]);
 	});
+
+	it('refuses a paste over 1 MB without parsing it', async () => {
+		const parse = vi.spyOn(JSON, 'parse');
+		try {
+			const paste = `{"id":"${'a'.repeat(1024 * 1024)}"}`;
+			const big = fileEvent({}, undefined, paste);
+			expect(await actions.importPreset(big.event)).toMatchObject({ status: 413, data: { importField: 'text' } });
+			expect(parse.mock.calls.filter(([text]) => text === paste)).toEqual([]);
+		} finally {
+			parse.mockRestore();
+		}
+	});
 });

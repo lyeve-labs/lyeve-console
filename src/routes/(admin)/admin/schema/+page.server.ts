@@ -480,19 +480,24 @@ export const actions: Actions = {
 	importPreset: async (event) => {
 		await requireRole(event, WRITERS);
 		const client = authedClient(event);
-		const body = await readImportForm(await event.request.formData());
-		if (!body) return fail(400, { importError: 'Paste a preset or choose a file.', importField: '' });
+		// Read here rather than through the flow forms' reader, which parses a
+		// paste to name its format. The engine sniffs a preset's format itself,
+		// so the paste is measured and forwarded without being parsed.
+		const data = await event.request.formData();
+		const file = data.get('file');
+		const chosen = file instanceof File && file.size > 0;
+		const field = chosen ? 'file' : 'text';
 		let document: string;
-		if ('file' in body) {
-			if (body.file.size > PRESET_FILE_LIMIT) return fail(413, { importError: 'Choose a file of 1 MB or less.', importField: 'file' });
-			document = await body.file.text();
+		if (chosen) {
+			if (file.size > PRESET_FILE_LIMIT) return fail(413, { importError: 'Choose a file of 1 MB or less.', importField: 'file' });
+			document = await file.text();
 		} else {
-			if (new TextEncoder().encode(body.content).byteLength > PRESET_FILE_LIMIT) {
+			document = String(data.get('text') ?? '').trim();
+			if (!document) return fail(400, { importError: 'Paste a preset or choose a file.', importField: '' });
+			if (Buffer.byteLength(document) > PRESET_FILE_LIMIT) {
 				return fail(413, { importError: 'Paste a preset of 1 MB or less.', importField: 'text' });
 			}
-			document = body.content;
 		}
-		const field = 'file' in body ? 'file' : 'text';
 		try {
 			const result = await importSchemaPreset(client, document);
 			return { importedPreset: result.created ?? [] };
