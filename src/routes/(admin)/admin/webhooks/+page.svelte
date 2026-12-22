@@ -31,6 +31,7 @@
 	import type { Webhook } from '@lyeve-labs/client';
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import { confirmed, drawerFailure, fieldErrors, submitter } from '#lib/forms.svelte.ts';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -55,7 +56,12 @@
 	import DeliveriesDrawer from './DeliveriesDrawer.svelte';
 	import DeadLetterDrawer from './DeadLetterDrawer.svelte';
 
+	const drawerEdits = unsavedEdits();
+
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	type Failure = { action?: string; error?: string } | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
@@ -528,8 +534,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New webhook'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New webhook'}>
+	<form {@attach drawerEdits.form} {@attach unsaved.form}
 		method="POST"
 		action={editing ? '?/update' : '?/create'}
 		id="webhook-form"

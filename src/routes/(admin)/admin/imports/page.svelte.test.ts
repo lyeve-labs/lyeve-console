@@ -69,6 +69,14 @@ function skippedLevels(): string[] {
 }
 
 describe('Imports', () => {
+	it('says imports are absent when the shell says the plugin does not run', () => {
+		const { container } = render(ImportsPage, {
+			props: props({ gate: { state: 'error', message: 'Could not load imports.' }, jobs: [], plugins: { state: 'named', running: [], withheld: [] } }),
+		});
+		expect(said(container)).toContain('Imports are not included in this build.');
+		expect(said(container)).not.toContain('Could not load imports.');
+	});
+
 	it('opens on the History tab', () => {
 		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
 		expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');
@@ -164,6 +172,29 @@ describe('Imports rollback by role', () => {
 			props: props({ jobs: [rolled], user: { id: 'u2', roles: ['admin'] } }),
 		});
 		expect(container.querySelector('[aria-label^="Roll back"]')).not.toBeNull();
+	});
+});
+
+describe('an import whose rows the retention deleted', () => {
+	const finished = { status: 'completed_with_errors', errored_rows: 3, inserted_rows: 7 } as const;
+	const sentence = "This import's rows were deleted after the retention period, so you cannot roll it back or view them.";
+
+	it('offers no rows, download or rollback and says why', () => {
+		const { container } = render(ImportsPage, {
+			props: props({ jobs: [job({ ...finished, rows_swept_at: '2026-12-01T00:00:00Z' })] }),
+		});
+		expect(container.querySelector('[aria-label^="Rows of the import"]')).toBeNull();
+		expect(container.querySelector('[aria-label^="Download the rows rejected"]')).toBeNull();
+		expect(container.querySelector('[aria-label^="Roll back"]')).toBeNull();
+		expect(said(container)).toContain(sentence);
+	});
+
+	it('keeps every action for a job that carries no deletion time', () => {
+		const { container } = render(ImportsPage, { props: props({ jobs: [job(finished)] }) });
+		expect(container.querySelector('[aria-label^="Rows of the import"]')).not.toBeNull();
+		expect(container.querySelector('[aria-label^="Download the rows rejected"]')).not.toBeNull();
+		expect(container.querySelector('[aria-label^="Roll back"]')).not.toBeNull();
+		expect(said(container)).not.toContain(sentence);
 	});
 });
 

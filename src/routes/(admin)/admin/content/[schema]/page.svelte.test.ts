@@ -18,6 +18,9 @@ import { withoutHidden } from '#lib/utils/content-access.ts';
 
 afterEach(cleanup);
 
+/** The selection column's header, named by its select-all checkbox. */
+const SELECT_PAGE = 'Select every entry on this page';
+
 /** What the layout streams for one related content type. */
 /** An entry id a typed ID field takes. */
 const OLD = '3f2b1c9a-7d4e-4a11-9c3d-0b1e5c6a7f80';
@@ -49,6 +52,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 	const { items: rows, ...rest } = overrides;
 	const read = Array.isArray(rows) ? { ok: true, value: rows } : (rows ?? { ok: true, value: items(100) });
 	const merged = {
+		user: { roles: ['admin'] },
 		schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }] },
 		schemaDef: {
 			name: 'posts',
@@ -250,6 +254,12 @@ describe('content listing row links', () => {
 		);
 	});
 
+	it('load an entry when pressed, never while the pointer rests on its row', () => {
+		const { container } = render(ContentListPage, { props: { data: data(), form: null } });
+		const link = container.querySelector('tbody a[href^="/admin/content/posts/entry-0"]');
+		expect(link?.closest('[data-sveltekit-preload-data]')?.getAttribute('data-sveltekit-preload-data')).toBe('tap');
+	});
+
 	it('stay a clean path on the first page', () => {
 		const { container } = render(ContentListPage, { props: { data: data(), form: null } });
 		const link = container.querySelector('tbody a[href^="/admin/content/posts/entry-0"]');
@@ -439,8 +449,8 @@ describe('content listing view', () => {
 		});
 
 		const headers = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
-		expect(headers).toEqual(['Entry', 'Price', 'Created', 'Actions']);
-		expect(container.querySelectorAll('tbody tr')[0].querySelectorAll('td')).toHaveLength(4);
+		expect(headers).toEqual([SELECT_PAGE, 'Entry', 'Price', 'Created', 'Actions']);
+		expect(container.querySelectorAll('tbody tr')[0].querySelectorAll('td')).toHaveLength(5);
 	});
 
 	it('carries the whole view on row and page links', () => {
@@ -598,16 +608,16 @@ describe('content listing with fields named like the entry keys', () => {
 	it('shows both fields as columns beside the entry status', () => {
 		const { container } = render(ContentListPage, { props: { data: ordered(''), form: null } });
 
-		expect(headers(container)).toEqual(['Entry', 'Status', 'Published At', 'Tags', 'Entry status', 'Created', 'Actions']);
+		expect(headers(container)).toEqual([SELECT_PAGE, 'Entry', 'Status', 'Published At', 'Tags', 'Entry status', 'Created', 'Actions']);
 	});
 
 	it('hides and shows the entry status through _status', () => {
 		const hidden = render(ContentListPage, { props: { data: ordered('columns=status,created_at'), form: null } });
-		expect(headers(hidden.container)).toEqual(['Entry', 'Status', 'Created', 'Actions']);
+		expect(headers(hidden.container)).toEqual([SELECT_PAGE, 'Entry', 'Status', 'Created', 'Actions']);
 		cleanup();
 
 		const shown = render(ContentListPage, { props: { data: ordered('columns=_status'), form: null } });
-		expect(headers(shown.container)).toEqual(['Entry', 'Entry status', 'Actions']);
+		expect(headers(shown.container)).toEqual([SELECT_PAGE, 'Entry', 'Entry status', 'Actions']);
 	});
 
 	it('sorts the status field and gives the entry status no sort link', () => {

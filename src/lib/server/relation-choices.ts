@@ -24,7 +24,7 @@ export const RELATION_PAGE = 50;
 /** The longest search a picker sends, in characters. */
 export const MAX_QUERY = 100;
 
-type ListedRow = { id: string; title?: string; body?: Record<string, unknown> };
+type ListedRow = { id: string; title?: string; slug?: string; body?: Record<string, unknown> };
 
 /**
  * The related type's fields an assistant may read, or null when it marks
@@ -67,7 +67,7 @@ async function readEach(client: HttpClient, ids: string[]): Promise<ListedRow[]>
 		const batch = read.slice(i, i + LINKED_BATCH).map((id) =>
 			client
 				.get<ListedRow>(`/api/admin/content/${encodeURIComponent(id)}`)
-				.then((e): ListedRow => ({ id, title: e.title, body: e.body }))
+				.then((e): ListedRow => ({ id, title: e.title, slug: e.slug, body: e.body }))
 				.catch((err: unknown) => {
 					if (err instanceof ApiError && err.status === 404) return { id };
 					throw err;

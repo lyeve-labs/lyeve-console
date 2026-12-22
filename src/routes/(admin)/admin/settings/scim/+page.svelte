@@ -41,6 +41,10 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const connectionEdits = unsavedEdits();
+	const tokenEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -289,8 +293,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={creating} title="New connection">
-	<form id="scim-connection-form" method="POST" action="?/create" use:enhance={saveConnectionSubmit.enhance}>
+<Drawer dirty={connectionEdits.dirty} bind:open={creating} title="New connection">
+	<form {@attach connectionEdits.form} id="scim-connection-form" method="POST" action="?/create" use:enhance={saveConnectionSubmit.enhance}>
 		<div class="flex flex-col gap-4">
 			<!-- A refused save keeps the drawer open, so the reason has to be in
 			     it and not behind the panel on the page. -->
@@ -350,12 +354,12 @@
 	{/snippet}
 </Drawer>
 
-<Drawer
+<Drawer dirty={tokenEdits.dirty}
 	open={rotating !== null}
 	onclose={() => (rotating = null)}
 	title={rotating ? `Rotate the token for ${rotating.name}` : 'Rotate token'}
 >
-	<form id="scim-rotate-form" method="POST" action="?/rotate" use:enhance={saveTokenSubmit.enhance}>
+	<form {@attach tokenEdits.form} id="scim-rotate-form" method="POST" action="?/rotate" use:enhance={saveTokenSubmit.enhance}>
 		<input type="hidden" name="id" value={rotating?.id ?? ''} />
 		<div class="flex flex-col gap-4">
 			<FormErrors message={failedIn('rotate')} />

@@ -89,6 +89,14 @@ describe('Data export gate', () => {
 		});
 		expect(said(container)).toContain('Data export is not included in this build.');
 	});
+
+	it('says the plugin is absent when the shell says it does not run, whatever the read answered', () => {
+		const { container } = render(ExportPage, {
+			props: props({ gate: { state: 'locked', upgradeUrl: '' }, plugins: { state: 'named', running: [], withheld: [] } }),
+		});
+		expect(said(container)).toContain('Data export is not included in this build.');
+		expect(said(container)).not.toContain('New export');
+	});
 });
 
 describe('Data export jobs', () => {

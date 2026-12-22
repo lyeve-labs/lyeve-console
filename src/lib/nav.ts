@@ -55,7 +55,7 @@
  */
 
 import { PRODUCT_NAME } from '#lib/brand.ts';
-import type { NavNode, NavTree } from '@lyeve-labs/ui-kit';
+import type { NavNode, NavTree, PaletteCommand } from '@lyeve-labs/ui-kit';
 import Activity from '@lucide/svelte/icons/activity';
 import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
 import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
@@ -888,5 +888,76 @@ export function navLeaves(tree: NavTree): { id: string; label: string; section: 
 		}
 	};
 	walk(tree, '');
+	return out;
+}
+
+/**
+ * Words a reader may type for a page that the console does not use for it:
+ * an older name, a common synonym or the plugin behind it. The search finds
+ * the page by any of them.
+ */
+const PAGE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
+	dashboard: ['home', 'overview'],
+	content: ['entries', 'records'],
+	schema: ['content types', 'collections', 'models', 'fields'],
+	flows: ['workflows', 'automations'],
+	reviews: ['approvals'],
+	media: ['assets', 'files', 'images', 'uploads'],
+	webhooks: ['callbacks'],
+	experiments: ['A/B tests', 'split tests'],
+	releases: ['scheduled publishing'],
+	users: ['people', 'accounts', 'members'],
+	'api-keys': ['tokens', 'credentials'],
+	permissions: ['roles', 'access control'],
+	jobs: ['cron', 'schedules'],
+	plugins: ['extensions', 'modules'],
+	tenants: ['workspaces'],
+	'audit-log': ['audit trail', 'history'],
+	analytics: ['metrics'],
+	customization: ['branding', 'theme', 'menu', 'logo'],
+	'sign-in': ['login', 'authentication'],
+	'tenant-rate-limits': ['throttling'],
+	'rate-limits': ['throttling'],
+	mcp: ['Model Context Protocol'],
+	configuration: ['engine', 'instance'],
+	license: ['plan', 'entitlements'],
+	storage: ['S3', 'object storage'],
+	localization: ['localization', 'languages', 'translations'],
+	gdpr: ['GDPR', 'erasure', 'data subject requests'],
+	pii: ['personal data', 'redaction'],
+};
+
+/**
+ * The command palette's pages: every entry of the sidebar a reader can open,
+ * in sidebar order, under the section heading that holds it.
+ *
+ * It reads the tree the sidebar draws, so the roles, the running plugins and
+ * the tenant's customization decide both the same way. The Pinned group only
+ * repeats entries listed in their own sections, so it is left out. An entry
+ * nested below a section names its parent as the row's note and is also
+ * found by it, so typing "AI" finds Providers.
+ */
+export function navCommands(tree: NavTree): PaletteCommand[] {
+	const out: PaletteCommand[] = [];
+	const walk = (nodes: NavTree, section: string | undefined, parent: string | undefined) => {
+		for (const node of nodes) {
+			if (node.id === 'pinned') continue;
+			const group = section ?? (node.children ? node.label : undefined);
+			if (node.href !== undefined) {
+				const keywords = [...(PAGE_KEYWORDS[node.id] ?? []), ...(parent ? [parent] : [])];
+				out.push({
+					id: node.id,
+					label: node.label,
+					href: node.href,
+					group,
+					icon: node.icon,
+					hint: parent,
+					keywords: keywords.length > 0 ? keywords : undefined,
+				});
+			}
+			if (node.children) walk(node.children, group, section === undefined ? undefined : node.label);
+		}
+	};
+	walk(tree, undefined, undefined);
 	return out;
 }

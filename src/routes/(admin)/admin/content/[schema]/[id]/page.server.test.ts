@@ -60,6 +60,22 @@ async function loadWith(revisionsBody: unknown, revisionsStatus = 200, plugins =
 	} as never)) as { revisions: unknown[]; localization: unknown };
 }
 
+describe('content editor load, publishing', () => {
+	it('lets an admin and a super admin publish, and no other role', async () => {
+		const canPublish = async (roles: string[]) =>
+			((await load({
+				fetch: fetchWith({ data: [], total: 0 }),
+				cookies: mockCookies(),
+				params: { schema: 'article', id: 'e1' },
+				parent: async () => ({ plugins: none, user: { roles } })
+			} as never)) as { canPublish: boolean }).canPublish;
+		expect(await canPublish(['admin'])).toBe(true);
+		expect(await canPublish(['super_admin'])).toBe(true);
+		expect(await canPublish(['editor'])).toBe(false);
+		expect(await canPublish(['viewer'])).toBe(false);
+	});
+});
+
 describe('content editor load, translations', () => {
 	it('reads nothing from the localization plugin while it does not run', async () => {
 		const fetchFn = fetchWith({ data: [], total: 0 });
@@ -576,6 +592,40 @@ describe('content editor load, relation pickers', () => {
 		} as never)) as unknown as { mediaChoices: unknown };
 
 		expect(result.mediaChoices).toBeNull();
+	});
+
+	it('asks for the media choices without waiting for the relation choices', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		vi.mocked(getSchema).mockResolvedValueOnce({
+			name: 'article',
+			fields: [
+				{ name: 'cover', field_type: 'media' },
+				{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'people' },
+			],
+		} as never);
+		const seen: string[] = [];
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/api/admin/media')) {
+				seen.push('media asked');
+				return json({ data: [] });
+			}
+			if (path.includes('schema=people')) {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				seen.push('relation answered');
+				return json({ data: [] });
+			}
+			if (path.includes('/revisions')) return json({ data: [] });
+			return json(entry);
+		}) as unknown as typeof globalThis.fetch;
+		await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never);
+
+		expect(seen.indexOf('media asked')).toBeGreaterThanOrEqual(0);
+		expect(seen.indexOf('media asked')).toBeLessThan(seen.indexOf('relation answered'));
 	});
 
 	it('flattens the row columns into the one data object the panel reads', async () => {

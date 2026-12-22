@@ -224,8 +224,7 @@ describe('revoking', () => {
 
 	it('says whose connection was revoked, and lets the words clear themselves', async () => {
 		render(Page, { props: props({}, { revoked: 'tom@example.com' }) });
-		await frames();
-		expect(said()).toContain("tom@example.com's connection revoked.");
+		await vi.waitFor(() => expect(said()).toContain("tom@example.com's connection revoked."));
 		const alert = [...document.querySelectorAll('[aria-live="polite"]')].find((a) => a.textContent?.includes('connection revoked'));
 		expect(alert).toBeTruthy();
 	});
@@ -525,8 +524,7 @@ describe('the approve drawer', () => {
 describe('decisions', () => {
 	it('says an approval went through, and lets the words clear themselves', async () => {
 		render(Page, { props: props({}, { approved: { expires_at: '2027-01-28T00:00:00Z' } }) });
-		await frames();
-		expect(said()).toContain('Connection approved. That browser can edit pages now.');
+		await vi.waitFor(() => expect(said()).toContain('Connection approved. That browser can edit pages now.'));
 		expect([...document.querySelectorAll('[aria-live="polite"]')].some((a) => a.textContent?.includes('Connection approved.'))).toBe(true);
 	});
 

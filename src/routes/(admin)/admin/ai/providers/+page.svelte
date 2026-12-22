@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Badge, Button, Drawer, EmptyState, PageShell, Pagination, Stat, Table } from '@lyeve-labs/ui-kit';
+	import { Badge, Button, Drawer, EmptyState, PageShell, Pagination, SegmentedControl, Stat, Table } from '@lyeve-labs/ui-kit';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { enhance } from '#lib/enhance.ts';
+	import { page } from '$app/state';
 	import { submitter } from '#lib/forms.svelte.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -10,11 +11,21 @@
 	import AiSection from '#lib/components/ai/AiSection.svelte';
 	import ProviderForm from '#lib/components/ai/ProviderForm.svelte';
 	import RefusalNotice from '#lib/components/RefusalNotice.svelte';
-	import { effectiveGate, PROVIDERS_CAP, providerKindLabel } from '#lib/api/ai.ts';
+	import {
+		DASHBOARD_PERIODS,
+		DEFAULT_DASHBOARD_DAYS,
+		dashboardPeriodLabel,
+		effectiveGate,
+		PROVIDERS_CAP,
+		providerKindLabel,
+	} from '#lib/api/ai.ts';
 	import { formRefusal, type Refusal } from '#lib/api/refusal.ts';
-	import { formatCount } from '#lib/format.ts';
+	import { formatCount, formatUsd } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -32,6 +43,19 @@
 			: null,
 	);
 	const refused = $derived(formRefusal(form));
+
+	// The period is the address, so a reload or a shared link shows the same
+	// sums, and the links work before the page hydrates. An engine that sends
+	// no period sums all time, and a choice there would change nothing. A
+	// period link keeps the page of providers, which the period does not change.
+	function periodHref(days: number): string {
+		const next = new URL(page.url.href);
+		next.searchParams.set('days', String(days));
+		return `${next.pathname}${next.search}`;
+	}
+	const periods = $derived(DASHBOARD_PERIODS.map((d) => ({ value: String(d), label: `${d} days`, href: periodHref(d) })));
+	const periodShown = $derived(Boolean(data.dashboard?.from && data.dashboard?.to));
+	const pageParams = $derived<Record<string, string>>(data.days === DEFAULT_DASHBOARD_DAYS ? {} : { days: String(data.days) });
 </script>
 
 <PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide">
@@ -50,11 +74,17 @@
 		{/if}
 
 		{#if data.dashboard}
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<p class="text-sm text-muted">{dashboardPeriodLabel(data.dashboard)}</p>
+				{#if periodShown}
+					<SegmentedControl label="Period" labelHidden size="sm" value={String(data.days)} options={periods} />
+				{/if}
+			</div>
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
 				<Stat size="sm" mono label="Providers" value="{data.dashboard.enabled_providers}/{data.dashboard.total_providers}" sub="enabled" />
 				<Stat size="sm" mono label="Calls" value={formatCount(data.dashboard.total_calls)} />
 				<Stat size="sm" mono label="Average latency" value="{Math.round(data.dashboard.avg_latency_ms)} ms" />
-				<Stat size="sm" mono label="Cost" value="${data.dashboard.total_cost}" />
+				<Stat size="sm" mono label="Cost" value={formatUsd(data.dashboard.total_cost)} />
 			</div>
 		{/if}
 
@@ -139,7 +169,7 @@
 				total={data.total ?? undefined}
 				hasNext={data.hasMore}
 				noun="providers"
-				href={pageHref('/admin/ai/providers', data.limit)}
+				href={pageHref('/admin/ai/providers', data.limit, pageParams)}
 			/>
 		{/if}
 	</AiSection>
@@ -150,8 +180,8 @@
      capability check for one model, both answered by the provider itself,
      beside the configuration they help fill in. -->
 {#if data.isSuperAdmin}
-	<Drawer bind:open title="New provider" description="A key is encrypted at rest and never shown again." onclose={() => (open = false)}>
-		<form id="provider-create" method="POST" action="?/create" use:enhance={create.enhance} class="flex flex-col gap-4">
+	<Drawer dirty={drawerEdits.dirty} bind:open title="New provider" description="A key is encrypted at rest and never shown again." onclose={() => (open = false)}>
+		<form {@attach drawerEdits.form} id="provider-create" method="POST" action="?/create" use:enhance={create.enhance} class="flex flex-col gap-4">
 			<FormErrors message={form?.error} {refused} />
 			<ProviderForm id="new" superAdmin={data.isSuperAdmin} />
 		</form>

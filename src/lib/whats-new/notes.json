@@ -2,6 +2,78 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.34.0",
+      "date": "2026-12-22",
+      "summary": "The schema builder and the entry form handle choices, slugs, read-only and structured fields, and the content list acts on many entries at once.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "The schema builder gives a text field a list of options, builds a slug from another field, makes a field read-only once an entry exists, nests fields in a json field that can repeat, and adds indexes over two or more fields, checking each as you type."
+        },
+        {
+          "kind": "new",
+          "text": "When the engine refuses a content type, its reason shows on the control it names, a field inside a json field included, and focus moves there."
+        },
+        {
+          "kind": "new",
+          "text": "The entry form follows those keys: options are a choice, an empty slug is built from its source, a read-only field locks once it holds a value, and a structured json field is a form you can repeat, reorder and undo."
+        },
+        {
+          "kind": "new",
+          "text": "Select entries in the content list one at a time or a page at a time and publish, unpublish or delete them together, with Undo after a publish."
+        },
+        {
+          "kind": "new",
+          "text": "Ctrl+K, or Cmd+K on a Mac, searches every page the sidebar lists and opens the one you choose."
+        },
+        {
+          "kind": "new",
+          "text": "A media upload lists each file with its state, takes files dropped on the page and offers Retry on a file the engine refused."
+        },
+        {
+          "kind": "improved",
+          "text": "The schema builder opens a content type faster, the API reference and the configuration page open faster from the sidebar, and the dashboard shows its figures first, so nothing on screen moves as the rest arrives."
+        },
+        {
+          "kind": "improved",
+          "text": "A warning or a failure stays until you dismiss it, and a screen reader announces it at once."
+        },
+        {
+          "kind": "improved",
+          "text": "AI costs read in US dollars with at least two decimals, so a call reads $0.01."
+        },
+        {
+          "kind": "fixed",
+          "text": "A drawer or a dialog holding a form asks before it drops unsaved changes, and Publish on an entry keeps the edits you typed."
+        },
+        {
+          "kind": "fixed",
+          "text": "An entry whose json field is empty saves again, and a datetime you did not change saves exactly as stored."
+        },
+        {
+          "kind": "fixed",
+          "text": "An editor no longer sees Publish on a draft, because only an admin or a super admin may publish."
+        },
+        {
+          "kind": "security",
+          "text": "The browser never stores an answer to a signed-in request, so Back after you sign out no longer shows a page such as one holding a new API key."
+        },
+        {
+          "kind": "security",
+          "text": "Sign-in, setup, password reset and magic links allow 10 attempts a minute from one address."
+        },
+        {
+          "kind": "security",
+          "text": "The image runs on Alpine 3.25, whose busybox carries no known fixable high or critical advisory."
+        }
+      ],
+      "upgrade": [
+        "Upgrade the engine to 0.68.0 before or with the console, because an older engine refuses a content type that uses the new field keys.",
+        "The console no longer reads RATE_LIMIT_AUTH_WINDOW_MS or RATE_LIMIT_AUTH_MAX_ATTEMPTS. Behind a proxy, set ADDRESS_HEADER so each visitor's attempts are counted from their own address."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.33.1",
       "date": "2026-12-19",
       "summary": "The console runs on Node.js 26.15.1, which fixes a critical flaw in JSON parsing that a crafted request could use to run code.",

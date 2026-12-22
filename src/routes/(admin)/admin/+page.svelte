@@ -10,6 +10,7 @@
 		PageShell,
 		SectionHeading,
 		SegmentedControl,
+		Skeleton,
 		Stat,
 	} from '@lyeve-labs/ui-kit';
 	import type { ActionData, PageData } from './$types';
@@ -25,7 +26,8 @@
 	import { NO_VALUE, formatCount, formatDateTime, formatPercent, logLevelTone, plural } from '#lib/format.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { entryTone } from '#lib/tones.ts';
-	import { WINDOWS, WINDOW_LABEL, trafficTone, type Window } from '#lib/dashboard.ts';
+	import { RECENT, WINDOWS, WINDOW_LABEL, trafficTone, type Window } from '#lib/dashboard.ts';
+	import { streamedReads } from '#lib/streamed.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { licenseStateLabel, licenseTone } from '#lib/license-state.ts';
 
@@ -36,6 +38,14 @@
 		label: w,
 		href: `/admin?window=${w}`,
 	}));
+
+	// The lists under "What changed" stream. Undefined is a list still on its
+	// way, drawn as rows of its final size, and null is one that failed.
+	const reads = streamedReads();
+	const entries = reads.read(() => data.entries);
+	const audit = reads.read(() => data.audit);
+	const deadLetters = reads.read(() => data.deadLetters);
+	const errors = reads.read(() => data.errors);
 
 	const errorRate = $derived(data.requests ? data.requests.errorRate : 0);
 
@@ -86,6 +96,21 @@
 			: undefined
 	);
 </script>
+
+<!-- A list on its way: one row per entry it can hold, each the height of a
+     loaded row's two lines. Each list's box keeps that height (min-h-66, five
+     rows of 52px and their four borders), so a list that lands short or
+     empty moves nothing below it. -->
+{#snippet loadingRows(label: string)}
+	<ul class="divide-y divide-line">
+		{#each { length: RECENT }, i (i)}
+			<li class="flex flex-col py-2">
+				<Skeleton width="60%" height="1.25rem" label={i === 0 ? label : undefined} />
+				<Skeleton width="35%" height="1rem" />
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <PageShell
 	title="Dashboard"
@@ -390,31 +415,35 @@
 									<a href="/admin/content" class="relative -my-1 py-1 hit-area text-xs text-muted transition-colors hover:text-brand">All content types</a>
 								{/snippet}
 							</SectionHeading>
-							{#if !data.entries}
-								<p class="mt-3 text-sm text-faint">{couldNotLoad('recent entries', { reload: true })}</p>
-							{:else if data.entries.length === 0}
-								<p class="mt-3 text-sm text-muted">No entries yet.</p>
-							{:else}
-								<ul class="mt-3 divide-y divide-line">
-									{#each data.entries as entry (entry.id)}
-										<li class="flex items-center justify-between gap-3 py-2">
-											<div class="min-w-0">
-												<a
-													href="/admin/content/{entry.schema}/{entry.id}"
-													class="relative -my-1 py-1 hit-area block text-sm font-medium text-fg transition-colors hover:text-brand"
-												>
-													<span class="block truncate">{entry.title || entry.slug || entry.id}</span>
-												</a>
-												<span class="block truncate font-mono text-xs text-faint">{entry.schema}</span>
-											</div>
-											<div class="flex shrink-0 items-center gap-2">
-												<Badge tone={entryTone(entry.status)} size="sm">{entry.status}</Badge>
-												<span class="text-xs text-faint">{whenever(entry.updated_at)}</span>
-											</div>
-										</li>
-									{/each}
-								</ul>
-							{/if}
+							<div class="mt-3 min-h-66">
+								{#if entries.value === undefined}
+									{@render loadingRows('Loading recent entries')}
+								{:else if !entries.value}
+									<p class="text-sm text-faint">{couldNotLoad('recent entries', { reload: true })}</p>
+								{:else if entries.value.length === 0}
+									<p class="text-sm text-muted">No entries yet.</p>
+								{:else}
+									<ul class="divide-y divide-line">
+										{#each entries.value as entry (entry.id)}
+											<li class="flex items-center justify-between gap-3 py-2">
+												<div class="min-w-0">
+													<a
+														href="/admin/content/{entry.schema}/{entry.id}"
+														class="relative -my-1 py-1 hit-area block text-sm font-medium text-fg transition-colors hover:text-brand"
+													>
+														<span class="block truncate">{entry.title || entry.slug || entry.id}</span>
+													</a>
+													<span class="block truncate font-mono text-xs text-faint">{entry.schema}</span>
+												</div>
+												<div class="flex shrink-0 items-center gap-2">
+													<Badge tone={entryTone(entry.status)} size="sm">{entry.status}</Badge>
+													<span class="text-xs text-faint">{whenever(entry.updated_at)}</span>
+												</div>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						</Card>
 					{/if}
 
@@ -426,25 +455,29 @@
 									<a href="/admin/audit-log" class="relative -my-1 py-1 hit-area text-xs text-muted transition-colors hover:text-brand">Audit log</a>
 								{/snippet}
 							</SectionHeading>
-							{#if !data.audit}
-								<p class="mt-3 text-sm text-faint">{couldNotLoad('the audit log', { reload: true })}</p>
-							{:else if data.audit.length === 0}
-								<p class="mt-3 text-sm text-muted">No audit entries yet.</p>
-							{:else}
-								<ul class="mt-3 divide-y divide-line">
-									{#each data.audit as entry (entry.id)}
-										<li class="flex items-center justify-between gap-3 py-2">
-											<div class="min-w-0">
-												<span class="block truncate text-sm text-fg">{entry.action}</span>
-												<span class="block truncate font-mono text-xs text-faint">
-													{entry.resource_type}{entry.resource_id ? ` ${entry.resource_id}` : ''}
-												</span>
-											</div>
-											<span class="shrink-0 text-xs text-faint">{whenever(entry.created_at)}</span>
-										</li>
-									{/each}
-								</ul>
-							{/if}
+							<div class="mt-3 min-h-66">
+								{#if audit.value === undefined}
+									{@render loadingRows('Loading recent audit entries')}
+								{:else if !audit.value}
+									<p class="text-sm text-faint">{couldNotLoad('the audit log', { reload: true })}</p>
+								{:else if audit.value.length === 0}
+									<p class="text-sm text-muted">No audit entries yet.</p>
+								{:else}
+									<ul class="divide-y divide-line">
+										{#each audit.value as entry (entry.id)}
+											<li class="flex items-center justify-between gap-3 py-2">
+												<div class="min-w-0">
+													<span class="block truncate text-sm text-fg">{entry.action}</span>
+													<span class="block truncate font-mono text-xs text-faint">
+														{entry.resource_type}{entry.resource_id ? ` ${entry.resource_id}` : ''}
+													</span>
+												</div>
+												<span class="shrink-0 text-xs text-faint">{whenever(entry.created_at)}</span>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						</Card>
 					{/if}
 
@@ -456,29 +489,33 @@
 									<a href="/admin/webhooks" class="relative -my-1 py-1 hit-area text-xs text-muted transition-colors hover:text-brand">Webhooks</a>
 								{/snippet}
 							</SectionHeading>
-							{#if !data.deadLetters}
-								<p class="mt-3 text-sm text-faint">{couldNotLoad('the dead letter queue', { reload: true })}</p>
-							{:else if data.deadLetters.length === 0}
-								<p class="mt-3 text-sm text-muted">No deliveries are waiting in the dead letter queue.</p>
-							{:else}
-								<ul class="mt-3 divide-y divide-line">
-									{#each data.deadLetters as letter (letter.id)}
-										<li class="flex items-center justify-between gap-3 py-2">
-											<div class="min-w-0">
-												<span class="block truncate text-sm text-fg">{letter.webhook_name}</span>
-												<span class="block truncate text-xs text-faint">
-													{letter.event_type}
-													{#if letter.last_error}, {letter.last_error}{/if}
+							<div class="mt-3 min-h-66">
+								{#if deadLetters.value === undefined}
+									{@render loadingRows('Loading dead-lettered deliveries')}
+								{:else if !deadLetters.value}
+									<p class="text-sm text-faint">{couldNotLoad('the dead letter queue', { reload: true })}</p>
+								{:else if deadLetters.value.length === 0}
+									<p class="text-sm text-muted">No deliveries are waiting in the dead letter queue.</p>
+								{:else}
+									<ul class="divide-y divide-line">
+										{#each deadLetters.value as letter (letter.id)}
+											<li class="flex items-center justify-between gap-3 py-2">
+												<div class="min-w-0">
+													<span class="block truncate text-sm text-fg">{letter.webhook_name}</span>
+													<span class="block truncate text-xs text-faint">
+														{letter.event_type}
+														{#if letter.last_error}, {letter.last_error}{/if}
+													</span>
+												</div>
+												<span class="shrink-0 text-xs text-faint">
+													{letter.total_attempts}
+													{plural(letter.total_attempts, 'attempt')}
 												</span>
-											</div>
-											<span class="shrink-0 text-xs text-faint">
-												{letter.total_attempts}
-												{plural(letter.total_attempts, 'attempt')}
-											</span>
-										</li>
-									{/each}
-								</ul>
-							{/if}
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						</Card>
 					{/if}
 
@@ -490,28 +527,32 @@
 									<a href="/admin/logs?level=ERROR" class="relative -my-1 py-1 hit-area text-xs text-muted transition-colors hover:text-brand">Logs</a>
 								{/snippet}
 							</SectionHeading>
-							{#if !data.errors}
-								<p class="mt-3 text-sm text-faint">{couldNotLoad('the log', { reload: true })}</p>
-							{:else if data.errors.length === 0}
-								<p class="mt-3 text-sm text-muted">No errors logged in the last {WINDOW_LABEL[data.window]}.</p>
-							{:else}
-								<ul class="mt-3 divide-y divide-line">
-									{#each data.errors as entry, i (entry.timestamp + i)}
-										<li class="flex items-start justify-between gap-3 py-2">
-											<div class="min-w-0">
-												<span class="block truncate text-sm text-fg">{entry.message}</span>
-												<span class="block truncate font-mono text-xs text-faint">
-													{entry.plugin ?? 'engine'}
-												</span>
-											</div>
-											<div class="flex shrink-0 items-center gap-2">
-												<Badge tone={logLevelTone(entry.level)} size="sm">{entry.level}</Badge>
-												<span class="text-xs text-faint">{whenever(entry.timestamp)}</span>
-											</div>
-										</li>
-									{/each}
-								</ul>
-							{/if}
+							<div class="mt-3 min-h-66">
+								{#if errors.value === undefined}
+									{@render loadingRows('Loading recent errors')}
+								{:else if !errors.value}
+									<p class="text-sm text-faint">{couldNotLoad('the log', { reload: true })}</p>
+								{:else if errors.value.length === 0}
+									<p class="text-sm text-muted">No errors logged in the last {WINDOW_LABEL[data.window]}.</p>
+								{:else}
+									<ul class="divide-y divide-line">
+										{#each errors.value as entry, i (entry.timestamp + i)}
+											<li class="flex items-start justify-between gap-3 py-2">
+												<div class="min-w-0">
+													<span class="block truncate text-sm text-fg">{entry.message}</span>
+													<span class="block truncate font-mono text-xs text-faint">
+														{entry.plugin ?? 'engine'}
+													</span>
+												</div>
+												<div class="flex shrink-0 items-center gap-2">
+													<Badge tone={logLevelTone(entry.level)} size="sm">{entry.level}</Badge>
+													<span class="text-xs text-faint">{whenever(entry.timestamp)}</span>
+												</div>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						</Card>
 					{/if}
 				</div>

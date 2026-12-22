@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageData } from './$types';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/content/article/e1') } }));
 vi.mock('$app/state', () => state);
+type Leave = (n: { cancel: () => void; to: { url: URL } | null; willUnload: boolean }) => void;
+const nav = vi.hoisted(() => ({ guards: [] as unknown[], goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (fn: unknown) => nav.guards.push(fn),
+	goto: nav.goto,
+	refreshAll: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+}));
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>(), confirm: vi.fn(async () => false) }));
 vi.mock('$app/forms', () => ({
 	enhance: (node: HTMLFormElement, submit?: unknown) => {
@@ -34,6 +42,7 @@ afterEach(() => {
 
 function data(overrides: Record<string, unknown> = {}): PageData {
 	return {
+		canPublish: true,
 		schemaDef: {
 			name: 'article',
 			display_name: 'Articles',
@@ -430,6 +439,41 @@ describe('content entry editor under the reader\'s access rules', () => {
 		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
 	});
 
+	it('offers an editor no Publish on a draft, and says who can publish', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'draft' } },
+					canPublish: false,
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
+		expect(screen.getByText('Only an admin or a super admin can publish entries.')).toBeTruthy();
+	});
+
+	it('still offers an editor Unpublish on a published entry', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: article,
+					access: { hidden: [], actions: ['read', 'update'] },
+					item: { ...data().item, data: { title: 'One', _status: 'published' } },
+					canPublish: false,
+				}),
+				form: null,
+			},
+		});
+
+		expect(screen.getByRole('button', { name: /Unpublish/ })).toBeTruthy();
+		expect(screen.queryByText('Only an admin or a super admin can publish entries.')).toBeNull();
+	});
+
 	it('refuses a second Publish while the first post is in flight', async () => {
 		type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 		type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
@@ -593,27 +637,30 @@ describe('content entry editor under the reader\'s access rules', () => {
 describe('content entry editor, history travel', () => {
 	const two = () => ({ data: data({ revisions: [revision(2), revision(1)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: null });
 
-	it('keeps the history shut and out of reach until it is opened, then travels it open', async () => {
+	it('keeps the history shut and out of reach until it is opened, then shows it at its size', async () => {
 		render(EntryPage, { props: two() });
 		const toggle = screen.getByRole('button', { name: /history/i });
 		const aside = screen.getByTestId('revision-history');
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
 		expect(toggle.getAttribute('aria-controls')).toBe(aside.id);
 		expect(aside.inert).toBe(true);
-		for (const c of ['transition-[grid-template-rows,width]', 'duration-base', 'ease-move', 'grid-rows-[0fr]', 'lg:w-0']) expect(aside.classList).toContain(c);
+		expect(aside.classList).toContain('hidden');
 		await fireEvent.click(toggle);
 		expect(toggle.getAttribute('aria-expanded')).toBe('true');
 		expect(aside.inert).toBe(false);
-		expect(aside.classList).toContain('grid-rows-[1fr]');
+		expect(aside.classList).not.toContain('hidden');
 		expect(aside.classList).toContain('lg:w-69');
 	});
 
-	it('pads the history inside the shrinking row, so a shut history leaves no band below lg', () => {
+	// A width or rows that travel beside the form lay out the whole form again
+	// on every frame, so the history takes its size at once and its card enters
+	// with transform and opacity.
+	it('never animates the size of the history, and lets its card enter', () => {
 		render(EntryPage, { props: two() });
-		const row = screen.getByTestId('revision-history').firstElementChild!;
-		expect(row.classList).toContain('min-h-0');
-		// Padding on the grid child itself is height a 0fr row cannot take back.
-		expect([...row.classList].filter((c) => /^(lg:)?p[tlbrxy]?-/.test(c))).toEqual([]);
+		const aside = screen.getByTestId('revision-history');
+		expect(aside.className).not.toMatch(/transition|grid-rows/);
+		const card = aside.firstElementChild as HTMLElement;
+		for (const c of ['transition-[translate,opacity]', 'duration-base', 'ease-enter', 'starting:opacity-0']) expect(card.classList).toContain(c);
 	});
 
 	it('opens the Restore control under a revision on its row', async () => {
@@ -691,5 +738,170 @@ describe('content entry editor, API address', () => {
 		render(EntryPage, { props: { data: data(), form: null } });
 		const field = screen.getByLabelText('API address') as HTMLInputElement;
 		expect(field.value).toBe('http://localhost/api/v1/content/article/e1');
+	});
+});
+
+describe('content entry editor, edits across a sibling post', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const draft = (updated: string, status: string, title = 'One') =>
+		data({ item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title, _status: status } } });
+	const title = () => document.querySelector('input[name="title"]') as HTMLInputElement;
+
+	it('keeps what the reader typed when Publish reloads the entry', async () => {
+		const { rerender } = render(EntryPage, { props: { data: draft('2026-09-19T10:00:00Z', 'draft'), form: null } });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		await rerender({ data: draft('2026-09-19T10:05:00Z', 'published'), form: null });
+		await tick();
+		expect(title().value).toBe('Typed');
+	});
+
+	it('shows the stored values after a reload when nothing was typed', async () => {
+		const { rerender } = render(EntryPage, { props: { data: draft('2026-09-19T10:00:00Z', 'draft'), form: null } });
+		await rerender({ data: draft('2026-09-19T10:05:00Z', 'published', 'Two'), form: null });
+		await tick();
+		expect(title().value).toBe('Two');
+	});
+
+	it('replaces the edits with the revision a confirmed restore wrote', async () => {
+		forms.confirm.mockResolvedValue(true);
+		const opened = (updated: string, title: string) => ({
+			data: data({
+				item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title } },
+				revisions: [revision(9)],
+				revisionWindow: { hiddenOlder: 0, windowDays: null },
+			}),
+			form: { openedRevision: revision(4) } as never,
+		});
+		const { rerender } = render(EntryPage, { props: opened('2026-09-19T10:00:00Z', 'One') });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await after({ result: { type: 'redirect' }, update: async () => rerender(opened('2026-09-19T10:05:00Z', 'Restored')) });
+		await tick();
+		expect(title().value).toBe('Restored');
+		forms.confirm.mockResolvedValue(false);
+	});
+});
+
+describe('content entry editor, a reload beside typed edits', () => {
+	const two = (updated: string, title: string, summary: string, status = 'draft') =>
+		data({
+			schemaDef: {
+				name: 'article',
+				display_name: 'Articles',
+				with_draft_publish: true,
+				fields: [
+					{ name: 'title', field_type: 'text' },
+					{ name: 'summary', field_type: 'text' },
+				],
+			},
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title, summary, _status: status } },
+		});
+	const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+	it('keeps only the fields the reader changed, and takes a field saved elsewhere', async () => {
+		const { rerender } = render(EntryPage, { props: { data: two('2026-09-19T10:00:00Z', 'One', 'Mine'), form: null } });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender({ data: two('2026-09-19T10:05:00Z', 'One', 'Theirs', 'published'), form: null });
+		await tick();
+		expect(input('title').value).toBe('Typed');
+		expect(input('summary').value).toBe('Theirs');
+	});
+
+	it('says beside Publish that unsaved changes are not published', async () => {
+		render(EntryPage, { props: { data: two('2026-09-19T10:00:00Z', 'One', 'Mine'), form: null } });
+		const note = 'Publish does not include your unsaved changes. Save them first.';
+		expect(screen.queryByText(note)).toBeNull();
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		const shown = screen.getByText(note);
+		expect(screen.getByRole('button', { name: /Publish/ }).getAttribute('aria-describedby')).toBe(shown.id);
+	});
+});
+
+describe('content entry editor, a restore that changed nothing', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const title = () => document.querySelector('input[name="title"]') as HTMLInputElement;
+	const at = (updated: string) => ({
+		data: data({
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: updated, data: { title: 'One' } },
+			revisions: [revision(9)],
+			revisionWindow: { hiddenOlder: 0, windowDays: null },
+		}),
+		form: { openedRevision: revision(4) } as never,
+	});
+
+	it('keeps typed edits on the next reload when the restore left the entry as it was', async () => {
+		forms.confirm.mockResolvedValue(true);
+		const { rerender } = render(EntryPage, { props: at('2026-09-19T10:00:00Z') });
+		await fireEvent.input(title(), { target: { value: 'Typed' } });
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		await after({ result: { type: 'redirect' }, update: async () => rerender(at('2026-09-19T10:00:00Z')) });
+		await fireEvent.input(title(), { target: { value: 'Typed again' } });
+		await rerender(at('2026-09-19T10:05:00Z'));
+		await tick();
+		expect(title().value).toBe('Typed again');
+		forms.confirm.mockResolvedValue(false);
+	});
+});
+
+describe('content entry editor, leaving with unsaved edits', () => {
+	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;
+	const list = new URL('http://localhost/admin/content/article');
+	const leave = () => {
+		const cancel = vi.fn();
+		for (const guard of nav.guards) (guard as Leave)({ cancel, to: { url: list }, willUnload: false });
+		return cancel;
+	};
+	const draft = () =>
+		data({
+			schemaDef: { name: 'article', display_name: 'Articles', with_draft_publish: true, fields: [{ name: 'title', field_type: 'text' }] },
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: { title: 'One', _status: 'draft' } },
+		});
+
+	beforeEach(() => {
+		nav.guards = [];
+	});
+
+	afterEach(() => {
+		nav.goto.mockClear();
+		forms.confirm.mockReset();
+		forms.confirm.mockResolvedValue(false);
+	});
+
+	it('lets the reader leave an entry with nothing typed', () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('asks before a link leaves typed edits, and goes on once the reader discards them', async () => {
+		forms.confirm.mockResolvedValue(true);
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		expect(leave()).toHaveBeenCalled();
+		expect(forms.confirm).toHaveBeenCalledWith('Discard your unsaved changes?', 'They have not been saved. Save first to keep them.', expect.objectContaining({ confirmLabel: 'Discard' }));
+		await vi.waitFor(() => expect(nav.goto).toHaveBeenCalledWith(list));
+	});
+
+	it('asks the browser before a reload drops typed edits', async () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+	});
+
+	it('lets the address a Publish answers with through without asking', async () => {
+		render(EntryPage, { props: { data: draft(), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		const form = screen.getByRole('button', { name: /Publish/ }).closest('form') as HTMLFormElement;
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as After;
+		let cancel = vi.fn();
+		await after({ result: { type: 'redirect' }, update: async () => void (cancel = leave()) });
+		expect(cancel).not.toHaveBeenCalled();
+		expect(forms.confirm).not.toHaveBeenCalled();
 	});
 });

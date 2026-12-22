@@ -46,6 +46,9 @@
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const assignEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -351,8 +354,8 @@
 </PageShell>
 
 {#if assigning}
-	<Modal open title="Assign this failure" onclose={() => (assigning = null)}>
-		<form method="POST" action="?/assign" id="assign-form" use:enhance={assignSubmit} class="flex flex-col gap-3">
+	<Modal dirty={assignEdits.dirty} open title="Assign this failure" onclose={() => (assigning = null)}>
+		<form {@attach assignEdits.form} method="POST" action="?/assign" id="assign-form" use:enhance={assignSubmit} class="flex flex-col gap-3">
 			<FormErrors message={assignFailed ? formError || undefined : undefined} refused={assignFailed ? refused : null} />
 			<input type="hidden" name="id" value={assigning.id} />
 			<Input

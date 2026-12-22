@@ -34,6 +34,10 @@
 	import { formatCount, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const limitEdits = unsavedEdits();
+	const addressEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -289,8 +293,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={limitOpen} title="Tenant limit">
-	<form id="tenant-limit-form" method="POST" action="?/setLimit" use:enhance={saveLimit.enhance}>
+<Drawer dirty={limitEdits.dirty} bind:open={limitOpen} title="Tenant limit">
+	<form {@attach limitEdits.form} id="tenant-limit-form" method="POST" action="?/setLimit" use:enhance={saveLimit.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={limitFailure?.error} refused={limitFailure ? formRefusal(limitFailure) : null} />
 			<Input
@@ -319,8 +323,8 @@
 	{/snippet}
 </Drawer>
 
-<Drawer bind:open={addressOpen} title="New address">
-	<form id="address-form" method="POST" action="?/addAddress" use:enhance={saveAddress.enhance}>
+<Drawer dirty={addressEdits.dirty} bind:open={addressOpen} title="New address">
+	<form {@attach addressEdits.form} id="address-form" method="POST" action="?/addAddress" use:enhance={saveAddress.enhance}>
 		<div class="flex flex-col gap-4">
 			{#if lockout}
 				<!-- The plugin's sentence says only that it was refused. This says why,

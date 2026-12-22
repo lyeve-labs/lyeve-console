@@ -60,6 +60,17 @@ describe('AddToRelease', () => {
 		expect(screen.getByRole('link', { name: 'Spring' }).getAttribute('href')).toBe('/admin/releases/r2');
 	});
 
+	// A link inside a sentence that differs only by its color fails a reader
+	// who cannot tell the color apart, so each one is underlined.
+	it('underlines every link inside its sentence', () => {
+		render(AddToRelease, { props: { releases, holding: ['r1'] } });
+		const none = render(AddToRelease, { props: { releases: [], holding: [] } });
+		const links = [...document.body.querySelectorAll('p a')];
+		expect(links.length).toBe(2);
+		for (const link of links) expect(link.classList).toContain('underline');
+		none.unmount();
+	});
+
 	it('shows a refused add and not the confirmation', async () => {
 		render(AddToRelease, { props: { releases, holding: [], error: 'release r1 is already published', added: true } });
 		expect(await screen.findByText('release r1 is already published')).toBeTruthy();

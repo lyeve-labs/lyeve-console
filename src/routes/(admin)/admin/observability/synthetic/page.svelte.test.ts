@@ -3,7 +3,7 @@ import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
-const nav = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));
+const nav = vi.hoisted(() => ({ goto: vi.fn(async () => {}), beforeNavigate: vi.fn() }));
 vi.mock('$app/navigation', () => nav);
 const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/state', () => appState);

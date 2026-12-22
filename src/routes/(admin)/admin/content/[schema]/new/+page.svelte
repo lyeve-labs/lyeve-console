@@ -12,8 +12,12 @@
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	let userFields = $derived(
 		(data.schemaDef?.fields ?? []).filter((f: SchemaField) => !f.system),
@@ -23,6 +27,7 @@
 	let formValues = $state<Record<string, unknown>>(buildEmpty(data.schemaDef?.fields ?? []));
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
+	let pathErrors = $state<Record<string, string>>({});
 	const create = tracked(() => {});
 
 	// Locale. Default to first locale's code or 'en'. A schema that is not
@@ -46,6 +51,7 @@
 		if (form && 'fieldErrors' in form && form.fieldErrors) {
 			validationErrors = form.fieldErrors as Record<string, string>;
 			errorKeys = ('errorKeys' in form && form.errorKeys ? form.errorKeys : {}) as Record<string, string>;
+			pathErrors = ('pathErrors' in form && form.pathErrors ? form.pathErrors : {}) as Record<string, string>;
 		}
 	});
 
@@ -60,6 +66,7 @@
 		formValues = buildEmpty(data.schemaDef?.fields ?? []);
 		validationErrors = {};
 		errorKeys = {};
+		pathErrors = {};
 	});
 
 	// Set once the create answered but a link did not land. The entry exists,
@@ -67,11 +74,12 @@
 	let created = $derived(form && 'created' in form && typeof form.created === 'string' ? form.created : '');
 
 	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues);
+		const errors = validate(userFields, formValues, true);
 		if (Object.keys(errors).length > 0) {
 			e.preventDefault();
 			validationErrors = errors;
 			errorKeys = {};
+			pathErrors = {};
 		}
 	}
 
@@ -124,6 +132,7 @@
 	{/if}
 
 	<form
+		{@attach unsaved.form}
 		method="POST"
 		use:enhance={create.enhance}
 		onsubmit={handleSubmit}
@@ -138,6 +147,7 @@
 				{formValues}
 				{validationErrors}
 				{errorKeys}
+				{pathErrors}
 				relations={data.relations}
 				mediaChoices={data.mediaChoices}
 				error={form?.error}

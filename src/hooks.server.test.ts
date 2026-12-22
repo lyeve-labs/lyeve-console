@@ -161,6 +161,61 @@ describe('every response', () => {
 	});
 });
 
+// A signed-in answer can carry a one-time secret or a record, so no cache
+// keeps it and Back after sign-out cannot restore it.
+describe('the cache on a signed-in answer', () => {
+	it('keeps a signed-in page out of every cache', async () => {
+		const response = await handle({ event: stubEvent('/admin/api-keys', undefined, 'tok') as never, resolve: stubResolve() });
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+
+	it('keeps a signed-in page data request out of every cache', async () => {
+		const event = { ...stubEvent('/admin/api-keys/__data.json', undefined, 'tok'), isDataRequest: true };
+		const response = await handle({ event: event as never, resolve: stubResolve() });
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+
+	it('keeps a form action answer out of every cache, also one whose headers are immutable', async () => {
+		const event = {
+			...stubEvent('/admin/api-keys', undefined, 'tok'),
+			request: new Request('http://localhost/admin/api-keys?/create', { method: 'POST', body: 'name=ci' }),
+		};
+		const response = await handle({ event: event as never, resolve: stubResolve(Response.json({ type: 'success' })) });
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+
+	it('overrides a cache header the signed-in route set for itself', async () => {
+		const resolve = stubResolve(new Response('ok', { headers: { 'Cache-Control': 'public, max-age=86400' } }));
+		const response = await handle({ event: stubEvent('/robots.txt', undefined, 'tok') as never, resolve });
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+
+	it('leaves a public answer to its own cache header', async () => {
+		const plain = await handle({ event: stubEvent('/login') as never, resolve: stubResolve() });
+		expect(plain.headers.get('Cache-Control')).toBeNull();
+		const resolve = stubResolve(new Response('ok', { headers: { 'Cache-Control': 'public, max-age=86400' } }));
+		const robots = await handle({ event: stubEvent('/robots.txt') as never, resolve });
+		expect(robots.headers.get('Cache-Control')).toBe('public, max-age=86400');
+	});
+
+	it('keeps a page out of every cache once a refresh token signed it in', async () => {
+		const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+		const renewed = `${part({ alg: 'HS256' })}.${part({ sub: 'u', exp: Math.floor(Date.now() / 1000) + 900 })}.s`;
+		const refresh = `00000000-0000-4000-8000-000000000001.${'A'.repeat(43)}`;
+		const fetch = vi.fn(async (url: string): Promise<Response> => {
+			const body = url.endsWith('/auth/refresh') ? { token: renewed, refresh_token: 'refresh-2' } : { setup_required: false };
+			return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		});
+		const url = new URL('https://admin.example.com/admin/users');
+		const request = new Request(url, { headers: { cookie: `__Host-console_refresh=${refresh}` } });
+		const jar = get_cookies(request, url);
+		jar.set_trailing_slash('never');
+		const event = { ...stubEvent('/admin/users', fetch as never), url, request, cookies: jar.cookies, getClientAddress: () => '203.0.113.7' };
+		const response = await handle({ event: event as never, resolve: stubResolve() });
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+});
+
 // The pre-paint theme script is the kit's, and the hook writes it into the
 // nonced tag app.html leaves for it. A page without it flashes dark.
 describe('the theme script in the hook', () => {

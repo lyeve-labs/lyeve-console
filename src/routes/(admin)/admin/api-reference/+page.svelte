@@ -5,6 +5,7 @@
 	import { curlFor, gateSentence } from '#lib/api/request-preview.ts';
 	import { isWriteMethod, unfilledParameters, type TryResult } from '#lib/api/try-it.ts';
 	import { page } from '$app/state';
+	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Download from '@lucide/svelte/icons/download';
@@ -32,6 +33,7 @@
 	import ResizableAside from '#lib/components/ResizableAside.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { methodTone } from '#lib/tones.ts';
+	import { progressive } from '#lib/progressive.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -82,6 +84,22 @@
 				),
 			}))
 			.filter((g) => g.endpoints.length > 0);
+	});
+
+	// Every route the engine serves, close to two hundred rows. Reached by a
+	// client-side navigation, the page draws the rows that fill a tall window
+	// and the rest after the first paint, so drawing them does not hold the
+	// page. The rail lists every group at once.
+	const rows = progressive(() => filtered.reduce((n, g) => n + g.endpoints.length, 0), 16, 12);
+	let drawn = $derived.by(() => {
+		let left = rows.count;
+		const out: typeof filtered = [];
+		for (const g of filtered) {
+			if (left <= 0) break;
+			out.push(left >= g.endpoints.length ? g : { ...g, endpoints: g.endpoints.slice(0, left) });
+			left -= g.endpoints.length;
+		}
+		return out;
 	});
 
 	function endpointKey(groupId: string, e: EndpointDoc) {
@@ -138,7 +156,11 @@
 		return label.replace(/^(?:Admin|API|Plugin)\s*\u00b7\s*/, '');
 	}
 
-	function scrollToGroup(id: string) {
+	// A group past the rows drawn so far has no section yet, so every row is
+	// drawn before the jump.
+	async function scrollToGroup(id: string) {
+		rows.all();
+		await tick();
 		document.getElementById(`group-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
@@ -286,7 +308,7 @@
 					</Alert>
 				{/if}
 
-				{#each filtered as group (group.id)}
+				{#each drawn as group (group.id)}
 					<section id="group-{group.id}">
 						<SectionHeading level={2}>
 							{group.label}

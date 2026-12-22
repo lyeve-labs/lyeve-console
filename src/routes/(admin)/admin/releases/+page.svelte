@@ -12,6 +12,9 @@
 	import { STATUS_LABELS, statusTone } from '#lib/api/content-releases.ts';
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -132,8 +135,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title="New release">
-	<form method="POST" action="?/create" id="release-form" use:enhance={create.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title="New release">
+	<form {@attach drawerEdits.form} method="POST" action="?/create" id="release-form" use:enhance={create.enhance} class="flex flex-col gap-4">
 		<FormErrors message={formError} fields={errors} {refused} />
 		<Input id="release-name" name="name" label="Name" required bind:value={name} error={errors.name} placeholder="Spring launch" />
 		<Textarea id="release-description" name="description" label="Description" rows={3} bind:value={description} />

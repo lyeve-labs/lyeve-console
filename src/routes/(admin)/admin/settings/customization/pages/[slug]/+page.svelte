@@ -16,6 +16,7 @@
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -30,6 +31,9 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	/*
 	 * The page is edited as one document and sent whole: a block list is
@@ -154,7 +158,7 @@
 		</Button>
 	{/snippet}
 
-	<form method="POST" action="?/save" class="flex flex-col gap-6" use:enhance={save}>
+	<form {@attach unsaved.form} method="POST" action="?/save" class="flex flex-col gap-6" use:enhance={save}>
 		<input type="hidden" name="page" value={JSON.stringify(page)} />
 		{#if form?.error}
 			<Alert tone="danger">{form.error}</Alert>

@@ -35,6 +35,9 @@
 	import { ICON } from '#lib/icon.ts';
 	import ImageZoom from './ImageZoom.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		/** The item on show, or null while the drawer is shut. */
@@ -145,7 +148,7 @@
 </script>
 
 {#if item}
-	<Drawer open title="Preview" description={item.filename} size="xl" {onclose}>
+	<Drawer dirty={drawerEdits.dirty} open title="Preview" description={item.filename} size="xl" {onclose}>
 		<div class="flex flex-col gap-5">
 			<!-- Every preview is bounded by the viewport's height rather than the
 			     file's own size, so a tall image or a long PDF never pushes the
@@ -253,7 +256,7 @@
 				/>
 			{/if}
 
-			<form
+			<form {@attach drawerEdits.form}
 				method="POST"
 				action="?/update"
 				id="media-details"

@@ -6,6 +6,7 @@
 		Badge,
 		Breadcrumb,
 		Button,
+		Checkbox,
 		DatePicker,
 		DateTimePicker,
 		EmptyState,
@@ -19,7 +20,9 @@
 		SegmentedControl,
 		Select,
 		Table,
+		confirm,
 		motion,
+		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { Schema, SchemaField } from '@lyeve-labs/client';
@@ -30,10 +33,13 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { confirmed } from '#lib/forms.svelte.ts';
+	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -121,6 +127,200 @@
 		!data.items.ok && data.items.gate.state === 'forbidden' && !!data.access?.actions?.includes('create'),
 	);
 	const canDelete = $derived(may(data.access, 'delete'));
+	// Publish and unpublish are offered as the entry page offers them: on a
+	// type with drafts, to a reader who may update its entries.
+	const canSetStatus = $derived(!!data.schemaDef.with_draft_publish && may(data.access, 'update'));
+	// The engine refuses a publish from any role but these two, entry by
+	// entry, while a move back to draft needs only the update above.
+	const canPublish = $derived(canSetStatus && data.user.roles.some((r) => r === 'admin' || r === 'super_admin'));
+	const selectable = $derived(canSetStatus || canDelete);
+
+	// The selection holds ids, and only the ones still on the page count, so
+	// a row a reload removed drops out of it.
+	let selectedIds = $state<string[]>([]);
+	const chosen = $derived(entries.filter((e) => selectedIds.includes(e.id)));
+	const allChosen = $derived(entries.length > 0 && chosen.length === entries.length);
+	// Read out at each change. Always mounted, like the count below.
+	let selectionNote = $state('');
+
+	/** Sets the selection and reads its count out, unless an action's outcome says it already. */
+	function select(ids: string[], { quiet = false } = {}) {
+		selectedIds = ids;
+		if (quiet) return;
+		const n = chosen.length;
+		selectionNote = n === 0 ? 'No entries selected.' : `${formatCount(n)} ${plural(n, 'entry', 'entries')} selected.`;
+	}
+
+	/** An entry's name in a sentence: its title, or the short id of an untitled one. */
+	function nameOf(item: EntryItem): string {
+		const title = entryTitle(item, userFields);
+		return title.source === 'none' ? `Untitled entry ${shortId(item.id)}` : title.label;
+	}
+
+	type BulkAction = 'publish' | 'unpublish' | 'delete';
+	const BULK_DONE: Record<BulkAction, string> = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
+	type BulkResult = { done: string[]; failed: { id: string; reason: string }[] };
+	/** An entry an Undo puts back: its earlier status, the one the action set, and its name as the action read it. */
+	type Earlier = { id: string; status: string; set: string; name: string };
+
+	/**
+	 * What an Undo of a publish puts back: each entry the publish changed,
+	 * with the status it had before. Only a publish offers Undo. Its reverse
+	 * sets draft or archived, and the publish date stays. Putting an
+	 * unpublished entry back to published would date it as published now,
+	 * and lists sorted by that date would reorder, so an unpublish offers
+	 * none. A delete has none either, because the engine removes the entry
+	 * with its revisions.
+	 */
+	function undoOf(action: BulkAction, done: string[], before: Map<string, string>, names: Map<string, string>): Earlier[] {
+		if (action !== 'publish') return [];
+		return done.flatMap((id) => {
+			const status = before.get(id);
+			return status && status !== 'published' ? [{ id, status, set: 'published', name: names.get(id) ?? shortId(id) }] : [];
+		});
+	}
+
+	let bulkPending = $state<BulkAction | null>(null);
+	let bulkFailure = $state<{ action: BulkAction | 'restore'; done: number; entries: { name: string; reason: string }[] } | null>(
+		null,
+	);
+
+	/** What the alert says above the entries a bulk action or an Undo could not change. */
+	function failureSentence({ action, done, entries: failed }: NonNullable<typeof bulkFailure>): string {
+		const n = failed.length;
+		const count = (k: number) => `${formatCount(k)} ${plural(k, 'entry', 'entries')}`;
+		if (action === 'restore') {
+			const restored = done > 0 ? `${count(done)} restored to ${done === 1 ? 'its' : 'their'} earlier status. ` : '';
+			return `${restored}Could not restore the earlier status of ${count(n)}.`;
+		}
+		const went = done > 0 ? `${count(done)} ${BULK_DONE[action]}. ` : '';
+		return `${went}Could not ${action} ${count(n)}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`;
+	}
+
+	/**
+	 * Sends the selection to one action. The names are read as it is sent,
+	 * because a deleted entry is gone from the reloaded rows. The entries that
+	 * failed stay selected, so trying again is one more press.
+	 */
+	function actOn(action: BulkAction): SubmitFunction {
+		return ({ submitter }) => {
+			const names = new Map(chosen.map((e) => [e.id, nameOf(e)]));
+			const before = new Map(chosen.map((e) => [e.id, String(e.data._status ?? 'published')]));
+			bulkPending = action;
+			bulkFailure = null;
+			return async ({ result, update }) => {
+				try {
+					await update({ reset: false });
+				} finally {
+					bulkPending = null;
+				}
+				const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
+				if (!bulk) return;
+				// One outcome is read out once: the toast for a full success, or the
+				// alert, which counts what went through as well.
+				select(
+					bulk.failed.map((f) => f.id),
+					{ quiet: true },
+				);
+				const n = bulk.done.length;
+				if (bulk.failed.length === 0) {
+					const back = undoOf(action, bulk.done, before, names);
+					const said = `${formatCount(n)} ${plural(n, 'entry', 'entries')} ${BULK_DONE[action]}.`;
+					if (back.length === 0) toast.success(said);
+					else undoToasts.push(toast.success(said, { action: { label: 'Undo', run: () => void restore(back) } }));
+				}
+				if (bulk.failed.length > 0) {
+					bulkFailure = {
+						action,
+						done: n,
+						entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
+					};
+					// The selection keeps the failed entries, so the pressed button
+					// stays, and focus goes back to it for the next try.
+					await tick();
+					if (submitter instanceof HTMLElement && submitter.isConnected) submitter.focus();
+				} else {
+					// The pressed button left with the selection, so focus goes to
+					// the control that starts the next one.
+					await tick();
+					(document.getElementById('select-page') ?? document.getElementById('add-filter'))?.focus();
+				}
+			};
+		};
+	}
+
+	// The Undo toasts this list offered. Undo posts from this page, so each
+	// one closes when the reader leaves it. Another content type reuses this
+	// page, so a change of type closes them too.
+	const undoToasts: number[] = [];
+	// A derived settles on the same value, so a load that keeps the type,
+	// such as a filter or a page turn, leaves the toasts open.
+	const undoKey = $derived(data.activeSchema);
+	$effect(() => {
+		void undoKey;
+		return () => {
+			undoToasts.forEach((id) => toast.dismiss(id));
+			undoToasts.length = 0;
+		};
+	});
+
+	let restoring = $state.raw<Earlier[]>([]);
+	let restoreForm = $state<HTMLFormElement>();
+
+	async function restore(back: Earlier[]) {
+		restoring = back;
+		await tick();
+		restoreForm?.requestSubmit();
+	}
+
+	/**
+	 * Sends an Undo. A full success says so in a toast. Entries it could not
+	 * put back go to the alert a failed bulk action uses, each with its
+	 * reason, and a refused post shows its message above the list.
+	 */
+	const restoreSubmit: SubmitFunction = () => {
+		// Names come from the publish, because a status filter can have taken
+		// the entries off the list since.
+		const names = new Map(restoring.map((e) => [e.id, e.name]));
+		bulkFailure = null;
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			const bulk = result.type === 'success' ? (result.data?.bulk as BulkResult | undefined) : undefined;
+			if (!bulk) return;
+			const n = bulk.done.length;
+			if (bulk.failed.length === 0) {
+				toast.success(`${formatCount(n)} ${plural(n, 'entry', 'entries')} restored to ${n === 1 ? 'its' : 'their'} earlier status.`);
+				return;
+			}
+			bulkFailure = {
+				action: 'restore',
+				done: n,
+				entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
+			};
+		};
+	};
+
+	const deleteChosen: SubmitFunction = async (input) => {
+		const n = chosen.length;
+		const agreed = await confirm(
+			`Delete ${formatCount(n)} ${plural(n, 'entry', 'entries')}?`,
+			'Their revisions and translations are deleted too.',
+			{ confirmLabel: 'Delete' },
+		);
+		if (!agreed) {
+			input.cancel();
+			return;
+		}
+		input.formData.set(CONFIRM_FIELD, CONFIRMED);
+		return actOn('delete')(input);
+	};
+
+	async function clearSelection() {
+		select([]);
+		bulkFailure = null;
+		await tick();
+		document.getElementById('select-page')?.focus();
+	}
 	const searchable = $derived(!hides(data.schemaDef, 'title') && !hides(data.schemaDef, 'slug'));
 
 	/**
@@ -549,6 +749,11 @@
 	// on the failure.
 	afterNavigate(({ from, to }) => {
 		if (!to?.url) return;
+		// Another page or view holds other rows, so a selection never follows it.
+		if (from?.url.href !== to.url.href) {
+			selectedIds = [];
+			bulkFailure = null;
+		}
 		if (from?.url.pathname === to.url.pathname) void announce();
 		if (!hasViewParam(to.url.searchParams) || !data.items.ok) return;
 		rememberView(data.activeSchema, viewQuery(data.view, data.schemaDef, { explicit: true }));
@@ -619,6 +824,33 @@
 	</div>
 {/snippet}
 
+<!-- Shown only while something is selected. Each button submits one of the
+     forms beside the table, because the toolbar sits inside the filters' GET
+     form and a form cannot hold another. -->
+{#snippet selection()}
+	<div class="flex flex-wrap items-center justify-end gap-2" transition:motion.fade>
+		<span class="text-sm text-muted" data-testid="selected-count">{formatCount(chosen.length)} selected</span>
+		<Button variant="ghost" onclick={clearSelection}>
+			<X size={ICON.sm} /> Clear
+		</Button>
+		{#if canPublish}
+			<Button variant="secondary" type="submit" form="bulk-publish" loading={bulkPending === 'publish'} disabled={bulkPending !== null && bulkPending !== 'publish'}>
+				<Eye size={ICON.sm} /> Publish
+			</Button>
+		{/if}
+		{#if canSetStatus}
+			<Button variant="secondary" type="submit" form="bulk-unpublish" loading={bulkPending === 'unpublish'} disabled={bulkPending !== null && bulkPending !== 'unpublish'}>
+				<EyeOff size={ICON.sm} /> Unpublish
+			</Button>
+		{/if}
+		{#if canDelete}
+			<Button variant="danger" type="submit" form="bulk-delete" loading={bulkPending === 'delete'} disabled={bulkPending !== null && bulkPending !== 'delete'}>
+				<Trash2 size={ICON.sm} /> Delete
+			</Button>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet sortHeader(key: string, label: string)}
 	<th scope="col" aria-sort={ariaSort(key)}>
 		<!-- The header row is 40px tall and the scroll box clips the link's 44px
@@ -641,6 +873,16 @@
 	width="wide"
 	{back}
 >
+	<!-- An Undo posts here. It sits outside the table, which a publish or an
+	     unpublish can empty under a status filter. -->
+	<form id="bulk-restore" method="POST" action="?/restoreEntries" use:enhance={restoreSubmit} bind:this={restoreForm} class="hidden">
+		{#each restoring as e (e.id)}
+			<input type="hidden" name="id" value={e.id} />
+			<input type="hidden" name="status" value={e.status} />
+			<input type="hidden" name="set" value={e.set} />
+		{/each}
+	</form>
+
 	<!-- No description. The length of the page is not the size of the
 	     collection. Pagination below states the real total and the slice on
 	     screen, so the count belongs there and nowhere else. -->
@@ -689,6 +931,17 @@
 		<Alert tone="danger">{form.error}</Alert>
 	{/if}
 
+	{#if bulkFailure}
+		<Alert tone="danger" dismissible ondismiss={() => (bulkFailure = null)}>
+			{failureSentence(bulkFailure)}
+			<ul class="mt-2 list-disc ps-5">
+				{#each bulkFailure.entries as failed, i (i)}
+					<li>{failed.name}: {failed.reason}</li>
+				{/each}
+			</ul>
+		</Alert>
+	{/if}
+
 	<!-- The collection picker above is its own region, so without this the table
 	     and the picker sit under the page title with nothing separating them. -->
 	<section class="flex flex-col gap-4">
@@ -699,6 +952,7 @@
 		     after a change is read, where a region created holding its text is
 		     not. -->
 		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="entry-count">{announcement}</div>
+		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="selection-note">{selectionNote}</div>
 
 		{#if filterable}
 			<!-- A GET form, so Enter still searches without JavaScript. The view
@@ -719,7 +973,7 @@
 					if (String(e.formData.get('q') ?? '').trim() === '') e.formData.delete('q');
 				}}
 			>
-				<ListToolbar label="Filter entries">
+				<ListToolbar label="Filter entries" actions={chosen.length > 0 ? selection : undefined}>
 					{#snippet search()}
 						{#if searchable}
 							<label for="entry-search" class="sr-only">Search entries</label>
@@ -982,9 +1236,32 @@
 				</EmptyState>
 			{/if}
 		{:else}
+			{#if selectable}
+				<form id="bulk-publish" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+				<form id="bulk-unpublish" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+				<form id="bulk-delete" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
+					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
+				</form>
+			{/if}
 			<Table label="Entries">
 				<thead>
 					<tr>
+						{#if selectable}
+							<th scope="col" class="w-10">
+								<Checkbox
+									id="select-page"
+									label="Select every entry on this page"
+									labelHidden
+									checked={allChosen}
+									indeterminate={chosen.length > 0 && !allChosen}
+									onchange={(on) => select(on ? entries.map((e) => e.id) : [])}
+								/>
+							</th>
+						{/if}
 						{#if sortable.has('title')}
 							{@render sortHeader('title', 'Entry')}
 						{:else}
@@ -1017,10 +1294,24 @@
 						{/if}
 					</tr>
 				</thead>
-				<tbody>
+				<!-- Each row opens the entry editor, whose load is the heaviest in
+				     the console, so a row loads it when pressed rather than for
+				     every row the pointer rests on while the reader scans. -->
+				<tbody data-sveltekit-preload-data="tap">
 					{#each entries as item (item.id)}
 						{@const title = entryTitle(item, userFields)}
 						<tr>
+							{#if selectable}
+								<td class="w-10">
+									<Checkbox
+										label="Select {nameOf(item)}"
+										labelHidden
+										checked={selectedIds.includes(item.id)}
+										onchange={(on) =>
+											select(on ? [...selectedIds, item.id] : selectedIds.filter((id) => id !== item.id))}
+									/>
+								</td>
+							{/if}
 							<!-- Truncate rather than wrap: the kit's default breaks a cell
 							     at any character, and a schema wide enough to overflow the
 							     table would squeeze this column to one letter per line. -->

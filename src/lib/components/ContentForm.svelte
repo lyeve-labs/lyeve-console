@@ -2,9 +2,11 @@
 	import { untrack } from 'svelte';
 	import { FormAssist } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { fieldKey } from '#lib/utils/content-form.ts';
+	import { buildsSlug, fieldKey, isLocked, isRequired, optionChoices } from '#lib/utils/content-form.ts';
 	import { humanizeFieldName } from '#lib/utils/entry-identity.ts';
 	import FieldInput from './FieldInput.svelte';
+	import { jsonFormDrawn } from './JsonFields.svelte';
+	import { focusControl } from '#lib/focus-control.ts';
 	import FormErrors from './FormErrors.svelte';
 	import type { MediaChoice } from '#lib/api/media.ts';
 	import type { RelationChoices } from './content/relation-choices';
@@ -15,6 +17,8 @@
 		formValues,
 		validationErrors = {},
 		errorKeys = {},
+		pathErrors = {},
+		stored = undefined,
 		relations = {},
 		linksFailed = [],
 		inverse,
@@ -28,6 +32,13 @@
 		validationErrors?: Record<string, string>;
 		/** The key inside a json field that its error is about, by field name. */
 		errorKeys?: Record<string, string>;
+		/** Each refusal of a value inside a json field, by its path, such as lines[2].sku. */
+		pathErrors?: Record<string, string>;
+		/**
+		 * The entry as it was read, when the form edits one. Absent on create,
+		 * where a read-only field takes a value and an empty slug is built.
+		 */
+		stored?: Record<string, unknown>;
 		/** What each related collection's read gave, by collection name. */
 		relations?: Record<string, RelationChoices>;
 		/** The many_to_many fields whose links could not be read, by name. */
@@ -54,6 +65,13 @@
 	type Labeling = 'for' | 'self' | 'group';
 
 	function labeling(field: SchemaField): Labeling {
+		// A locked field is a disabled input, select or textarea of the kit.
+		if (isLocked(field, stored)) return 'for';
+		// Segments are a group of buttons, which the control names itself.
+		if (field.field_type === 'text' && field.options?.length && optionChoices(field, '').segmented) return 'self';
+		// A json field drawn as a form of its fields is a group that names
+		// itself by the label. Drawn as the JSON editor, the label points at it.
+		if (field.field_type === 'json' && jsonFormDrawn(field, formValues[fieldKey(field)])) return 'self';
 		if (field.field_type === 'rich_text') return 'self';
 		if (
 			field.field_type === 'relation' &&
@@ -91,13 +109,16 @@
 		const box = root.querySelector(`[data-field-name="${first.name}"]`);
 		// A field that marks a part of itself, such as one key of a json
 		// value, takes focus on that part.
-		const control =
-			box?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-			box?.querySelector<HTMLElement>(
-				'input:not([type="hidden"]), textarea, select, button, [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
-			);
-		control?.focus();
+		if (!focusControl(box?.querySelector('[aria-invalid="true"]'))) focusControl(box);
 	});
+
+	const creating = $derived(stored === undefined);
+
+	/** The label of the field an empty slug is built from, on create only. */
+	function slugSource(field: SchemaField): string | undefined {
+		if (!creating || !buildsSlug(field)) return undefined;
+		return fieldLabel(field.source ?? '');
+	}
 
 	function relationOf(field: SchemaField): RelationChoices | undefined {
 		return relations[field.relation_to ?? ''];
@@ -137,12 +158,17 @@
 			     body size, the required marker after it. The kit's Label is the
 			     uppercase caption style, and with the field type in brackets
 			     after the raw column name it would read "NAME (text)". -->
-			<label for={bind === 'for' ? labelTarget(field) : undefined} class="text-sm font-medium text-fg">
-				{fieldLabel(field.name)}{#if field.required}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
+			<!-- A control that names itself points at this label by its id. -->
+			<label
+				for={bind === 'for' ? labelTarget(field) : undefined}
+				id={bind === 'for' ? undefined : `field-${field.name}-label`}
+				class="text-sm font-medium text-fg"
+			>
+				{fieldLabel(field.name)}{#if isRequired(field, creating)}<span class="text-danger ms-0.5" aria-hidden="true">*</span>{/if}
 			</label>
 
 			{#if bind === 'group'}
-				<div role="group" aria-label={field.name}>
+				<div role="group" aria-labelledby="field-{field.name}-label">
 					<FieldInput
 						{field}
 						id="field-{field.name}"
@@ -156,6 +182,10 @@
 						{mediaChoices}
 						error={validationErrors[field.name]}
 						errorKey={errorKeys[field.name]}
+						{pathErrors}
+						locked={isLocked(field, stored)}
+						required={isRequired(field, creating)}
+						slugSource={slugSource(field)}
 					/>
 				</div>
 			{:else}
@@ -179,6 +209,10 @@
 					{mediaChoices}
 					error={validationErrors[field.name]}
 					errorKey={errorKeys[field.name]}
+					{pathErrors}
+					locked={isLocked(field, stored)}
+					required={isRequired(field, creating)}
+					slugSource={slugSource(field)}
 				/>
 			{/if}
 		</div>

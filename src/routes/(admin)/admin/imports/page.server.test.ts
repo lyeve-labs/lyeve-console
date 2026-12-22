@@ -70,6 +70,17 @@ beforeEach(() => {
 	api.listTemplates.mockResolvedValue({ licensed: false, templates: [template] });
 });
 
+
+describe('the import poll', () => {
+	it('runs none of the layouts above the page, so a poll reads only what the page shows', async () => {
+		api.listJobs.mockResolvedValue({ data: [], total_count: 0 });
+		api.listTemplates.mockResolvedValue({ data: [], total_count: 0 });
+		const parent = vi.fn(async () => ({}));
+		await load({ ...(loadEvent() as object), parent } as never);
+		expect(parent).not.toHaveBeenCalled();
+	});
+});
+
 describe('imports load', () => {
 	// The wizard offers the saved mappings, so the history reads them too.
 	it('hands the wizard the templates and whether this install may name a paid transform', async () => {
@@ -115,6 +126,21 @@ describe('imports load keeps failed reads apart from empty ones', () => {
 		expect(result.detail).toEqual({ ok: false, gate: { state: 'absent' } });
 	});
 
+	it('opens the panel of a swept job without its refused row reads', async () => {
+		const swept = { id: 'j1', status: 'completed', rows_swept_at: '2026-12-01T00:00:00Z' };
+		api.getJob.mockResolvedValue(swept);
+		api.listRows.mockRejectedValue(new ApiError(409, 'the rows of this import were deleted by the row retention', { code: 'conflict' }));
+		const result = (await load(loadEvent('?job=j1'))) as Loaded;
+		expect(result.detail).toEqual({ ok: true, value: { job: swept, rejected: [], rejectedTotal: 0, skipped: [], skippedTotal: 0 } });
+	});
+
+	it('still fails the panel when the rows of an unswept job cannot be read', async () => {
+		api.getJob.mockResolvedValue({ id: 'j1', status: 'completed' });
+		api.listRows.mockRejectedValue(new ApiError(404, 'not found'));
+		const result = (await load(loadEvent('?job=j1'))) as Loaded;
+		expect(result.detail).toEqual({ ok: false, gate: { state: 'absent' } });
+	});
+
 	it('reads no rows panel when none was asked for', async () => {
 		const result = (await load(loadEvent())) as Loaded;
 		expect(result.detail).toBeNull();
@@ -136,6 +162,14 @@ describe('rollback', () => {
 		api.rollbackJob.mockResolvedValue(undefined);
 		expect(await actions.rollback(formEvent({ id: 'j1' }))).toEqual({ rolledBack: 'j1' });
 		expect(requireRole).toHaveBeenCalledWith(expect.anything(), ['admin', 'super_admin']);
+	});
+
+	it('reports the refusal of a swept job as a failure', async () => {
+		const msg = 'this import can no longer be rolled back: the row retention deleted the record of the entries it created';
+		api.rollbackJob.mockRejectedValue(new ApiError(409, msg, { error: msg, code: 'conflict' }));
+		const result = (await actions.rollback(formEvent({ id: 'j1' }))) as { status: number; data: Record<string, unknown> };
+		expect(result.status).toBe(400);
+		expect(result.data).toEqual({ action: 'rollback', error: msg });
 	});
 });
 

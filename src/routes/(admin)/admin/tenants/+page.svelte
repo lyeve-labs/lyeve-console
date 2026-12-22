@@ -36,6 +36,9 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { TENANT_LIST_KEYS } from './list-keys';
 	import { formRefusal } from '#lib/api/refusal.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -337,8 +340,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New tenant'}>
-	<form method="post" action={editing ? '?/update' : '?/create'} id="tenant-form" use:enhance={saveTenantSubmit.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New tenant'}>
+	<form {@attach drawerEdits.form} method="post" action={editing ? '?/update' : '?/create'} id="tenant-form" use:enhance={saveTenantSubmit.enhance} class="flex flex-col gap-4">
 		<FormErrors message={failure.drawer?.error || undefined} fields={errors} refused={formRefusal(failure.drawer)} />
 
 		{#if editing}

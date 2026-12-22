@@ -1,25 +1,36 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-
-// The limiter reads its bounds from the environment when the module is
-// evaluated, so the suite sets them and imports fresh rather than asking the
-// module for a way to rewrite them, which would ship a function that could
-// widen a brute-force limit. Re-importing also gives each test an empty
-// store.
-let checkRateLimit: typeof import('./rate-limit').checkRateLimit;
-let cleanupRateLimitStore: typeof import('./rate-limit').cleanupRateLimitStore;
+import { checkRateLimit, cleanupRateLimitStore, MAX_ATTEMPTS, resetRateLimitStore, WINDOW_MS } from './rate-limit';
 
 describe('rate-limit', () => {
-	beforeEach(async () => {
-		vi.stubEnv('RATE_LIMIT_AUTH_WINDOW_MS', '1000');
-		vi.stubEnv('RATE_LIMIT_AUTH_MAX_ATTEMPTS', '3');
-		vi.resetModules();
-		({ checkRateLimit, cleanupRateLimitStore } = await import('./rate-limit'));
+	beforeEach(() => {
+		resetRateLimitStore();
 		vi.useFakeTimers();
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
+	});
+
+	const exhaust = (ip: string) => {
+		for (let i = 0; i < MAX_ATTEMPTS; i++) checkRateLimit(ip);
+	};
+
+	// The environment holds no way to widen the limit: a variable that did
+	// would let a deployment, or a test stack, take a thousand password
+	// guesses a minute.
+	it('keeps 10 attempts in 60 seconds whatever the environment says', async () => {
+		vi.stubEnv('RATE_LIMIT_AUTH_WINDOW_MS', '1000');
+		vi.stubEnv('RATE_LIMIT_AUTH_MAX_ATTEMPTS', '100000');
+		try {
+			vi.resetModules();
+			const fresh = await import('./rate-limit');
+			expect(fresh.MAX_ATTEMPTS).toBe(10);
+			expect(fresh.WINDOW_MS).toBe(60_000);
+			for (let i = 0; i < 10; i++) expect(fresh.checkRateLimit('10.0.0.9').allowed).toBe(true);
+			expect(fresh.checkRateLimit('10.0.0.9')).toEqual({ allowed: false, retryAfterSec: 60 });
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	// checkRateLimit
@@ -31,28 +42,23 @@ describe('rate-limit', () => {
 		});
 
 		it('allows attempts up to MAX_ATTEMPTS', () => {
-			checkRateLimit('10.0.0.1'); // 1
-			checkRateLimit('10.0.0.1'); // 2
-			const result = checkRateLimit('10.0.0.1'); // 3 (MAX_ATTEMPTS)
+			for (let i = 1; i < MAX_ATTEMPTS; i++) checkRateLimit('10.0.0.1');
+			const result = checkRateLimit('10.0.0.1');
 			expect(result.allowed).toBe(true);
 		});
 
 		it('blocks attempts beyond MAX_ATTEMPTS', () => {
-			checkRateLimit('10.0.0.1'); // 1
-			checkRateLimit('10.0.0.1'); // 2
-			checkRateLimit('10.0.0.1'); // 3
-			const result = checkRateLimit('10.0.0.1'); // 4 → blocked
+			exhaust('10.0.0.1');
+			const result = checkRateLimit('10.0.0.1');
 			expect(result.allowed).toBe(false);
 			expect(result.retryAfterSec).toBeGreaterThan(0);
 		});
 
 		it('refreshes the window after it expires (fixed-window reset)', () => {
-			checkRateLimit('10.0.0.1'); // 1
-			checkRateLimit('10.0.0.1'); // 2
-			checkRateLimit('10.0.0.1'); // 3 → exhausted
+			exhaust('10.0.0.1');
 
 			// Advance past the window.
-			vi.advanceTimersByTime(1_500);
+			vi.advanceTimersByTime(WINDOW_MS + 500);
 
 			// Next attempt should start a fresh window.
 			const result = checkRateLimit('10.0.0.1');
@@ -60,9 +66,7 @@ describe('rate-limit', () => {
 		});
 
 		it('tracks different IPs independently', () => {
-			checkRateLimit('10.0.0.1');
-			checkRateLimit('10.0.0.1');
-			checkRateLimit('10.0.0.1'); // exhausted
+			exhaust('10.0.0.1');
 
 			const result = checkRateLimit('10.0.0.2');
 			expect(result.allowed).toBe(true);
@@ -78,7 +82,7 @@ describe('rate-limit', () => {
 			checkRateLimit('10.0.0.3');
 
 			// Advance past the window.
-			vi.advanceTimersByTime(2_000);
+			vi.advanceTimersByTime(WINDOW_MS * 2);
 
 			cleanupRateLimitStore();
 
@@ -89,13 +93,10 @@ describe('rate-limit', () => {
 		});
 
 		it('preserves active entries whose resetAt has not yet passed', () => {
-			// Exhaust the bucket for 10.0.0.1.
-			checkRateLimit('10.0.0.1');
-			checkRateLimit('10.0.0.1');
-			checkRateLimit('10.0.0.1');
+			exhaust('10.0.0.1');
 
 			// Advance only halfway through the window.
-			vi.advanceTimersByTime(500);
+			vi.advanceTimersByTime(WINDOW_MS / 2);
 
 			cleanupRateLimitStore();
 
@@ -112,7 +113,7 @@ describe('rate-limit', () => {
 			}
 
 			// Advance past the window so every bucket expires.
-			vi.advanceTimersByTime(2_000);
+			vi.advanceTimersByTime(WINDOW_MS * 2);
 
 			cleanupRateLimitStore();
 

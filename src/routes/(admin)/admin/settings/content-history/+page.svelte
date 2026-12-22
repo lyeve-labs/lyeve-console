@@ -15,6 +15,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import Scissors from '@lucide/svelte/icons/scissors';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -35,6 +36,9 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// A form holding edits asks before the reader leaves the page.
+	const unsaved = guardUnsaved();
 
 	type Limit = 'none' | 'set';
 
@@ -187,7 +191,7 @@
 
 		<FormErrors message={errorOf('save')} {fields} refused={actionName === 'save' ? formRefusal(form) : null} />
 
-		<form method="POST" action="?/save" use:enhance={save.enhance} class="flex flex-col gap-6">
+		<form {@attach unsaved.form} method="POST" action="?/save" use:enhance={save.enhance} class="flex flex-col gap-6">
 			<section class="flex flex-col gap-4" aria-label="History">
 				<SectionHeading level={2}>History</SectionHeading>
 				<Card pad="md">

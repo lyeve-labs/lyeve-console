@@ -38,7 +38,7 @@ export interface IdentifiableEntry {
  * tried. A schema is free to call its name column anything, so this is a
  * convention and not a contract: it decides what to show, never what to store.
  */
-const NAME_FIELDS = ['title', 'name', 'label', 'heading', 'subject'] as const;
+export const NAME_FIELDS = ['title', 'name', 'label', 'heading', 'subject'] as const;
 
 /** The conventional name fields, for a caller with no schema to consult. */
 const ANY_NAME_FIELD: readonly Pick<SchemaField, 'name'>[] = NAME_FIELDS.map((name) => ({ name }));

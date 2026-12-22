@@ -19,6 +19,7 @@
 	import SquarePen from '@lucide/svelte/icons/square-pen';
 	import X from '@lucide/svelte/icons/x';
 	import { ICON } from '#lib/icon.ts';
+	import { formatUsd } from '#lib/format.ts';
 	import { methodTone } from '#lib/tones.ts';
 	import type { AssistantSession, PageContext } from '#lib/assistant/session.svelte.ts';
 	import { refusalSentence, retryable } from '#lib/assistant/refusal.ts';
@@ -390,7 +391,7 @@
 		{/if}
 
 		{#if session.usage && !session.working}
-			<p class="text-xs text-faint">{session.usage.model}, {session.usage.tokens_in + session.usage.tokens_out} tokens{session.usage.cost ? `, $${session.usage.cost}` : ''}</p>
+			<p class="text-xs text-faint">{session.usage.model}, {session.usage.tokens_in + session.usage.tokens_out} tokens{session.usage.cost ? `, ${formatUsd(session.usage.cost)}` : ''}</p>
 		{/if}
 	</div>
 

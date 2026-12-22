@@ -41,6 +41,11 @@ export interface ImportJob {
 	mode?: ImportMode;
 	/** upload or url. */
 	source_kind?: 'upload' | 'url';
+	/**
+	 * When the retention deleted the job's rows. An older plugin sends none.
+	 * Once set, the rollback, the rows and the rejected download answer 409.
+	 */
+	rows_swept_at?: string | null;
 }
 
 /** The plugin names its rows `jobs`, not `data`. */
@@ -589,11 +594,13 @@ export function progress(job: ImportJob): number {
  * Whether a job's writes can still be undone.
  *
  * A dry run wrote nothing, so there is nothing to roll back, and offering the
- * control would be offering a no-op that looks like a repair.
+ * control would be offering a no-op that looks like a repair. A swept job
+ * no longer has the record of the entries it created, so the plugin refuses.
  */
 export function rollbackable(job: ImportJob): boolean {
 	return (
 		!job.dry_run &&
+		!rowsSwept(job) &&
 		(job.status === 'completed' || job.status === 'completed_with_errors') &&
 		(job.inserted_rows ?? 0) > 0
 	);
@@ -615,3 +622,11 @@ export interface ImportSchema {
 	name: string;
 	fields: { name: string; field_type?: string; system?: boolean }[];
 }
+
+/** Whether the retention deleted the job's rows, which leaves nothing to list, download or roll back. */
+export function rowsSwept(job: ImportJob): boolean {
+	return Boolean(job.rows_swept_at);
+}
+
+/** What a job whose rows the retention deleted shows in place of them. */
+export const ROWS_SWEPT_TEXT = "This import's rows were deleted after the retention period, so you cannot roll it back or view them.";

@@ -363,10 +363,17 @@
 	}
 
 	const importable = $derived(checked ? checked.valid_rows : 0);
+
+	// Past the first step the reader has read a file and mapped its columns,
+	// and on it they have chosen a source. Either is lost on close.
+	const edited = $derived(
+		step > 0 || file !== null || url !== '' || sheet !== '' || kind !== 'upload' || format !== 'auto' || templateId !== '',
+	);
 </script>
 
 <Drawer
 	bind:open
+	dirty={edited}
 	title="New import"
 	description="Import rows from a file as entries of one content type. Nothing is written until the last step."
 >

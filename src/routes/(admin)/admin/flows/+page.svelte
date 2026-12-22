@@ -43,6 +43,10 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { relativeTime, formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const createEdits = unsavedEdits();
+	const importEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -417,8 +421,8 @@
 	     template is a question for a reader who has a canvas to put it on, so
 	     the editor asks it, from its empty state, beside the palette and the
 	     import. -->
-	<Drawer bind:open={showCreate} title="New flow">
-		<form method="POST" action="?/create" id="flow-create-form" use:enhance={submit1.enhance} class="flex flex-col gap-4">
+	<Drawer dirty={createEdits.dirty} bind:open={showCreate} title="New flow">
+		<form {@attach createEdits.form} method="POST" action="?/create" id="flow-create-form" use:enhance={submit1.enhance} class="flex flex-col gap-4">
 			{@render drawerFailure(createFailure)}
 			<Input
 				id="create-name"
@@ -446,8 +450,8 @@
 		{/snippet}
 	</Drawer>
 
-	<Drawer bind:open={showImport} title="Import a flow">
-		<form
+	<Drawer dirty={importEdits.dirty} bind:open={showImport} title="Import a flow">
+		<form {@attach importEdits.form}
 			method="POST"
 			action="?/import"
 			id="flow-import-form"

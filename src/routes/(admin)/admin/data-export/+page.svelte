@@ -52,14 +52,24 @@
 	import { NO_VALUE, formatBytes, formatCount, formatDateTime } from '#lib/format.ts';
 	import { confirmed, submitter, tracked } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
+	import type { Gate } from '#lib/api/gate.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { notRunning } from '#lib/plugins.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const startEdits = unsavedEdits();
+	const scheduleEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	// The shell's data says whether the plugin runs, so the polled load never
+	// asks the layouts for it.
+	const gate = $derived<Gate>(notRunning(data.plugins, PLUGIN.dataExport) ? { state: 'absent' } : data.gate);
 
 	/** How often the list re-reads while an export is still going. */
 	const POLL_MS = 2000;
@@ -196,17 +206,17 @@
 >
 	{#snippet actions()}
 		<RefreshButton dependency="app:data-export" />
-		{#if data.gate.state === 'ok'}
+		{#if gate.state === 'ok'}
 			<Button variant="primary" size="sm" onclick={openStart}>
 				<Plus size={ICON.sm} /> New export
 			</Button>
 		{/if}
 	{/snippet}
 
-	{#if data.gate.state !== 'ok'}
+	{#if gate.state !== 'ok'}
 		<GateNotice
 			level={2}
-			gate={data.gate}
+			{gate}
 			title="Data export"
 			absent="Data export is not included in this build."
 		/>
@@ -496,12 +506,12 @@
 	{/if}
 </PageShell>
 
-<Drawer
+<Drawer dirty={startEdits.dirty}
 	bind:open={startOpen}
 	title="New export"
 	description="The export runs in the background. You can download the file here when it finishes."
 >
-	<form id="start-export-form" method="post" action="?/start" use:enhance={start.enhance}>
+	<form {@attach startEdits.form} id="start-export-form" method="post" action="?/start" use:enhance={start.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={startError} />
 			<Input id="export-name" name="name" label="Name" bind:value={name} required />
@@ -523,12 +533,12 @@
 	{/snippet}
 </Drawer>
 
-<Drawer
+<Drawer dirty={scheduleEdits.dirty}
 	bind:open={scheduleOpen}
 	title="New schedule"
 	description="Run this export on a timetable, in UTC. Missed runs are caught up with a single run."
 >
-	<form id="schedule-form" method="post" action="?/createSchedule" use:enhance={createSchedule.enhance}>
+	<form {@attach scheduleEdits.form} id="schedule-form" method="post" action="?/createSchedule" use:enhance={createSchedule.enhance}>
 		<div class="flex flex-col gap-4">
 			<FormErrors message={scheduleError} />
 			<Input id="schedule-name" name="name" label="Name" bind:value={schName} required />

@@ -260,17 +260,16 @@ export const load: PageServerLoad = async (event) => {
 
 	// A has_one or has_many shows the entries that point back, not a picker,
 	// so its other content type is read for those entries alone.
-	const [relations, inverse] = await Promise.all([
+	const [relations, inverse, mediaChoices] = await Promise.all([
 		readRelationChoices(client, (def.fields ?? []).filter((f) => !isInverse(f)), { linked: item.data }),
 		readInverseEntries(client, def.name || params.schema, params.id, def.fields ?? []),
+		// Published library files, for a media field's picker. Read only when
+		// the schema has one. A read that fails is null, so the picker says the
+		// library could not be read instead of claiming nothing is published.
+		(def.fields ?? []).some((f) => f.field_type === 'media')
+			? listMediaChoices(client).catch((): MediaChoice[] | null => null)
+			: Promise.resolve<MediaChoice[] | null>([]),
 	]);
-
-	// Published library files, for a media field's picker. Read only when
-	// the schema has one. A read that fails is null, so the picker says the
-	// library could not be read instead of claiming nothing is published.
-	const mediaChoices: MediaChoice[] | null = (def.fields ?? []).some((f) => f.field_type === 'media')
-		? await listMediaChoices(client).catch(() => null)
-		: [];
 
 	const { revisions, hiddenOlder, windowDays, total: revisionTotal, failed: revisionsFailed, historyEnabled } =
 		revisionList;
@@ -288,6 +287,9 @@ export const load: PageServerLoad = async (event) => {
 		historyEnabled,
 		// The history settings take an admin, so only an admin is pointed there.
 		canManageHistory: (user?.roles ?? []).some((role) => role === 'admin' || role === 'super_admin'),
+		// The engine lets only these two roles publish an entry, while any role
+		// that may update one can move it back to draft.
+		canPublish: (user?.roles ?? []).some((role) => role === 'admin' || role === 'super_admin'),
 		localization,
 		review,
 		mediaChoices,

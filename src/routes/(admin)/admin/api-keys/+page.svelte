@@ -54,6 +54,10 @@
 	import { accessProblem, accessScopes, defaultAccess, describeScopes, groupCatalog } from '#lib/api/key-access.ts';
 	import KeyAccess from './KeyAccess.svelte';
 	import RequestLimits from './RequestLimits.svelte';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const createEdits = unsavedEdits();
+	const limitEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -434,8 +438,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={showCreate} title="New key">
-		<form method="POST" action="?/create" id="key-form" use:enhance={create.enhance} class="flex flex-col gap-4">
+<Drawer dirty={createEdits.dirty} bind:open={showCreate} title="New key">
+		<form {@attach createEdits.form} method="POST" action="?/create" id="key-form" use:enhance={create.enhance} class="flex flex-col gap-4">
 			<FormErrors message={createFailure?.error} fields={errors} {refused} />
 
 			<Input
@@ -519,9 +523,9 @@
 	</Modal>
 {/if}
 
-<Drawer bind:open={limitOpen} title="Request limits for {limitKey?.name ?? ''}">
+<Drawer dirty={limitEdits.dirty} bind:open={limitOpen} title="Request limits for {limitKey?.name ?? ''}">
 	{#if limitKey}
-		<form method="POST" action="?/limit" id="limit-form" use:enhance={limit.enhance} class="flex flex-col gap-4">
+		<form {@attach limitEdits.form} method="POST" action="?/limit" id="limit-form" use:enhance={limit.enhance} class="flex flex-col gap-4">
 			<FormErrors message={limitFailure?.error} fields={limitErrors} refused={limitRefused} />
 			<input type="hidden" name="id" value={limitKey.id} />
 			<RequestLimits bind:limits={limitValues} idPrefix="key-limit" errors={limitErrors} />

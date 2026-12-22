@@ -13,6 +13,9 @@
 	import CustomizationTabs from '#lib/components/CustomizationTabs.svelte';
 	import { ROLE_CHOICES } from '#lib/api/customization.ts';
 	import type { PageData, ActionData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -167,8 +170,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open={linkOpen} title="New link">
-	<form method="POST" action="?/addLink" id="link-form" class="flex flex-col gap-4" use:enhance={closeOnSuccess(() => (linkOpen = false))}>
+<Drawer dirty={drawerEdits.dirty} bind:open={linkOpen} title="New link">
+	<form {@attach drawerEdits.form} method="POST" action="?/addLink" id="link-form" class="flex flex-col gap-4" use:enhance={closeOnSuccess(() => (linkOpen = false))}>
 		<FormErrors message={failure.drawer?.linkError} fields={failure.drawer?.linkError ? fields : {}} />
 		<Input id="link-label" name="label" label="Label" required error={fields.label} />
 		<Input id="link-url" name="url" label="Address" mono required placeholder="https://" hint="An https URL, or an admin path such as /admin/media." error={fields.url} />

@@ -38,6 +38,9 @@
 	} from '#lib/api/audit-sinks.ts';
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -225,8 +228,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.name}` : 'New destination'}>
-	<form method="POST" action={editing ? '?/update' : '?/create'} id="sink-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New destination'}>
+	<form {@attach drawerEdits.form} method="POST" action={editing ? '?/update' : '?/create'} id="sink-form" use:enhance={submit.enhance} class="flex flex-col gap-4">
 		<FormErrors
 			message={failure.drawer ? String(failure.drawer.error) : undefined}
 			fields={errors}

@@ -12,7 +12,7 @@ const count = createRawSnippet(() => ({ render: () => '<span>12</span>' }));
 
 const KEY = 'lyeve-test-aside';
 
-/** Two drawn frames, after which the aside lets its width travel. */
+/** Two drawn frames, after which what the aside unfolds to may enter. */
 async function frames() {
 	await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 	await tick();
@@ -103,24 +103,28 @@ describe('ResizableAside', () => {
 		expect(e.className).toContain('-left-1');
 	});
 
-	it('draws its first state still, then travels between the panel and the strip on its width', async () => {
-		const { aside } = setup({ collapsible: true });
-		const classes = () => aside.className.split(/\s+/);
-		// A stored width or fold lands at hydration, which is the first paint.
-		expect(classes()).toContain('xl:transition-none');
+	// A width that travels beside the page lays out the whole page again on
+	// every frame, so the aside takes its new width at once and what it holds
+	// enters with transform and opacity.
+	it('never animates its width, at rest, after the first paint or while dragged', async () => {
+		const { aside, handle } = setup({ collapsible: true });
+		const travel = () => aside.className.split(/\s+/).filter((c) => /transition-\[[^\]]*width/.test(c));
+		expect(travel()).toEqual([]);
 		await frames();
-		expect(classes()).toEqual(expect.arrayContaining(['xl:transition-[width]', 'xl:duration-base', 'xl:ease-move']));
-		expect(classes()).not.toContain('xl:transition-none');
+		expect(travel()).toEqual([]);
+		await fireEvent.pointerDown(handle() as HTMLElement, { button: 0, clientX: 260, pointerId: 1 });
+		expect(travel()).toEqual([]);
 	});
 
-	it('holds the width still while the edge is dragged, so it follows the pointer', async () => {
-		const { aside, handle } = setup();
+	it('draws its first state still, then lets what it unfolds to enter from its edge', async () => {
+		const { getByTestId } = setup({ collapsible: true });
+		const body = () => getByTestId(`aside-${KEY}-strip`).nextElementSibling as HTMLElement;
+		// A stored fold lands at hydration, which is the first paint.
+		expect(body().className).not.toContain('starting:');
 		await frames();
-		const h = handle() as HTMLElement;
-		await fireEvent.pointerDown(h, { button: 0, clientX: 260, pointerId: 1 });
-		expect(aside.className.split(/\s+/)).toContain('xl:transition-none');
-		await fireEvent.pointerUp(h, { clientX: 300, pointerId: 1 });
-		expect(aside.className.split(/\s+/)).toContain('xl:transition-[width]');
+		const classes = body().className.split(/\s+/);
+		expect(classes).toEqual(expect.arrayContaining(['transition-[translate,opacity]', 'duration-base', 'ease-enter', 'starting:opacity-0', 'starting:-translate-x-2']));
+		expect(getByTestId(`aside-${KEY}-strip`).className).toContain('starting:opacity-0');
 	});
 
 	it('ignores a press that is not the primary button', async () => {

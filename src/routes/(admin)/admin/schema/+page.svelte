@@ -15,7 +15,8 @@
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
 	import { enhance } from '#lib/enhance.ts';
-	import { beforeNavigate, goto, invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
@@ -41,7 +42,11 @@
 		createSchemaHistory,
 		isRisky,
 		problemsOf,
+		refusalProblem,
 		wireSchema,
+		type Problem,
+		type Refused,
+		type Renaming,
 		type SchemaHistory,
 	} from '#lib/schema/editor.ts';
 	import ResizableAside from '#lib/components/ResizableAside.svelte';
@@ -60,7 +65,8 @@
 	import SchemaEditor, { type EditorTab } from './parts/SchemaEditor.svelte';
 	import SchemaRail from './parts/SchemaRail.svelte';
 	import { DdlHistory } from './parts/ddl-history.svelte';
-	import { addField, addRelation } from './parts/schema-fields';
+	import { addField, addRelation, firstFieldRows } from './parts/schema-fields';
+	import { progressive } from '#lib/progressive.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The schema plugin says whether this install draws the canvas and saves
@@ -180,6 +186,13 @@
 	let saveError = $state('');
 	/** The last save was refused because the content type changed since it was opened. */
 	let stale = $state(false);
+	/**
+	 * The control the engine's last save refusal names, beside the definition
+	 * it refused. It shows on that control until the definition changes.
+	 */
+	let refusal = $state<{ problem: Problem; at: string } | null>(null);
+	/** The field whose name is being typed, so its references read as naming it until the name is left. */
+	let renaming = $state<Renaming | null>(null);
 
 	/**
 	 * The undo stack for the schema on screen. Rebuilt whenever another schema
@@ -238,6 +251,8 @@
 		saved = s && asSaved ? JSON.parse(JSON.stringify(selected)) : null;
 		saveError = '';
 		stale = false;
+		refusal = null;
+		renaming = null;
 		// Below lg the fold hides the list button just pressed, and focus would
 		// drop to the page. It moves to the button that shows the list again.
 		const fromRail = document.getElementById('schema-rail')?.contains(document.activeElement) ?? false;
@@ -258,19 +273,42 @@
 		);
 	}
 
+	/*
+	 * A type picked from the list draws the field rows that fill the window
+	 * in the click and the rest after the first paint, so the click shows
+	 * the type without waiting on rows below the window. Once every row is
+	 * drawn, a row added later draws at once, so Add field and what follows
+	 * the rows never leave the page under the reader's focus. A save, a reload
+	 * or a rename opens the type again with every row drawn, so nothing the
+	 * reader scrolled to goes away.
+	 */
+	const userFieldCount = $derived(selected ? selected.fields.filter((f) => !f.system).length : 0);
+	const fieldRows = progressive(() => userFieldCount, 8);
+	$effect(() => {
+		if (fieldRows.count !== Number.POSITIVE_INFINITY && fieldRows.count >= userFieldCount) fieldRows.all();
+	});
+
+	/** Counts the types the reader picks, from the list or the diagram, so the editor drops the rows of the one before at once. */
+	let typesOpened = $state(0);
+
 	async function selectSchema(s: Schema) {
 		// Picking a schema opens its editor where the reader is: beside the rail
 		// in the list, beside the diagram on the canvas.
 		if (selected && saved?.name === s.name) return;
 		if (!(await mayDiscard())) return;
+		const wide = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 64rem)').matches;
+		fieldRows.restart(firstFieldRows(window.innerHeight, wide));
+		typesOpened += 1;
 		open(s);
 	}
 
 	/** What would make a save fail, checked as the operator types. */
 	const problems = $derived(
-		selected ? problemsOf(selected, schemas.filter((s) => s.name !== saved?.name), isNewSchema) : [],
+		selected ? problemsOf(selected, schemas.filter((s) => s.name !== saved?.name), isNewSchema, renaming) : [],
 	);
 	const problemItems = $derived(problems.map((p, i) => ({ key: `${i}:${p.target}`, where: p.where, what: p.message, target: p.target })));
+	/** The problems the editor marks: the builder's own, and the engine's refusal while it still applies. */
+	const editorProblems = $derived(refusal && selected && canonical(selected) === refusal.at ? [...problems, refusal.problem] : problems);
 	let showProblems = $state(false);
 	let canvasPanelOpen = $state(true);
 	let schemaCanvas = $state<SchemaCanvasApi>();
@@ -282,6 +320,10 @@
 	 * Every problem sits on the editor's Definition tab, so that tab is shown.
 	 */
 	async function focusProblem(target: string) {
+		if (fieldRows.count < userFieldCount) {
+			fieldRows.all();
+			await tick();
+		}
 		if (editorTab !== 'definition') {
 			editorTab = 'definition';
 			await tick();
@@ -335,6 +377,9 @@
 	 */
 	function requestSave() {
 		if (!selected || !canWrite || saving) return;
+		// A name still being typed is committed first, which moves the slugs
+		// and indexes that name its field onto the new name.
+		if (renaming && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		if (problems.length > 0) {
 			showProblems = true;
 			focusProblem(problems[0].target);
@@ -358,6 +403,7 @@
 		saving = true;
 		saveError = '';
 		stale = false;
+		refusal = null;
 		return async ({ result }) => {
 			saving = false;
 			// The confirmation belongs to the save that asked for it, whatever the
@@ -373,9 +419,17 @@
 				// A save that removes a field queues its drop, and the header counts the queue.
 				void invalidate(MIGRATIONS_DEPENDENCY);
 			} else if (result.type === 'failure') {
-				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean };
+				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean } & Refused;
 				saveError = d.error ?? 'Could not save the content type. Try again.';
 				stale = d.stale === true;
+				// A refusal that names a field or an index lands on the control
+				// that sets it, and the reader is taken there.
+				const refused = selected && d.error ? refusalProblem(selected, d.error, d) : null;
+				if (selected && refused) {
+					refusal = { problem: refused, at: canonical(selected) };
+					await tick();
+					await focusProblem(refused.target);
+				}
 				// A rename the engine already ran is part of the saved side now, or
 				// the next save would ask it to rename a column that has moved. The
 				// version it stored is the one the next save names.
@@ -563,27 +617,12 @@
 		}
 	}
 
-	function beforeUnload(e: BeforeUnloadEvent) {
-		if (dirty) e.preventDefault();
-	}
-
-	// A link out of the page asks first while there are edits. The navigation
-	// is canceled, the question asked, and the same destination taken again
-	// once the answer is yes.
-	let leaving = false;
-	beforeNavigate(({ cancel, to, type }) => {
-		if (leaving || !dirty || type === 'leave' || !to) return;
-		cancel();
-		void (async () => {
-			if (!(await mayDiscard())) return;
-			leaving = true;
-			await goto(to.url);
-			leaving = false;
-		})();
-	});
+	// Leaving the page asks first while there are edits, the same question a
+	// switch to another content type asks.
+	guardUnsaved({ dirty: () => dirty, ask: mayDiscard });
 </script>
 
-<svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
+<svelte:window onkeydown={onKey} />
 
 <!-- The editor for one schema, beside the rail in the list and beside the
      diagram on the canvas, so both edit the same way. -->
@@ -600,11 +639,14 @@
 			{saveError}
 			onreload={stale ? reloadSchema : undefined}
 			{reloading}
-			{problems}
+			problems={editorProblems}
 			{isSuperAdmin}
 			{ddl}
 			bind:tab={editorTab}
+			bind:renaming
 			onrename={() => renameModal?.show()}
+			drawnRows={fieldRows.count}
+			rowsKey={typesOpened}
 		/>
 	{/if}
 {/snippet}
@@ -812,18 +854,14 @@
 					</span>
 				{/snippet}
 
-				<!-- Folds below lg only, so the rows travel there and a folded list
-				     leaves the tab order through visibility, which turns at the
-				     end of the travel. An inert attribute would hold at lg too. The
-				     grid's one column grows to its item's longest unbroken word
-				     unless the item may shrink, so min-w-0 keeps a long name inside
-				     the list, where it truncates. -->
-				<div
-					id="schema-rail"
-					class="grid grid-rows-[1fr] transition-[grid-template-rows,visibility] duration-base ease-move
-						{listFolded ? 'max-lg:grid-rows-[0fr] max-lg:invisible' : ''}"
-				>
-					<div class="min-h-0 min-w-0 max-lg:overflow-hidden">
+				<!-- Folds below lg only, where the list stacks above the editor. It
+				     takes its height at once, because rows that travel there move
+				     the editor below on every frame, and the rows enter with
+				     transform and opacity. A hidden list leaves the tab order with
+				     it. The item may shrink, so a long name stays inside the list,
+				     where it truncates. -->
+				<div id="schema-rail" class={listFolded ? 'max-lg:hidden' : ''}>
+					<div class="min-w-0 transition-[translate,opacity] duration-base ease-enter starting:-translate-y-1 starting:opacity-0">
 						<SchemaRail {schemas} {rowCounts} current={saved?.name} onselect={selectSchema} />
 					</div>
 				</div>
@@ -861,6 +899,7 @@
 										if (!s) return;
 										await selectSchema(s);
 										if (saved?.name === name && selected) {
+											fieldRows.all();
 											addField(selected);
 											editorTab = 'definition';
 										}
@@ -872,6 +911,7 @@
 										if (!s) return;
 										await selectSchema(s);
 										if (saved?.name === from && selected) {
+											fieldRows.all();
 											addRelation(selected, to ?? undefined);
 											editorTab = 'definition';
 										}

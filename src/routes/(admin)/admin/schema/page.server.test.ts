@@ -377,6 +377,16 @@ describe('admin/schema save action', () => {
 		expect(out.data.stale).toBe(false);
 	});
 
+	it('passes on the code and params that say where a refused definition is', async () => {
+		const refused = { error: 'invalid content type: field "title": validation error: option "a" is listed twice', code: 'SCHEMA_DEFINITION_INVALID', params: { field: 'title', key: 'options' } };
+		const { event } = formEvent({ '/api/admin/schemas': () => json(refused, 422) }, { schema: JSON.stringify(posts), original: 'posts', renames: '[]' });
+		const out = (await actions.save(event)) as { status: number; data: { error: string; code: string; params: unknown } };
+		expect(out.status).toBe(422);
+		expect(out.data.error).toBe(refused.error);
+		expect(out.data.code).toBe('SCHEMA_DEFINITION_INVALID');
+		expect(out.data.params).toEqual({ field: 'title', key: 'options' });
+	});
+
 	it('sends the public delivery mark and a private field as the builder set them', async () => {
 		const marked = { ...posts, public_delivery: true, fields: [{ ...posts.fields[0], private: true }] };
 		const { event, calls } = formEvent({ '/api/admin/schemas': () => json(marked) }, { schema: JSON.stringify(marked), original: 'posts', renames: '[]' });

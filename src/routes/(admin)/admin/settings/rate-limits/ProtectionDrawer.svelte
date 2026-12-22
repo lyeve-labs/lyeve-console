@@ -5,6 +5,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { windowLabel, type Protection } from '#lib/api/rate-limit.ts';
 	import { closing } from './closing';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		/** A failure of this drawer's own save that came back after it opened. */
@@ -28,8 +31,8 @@
 	const saveProtectionSubmit = tracked(closing(() => (protectionOpen = false), 'Protection saved.'));
 </script>
 
-<Drawer bind:open={protectionOpen} title={protection ? protection.name : 'Protection'}>
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open={protectionOpen} title={protection ? protection.name : 'Protection'}>
+	<form {@attach drawerEdits.form}
 		id="rate-protection-form"
 		method="POST"
 		action="?/protection"

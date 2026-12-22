@@ -12,6 +12,7 @@ import {
 	formatSignedBytes,
 	plural,
 	formatTime,
+	formatUsd,
 	hasTrace,
 	logLevelLabel,
 	logLevelTone,
@@ -196,6 +197,37 @@ describe('formatCount', () => {
 		expect(formatCount(undefined)).toBe(NO_VALUE);
 		expect(formatCount(Number.NaN)).toBe(NO_VALUE);
 		expect(formatCount(null, 'Not declared')).toBe('Not declared');
+	});
+});
+
+describe('formatUsd', () => {
+	it('drops the zeros past the second decimal of an engine amount', () => {
+		expect(formatUsd('0.010000')).toBe('$0.01');
+		expect(formatUsd('0.030000')).toBe('$0.03');
+		expect(formatUsd('2.500000')).toBe('$2.50');
+		expect(formatUsd('0.000000')).toBe('$0.00');
+	});
+
+	it('keeps the decimals a sub-cent amount needs', () => {
+		expect(formatUsd('0.000123')).toBe('$0.000123');
+		expect(formatUsd(0.00015)).toBe('$0.00015');
+		expect(formatUsd('0.00000001')).toBe('$0.00000001');
+	});
+
+	it('groups a large amount', () => {
+		expect(formatUsd(1234.5)).toBe('$1,234.50');
+	});
+
+	it('rounds the float noise a sum of amounts carries', () => {
+		expect(formatUsd(0.1 + 0.2)).toBe('$0.30');
+	});
+
+	it('names the gap for a value that is not an amount', () => {
+		expect(formatUsd(null)).toBe(NO_VALUE);
+		expect(formatUsd(undefined)).toBe(NO_VALUE);
+		expect(formatUsd('')).toBe(NO_VALUE);
+		expect(formatUsd('n/a')).toBe(NO_VALUE);
+		expect(formatUsd(Number.NaN, 'Unknown')).toBe('Unknown');
 	});
 });
 

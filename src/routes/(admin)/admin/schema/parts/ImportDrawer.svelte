@@ -7,6 +7,9 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { ImportPlan } from '../+page.server';
 	import { IMPORT_SOURCES } from '../import-sources';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	type ImportNote = { schema: string; field?: string; message: string };
 
@@ -100,8 +103,8 @@
 <!-- Import in two steps: Check asks the engine for its plan and shows it, and
      Import runs that plan. Editing the file or the source after a check throws
      the plan away, so what runs is what was read. -->
-<Drawer bind:open={importOpen} title="Import content types">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open={importOpen} title="Import content types">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/import"
 		id="schema-import-form"

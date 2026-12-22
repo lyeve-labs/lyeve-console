@@ -170,6 +170,27 @@ export function formatPercent(fraction: number | null | undefined, fallback: str
 	return `${(fraction * 100).toFixed(1)}%`;
 }
 
+// Eight decimals hold the finest amount the engine stores, a price per
+// thousand tokens, so a sub-cent cost never rounds to $0.00.
+const USD_FORMAT = new Intl.NumberFormat('en-US', {
+	style: 'currency',
+	currency: 'USD',
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 8,
+});
+
+/**
+ * A US dollar amount, which the engine sends as a decimal string or a
+ * number: `0.010000` reads `$0.01`, `0.000123` reads `$0.000123` and `1234.5`
+ * reads `$1,234.50`. Zeros past the second decimal are dropped.
+ */
+export function formatUsd(value: string | number | null | undefined, fallback: string = NO_VALUE): string {
+	if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return fallback;
+	const amount = Number(value);
+	if (!Number.isFinite(amount)) return fallback;
+	return USD_FORMAT.format(amount);
+}
+
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
 /** A unit `formatBytes` can step up to. */

@@ -26,7 +26,8 @@ import { actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { localPath } from '#lib/server/local-path.ts';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { WINDOWS, windowOf } from '#lib/dashboard.ts';
+import { streamRead } from '#lib/server/streamed.ts';
+import { RECENT, WINDOWS, windowOf } from '#lib/dashboard.ts';
 import { attentionOf, hoursOf, type TopEndpoint } from '#lib/server/dashboard.ts';
 import { getSecurityControls } from '#lib/api/security.ts';
 import { hasLicenseModule } from '#lib/entitlements.ts';
@@ -43,8 +44,6 @@ export interface RecentEntry {
 	updated_at: string;
 }
 
-/** How many rows each "what changed" list shows. */
-const RECENT = 5;
 
 /** The failed reads a second try may answer. */
 const RETRYABLE: ReadonlySet<Gate['state']> = new Set(['unavailable', 'busy', 'error']);
@@ -55,6 +54,12 @@ export const load: PageServerLoad = async (event) => {
 	const client = authedClient(event);
 	const superAdmin = user.roles.includes('super_admin');
 	const isAdmin = superAdmin || user.roles.includes('admin');
+
+	// The tenant's own page, when it chose one, leads the dashboard. Its read
+	// needs nothing the tiles read, so it starts before them. A read of it that
+	// failed is kept, so the dashboard says the page is missing and why.
+	const homeSlug = customization?.entitled ? customization.settings.home_page : '';
+	const homeReading = homeSlug ? section(getCustomPage(client, homeSlug), couldNotLoad('the home page')) : null;
 
 	/*
 	 * Every windowed read is told the window. The analytics summary with no
@@ -112,16 +117,51 @@ export const load: PageServerLoad = async (event) => {
 	const ifSuperAdmin = <T>(offered: boolean, read: () => Promise<T>): Promise<T | null> =>
 		superAdmin ? ifAdmin(offered, read) : Promise.resolve(null);
 
-	const count = (status: string) =>
+	/*
+	 * The lists under "What changed" stream, so the tiles above them paint
+	 * without waiting. A recent entry can carry a whole page of blocks, and
+	 * five of them are a read of their own. A list nobody asks for is null
+	 * from the first render.
+	 */
+	const later = <T>(offered: boolean, read: () => Promise<T>) =>
+		isAdmin && stock && offered ? streamRead(read()) : null;
+
+	// The entries tile counts from a read of one entry, apart from the
+	// streamed list, so the count is in the first paint.
+	const count = (status?: string) =>
 		ifAdmin(offers.content, () =>
 			client
-				.get<ListEnvelope<RecentEntry>>(`/api/admin/content?status=${status}&limit=1&offset=0`)
+				.get<ListEnvelope<RecentEntry>>(`/api/admin/content?${status ? `status=${status}&` : ''}limit=1&offset=0`)
 				.then(statedTotal),
 		);
 
+	// Started before the tiles' reads, so they run alongside them. An entry
+	// comes with every field it has, a page of blocks included, so only the
+	// fields the list draws go to the browser.
+	const entries = later(offers.content, () =>
+		client
+			.get<ListEnvelope<RecentEntry>>(`/api/admin/content?limit=${RECENT}&offset=0`)
+			.then((res) => rowsOf(res).map(recentEntry)),
+	);
+	// Not listDeadLetters(): its declared envelope is items and total, and
+	// the engine sends data and total_count, so the list reads as empty.
+	const deadLetters = later(offers.webhooks, () =>
+		client
+			.get<ListEnvelope<DeadLetter>>(`/api/admin/webhook-dead-letters?status=pending&limit=${RECENT}&offset=0`)
+			.then(rowsOf),
+	);
+	const audit = later(offers.audit, () =>
+		client.get<AuditEntry[] | ListEnvelope<AuditEntry>>(`/api/admin/audit-log?limit=${RECENT}&offset=0`).then(rowsOf),
+	);
+	const errors = later(offers.logs, () =>
+		client
+			.get<LogSearchResponse>(`/api/admin/logs/search?level=ERROR&from=${encodeURIComponent(from)}&limit=${RECENT}`)
+			.then((res) => res.results ?? []),
+	);
+
 	const [
 		schemas,
-		content,
+		entryTotal,
 		published,
 		drafts,
 		summary,
@@ -130,18 +170,13 @@ export const load: PageServerLoad = async (event) => {
 		jobs,
 		volume,
 		webhooks,
-		deadLetters,
-		audit,
-		errors,
 		controls,
 	] = await Promise.all([
 		// Any signed-in reader may list the schemas.
 		offers.schema
 			? section(getSchemas(client), couldNotLoad('the content types'))
 			: Promise.resolve(null),
-		ifAdmin(offers.content, () =>
-			client.get<ListEnvelope<RecentEntry>>(`/api/admin/content?limit=${RECENT}&offset=0`),
-		),
+		count(),
 		count('published'),
 		count('draft'),
 		ifAdmin(offers.analytics, () => getSummary({ from }, client)),
@@ -150,23 +185,6 @@ export const load: PageServerLoad = async (event) => {
 		ifSuperAdmin(offers.jobs, () => client.get<Job[] | { jobs: Job[] }>('/api/admin/jobs')),
 		ifAdmin(offers.logs, () => getLogVolume(client, window)),
 		ifAdmin(offers.webhooks, () => getGlobalHealth(client)),
-		// Not listDeadLetters(): its declared envelope is items and total, and
-		// the engine sends data and total_count, so the list reads as empty.
-		ifAdmin(offers.webhooks, () =>
-			client.get<ListEnvelope<DeadLetter>>(
-				`/api/admin/webhook-dead-letters?status=pending&limit=${RECENT}&offset=0`
-			)
-		),
-		ifAdmin(offers.audit, () =>
-			client.get<AuditEntry[] | ListEnvelope<AuditEntry>>(
-				`/api/admin/audit-log?limit=${RECENT}&offset=0`
-			)
-		),
-		ifAdmin(offers.logs, () =>
-			client.get<LogSearchResponse>(
-				`/api/admin/logs/search?level=ERROR&from=${encodeURIComponent(from)}&limit=${RECENT}`
-			)
-		),
 		// The security report is a super admin route, so no other role is
 		// asked for it. Null means it was not read, and nothing is drawn from it.
 		ifSuperAdmin(true, () => getSecurityControls(client)),
@@ -188,12 +206,7 @@ export const load: PageServerLoad = async (event) => {
 		controlFailures: controls ? controls.failures : null,
 	};
 
-	// The tenant's own page, when it chose one, leads the dashboard. A read of
-	// it that failed is kept, so the dashboard says the page is missing and why.
-	const homeSlug = customization?.entitled ? customization.settings.home_page : '';
-	const homeRead = homeSlug
-		? await section(getCustomPage(client, homeSlug), couldNotLoad('the home page'))
-		: null;
+	const homeRead = homeReading ? await homeReading : null;
 	const homePage = homeRead?.ok ? homeRead.value : null;
 	const homeBlocks = homePage ? await resolveBlocks(client, homePage.blocks) : [];
 
@@ -212,18 +225,23 @@ export const load: PageServerLoad = async (event) => {
 		home: homeRead && !homeRead.ok ? { slug: homeSlug, gate: homeRead.gate } : null,
 		// Each list is null when its read failed or was not made, so a failure
 		// never draws as a quiet instance.
-		entries: content ? rowsOf(content) : null,
-		entryTotal: statedTotal(content),
+		entries,
+		entryTotal,
 		entriesByStatus: published === null || drafts === null ? null : { published, drafts },
 		...data,
 		attention: attentionOf(data, window),
 		traffic: trend ? hoursOf(trend.points, since, now) : null,
 		endpoints: endpoints ? endpoints.items.map(endpointOf) : null,
-		deadLetters: deadLetters ? rowsOf(deadLetters) : null,
-		audit: audit ? rowsOf(audit) : null,
-		errors: errors ? (errors.results ?? []) : null,
+		deadLetters,
+		audit,
+		errors,
 	};
 };
+
+/** An entry with only the fields the recent entries list draws. */
+function recentEntry({ id, schema, title, slug, status, updated_at }: RecentEntry): RecentEntry {
+	return { id, schema, title, slug, status, updated_at };
+}
 
 /** The traffic tile: requests in the window, the share that failed, and p95 latency. */
 function requestsOf(summary: Summary): { total: number; errorRate: number; p95: number } {

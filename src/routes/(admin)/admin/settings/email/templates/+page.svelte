@@ -16,6 +16,9 @@
 	import { REQUIRED_PURPOSE, type EmailTemplate, type TemplateStatus } from '#lib/api/email-templates.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -225,8 +228,8 @@
 	{/if}
 </PageShell>
 
-<Drawer bind:open title={editing ? `Edit ${editing.key}` : 'New template'}>
-	<form method="POST" action="?/save" id="template-form" use:enhance={save.enhance} class="flex flex-col gap-4">
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.key}` : 'New template'}>
+	<form {@attach drawerEdits.form} method="POST" action="?/save" id="template-form" use:enhance={save.enhance} class="flex flex-col gap-4">
 		<FormErrors message={saveFailure?.error} refused={saveFailure ? formRefusal(saveFailure) : null} />
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />

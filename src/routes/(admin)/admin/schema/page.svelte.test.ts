@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
+import { firstLoad } from '#lib/progressive.svelte.ts';
 import type { PageData } from './$types';
 
 // Each form's submit handler, by its action, so a case can hand the page an
@@ -289,20 +290,21 @@ describe('schema builder relation panel', () => {
 		expect(container.querySelector('aside')?.contains(buttons[0])).toBe(false);
 	});
 
-	it('folds the list to its header below lg once a schema is open, moving its rows, and brings it back', async () => {
+	it('folds the list to its header below lg once a schema is open, at once, and brings it back', async () => {
 		render(SchemaPage, { props: { data: data(), form: null } });
 		expect(screen.queryByRole('button', { name: 'Show the list' })).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		const rail = document.getElementById('schema-rail') as HTMLElement;
-		const folded = () => ['max-lg:grid-rows-[0fr]', 'max-lg:invisible'].every((c) => rail.classList.contains(c));
-		for (const c of ['grid', 'transition-[grid-template-rows,visibility]', 'duration-base', 'ease-move']) expect(rail.classList).toContain(c);
-		expect(rail.className).not.toContain('max-lg:hidden');
+		const folded = () => rail.classList.contains('max-lg:hidden');
+		// Rows that travel above the editor move it on every frame, so the list
+		// takes its height at once and its rows enter with transform and opacity.
+		expect(rail.className).not.toMatch(/transition|grid-rows/);
+		for (const c of ['transition-[translate,opacity]', 'duration-base', 'ease-enter', 'starting:opacity-0']) expect(rail.children[0].classList).toContain(c);
 		expect(folded()).toBe(true);
 		const show = screen.getByRole('button', { name: 'Show the list' });
 		expect(show.getAttribute('aria-expanded')).toBe('false');
 		await fireEvent.click(show);
 		expect(folded()).toBe(false);
-		expect(rail.classList).toContain('grid-rows-[1fr]');
 		expect(screen.getByRole('button', { name: 'Hide the list' }).getAttribute('aria-expanded')).toBe('true');
 		await fireEvent.click(screen.getByRole('button', { name: 'Authors' }));
 		expect(folded()).toBe(true);
@@ -452,6 +454,131 @@ describe('schema builder relation panel', () => {
 		const lead = screen.getByText(/set any field's type to/);
 		const table = screen.getByRole('table');
 		expect(lead.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+});
+
+describe('schema builder opening a long content type', () => {
+	function longType(lastName = 'f9') {
+		return {
+			name: 'long',
+			display_name: 'Long',
+			fields: Array.from({ length: 10 }, (_, i) => ({
+				id: `f-${i}`,
+				name: i === 9 ? lastName : `f${i}`,
+				field_type: 'text',
+				required: false,
+				unique: false,
+				indexed: false,
+			})),
+		};
+	}
+	const rowNames = () => [...document.querySelectorAll<HTMLInputElement>('[data-field-row] input[aria-label="Field name"]')].map((i) => i.value);
+
+	function wideWindow() {
+		vi.stubGlobal('innerHeight', 900);
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+	}
+
+	afterEach(() => {
+		firstLoad.done = false;
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('draws the rows that fill the window in the click, and the rest and what follows them after the first paint', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5']);
+		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+
+		vi.advanceTimersToNextFrame();
+		vi.advanceTimersToNextTimer();
+		flushSync();
+		expect(rowNames()).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9']);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+	});
+
+	it('draws every row when a type opens before the first page has loaded', async () => {
+		vi.useFakeTimers();
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(10);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+	});
+
+	it('keeps Add field and what follows the rows when a field is added to a type the first draw held whole', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		const six = { ...longType(), fields: longType().fields.slice(0, 6) };
+		render(SchemaPage, { props: { data: data({ schemas: [six] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(6);
+		const add = screen.getByRole('button', { name: 'Add field' });
+		add.focus();
+
+		await fireEvent.click(add);
+		flushSync();
+		expect(rowNames()).toHaveLength(7);
+		expect(screen.getByRole('button', { name: 'Add field' })).toBe(add);
+		expect(document.activeElement).toBe(add);
+		expect(screen.getByTestId('schema-indexes')).toBeTruthy();
+	});
+
+	it('drops the rows of the type before at once when another type opens', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		vi.stubGlobal('innerHeight', 900);
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }));
+		// A browser plays each row's exit. This animation never ends, so a row
+		// left to fade out stays on the page, as it does for a while in Chrome.
+		const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+		Object.defineProperty(Element.prototype, 'animate', {
+			configurable: true,
+			writable: true,
+			value: () => ({ onfinish: null, cancel() {}, playState: 'running', currentTime: 0 }),
+		});
+		try {
+			const other = {
+				name: 'other',
+				display_name: 'Other',
+				fields: longType().fields.map((f, i) => ({ ...f, id: `g-${i}`, name: `g${i}` })),
+			};
+			render(SchemaPage, { props: { data: data({ schemas: [longType(), other] }), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+			vi.advanceTimersToNextFrame();
+			vi.advanceTimersToNextTimer();
+			flushSync();
+			expect(rowNames()).toHaveLength(10);
+
+			await fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+			flushSync();
+			expect(rowNames()).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5']);
+		} finally {
+			if (original) Object.defineProperty(Element.prototype, 'animate', original);
+			else delete (Element.prototype as { animate?: unknown }).animate;
+		}
+	});
+
+	it('draws every row before it takes the reader to a problem in a row not drawn yet', async () => {
+		vi.useFakeTimers();
+		firstLoad.done = true;
+		wideWindow();
+		render(SchemaPage, { props: { data: data({ schemas: [longType('f0')] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+		expect(rowNames()).toHaveLength(6);
+
+		await fireEvent.click(screen.getByRole('button', { name: /2 problems/ }));
+		const jumps = within(screen.getByTestId('schema-problems')).getAllByRole('button', { name: /f0 is used by more than one field/ });
+		await fireEvent.click(jumps[1]);
+		await tick();
+		await tick();
+		expect(rowNames()).toHaveLength(10);
+		expect(document.activeElement?.id).toBe('field-name-f-9');
 	});
 });
 
@@ -609,6 +736,7 @@ describe('schema builder localization flag', () => {
 			},
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: /localization/ }) as HTMLInputElement;
 		expect(box.checked).toBe(true);
 		expect(box.disabled).toBe(true);
@@ -640,6 +768,21 @@ describe('schema builder rail', () => {
 		});
 
 		expect(screen.getByText('No content types match this filter.')).toBeTruthy();
+	});
+
+	// A computed style read while the click builds the editor makes a browser
+	// recalculate the style of the whole page before the click can paint.
+	it('reads no computed style while a click opens a content type', async () => {
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const posts = screen.getByRole('button', { name: 'Posts' });
+		const reads = vi.spyOn(window, 'getComputedStyle');
+		try {
+			await fireEvent.click(posts);
+			expect(reads).not.toHaveBeenCalled();
+		} finally {
+			reads.mockRestore();
+		}
+		expect(screen.getByRole('combobox', { name: 'Type, title' })).toBeTruthy();
 	});
 });
 
@@ -1063,4 +1206,171 @@ describe('heading outline', () => {
 			}
 		});
 	}
+});
+
+describe('schema builder field catalog', () => {
+	/** A definition as the engine answers it, with every key of the field catalog and no client ids. */
+	const stored = () => ({
+		name: 'orders',
+		display_name: 'Orders',
+		format_version: 1,
+		fields: [
+			{ name: 'id', field_type: 'uid', required: true, unique: true, indexed: true, system: true },
+			{ name: 'title', field_type: 'text', required: true, unique: false, indexed: false, options: ['draft', 'live'], default: 'draft', read_only: true },
+			{ name: 'code', field_type: 'integer', required: false, unique: false, indexed: false },
+			{ name: 'slug', field_type: 'slug', required: false, unique: true, indexed: false, source: 'title' },
+			{
+				name: 'lines',
+				field_type: 'json',
+				required: false,
+				unique: false,
+				indexed: false,
+				repeatable: true,
+				fields: [
+					{ name: 'sku', field_type: 'text', required: true, unique: false, indexed: false, options: ['a1', 'b2'], validation: [{ rule: 'regex', value: '^[a-z0-9]+$' }] },
+					{ name: 'meta', field_type: 'json', required: false, unique: false, indexed: false, fields: [{ name: 'note', field_type: 'text', required: false, unique: false, indexed: false }] },
+				],
+			},
+		],
+		indexes: [{ fields: ['title', 'code'], unique: true }],
+	});
+
+	async function openOrders() {
+		const view = render(SchemaPage, { props: { data: data({ schemas: [stored()] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Orders' }));
+		return view;
+	}
+
+	const posted = (container: HTMLElement) => JSON.parse((container.querySelector('form[action="?/save"] input[name="schema"]') as HTMLInputElement).value);
+
+	it('sends back exactly the definition it loaded when nothing was edited', async () => {
+		const { container } = await openOrders();
+		expect(screen.getByText('Saved')).toBeTruthy();
+		expect(posted(container)).toEqual(stored());
+	});
+
+	/** Hands the page the engine's answer to a save, as the form's submit handler receives it. */
+	async function refuse(error: string) {
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: { type: 'failure', status: 422, data: { scope: 'save', error } },
+		});
+		await tick();
+	}
+
+	it('sends back what it loaded after every new control is opened, left and set back', async () => {
+		const { container } = await openOrders();
+		const touch = async (el: HTMLElement) => {
+			await fireEvent.focus(el);
+			await fireEvent.blur(el);
+		};
+		for (const name of [...screen.getAllByRole('textbox', { name: /^Field name/ })]) await touch(name);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Help text and options, title' }));
+		const options = screen.getByRole('textbox', { name: 'Options' }) as HTMLTextAreaElement;
+		await fireEvent.focus(options);
+		await fireEvent.input(options, { target: { value: options.value } });
+		await fireEvent.blur(options);
+
+		await pickType('title', 'text');
+		await pickOption(screen.getByRole('combobox', { name: 'Built from' }), 'title');
+		await pickOption(screen.getByRole('combobox', { name: 'Type, lines.sku' }), 'text');
+
+		for (const box of [
+			screen.getAllByRole('checkbox', { name: /^Repeatable/ })[0],
+			screen.getByRole('checkbox', { name: 'Required, lines.sku' }),
+			screen.getByRole('checkbox', { name: 'Unique, index 1' }),
+			screen.getByRole('checkbox', { name: 'Read-only, title' }),
+		]) {
+			await fireEvent.click(box);
+			await fireEvent.click(box);
+		}
+
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Move title' }), { key: 'ArrowDown', altKey: true });
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Move title' }), { key: 'ArrowUp', altKey: true });
+
+		expect(posted(container)).toEqual(stored());
+		expect(screen.getByText('Saved')).toBeTruthy();
+	});
+
+	it('lands a refusal three levels deep on the field it names', async () => {
+		await openOrders();
+		await refuse('invalid content type: field "lines.meta.note": validation error: a field inside a json field takes no default');
+		const name = screen.getByRole('textbox', { name: 'Field name, in lines.meta' });
+		expect((name as HTMLInputElement).value).toBe('note');
+		expect(name.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement).toBe(name);
+	});
+
+	it('lands a save refusal on the control it names, a field inside a json field included', async () => {
+		await openOrders();
+		await fireEvent.input(screen.getAllByRole('textbox', { name: 'Field name, in lines' })[0], { target: { value: 'part' } });
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'invalid content type: field "lines.part": validation error: option "a1" is listed twice' },
+			},
+		});
+		await tick();
+		const box = screen.getByRole('textbox', { name: 'Options of lines.part' });
+		expect(box.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement).toBe(box);
+		expect(document.getElementById(box.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim()).toBe('Option "a1" is listed twice.');
+
+		// The refusal belongs to the definition it refused, so an edit clears it.
+		await fireEvent.input(box, { target: { value: 'a1\nc3' } });
+		expect(box.getAttribute('aria-invalid')).not.toBe('true');
+	});
+
+	it('lands a refusal by its code and params when its words name no control', async () => {
+		await openOrders();
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'The value list repeats itself.', code: 'SCHEMA_DEFINITION_INVALID', params: { field: 'lines.sku', key: 'options' } },
+			},
+		});
+		await tick();
+		const box = screen.getByRole('textbox', { name: 'Options of lines.sku' });
+		expect(box.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement).toBe(box);
+		expect(document.getElementById(box.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent?.trim()).toBe('The value list repeats itself.');
+	});
+
+	it('lands an index refusal on the fields of that index', async () => {
+		await openOrders();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add index' }));
+		const submit = forms.handlers.get('?/save') as SubmitFunction;
+		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({
+			...input,
+			update: vi.fn(async () => {}),
+			result: {
+				type: 'failure',
+				status: 422,
+				data: { scope: 'save', error: 'invalid content type: indexes[0]: validation error: index _cuidx_orders_title_code_9f86d081 over title, code takes up to 2048 bytes an entry, and this database keys at most 1700' },
+			},
+		});
+		await tick();
+		const fieldsOf = document.getElementById('index-fields-0')?.closest('[data-field]');
+		expect(fieldsOf?.contains(document.activeElement)).toBe(true);
+		expect(document.body.textContent).toContain('Index _cuidx_orders_title_code_9f86d081 over title, code takes up to 2048 bytes an entry, and this database keys at most 1700.');
+	});
 });

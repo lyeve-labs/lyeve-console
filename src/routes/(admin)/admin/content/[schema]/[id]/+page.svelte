@@ -30,6 +30,8 @@
 	import { ICON } from '#lib/icon.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
+	import { untrack } from 'svelte';
+	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -44,18 +46,39 @@
 	// Every action on this page ends back on this same route, by a redirect
 	// or by the data reload after an enhanced post, which swaps `data` without
 	// remounting, so a one-time initializer would go on showing the
-	// pre-action values and restore would appear to do nothing. Plain
-	// variable, not $state, so the effect does not depend on what it writes.
+	// pre-action values and restore would appear to do nothing. Publish,
+	// Unpublish and the side panels post their own forms and reload the entry
+	// too, and the values they reload are the ones the reader may have typed
+	// over. So a reload refills each field the reader has not changed since
+	// the last fill, and keeps each one they have. A field someone saved from
+	// another tab shows its new value, so the next Save never writes the old
+	// one back. Another entry, or a restore, refills every field. Plain
+	// variables, not $state, so the effect does not depend on what it writes.
+	const fieldText = (values: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 	// svelte-ignore state_referenced_locally
 	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
+	// svelte-ignore state_referenced_locally
+	let seededId = data.item?.id;
+	// svelte-ignore state_referenced_locally
+	let seededFields = fieldText(formValues);
+	let replacing = false;
 	$effect(() => {
 		const version = `${data.item?.id}:${data.item?.updated_at}`;
 		if (version === seededVersion) return;
 		seededVersion = version;
-		formValues = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
+		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
+		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
+		const keep = !replacing && data.item?.id === seededId;
+		const typed = (key: string) => keep && JSON.stringify(current[key]) !== seededFields[key];
+		const merged = Object.fromEntries(Object.keys(stored).map((key) => [key, typed(key) ? current[key] : stored[key]]));
+		seededFields = fieldText(stored);
+		seededId = data.item?.id;
+		formValues = merged;
 	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
+	let pathErrors = $state<Record<string, string>>({});
 	const save = tracked(() => {});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
@@ -65,15 +88,30 @@
 	// whether it would throw away edits nobody saved.
 	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
 	const restore = tracked(async ({ cancel, formData }) => {
-		if (serialized === pristine) return;
-		const revision = String(formData.get('rev_num') ?? '');
-		if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
-			cancel();
+		if (serialized !== pristine) {
+			const revision = String(formData.get('rev_num') ?? '');
+			if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
+				cancel();
+				return;
+			}
 		}
+		// The restored values replace the form whatever it holds, which the
+		// reader agreed to above. A refused restore leaves the edits alone,
+		// and so does one that left the entry as it was, so the next reload
+		// from Publish never takes the restore's permission.
+		return async ({ result, update }) => {
+			replacing = result.type !== 'failure' && result.type !== 'error';
+			try {
+				await update();
+			} finally {
+				replacing = false;
+			}
+		};
 	});
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 
 	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
+	guardUnsaved({ dirty: () => dirty });
 	// A field whose links could not be read opened empty, and posting it would
 	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(
@@ -92,6 +130,7 @@
 		if (form && 'fieldErrors' in form && form.fieldErrors) {
 			validationErrors = form.fieldErrors as Record<string, string>;
 			errorKeys = ('errorKeys' in form && form.errorKeys ? form.errorKeys : {}) as Record<string, string>;
+			pathErrors = ('pathErrors' in form && form.pathErrors ? form.pathErrors : {}) as Record<string, string>;
 		}
 	});
 
@@ -101,6 +140,7 @@
 			e.preventDefault();
 			validationErrors = errors;
 			errorKeys = {};
+			pathErrors = {};
 		}
 	}
 
@@ -109,6 +149,10 @@
 	// Without update the reader's rules let them read the entry and change
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
+	let canPublish = $derived(canUpdate && !!data.canPublish);
+	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
+	// so the page says so beside them while there are any.
+	let dirty = $derived(canUpdate && serialized !== pristine);
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.
@@ -246,14 +290,19 @@
 								<EyeOff size={ICON.sm} /> Unpublish
 							</Button>
 						</form>
-					{:else if canUpdate}
+					{:else if canPublish}
 						<form method="POST" action={actionWithQuery('publish', listQuery)} use:enhance={publish.enhance}>
-							<Button variant="primary" size="sm" type="submit" loading={publish.pending}>
+							<Button variant="primary" size="sm" type="submit" loading={publish.pending} aria-describedby={dirty ? 'publish-unsaved' : undefined}>
 								<Eye size={ICON.sm} /> Publish
 							</Button>
 						</form>
 					{/if}
 				</div>
+				{#if canPublish && !isPublished && dirty}
+					<p id="publish-unsaved" class="text-xs text-muted">Publish does not include your unsaved changes. Save them first.</p>
+				{:else if canUpdate && !canPublish && !isPublished}
+					<p class="text-xs text-muted">Only an admin or a super admin can publish entries.</p>
+				{/if}
 			{/if}
 			<div class="flex items-center gap-2">
 				{#if revisions.length > 0 || hiddenOlder > 0}
@@ -293,10 +342,12 @@
 		</div>
 	{/snippet}
 
-	<!-- The history stays mounted and travels open: its rows below the large
-	     breakpoint, where it stacks under the form, and its width beside it.
-	     The space between the two is the history's own padding, so it closes
-	     with it. -->
+	<!-- The history stays mounted, so the toggle always has its target. It
+	     stacks under the form below the large breakpoint and sits beside it
+	     above. It takes its size at once, because a width or rows that travel
+	     lay out the whole form again on every frame, and its card enters with
+	     transform and opacity. The space between the two is the history's own
+	     padding, so it goes with it. -->
 	<div class="flex flex-col lg:flex-row lg:items-start">
 		<div class="min-w-0 flex-1">
 			{#if restored !== null}
@@ -378,6 +429,8 @@
 							{formValues}
 							{validationErrors}
 							{errorKeys}
+							{pathErrors}
+							stored={data.item?.data}
 							relations={data.relations}
 							linksFailed={data.linksFailed}
 							inverse={data.inverse}
@@ -440,85 +493,84 @@
 			id="revision-history"
 			data-testid="revision-history"
 			inert={!showHistory}
-			class="grid overflow-hidden transition-[grid-template-rows,width] duration-base ease-move lg:shrink-0 lg:grid-rows-[1fr]
-				{showHistory ? 'grid-rows-[1fr] lg:w-69' : 'grid-rows-[0fr] lg:w-0'}"
+			class="pt-5 lg:w-69 lg:shrink-0 lg:pt-0 lg:pl-5 {showHistory ? '' : 'hidden'}"
 		>
-			<div class="min-h-0 lg:w-69">
-				<div class="pt-5 lg:pt-0 lg:pl-5">
-					<Card pad="none">
-						{#snippet header()}
-							<SectionHeading level={3}>Revision history</SectionHeading>
-						{/snippet}
-						<ul class="max-h-96 divide-y divide-line overflow-y-auto">
-							{#each revisions as rev (rev.id)}
-								<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
-									<button
-										type="button"
-										class="w-full rounded text-left outline-none focus-visible:ring-2
-											focus-visible:ring-focus"
-										onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
-									>
-										<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
-										<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
-									</button>
-									{#if selectedRev === rev.id && canUpdate}
-										<div class="mt-2 grid" transition:motion.collapse>
-											<div class="min-h-0">
-												<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
-													<input type="hidden" name="rev_num" value={rev.revision_num} />
-													<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
-														<RotateCcw size={ICON.sm} /> Restore
-													</Button>
-												</form>
-											</div>
-										</div>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-						{#if openedRevision}
-							<div class="grid" transition:motion.collapse>
-								<div class="min-h-0">
-									<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
-										<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
-										<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
-										<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
-										{#if canUpdate}
-											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
-												<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
+			<div
+				class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 lg:starting:translate-x-2 lg:starting:translate-y-0"
+			>
+				<Card pad="none">
+					{#snippet header()}
+						<SectionHeading level={3}>Revision history</SectionHeading>
+					{/snippet}
+					<ul class="max-h-96 divide-y divide-line overflow-y-auto">
+						{#each revisions as rev (rev.id)}
+							<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
+								<button
+									type="button"
+									class="w-full rounded text-left outline-none focus-visible:ring-2
+										focus-visible:ring-focus"
+									onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
+								>
+									<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
+									<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
+								</button>
+								{#if selectedRev === rev.id && canUpdate}
+									<div class="mt-2 grid" transition:motion.collapse>
+										<div class="min-h-0">
+											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
+												<input type="hidden" name="rev_num" value={rev.revision_num} />
 												<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
 													<RotateCcw size={ICON.sm} /> Restore
 												</Button>
 											</form>
-										{/if}
+										</div>
 									</div>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if openedRevision}
+						<div class="grid" transition:motion.collapse>
+							<div class="min-h-0">
+								<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
+									<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
+									<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
+									<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
+									{#if canUpdate}
+										<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
+											<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
+											<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+												<RotateCcw size={ICON.sm} /> Restore
+											</Button>
+										</form>
+									{/if}
 								</div>
 							</div>
-						{/if}
-						{#if olderHidden || olderUnlisted > 0 || revisionError}
-							<div class="flex flex-col gap-3 border-t border-line p-3">
-								{#if olderUnlisted > 0 && !olderHidden}
-									<p class="text-xs text-muted">
-										Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
-									</p>
+						</div>
+					{/if}
+					{#if olderHidden || olderUnlisted > 0 || revisionError}
+						<div class="flex flex-col gap-3 border-t border-line p-3">
+							{#if olderUnlisted > 0 && !olderHidden}
+								<p class="text-xs text-muted">
+									Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
+								</p>
+								{#if nextOlder > 0}
+									{@render revisionOpener()}
+								{/if}
+							{/if}
+							{#if olderHidden}
+								<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
 									{#if nextOlder > 0}
 										{@render revisionOpener()}
 									{/if}
-								{/if}
-								{#if olderHidden}
-									<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
-										{#if nextOlder > 0}
-											{@render revisionOpener()}
-										{/if}
-									</OlderHidden>
-								{/if}
-								{#if revisionError}
-									<FormErrors message={revisionError} refused={revisionRefusal} />
-								{/if}
-							</div>
-						{/if}
-					</Card>
-				</div>
+								</OlderHidden>
+							{/if}
+							{#if revisionError}
+								<FormErrors message={revisionError} refused={revisionRefusal} />
+							{/if}
+						</div>
+					{/if}
+				</Card>
 			</div>
 		</aside>
 	</div>

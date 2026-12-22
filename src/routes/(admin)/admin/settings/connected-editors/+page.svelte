@@ -43,6 +43,9 @@
 		type ConnectionRequest,
 	} from '#lib/api/connected-editors.ts';
 	import type { ActionData, PageData } from './$types';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -390,14 +393,14 @@
 </PageShell>
 
 {#if data.gate.state === 'ok'}
-<Drawer bind:open title="Approve a connection" onclose={close}>
+<Drawer dirty={drawerEdits.dirty} bind:open title="Approve a connection" onclose={close}>
 	<div class="flex flex-col gap-5">
 		<p class="text-sm text-muted">
 			Approve only a code you started in the builder in the last 10 minutes. If someone sends you a code, they
 			are asking for access to your pages.
 		</p>
 
-		<form bind:this={lookupForm} method="POST" action="?/lookup" use:enhance={drawerSubmit}>
+		<form {@attach drawerEdits.form} bind:this={lookupForm} method="POST" action="?/lookup" use:enhance={drawerSubmit}>
 			<!-- The label sits above the row and the message under the input alone,
 			     so Find request stays level with the input box whatever shows under it. -->
 			<Field id="connected-editors-code" label="Code">
@@ -443,7 +446,7 @@
 		{#if request}
 			<div class="grid" transition:motion.collapse|global>
 				<div class="min-h-0">
-					<form
+					<form {@attach drawerEdits.form}
 						id="connected-editors-approve"
 						method="POST"
 						action="?/approve"

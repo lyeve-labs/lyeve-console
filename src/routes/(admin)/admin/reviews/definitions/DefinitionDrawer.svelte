@@ -30,6 +30,9 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+
+	const drawerEdits = unsavedEdits();
 
 	interface Props {
 		open?: boolean;
@@ -156,8 +159,8 @@
 	}
 </script>
 
-<Drawer bind:open title="New definition">
-	<form
+<Drawer dirty={drawerEdits.dirty} bind:open title="New definition">
+	<form {@attach drawerEdits.form}
 		method="POST"
 		action="?/create"
 		id="definition-form"

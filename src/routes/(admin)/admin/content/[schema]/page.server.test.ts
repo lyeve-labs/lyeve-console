@@ -3,10 +3,10 @@ import type { Cookies } from '@sveltejs/kit';
 
 // The real session client, so every read goes through the event's fetch with
 // the session's headers.
-vi.mock('#lib/server/authz.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/server/authz.ts')>()),
-	requireUser: vi.fn(async () => ({ id: 'u1' })),
-}));
+vi.mock('#lib/server/authz.ts', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/server/authz.ts')>();
+	return { ...original, requireUser: vi.fn(async () => ({ id: 'u1' })), exactParse: vi.fn(original.exactParse) };
+});
 
 const rest = vi.hoisted(() => ({
 	getSchemas: vi.fn(async () => [{ name: 'posts', display_name: 'Posts' }]),
@@ -14,9 +14,29 @@ const rest = vi.hoisted(() => ({
 }));
 vi.mock('@lyeve-labs/client-rest', () => rest);
 
+// The definitions the list resolves its view against: the listed type as the
+// definition read answers it, and the related types and access a test sets.
+const definitions = vi.hoisted(() => ({
+	related: {} as Record<string, unknown>,
+	access: {} as Record<string, unknown>,
+}));
+vi.mock('#lib/server/list-definitions.ts', () => ({
+	readListDefinitions: vi.fn(async (_event: unknown, name: string) => ({
+		def: await rest.getSchema(),
+		defs: { ...definitions.related },
+		access: { ...definitions.access },
+	})),
+}));
+
+beforeEach(() => {
+	definitions.related = {};
+	definitions.access = {};
+});
+
 import { ApiError } from '@lyeve-labs/client';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
+import { exactParse } from '#lib/server/authz.ts';
 
 /**
  * The load's own return type is widened by the framework to include void, so
@@ -270,11 +290,31 @@ describe('content listing, an integer past 2^53', () => {
 		expect(result.items.value[0].data.views).toBe('9007199254740993');
 		expect(result.items.value[0].data.stats).toEqual({ big: 1790000000000000000 });
 	});
+
+	it('reads the page a second time only when an integer column shows', async () => {
+		rest.getSchema.mockResolvedValue({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'views', field_type: 'integer' },
+			],
+		} as never);
+		await runLoad('?columns=headline', { data: rows(3), total_count: 3 });
+		expect(exactParse).not.toHaveBeenCalled();
+		await runLoad('?columns=views', { data: rows(3), total_count: 3 });
+		expect(exactParse).toHaveBeenCalledTimes(1);
+		rest.getSchema.mockResolvedValue({ name: 'posts', display_name: 'Posts', fields: [] });
+	});
 });
 
 // A link to an author is stored as the author's id. The table shows the
 // author's title instead, read once for the linked content type.
 describe('content listing names linked entries', () => {
+	// Entry ids, which are the only ids a read by id sends.
+	const A1 = '0a1d5c3e-2b4f-4c6a-8e9d-1f2a3b4c5d6e';
+	const MISSING = '7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f';
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
@@ -290,12 +330,12 @@ describe('content listing names linked entries', () => {
 		} as never);
 		const posts = {
 			data: [
-				{ ...rows(1)[0], body: { headline: 'h', author: 'a1' } },
-				{ ...rows(1, 1)[0], body: { headline: 'h', author: 'missing' } },
+				{ ...rows(1)[0], body: { headline: 'h', author: A1 } },
+				{ ...rows(1, 1)[0], body: { headline: 'h', author: MISSING } },
 			],
 			total_count: 2,
 		};
-		const authors = { data: [{ id: 'a1', title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
+		const authors = { data: [{ id: A1, title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const u = new URL(String(input), 'http://localhost');
 			const body = u.searchParams.get('schema') === 'author' ? authors : posts;
@@ -310,10 +350,43 @@ describe('content listing names linked entries', () => {
 		} as never)) as unknown as Loaded;
 
 		if (!result.items.ok) throw new Error('the listing failed');
-		expect(result.items.value[0].data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(result.items.value[1].data.author).toBe('missing');
+		expect(result.items.value[0].data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(result.items.value[1].data.author).toBe(MISSING);
 		const authorReads = fetch.mock.calls.filter((c) => String(c[0]).includes('schema=author'));
 		expect(authorReads).toHaveLength(1);
+	});
+
+	it('titles a linked entry however far down its content type it sits', async () => {
+		rest.getSchema.mockResolvedValueOnce({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' }],
+		} as never);
+		const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+		const far = uuid(950);
+		const posts = { data: [{ ...rows(1)[0], body: { author: far } }], total_count: 1 };
+		const fetch = vi.fn(async (input: string | URL | Request) => {
+			const u = new URL(String(input), 'http://localhost');
+			let body: unknown = posts;
+			if (u.searchParams.get('schema') === 'author') {
+				const wanted = u.searchParams.getAll('filters[id][in]');
+				// A page of the author list, capped where the engine caps it, never reaches the 950th author.
+				const page = Array.from({ length: Math.min(Number(u.searchParams.get('limit')), 500) }, (_, i) => ({ id: uuid(i), title: `Author ${i}` }));
+				body = { data: wanted.length ? wanted.map((id) => ({ id, title: 'Far Author' })) : page, total_count: 1000 };
+			}
+			return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		});
+		const result = (await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts'),
+		} as never)) as unknown as Loaded;
+
+		if (!result.items.ok) throw new Error('the listing failed');
+		expect(result.items.value[0].data.author).toEqual({ id: far, title: 'Far Author' });
+		const authorReads = fetch.mock.calls.map((c) => new URL(String(c[0]), 'http://localhost')).filter((u) => u.searchParams.get('schema') === 'author');
+		expect(authorReads.map((u) => u.searchParams.getAll('filters[id][in]'))).toEqual([[far]]);
 	});
 
 	it('reads a link stored under its key column, the way the console form writes it', async () => {
@@ -327,15 +400,15 @@ describe('content listing names linked entries', () => {
 		} as never);
 		const posts = {
 			data: [
-				{ ...rows(1)[0], body: { author_id: 'a1', edited_by: 'a1' } },
-				{ ...rows(1, 1)[0], body: { author: 'a1' } },
-				{ ...rows(1, 2)[0], body: { author_id: 'missing' } },
-				{ ...rows(1, 3)[0], body: { author_id: '', author: 'a1' } },
-				{ ...rows(1, 4)[0], body: { author_id: 'missing', author: { id: 'b2', title: 'Bo Lee' } } },
+				{ ...rows(1)[0], body: { author_id: A1, edited_by: A1 } },
+				{ ...rows(1, 1)[0], body: { author: A1 } },
+				{ ...rows(1, 2)[0], body: { author_id: MISSING } },
+				{ ...rows(1, 3)[0], body: { author_id: '', author: A1 } },
+				{ ...rows(1, 4)[0], body: { author_id: MISSING, author: { id: 'b2', title: 'Bo Lee' } } },
 			],
 			total_count: 5,
 		};
-		const authors = { data: [{ id: 'a1', title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
+		const authors = { data: [{ id: A1, title: 'Ada Park', created_at: '', updated_at: '' }], total_count: 1 };
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const u = new URL(String(input), 'http://localhost');
 			const body = u.searchParams.get('schema') === 'author' ? authors : posts;
@@ -351,12 +424,60 @@ describe('content listing names linked entries', () => {
 
 		if (!result.items.ok) throw new Error('the listing failed');
 		const [byKey, byName, unknown, blankKey, carried] = result.items.value;
-		expect(byKey.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(byKey.data.editor).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(byName.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
-		expect(unknown.data.author).toBe('missing');
-		expect(blankKey.data.author).toEqual({ id: 'a1', title: 'Ada Park' });
+		expect(byKey.data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(byKey.data.editor).toEqual({ id: A1, title: 'Ada Park' });
+		expect(byName.data.author).toEqual({ id: A1, title: 'Ada Park' });
+		expect(unknown.data.author).toBe(MISSING);
+		expect(blankKey.data.author).toEqual({ id: A1, title: 'Ada Park' });
 		expect(carried.data.author).toEqual({ id: 'b2', title: 'Bo Lee' });
+	});
+
+	it('runs none of the layouts above the list on a filter, a sort or a page turn', async () => {
+		const parent = vi.fn(async () => ({}));
+		const fetch = vi.fn(
+			async () => new Response(JSON.stringify({ data: rows(3), total_count: 3 }), { status: 200, headers: { 'content-type': 'application/json' } }),
+		);
+		await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			parent,
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts?filters[headline][contains]=a&sort=-updated_at&offset=100'),
+			request: new Request('http://localhost/admin/content/posts'),
+		} as never);
+		expect(parent).not.toHaveBeenCalled();
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('sends each row with only what the table draws', async () => {
+		rest.getSchema.mockResolvedValueOnce({
+			name: 'posts',
+			display_name: 'Posts',
+			fields: [
+				{ name: 'name', field_type: 'text' },
+				{ name: 'headline', field_type: 'text' },
+				{ name: 'body', field_type: 'richtext' },
+				{ name: 'author', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'author' },
+			],
+		} as never);
+		const posts = {
+			data: [{ ...rows(1)[0], slug: 'first', body: { name: 'First', headline: 'h', body: '<p>long</p>'.repeat(500), author: A1, slug: 'first' } }],
+			total_count: 1,
+		};
+		const fetch = vi.fn(
+			async () => new Response(JSON.stringify(posts), { status: 200, headers: { 'content-type': 'application/json' } }),
+		);
+		const result = (await load({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			params: { schema: 'posts' },
+			url: new URL('http://localhost/admin/content/posts?columns=headline'),
+		} as never)) as unknown as Loaded;
+
+		if (!result.items.ok) throw new Error('the listing failed');
+		expect(result.items.value[0].data).toEqual({ name: 'First', headline: 'h', slug: 'first', title: 'Entry 0', _status: 'published' });
+		// The author column is not on screen, so no author is read to title it.
+		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 
 	it('reads nothing more when no row links anywhere', async () => {
@@ -449,6 +570,8 @@ describe('content listing reads its view', () => {
 		relatedSchemas: Record<string, unknown> = {},
 		access: Record<string, unknown> = {},
 	) {
+		definitions.related = relatedSchemas;
+		definitions.access = access;
 		const fetch = vi.fn(
 			async (_input: string | URL | Request) =>
 				answer?.() ??
@@ -460,7 +583,7 @@ describe('content listing reads its view', () => {
 		const pending = load({
 			fetch,
 			cookies: mockCookies({ '__Host-sys_session': 'tok', ...cookies }),
-			parent: async () => ({ relatedSchemas, access }),
+			parent: async () => ({}),
 			params: { schema: 'posts' },
 			url: new URL(`http://localhost/admin/content/posts${query}`),
 			request: new Request(`http://localhost/admin/content/posts${query}`, { method }),
@@ -646,11 +769,10 @@ describe('content listing reads its view', () => {
 				}
 				return new Response(JSON.stringify(body), { status: answered, headers: { 'content-type': 'application/json' } });
 			});
-			const firstPage = { author: { items: [{ id: listedHeld, data: { title: 'Ada' } }], total: 900, failed: false } };
 			const outcome = (await load({
 				fetch,
 				cookies: mockCookies({ '__Host-sys_session': 'tok' }),
-				parent: async () => ({ relatedSchemas: {}, access: {}, relationChoices: Promise.resolve(firstPage) }),
+				parent: async () => ({}),
 				params: { schema: 'posts' },
 				url: new URL(`http://localhost/admin/content/posts?filters[author][in]=${held}&filters[author][in]=${listedHeld}`),
 				request: new Request('http://localhost/admin/content/posts'),
@@ -665,11 +787,11 @@ describe('content listing reads its view', () => {
 			return { outcome, byId, filters };
 		}
 
-		it('streams them, and reads only the ids the first page does not hold, in one id-filtered read', async () => {
+		it('streams them, read in one id-filtered read', async () => {
 			const { outcome, byId, filters } = await heldLoad(200);
 			expect(outcome.filterTitles).toBeInstanceOf(Promise);
 			expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
-			expect(filters()).toEqual([[held]]);
+			expect(filters()).toEqual([[held, listedHeld]]);
 			expect(byId()).toEqual([]);
 		});
 
@@ -689,8 +811,8 @@ describe('content listing reads its view', () => {
 
 			it('reads the held entry by id instead', async () => {
 				const { outcome, byId } = await heldLoad(200, lacking);
-				expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace' }, failed: [] });
-				expect(byId()).toEqual([`/api/admin/content/${held}`]);
+				expect(await outcome.filterTitles).toEqual({ titles: { [held]: 'Grace', [listedHeld]: 'Grace' }, failed: [] });
+				expect(byId()).toEqual([`/api/admin/content/${held}`, `/api/admin/content/${listedHeld}`]);
 			});
 
 			it('leaves an entry that no longer exists as a bare id', async () => {

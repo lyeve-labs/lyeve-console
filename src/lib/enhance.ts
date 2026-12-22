@@ -1,4 +1,5 @@
 import { enhance as kitEnhance, type SubmitFunction } from '$app/forms';
+import { applyingResult } from './unsaved.svelte.ts';
 
 /**
  * SvelteKit's `enhance`, with a form post that stays on the page it was sent
@@ -26,8 +27,10 @@ export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}
 		if (canceled) return;
 		return async (opts) => {
 			const update: typeof opts.update = (options) => opts.update({ navigate: false, ...options });
-			if (after) await after({ ...opts, update });
-			else await update();
+			await applyingResult(opts.formElement, opts.result, async () => {
+				if (after) await after({ ...opts, update });
+				else await update();
+			});
 		};
 	});
 }

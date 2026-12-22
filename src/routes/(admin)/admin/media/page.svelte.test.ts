@@ -73,6 +73,10 @@ function failed(gate: Gate) {
 	});
 }
 
+/** The upload list's row for one file. */
+const row = (name: string) =>
+	[...screen.getByRole('list', { name: 'Uploads' }).querySelectorAll('li')].find((li) => li.textContent?.includes(name)) as HTMLElement;
+
 const viewSwitch = () => screen.getByRole('radiogroup', { name: 'View' });
 const segment = (name: string) => screen.getByRole('radio', { name });
 
@@ -206,10 +210,27 @@ describe('media library upload', () => {
 		Object.defineProperty(picker, 'files', { value: [file], configurable: true });
 		await fireEvent.change(picker);
 
-		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true }));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect((fetch.mock.calls[0] as unknown[])[0]).toBe('/api/admin/media');
-		expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file');
+		expect(screen.getByTestId('upload-note').textContent).toBe('new.png uploaded.');
+		vi.unstubAllGlobals();
+	});
+
+	// The row's state and the read-out say it, so a toast would say it twice.
+	it('reads one upload out once', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+		setup();
+		const note = screen.getByTestId('upload-note');
+		const said: string[] = [];
+		new MutationObserver(() => note.textContent && said.push(note.textContent)).observe(note, { childList: true, characterData: true, subtree: true });
+		const picker = screen.getByLabelText('Choose files to upload') as HTMLInputElement;
+		Object.defineProperty(picker, 'files', { value: [new File(['x'], 'once.png', { type: 'image/png' })], configurable: true });
+		await fireEvent.change(picker);
+
+		await waitFor(() => expect(nav.goto).toHaveBeenCalled());
+		expect(said).toEqual(['once.png uploaded.']);
+		expect(kit.success).not.toHaveBeenCalled();
 		vi.unstubAllGlobals();
 	});
 });
@@ -230,11 +251,11 @@ describe('an upload whose session ended', () => {
 		vi.stubGlobal('fetch', fetch);
 		setup();
 		await pick();
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(fetch).toHaveBeenCalledTimes(2);
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 		expect(nav.goto).toHaveBeenCalledTimes(1);
-		expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true });
+		expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false });
 		vi.unstubAllGlobals();
 	});
 
@@ -321,10 +342,145 @@ describe('a refused or failed upload', () => {
 		vi.stubGlobal('fetch', vi.fn(async () => answers.shift() as Response));
 		setup();
 		await pick('first.png', 'second.png');
-		await waitFor(() => expect(kit.success).toHaveBeenCalledWith('Uploaded 1 file'));
-		expect(document.body.textContent).toContain('Could not confirm that second.png uploaded.');
-		expect(document.body.textContent).not.toContain('first.png');
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
+		expect(row('first.png').textContent).toContain('Uploaded');
+		expect(row('second.png').textContent).toContain('Could not confirm that second.png uploaded.');
 		expect(document.body.textContent).not.toContain('Nothing was uploaded');
+		vi.unstubAllGlobals();
+	});
+
+	it('sends the files after a failed one', async () => {
+		const answers = [answer(415, { error: 'The file type image/x-icon is not allowed.', code: 'unsupported_media_type' }), answer(201, {})];
+		const fetch = vi.fn(async () => answers.shift() as Response);
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		await pick('first.png', 'second.png');
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(row('first.png').textContent).toContain('Failed');
+		expect(row('first.png').textContent).toContain('The file type image/x-icon is not allowed.');
+		expect(row('second.png').textContent).toContain('Uploaded');
+		vi.unstubAllGlobals();
+	});
+
+	it('shows each file waiting, then uploading, one at a time', async () => {
+		let release: (r: Response) => void = () => {};
+		const fetch = vi.fn(() => new Promise<Response>((r) => (release = r)));
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		await pick('first.png', 'second.png');
+		await waitFor(() => expect(row('first.png').textContent).toContain('Uploading'));
+		expect(row('second.png').textContent).toContain('Waiting');
+		expect(fetch).toHaveBeenCalledTimes(1);
+
+		release(answer(201, {}));
+		await waitFor(() => expect(row('second.png').textContent).toContain('Uploading'));
+		expect(row('first.png').textContent).toContain('Uploaded');
+		release(answer(201, {}));
+		await waitFor(() => expect(row('second.png').textContent).toContain('Uploaded'));
+		vi.unstubAllGlobals();
+	});
+
+	// A refusal the engine sent stored nothing, so sending the file again
+	// cannot make a second copy.
+	it('sends a refused file again from its Retry', async () => {
+		const answers = [answer(429, { error: 'Too many uploads. Try again in a minute.', code: 'rate_limited' }), answer(201, {})];
+		const fetch = vi.fn(async () => answers.shift() as Response);
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		await pick('flaky.png');
+		await waitFor(() => expect(row('flaky.png').textContent).toContain('Failed'));
+		expect(nav.goto).not.toHaveBeenCalled();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Retry flaky.png' }));
+
+		await waitFor(() => expect(row('flaky.png').textContent).toContain('Uploaded'));
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(screen.queryByRole('button', { name: 'Retry flaky.png' })).toBeNull();
+		expect(document.activeElement?.hasAttribute('data-media-upload')).toBe(true);
+		expect(nav.goto).toHaveBeenCalledTimes(1);
+		vi.unstubAllGlobals();
+	});
+
+	// A 5xx or a dropped connection can follow a stored file, so a second
+	// send could make a duplicate. The row says to check the library instead.
+	it('offers no Retry for a file whose upload is unconfirmed', async () => {
+		const answers: (() => Promise<Response>)[] = [async () => answer(502, {}), async () => Promise.reject(new TypeError('Failed to fetch'))];
+		vi.stubGlobal('fetch', vi.fn(() => (answers.shift() as () => Promise<Response>)()));
+		setup();
+		await pick('gateway.png', 'offline.png');
+		await waitFor(() => expect(row('offline.png').textContent).toContain('Failed'));
+		expect(row('gateway.png').textContent).toContain('Could not confirm that gateway.png uploaded. Check the library before you try again.');
+		expect(row('offline.png').textContent).toContain('Could not confirm that offline.png uploaded. Check the library before you try again.');
+		expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull();
+		vi.unstubAllGlobals();
+	});
+
+	it('reads out each file as it lands', async () => {
+		const answers = [answer(201, {}), answer(413, {})];
+		vi.stubGlobal('fetch', vi.fn(async () => answers.shift() as Response));
+		setup();
+		await pick('first.png');
+		await waitFor(() => expect(screen.getByTestId('upload-note').textContent).toBe('first.png uploaded.'));
+		await pick('big.png');
+		await waitFor(() =>
+			expect(screen.getByTestId('upload-note').textContent).toBe(
+				'big.png failed. big.png is larger than the upload limit and was not uploaded.',
+			),
+		);
+		vi.unstubAllGlobals();
+	});
+
+	it('fails the files after one whose session ended, so each can be sent again', async () => {
+		const fetch = vi.fn(async () => answer(401, { error: 'unauthorized' }));
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		await pick('first.png', 'second.png');
+		await waitFor(() => expect(row('second.png').textContent).toContain('Failed'));
+		// The one file and its renewal, and nothing for the file behind it.
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(row('second.png').textContent).toContain('Your session ended.');
+		vi.unstubAllGlobals();
+	});
+});
+
+describe('the drop target', () => {
+	it('uploads the files dropped on it', async () => {
+		const fetch = vi.fn(async () => new Response('{}', { status: 201 }));
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		const target = screen.getByText(/or drop them here/).closest('label') as HTMLElement;
+		await fireEvent.drop(target, { dataTransfer: { files: [new File(['x'], 'dropped.png', { type: 'image/png' })] } });
+
+		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
+		expect(row('dropped.png').textContent).toContain('Uploaded');
+		vi.unstubAllGlobals();
+	});
+
+	it('takes the files chosen through its own field, the keyboard path', async () => {
+		const fetch = vi.fn(async () => new Response('{}', { status: 201 }));
+		vi.stubGlobal('fetch', fetch);
+		setup();
+		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
+		Object.defineProperty(field, 'files', { value: [new File(['x'], 'typed.png', { type: 'image/png' })], configurable: true });
+		await fireEvent.change(field);
+
+		await waitFor(() => expect(row('typed.png').textContent).toContain('Uploaded'));
+		vi.unstubAllGlobals();
+	});
+
+	// A field that keeps its value fires no change for the same file again.
+	it('clears its field, so the same file can be chosen again', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+		const set = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+		setup();
+		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
+		Object.defineProperty(field, 'files', { value: [new File(['x'], 'again.png', { type: 'image/png' })], configurable: true });
+		await fireEvent.change(field);
+
+		expect(set.mock.contexts.includes(field)).toBe(true);
+		expect(set.mock.calls[set.mock.contexts.indexOf(field)]).toEqual(['']);
+		set.mockRestore();
 		vi.unstubAllGlobals();
 	});
 });

@@ -699,3 +699,37 @@ describe('admin shell release notes', () => {
 		expect(whatsNew()).toHaveLength(0);
 	});
 });
+
+describe('admin shell search', () => {
+	it('lists what the sidebar lists for the reader and the tenant menu', async () => {
+		setViewport(false);
+		state.page.url = new URL('http://localhost/admin');
+		const customization = {
+			entitled: true,
+			settings: {
+				brand: { name: '', logo_url: '', accent: '', welcome: '', favicon_url: '' },
+				menu: { hidden: ['flows'], pinned: [], links: [{ label: 'Team wiki', url: 'https://wiki.example.test' }] },
+				home_page: '',
+			},
+			pages: [],
+		};
+		render(AdminLayout, {
+			props: { data: { user: { email: 'a@b.c', roles: ['viewer'] }, customization }, children: EmptyChildren } as never,
+		});
+		await tick();
+
+		await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+		await tick();
+		const dialog = screen.getByRole('dialog', { name: 'Search' });
+		// A row is a real link, so its address names the page whatever its label and note read.
+		const hrefs = within(dialog)
+			.getAllByRole('option')
+			.map((row) => (row.closest('a') ?? row.querySelector('a'))?.getAttribute('href'));
+
+		expect(hrefs).toContain('/admin');
+		expect(hrefs).toContain('https://wiki.example.test');
+		for (const absent of ['/admin/settings/grpc', '/admin/content', '/admin/flows']) {
+			expect(hrefs, `${absent} is listed`).not.toContain(absent);
+		}
+	});
+});
