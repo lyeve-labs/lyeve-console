@@ -74,14 +74,14 @@ const posted = (action: string) =>
 		(i) => (i as HTMLInputElement).value,
 	);
 
-/** Runs a form's submit handler and hands it `result` as the action's answer. */
-async function send(action: string, result: unknown) {
+/** Runs a form's submit handler and hands it `result` as the action's answer, with `update` as the reload. */
+async function send(action: string, result: unknown, { submitter, update = async () => {} }: { submitter?: HTMLElement; update?: () => Promise<void> } = {}) {
 	const formData = new FormData();
 	const cancel = vi.fn();
-	const after = (await forms.submits.get(`?/${action}`)?.({ formData, cancel } as never)) as
+	const after = (await forms.submits.get(`?/${action}`)?.({ formData, cancel, submitter } as never)) as
 		| ((a: unknown) => Promise<void>)
 		| undefined;
-	if (after) await after({ result, update: async () => {} });
+	if (after) await after({ result, update });
 	return { formData, cancel };
 }
 
@@ -220,6 +220,62 @@ describe('acting on the selection', () => {
 			update: async () => {},
 		});
 
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: /Unpublish/ }));
+	});
+
+	// Someone else can delete a selected entry before the action reaches it.
+	// The reload drops it from the list, so it cannot stay selected.
+	it('does not call a failed entry selected once the reloaded list no longer has it, and focuses the list', async () => {
+		const { rerender, data } = show();
+		await fireEvent.click(box('Select every entry on this page'));
+		const pressed = screen.getByRole('button', { name: /^Publish$/ });
+		await send(
+			'publishEntries',
+			{ type: 'success', data: { bulk: { action: 'publish', done: ['a1', 'c3'], failed: [{ id: 'b2', reason: 'content not found' }] } } },
+			{
+				submitter: pressed,
+				update: () => rerender({ data: { ...data, items: { ok: true, value: ROWS.filter((r) => r.id !== 'b2') } }, form: null as never }),
+			},
+		);
+
+		const alert = document.body.textContent ?? '';
+		expect(alert).toContain('2 entries published. Could not publish 1 entry. It is no longer in the list.');
+		expect(alert).not.toContain('still selected');
+		expect(alert).toContain('Pricing update: content not found');
+		expect(screen.queryByTestId('selected-count')).toBeNull();
+		expect(document.activeElement).toBe(box('Select every entry on this page'));
+	});
+
+	it('keeps selected only the failed entries the reloaded list still has, and says which went', async () => {
+		const { rerender, data } = show();
+		await fireEvent.click(box('Select every entry on this page'));
+		const pressed = screen.getByRole('button', { name: /Unpublish/ });
+		await send(
+			'unpublishEntries',
+			{
+				type: 'success',
+				data: {
+					bulk: {
+						action: 'unpublish',
+						done: ['a1'],
+						failed: [
+							{ id: 'b2', reason: 'entry is locked by a release' },
+							{ id: 'c3', reason: 'content not found' },
+						],
+					},
+				},
+			},
+			{
+				submitter: pressed,
+				update: () => rerender({ data: { ...data, items: { ok: true, value: ROWS.filter((r) => r.id !== 'c3') } }, form: null as never }),
+			},
+		);
+
+		expect(document.body.textContent).toContain(
+			'1 entry unpublished. Could not unpublish 2 entries. 1 is still selected, so you can try again. 1 is no longer in the list.',
+		);
+		expect(posted('unpublishEntries')).toEqual(['b2']);
+		expect(screen.getByTestId('selected-count').textContent).toBe('1 selected');
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: /Unpublish/ }));
 	});
 
