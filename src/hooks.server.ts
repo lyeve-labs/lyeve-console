@@ -15,6 +15,7 @@ import { relayEngineCookies } from '#lib/server/engine-cookies.ts';
 import { ensureCsrfCookie, sessionToken } from '#lib/server/session-cookie.ts';
 import { refreshSession } from '#lib/server/session-refresh.ts';
 import { fillThemeBoot } from '#lib/theme-boot.ts';
+import { CAPTCHA_ROUTE, withCaptchaSources } from '#lib/captcha.ts';
 
 // A production server that cannot reach the Content API refuses to start.
 // The fallback address is this console's own port in the official image, so
@@ -34,7 +35,8 @@ setInterval(cleanupRateLimitStore, WINDOW_MS).unref();
 
 // The Content-Security-Policy is configured in vite.config.ts (csp), not
 // with the headers below, so SvelteKit can attach nonces to its own inline
-// hydration scripts. Setting script-src here would break it.
+// hydration scripts. Setting script-src here would break it. On the sign-in
+// page the hook appends the captcha providers' origins, after the nonce.
 export const handle: Handle = async ({ event, resolve }) => {
 	// Every page goes to the setup screen until the engine has an account:
 	// while it is unreachable, in setup mode, or waiting for its first admin.
@@ -60,7 +62,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return withSecurityHeaders(
 		refused ?? (await resolve(event, { transformPageChunk: fillThemeBoot })),
 		event.route.id === FRAMED_ROUTE,
-		sessionHeld
+		sessionHeld,
+		event.route.id === CAPTCHA_ROUTE
 	);
 };
 
@@ -71,7 +74,9 @@ export const handle: Handle = async ({ event, resolve }) => {
  */
 const FRAMED_ROUTE = '/(admin)/admin/settings/email/templates/preview/[key]';
 
-function setSecurityHeaders(headers: Headers, framed: boolean, signedIn: boolean): void {
+function setSecurityHeaders(headers: Headers, framed: boolean, signedIn: boolean, captcha: boolean): void {
+	const policy = headers.get('Content-Security-Policy');
+	if (captcha && policy) headers.set('Content-Security-Policy', withCaptchaSources(policy));
 	// A signed-in answer can carry a one-time secret, such as a new API key,
 	// or a record. No cache keeps it, and the browser does not restore it from
 	// its back and forward cache once the reader has signed out. Hashed assets
@@ -98,13 +103,13 @@ function setSecurityHeaders(headers: Headers, framed: boolean, signedIn: boolean
  * response passed through from fetch, or built by Response.redirect, has
  * immutable headers, and the first set throws before any header is written.
  */
-function withSecurityHeaders(response: Response, framed: boolean, signedIn: boolean): Response {
+function withSecurityHeaders(response: Response, framed: boolean, signedIn: boolean, captcha: boolean): Response {
 	try {
-		setSecurityHeaders(response.headers, framed, signedIn);
+		setSecurityHeaders(response.headers, framed, signedIn, captcha);
 		return response;
 	} catch {
 		const copy = new Response(response.body, response);
-		setSecurityHeaders(copy.headers, framed, signedIn);
+		setSecurityHeaders(copy.headers, framed, signedIn, captcha);
 		return copy;
 	}
 }

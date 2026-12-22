@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
 		error: null as { message: string; subject?: string } | null,
 		params: { schema: 'posts' } as Record<string, string>,
 		url: new URL('http://admin.test/admin/content/posts/e1'),
+		route: { id: null },
 	},
 }));
 
