@@ -29,13 +29,16 @@ function json(body: unknown, status = 200): Response {
 
 const ASSIGNMENT = { id: 'a1', entry_id: 'e1', definition_id: 'd1', current_stage_id: 's2', assignee_id: A, status: 'in_review' };
 
-async function loadReview(routes: Record<string, unknown>): Promise<EntryReview> {
+async function loadReview(
+	routes: Record<string, unknown>,
+	{ tenant = 't1', running = ['review'] }: { tenant?: string; running?: string[] } = {},
+): Promise<EntryReview> {
 	const fetch = vi.fn(async (input: string | URL | Request) => {
 		const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
 		for (const [needle, body] of Object.entries(routes)) if (path.includes(needle)) return json(body);
 		if (path.includes('/revisions')) return json({ data: [] });
 		if (path.includes('/api/admin/review/')) return json({ error: 'not found' }, 404);
-		return json({ id: 'e1', created_at: '', updated_at: '', title: 'One', body: {}, status: 'draft' });
+		return json({ id: 'e1', created_at: '', updated_at: '', title: 'One', body: {}, status: 'draft', tenant_id: tenant });
 	}) as unknown as typeof globalThis.fetch;
 	const out = (await load({
 		fetch,
@@ -43,7 +46,7 @@ async function loadReview(routes: Record<string, unknown>): Promise<EntryReview>
 		url: new URL('http://localhost/admin/content/article/e1'),
 		params: { schema: 'article', id: 'e1' },
 		parent: async () => ({
-			plugins: { state: 'named', running: ['review'], withheld: [] },
+			plugins: { state: 'named', running, withheld: [] },
 			user: { id: A, roles: ['admin'] },
 		}),
 	} as never)) as unknown as { review: EntryReview };
@@ -87,14 +90,45 @@ describe('the review bar load', () => {
 });
 
 describe('the review picker', () => {
-	it('offers the accounts the directory read answered', async () => {
+	// The review plugin refuses an assignee whose home is not the entry's
+	// tenant. The directory a super admin reads holds every tenant's accounts,
+	// and the first super admin, who belongs to none.
+	it('offers only accounts of the entry\'s tenant', async () => {
 		const review = await loadReview({
 			'/entries/e1/assignment': ASSIGNMENT,
 			'/assignments/a1/sla': [],
 			'/definitions?': { data: [] },
-			'/api/admin/users?': [{ id: B, email: 'mira.costa@example.com' }],
+			'/api/admin/users?': [
+				{ id: A, email: 'setup@example.com', tenant_id: '' },
+				{ id: B, email: 'mira.costa@example.com', tenant_id: 't1' },
+				{ id: C, email: 'jon.berg@example.com', tenant_id: 't2' },
+			],
 		});
-		expect(review.people).toEqual([{ id: B, email: 'mira.costa@example.com', tenant_id: '' }]);
+		expect(review.people).toEqual([{ id: B, email: 'mira.costa@example.com', tenant_id: 't1' }]);
+		expect(review.named.map((p) => p.id)).toEqual([A, B, C]);
+	});
+
+	// The directory is one page of every tenant's accounts, so while the
+	// tenancy plugin runs the entry's tenant comes from its member list. A
+	// member whose home is another tenant is refused as an assignee too.
+	it('reads the entry\'s tenant from the tenancy plugin while it runs', async () => {
+		const review = await loadReview(
+			{
+				'/entries/e1/assignment': ASSIGNMENT,
+				'/assignments/a1/sla': [],
+				'/definitions?': { data: [] },
+				'/api/admin/users?': [{ id: C, email: 'jon.berg@example.com', tenant_id: 't2' }],
+				'/api/admin/tenant-members/t1': {
+					members: [
+						{ id: B, email: 'mira.costa@example.com', disabled: false, home: true, roles: ['editor'] },
+						{ id: C, email: 'jon.berg@example.com', disabled: false, home: false, roles: ['editor'] },
+					],
+					total: 2,
+				},
+			},
+			{ running: ['review', 'multitenant'] },
+		);
+		expect(review.people).toEqual([{ id: B, email: 'mira.costa@example.com', tenant_id: 't1' }]);
 	});
 });
 
