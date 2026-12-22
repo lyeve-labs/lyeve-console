@@ -6,10 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Fixed
-
-- When a publish, unpublish or delete of selected entries fails on an entry someone deleted in the meantime, the alert says that entry is no longer in the list instead of calling it still selected. Only the failed entries the list still shows stay selected, and when none does, focus moves to the list instead of the page.
-
 ## [0.34.0] - 2026-12-22
 
 ### Added
