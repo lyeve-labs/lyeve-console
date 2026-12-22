@@ -69,7 +69,7 @@ export type EntryReview = {
 	/** Approvals the current stage needs before it moves, 1 for a single approval. */
 	approvalsNeeded: number;
 	userId: string;
-	/** The accounts a review can be handed to. Empty for a caller who may not list them. */
+	/** The accounts of the entry's tenant, which a review can be handed to. Empty for a caller who may not list them. */
 	people: Person[];
 	unavailable: boolean;
 	forbidden: boolean;
@@ -144,25 +144,38 @@ type EntryComments = {
 	unavailable: boolean;
 };
 
+/**
+ * The accounts whose home is the entry's tenant, the only ones a comment can
+ * mention or a review can be handed to. The engine mails a mention and the
+ * review plugin assigns a stage only to an account of the request's tenant,
+ * and refuses anyone else. A caller who may not list accounts gets none. The
+ * directory is one page of every tenant's accounts, so while the tenancy
+ * plugin runs the entry's tenant is read from it instead. Without the plugin
+ * the engine has one tenant, and the directory page is its own.
+ */
+export async function tenantAccounts(
+	client: HttpClient,
+	people: Promise<Person[]>,
+	tenant: Promise<string>,
+	tenancy: boolean,
+): Promise<Person[]> {
+	const [all, own] = await Promise.all([people, tenant]);
+	if (!tenancy) return all.filter((p) => p.tenant_id === own);
+	return own ? listTenantPeople(client, own) : [];
+}
+
 export async function loadComments(
 	client: HttpClient,
 	entryId: string,
 	people: Promise<Person[]>,
-	tenant: Promise<string>,
-	tenancy: boolean,
+	mentionable: Promise<Person[]>,
 ): Promise<EntryComments | null> {
-	// Accounts to mention. A caller who may not list them comments without
-	// mentions. The engine mails only accounts of the entry's own tenant and
-	// refuses the comment for anyone else, so only those are offered. The
-	// directory is one page of every tenant's accounts, so while the tenancy
-	// plugin runs the entry's tenant is read from it instead. Without the
-	// plugin the instance has one tenant, and the directory page is its own.
+	// An author can be any account, so the directory names them, and the
+	// tenant's accounts past its first page are added.
 	const directory = async () => {
-		const [all, own] = await Promise.all([people, tenant]);
-		if (!tenancy) return { people: all, mentionable: all.filter((p) => p.tenant_id === own) };
-		const mentionable = own ? await listTenantPeople(client, own) : [];
+		const [all, own] = await Promise.all([people, mentionable]);
 		const named = new Set(all.map((p) => p.id));
-		return { people: [...all, ...mentionable.filter((p) => !named.has(p.id))], mentionable };
+		return { people: [...all, ...own.filter((p) => !named.has(p.id))], mentionable: own };
 	};
 	try {
 		const threads = await listComments(client, entryId, 'all');
