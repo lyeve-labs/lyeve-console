@@ -71,6 +71,8 @@ export type EntryReview = {
 	userId: string;
 	/** The accounts of the entry's tenant, which a review can be handed to. Empty for a caller who may not list them. */
 	people: Person[];
+	/** Every account the directory names, so an assignee outside the tenant still reads by email. */
+	named: Person[];
 	unavailable: boolean;
 	forbidden: boolean;
 	/** The definitions read failed, so the bar cannot offer to start a review. */
@@ -84,6 +86,7 @@ const REVIEW_NONE = (userId: string): EntryReview => ({
 	approvalsNeeded: 1,
 	userId,
 	people: [],
+	named: [],
 	unavailable: false,
 	forbidden: false,
 	definitionsFailed: false,

@@ -240,7 +240,7 @@ export const load: PageServerLoad = async (event) => {
 		listRevisions(client, params.id, fields),
 		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
-			r ? { ...r, people: await own } : null,
+			r ? { ...r, people: await own, named: await people } : null,
 		),
 		// A read that throws is a failed read, so each panel stays on the entry
 		// and says so. Only a build without the plugin leaves a panel off.

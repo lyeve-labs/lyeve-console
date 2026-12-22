@@ -105,6 +105,7 @@ describe('the review picker', () => {
 			],
 		});
 		expect(review.people).toEqual([{ id: B, email: 'mira.costa@example.com', tenant_id: 't1' }]);
+		expect(review.named.map((p) => p.id)).toEqual([A, B, C]);
 	});
 
 	// The directory is one page of every tenant's accounts, so while the
