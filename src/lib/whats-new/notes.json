@@ -2,6 +2,135 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.35.0",
+      "date": "2026-12-23",
+      "summary": "The console asks you to confirm who you are before the API key, SCIM, tenant and super admin changes engine 0.69.0 protects, and the schema builder imports a preset you paste.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Creating an API key, creating a SCIM connection or rotating its token, deleting a tenant, making an account a super admin and setting another account's password ask for the current code from your authenticator app, or for your password when your account has no two-factor authentication. Engine 0.69.0 refuses these changes without that answer, and console 0.34.0 did not ask for it.",
+          "docs": "/docs/features/api-keys/"
+        },
+        {
+          "kind": "new",
+          "text": "The schema builder imports a content type preset you paste, beside one you choose as a file."
+        },
+        {
+          "kind": "improved",
+          "text": "The page finder that Ctrl+K opens is called Go to, so it no longer shares a name with the Search page it lists."
+        },
+        {
+          "kind": "improved",
+          "text": "The entry editor, the content and schema pages, the reviews list and the dashboard ask the engine for counts and names directly, so each makes fewer requests."
+        },
+        {
+          "kind": "fixed",
+          "text": "The reviewer picker on an entry offers only accounts of the entry's own tenant. A super admin saw every account, and a review handed to another tenant's account failed.",
+          "docs": "/docs/features/editorial-review/"
+        },
+        {
+          "kind": "fixed",
+          "text": "When a bulk publish, unpublish or delete fails on an entry someone deleted in the meantime, the alert says that entry is no longer in the list."
+        },
+        {
+          "kind": "security",
+          "text": "Only the sign-in page allows the CAPTCHA provider's scripts and frames, so every other page runs under a narrower Content-Security-Policy."
+        }
+      ],
+      "upgrade": [
+        "Upgrade the engine to 0.69.0 before the console or with it. An older engine refuses the confirmation the console now sends when it creates an API key or a SCIM connection."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.69.0",
+      "date": "2026-12-22",
+      "summary": "Super admin, password, API key and tenant changes ask you to confirm who you are, the engine warns when its database user can reach beyond its own database, and requests do less database work.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "At start, the engine checks what its database user may do and logs one warning when the user reaches beyond its own database, such as creating roles or databases on PostgreSQL, a global grant on MySQL or the sysadmin role on SQL Server. The warning names those rights and links to the guide for a dedicated database user, and the engine starts either way.",
+          "docs": "/docs/deploy/database-user/"
+        },
+        {
+          "kind": "new",
+          "text": "On MySQL with multitenancy on, the engine warns at start when its user holds no grant that covers the tenant databases.",
+          "docs": "/docs/deploy/database-user/"
+        },
+        {
+          "kind": "new",
+          "text": "Each API key records the account that created it, and the key list filters by that account. Keys created before this release name no creator.",
+          "docs": "/docs/features/api-keys/"
+        },
+        {
+          "kind": "improved",
+          "text": "Content reads and writes, sign-ins from a trusted issuer and permission checks do less database work, and permission checks stay fast as more tenants become active."
+        },
+        {
+          "kind": "improved",
+          "text": "Flows keep up with bursts of events without slowing the request that publishes them, and an event that starts no run is counted and logged.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "improved",
+          "text": "With SCIM Provisioning, the Groups list and a single group honor attributes and excludedAttributes for members, so a client can leave the members of a large group out of the answer. Replacing a group's members reads and writes up to 1,000 members a statement.",
+          "docs": "/docs/features/scim-provisioning/"
+        },
+        {
+          "kind": "improved",
+          "text": "With Backup & Restore, restoring or verifying a backup from S3 holds the downloaded archive in memory once instead of about twice."
+        },
+        {
+          "kind": "fixed",
+          "text": "On MySQL, an engine user granted rights on its own database alone failed every request for a tenant other than the default with an access-denied error that named no remedy. The engine now logs the exact GRANT that ends the failure, once per tenant every fifteen minutes. The request still fails until the grant is given.",
+          "docs": "/docs/deploy/database-user/"
+        },
+        {
+          "kind": "fixed",
+          "text": "On SQL Server, a canceled transaction no longer leaves its connection out of step with the server. A statement sent while the canceled transaction is still open is refused with a 503 you may retry, where it used to run inside that transaction and be undone with it while reporting success."
+        },
+        {
+          "kind": "fixed",
+          "text": "With SCIM Provisioning, deleting a SCIM provider on SQL Server while an erasure updates one of its users no longer deadlocks into a 503 or a failed erasure.",
+          "docs": "/docs/features/scim-provisioning/"
+        },
+        {
+          "kind": "security",
+          "text": "Creating a super admin, granting super_admin to an account that lacks it and setting another account's password ask you to confirm from a signed-in session, with the current code from your authenticator app or your password when your account has none. Creating an API key, deleting a tenant and, with SCIM Provisioning, creating a SCIM provider or rotating its token ask the same. A wrong answer counts toward the same lockouts as issuing an admin token, and an API key or an admin token can no longer make these changes. A super admin working in another tenant confirms with their own account. Before, a stolen session could leave itself a lasting way back in."
+        },
+        {
+          "kind": "security",
+          "text": "With argon2id configured, sign-in response time no longer tells a caller which addresses have an account. An unknown address, an account with no password and a locked-out account now cost as much to check as a real password. Under bcrypt nothing changes."
+        },
+        {
+          "kind": "security",
+          "text": "A custom URL, such as a flow's, and the public flow and webhook URLs now run through the controls of the tenant they belong to: its address deny rules, rate rules, usage quota, firewall and archived state. Before, a custom URL skipped them, and the flow URLs ran them for the tenant the host named. A request whose host or credential names another tenant is answered as not found, and an archived tenant refuses every request on these URLs.",
+          "docs": "/docs/features/flows/"
+        },
+        {
+          "kind": "security",
+          "text": "A tenant admin no longer reads install-wide facts in the pool health and plugin status answers or a debug trace. Those answers named other tenants, carried database error text and query shapes, and listed plugin start errors, versions and the license's features. A tenant admin now gets the counts, phases and reasons the console shows, and only a super admin gets the full answer or a debug trace."
+        },
+        {
+          "kind": "security",
+          "text": "With Audit Plus, saving the install settings, saving or resetting a plugin's configuration, applying a content type import, and saving or deleting a permission rule each record an audit entry with the values before and after. Credentials stay masked in those entries, a setting named only password, secret or token included.",
+          "docs": "/docs/features/audit-log/"
+        },
+        {
+          "kind": "security",
+          "text": "The flow list leaves out a flow a rule refuses to you, in its pages, its search and its total. Before, it listed such a flow's name, status, trigger and last run while opening it answered 403.",
+          "docs": "/docs/features/flows/"
+        }
+      ],
+      "upgrade": [
+        "Check any script or integration that creates a super admin, grants super_admin or sets another account's password. Each call now carries mfa_code, the caller's current authenticator code, or current_password when their account has none, and it has to come from a signed-in session, because an API key or an admin token is refused.",
+        "The same holds for creating an API key, deleting a tenant and, with SCIM Provisioning, creating a SCIM provider or rotating its token, so move any automation that does these with an API key or an admin token to a signed-in session.",
+        "A many_to_many value now holds at most 1,000 ids, and a write over that is refused as a validation failure that names the field.",
+        "A cursor content list now returns at most 200 entries a page, so a client that asks for more reads the rest through the next cursor."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.34.0",
       "date": "2026-12-22",
       "summary": "The schema builder and the entry form handle choices, slugs, read-only and structured fields, and the content list acts on many entries at once.",
@@ -70,6 +199,80 @@
       "upgrade": [
         "Upgrade the engine to 0.68.0 before or with the console, because an older engine refuses a content type that uses the new field keys.",
         "The console no longer reads RATE_LIMIT_AUTH_WINDOW_MS or RATE_LIMIT_AUTH_MAX_ATTEMPTS. Behind a proxy, set ADDRESS_HEADER so each visitor's attempts are counted from their own address."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.68.0",
+      "date": "2026-12-21",
+      "summary": "Content types gain choices, slugs, read-only fields and structured json fields, a Render Blueprint deploys the engine and the console together, and the bundled features take this week's security fixes.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A content type can list the values a text field may hold, build a slug from another field, make a field read-only once an entry exists, give a json field nested fields that can repeat, and declare an index over two or more fields, and every write enforces them. Entries filter on a slug field with the text operators, and a write refused by a required_if, read-only or slug rule explains why in the caller's language, where it answered with a bare code."
+        },
+        {
+          "kind": "new",
+          "text": "A Render Blueprint in the engine's repository deploys the engine, LyEve Console and a Render Postgres database behind one HTTPS address, and it counts each visitor by their own address instead of Render's proxy."
+        },
+        {
+          "kind": "fixed",
+          "text": "With Full-text Search, a console search that names a content type checks access for that type alone, so it no longer slows down with each type a tenant adds.",
+          "docs": "/docs/features/search/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A value too large for an index entry is refused with 422 on PostgreSQL and SQL Server, where it answered 503 and invited a retry that could never succeed."
+        },
+        {
+          "kind": "fixed",
+          "text": "An alert rule on refused content writes now fires. It never received an event before."
+        },
+        {
+          "kind": "fixed",
+          "text": "One caller can no longer shut device sign-in for the whole install. Each IPv6 /48 holds at most 50 open requests beside the 10 each address or /64 holds, and once the install reaches its ceiling of 1,000, a network with no open request can still start one."
+        },
+        {
+          "kind": "fixed",
+          "text": "The engine refuses a request whose request line and headers pass 64 KiB with 431 Request Header Fields Too Large, where it read up to 1 MB. Real requests stay far below the limit, and no setting changes it."
+        },
+        {
+          "kind": "security",
+          "text": "In production the engine refuses to start when LYEVE_AUDIT_HMAC_KEY is not 64 hexadecimal characters, as the production checklist says. A base64 key of that length used to pass, and the audit log's chain was then signed with a key of zeros that anyone with write access to the database could forge.",
+          "docs": "/docs/deploy/production-checklist/"
+        },
+        {
+          "kind": "security",
+          "text": "With GraphQL API, a query whose fragments spread each other in a cycle no longer stops the engine, and fragments that each spread the next one twice no longer double the work of the depth and cost checks with every fragment.",
+          "docs": "/docs/features/graphql-api/"
+        },
+        {
+          "kind": "security",
+          "text": "A console role that may read a content type but not update it now sees only published entries, in every list, count and read, as the Content API serves them. With Full-text Search, the same holds in console search and its counts."
+        },
+        {
+          "kind": "security",
+          "text": "With Full-text Search, a public search rule whose fields or condition name a field the content type marks private is refused with 422, naming the field, because a condition on such a field let anyone learn which entries held the listed values. Public search also no longer matches or returns a title or slug the content type marks private.",
+          "docs": "/docs/features/search/"
+        },
+        {
+          "kind": "security",
+          "text": "A file key that climbs out of its tenant's folder with .. is refused, so on host storage it no longer reaches another tenant's files. An image whose header declares a huge canvas, or whose metadata loops, no longer makes the engine allocate memory without bound, and a file stored while the virus scanner was unreachable is no longer served publicly. A YAML import can no longer expand past its size cap through aliases, and a CSV file of broken lines no longer reads past the row cap."
+        },
+        {
+          "kind": "security",
+          "text": "A flow created from the Orders with customers and shipments template answers only administrators, where any signed-in caller could read up to 100 orders with each customer's whole record. An editor can no longer learn a flow's secret variable through a trigger's rate limit or cache key. The captcha challenge also guards the API's token route, and an anonymous caller can no longer learn whether another tenant's account holds an MFA backup key. A tenant database connection string can no longer reach a private address through a key that replaces the checked host, and outbound calls refuse Azure's platform host, 168.63.129.16, and the range 192.0.0.0/24. With Realtime (SSE), installs that share one Redis server no longer receive each other's events, and the stream cap per address counts the real client address. With gRPC API, a slow or idle client can no longer hold a connection open without limit, and a write is refused for data residency exactly when the same write over HTTP is. With Device Fingerprint, one IPv6 /64 can no longer spend the IP reputation provider's daily quota."
+        },
+        {
+          "kind": "security",
+          "text": "Audit log entries for bounces, suppressions and sign-in links name an email address by a keyed digest instead of the address, and an erasure by email address now reaches those entries. MFA log lines mask the client address. With Realtime (SSE), the presence list shows full email addresses only to admins and super admins. With Web App Firewall, a violation stores only the text that matched, and a match inside a password, token or one-time code field stores a fixed marker, where a refused sign-in stored the email and the password in clear. Translations no longer serve a slug the content type marks private, and the engine no longer logs the first characters of a webhook secret it could not encrypt."
+        }
+      ],
+      "upgrade": [
+        "On a production install, check that LYEVE_AUDIT_HMAC_KEY is 64 hexadecimal characters before you upgrade, because the engine now refuses to start on any other key.",
+        "With Full-text Search, review your public search rules. A rule that names a private field in its fields or condition can no longer be saved, and a stored condition on a field marked private admits no entry until you change the rule.",
+        "Check any script that saves content types or presets. A save is now refused with 422 when it carries a key a save does not take, a validation rule no write can pass, or a relation to a type that has no table.",
+        "A flow created from the Orders with customers and shipments template before this release keeps its old definition, so delete it or create it again from the template."
       ]
     },
     {
