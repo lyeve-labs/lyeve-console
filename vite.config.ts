@@ -30,22 +30,6 @@ const iconImports = [
 	),
 ];
 
-// The captcha providers' own origins, from each one's published CSP guidance.
-const CAPTCHA_SCRIPT_ORIGINS = [
-	'https://challenges.cloudflare.com',
-	'https://hcaptcha.com',
-	'https://*.hcaptcha.com',
-	'https://www.google.com/recaptcha/',
-	'https://www.gstatic.com/recaptcha/',
-] as const;
-const CAPTCHA_FRAME_ORIGINS = [
-	'https://challenges.cloudflare.com',
-	'https://hcaptcha.com',
-	'https://*.hcaptcha.com',
-	'https://www.google.com/recaptcha/',
-	'https://recaptcha.google.com/recaptcha/',
-] as const;
-
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -65,12 +49,10 @@ export default defineConfig({
 			preprocess: vitePreprocess(),
 			adapter: adapter(),
 			// CSP via SvelteKit so its inline hydration scripts get nonces automatically.
-			// The fonts ship with the build, so no font origin is allowed. The sign-in
-			// challenge loads its widget from whichever provider the captcha plugin
-			// is configured for (Turnstile, hCaptcha or
-			// reCAPTCHA), so those origins are allowed for scripts and frames. The list
-			// matches captchaScriptURL in src/lib/captcha.ts. Everything else is locked
-			// to 'self'.
+			// The fonts ship with the build, so no font origin is allowed. Everything
+			// is locked to 'self'. The sign-in page alone loads a captcha widget, so
+			// the handle hook adds the providers' origins to that page's policy only
+			// (CAPTCHA_SOURCES in src/lib/captcha.ts).
 			//
 			// Styles are split by where they come from. Pages render style
 			// attributes from the server, such as canvas node positions, so
@@ -82,16 +64,16 @@ export default defineConfig({
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
-					'script-src': ['self', ...CAPTCHA_SCRIPT_ORIGINS],
-					'style-src': ['self', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
+					'script-src': ['self'],
+					'style-src': ['self'],
 					'style-src-attr': ['unsafe-inline'],
 					'font-src': ['self', 'data:'],
 					'img-src': ['self', 'data:'],
-					'connect-src': ['self', 'https://hcaptcha.com', 'https://*.hcaptcha.com'],
+					'connect-src': ['self'],
 					// 'self' for the email template preview, which the templates page
 					// frames from its own route. Every other console response refuses
 					// to be framed.
-					'frame-src': ['self', ...CAPTCHA_FRAME_ORIGINS],
+					'frame-src': ['self'],
 					'frame-ancestors': ['none'],
 					'form-action': ['self'],
 					'base-uri': ['self'],

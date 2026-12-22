@@ -11,7 +11,7 @@ import { tick } from 'svelte';
  * layout then throws before any assertion runs.
  */
 const state = vi.hoisted(() => ({
-	page: { url: new URL('http://localhost/admin') },
+	page: { url: new URL('http://localhost/admin'), route: { id: null } },
 	navigating: { to: null, from: null, type: null },
 }));
 

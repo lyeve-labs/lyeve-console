@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 // Mutable reference so individual tests can toggle dev mode.
@@ -213,6 +215,94 @@ describe('the cache on a signed-in answer', () => {
 		const event = { ...stubEvent('/admin/users', fetch as never), url, request, cookies: jar.cookies, getClientAddress: () => '203.0.113.7' };
 		const response = await handle({ event: event as never, resolve: stubResolve() });
 		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	});
+});
+
+/**
+ * The policy SvelteKit writes for a page from the directives in
+ * vite.config.ts: keywords quoted, a nonce added to script-src, directives
+ * joined by a semicolon. A spread names a list declared in the same file.
+ */
+function configuredPolicy(): string {
+	const config = readFileSync(resolvePath(process.cwd(), 'vite.config.ts'), 'utf8');
+	const block = config.match(/directives: \{([\s\S]*?)\n\t*\}/)?.[1] ?? '';
+	const quoted = new Set(['self', 'none', 'unsafe-inline', 'unsafe-eval', 'strict-dynamic', 'unsafe-hashes']);
+	const sources = (list: string): string[] =>
+		[...list.matchAll(/\.\.\.(\w+)|'([^']+)'/g)].flatMap(([, spread, literal]) => {
+			if (literal) return [literal];
+			const declared = config.match(new RegExp(`const ${spread} = \\[([^\\]]*)\\]`))?.[1] ?? '';
+			return sources(declared);
+		});
+	return [...block.matchAll(/'([\w-]+)': \[([^\]]*)\]/g)]
+		.map(([, name, list]) => {
+			const values = sources(list).map((s) => (quoted.has(s) ? `'${s}'` : s));
+			if (name === 'script-src') values.push("'nonce-abc123'");
+			return [name, ...values].join(' ');
+		})
+		.join('; ');
+}
+
+function directiveOf(policy: string, name: string): string[] {
+	const found = policy.split(';').map((d) => d.trim().split(/\s+/)).find(([n]) => n === name);
+	return found ? found.slice(1) : [];
+}
+
+const CAPTCHA_HOSTS = ['challenges.cloudflare.com', 'hcaptcha.com', 'www.google.com', 'www.gstatic.com', 'recaptcha.google.com'];
+
+// A signed-in page never shows the sign-in challenge, so trusting the
+// providers there only widens what an injected script could load.
+describe('the captcha providers in the content security policy', () => {
+	async function policyFor(path: string, routeId: string, session?: string): Promise<string> {
+		const page = new Response('<html></html>', { headers: { 'content-security-policy': configuredPolicy() } });
+		const event = { ...stubEvent(path, undefined, session), route: { id: routeId } };
+		const response = await handle({ event: event as never, resolve: stubResolve(page) });
+		return response.headers.get('content-security-policy') ?? '';
+	}
+
+	it('leaves every provider out of a signed-in page', async () => {
+		const policy = await policyFor('/admin/api-keys', '/(admin)/admin/api-keys', 'tok');
+		for (const host of CAPTCHA_HOSTS) expect(policy).not.toContain(host);
+		expect(directiveOf(policy, 'script-src')).toEqual(["'self'", "'nonce-abc123'"]);
+		expect(directiveOf(policy, 'style-src')).toEqual(["'self'"]);
+		expect(directiveOf(policy, 'connect-src')).toEqual(["'self'"]);
+		expect(directiveOf(policy, 'frame-src')).toEqual(["'self'"]);
+		expect(directiveOf(policy, 'frame-ancestors')).toEqual(["'none'"]);
+	});
+
+	it('leaves every provider out of the other signed-out pages', async () => {
+		for (const [path, routeId] of [
+			['/forgot-password', '/forgot-password'],
+			['/login/magic-link', '/login/magic-link'],
+			['/setup', '/setup'],
+		]) {
+			const policy = await policyFor(path, routeId);
+			for (const host of CAPTCHA_HOSTS) expect(policy).not.toContain(host);
+		}
+	});
+
+	it('trusts each provider on the sign-in page, which renders the challenge', async () => {
+		const policy = await policyFor('/login', '/login');
+		expect(directiveOf(policy, 'script-src')).toEqual([
+			"'self'",
+			"'nonce-abc123'",
+			'https://challenges.cloudflare.com',
+			'https://hcaptcha.com',
+			'https://*.hcaptcha.com',
+			'https://www.google.com/recaptcha/',
+			'https://www.gstatic.com/recaptcha/',
+		]);
+		expect(directiveOf(policy, 'style-src')).toEqual(["'self'", 'https://hcaptcha.com', 'https://*.hcaptcha.com']);
+		expect(directiveOf(policy, 'connect-src')).toEqual(["'self'", 'https://hcaptcha.com', 'https://*.hcaptcha.com']);
+		expect(directiveOf(policy, 'frame-src')).toEqual([
+			"'self'",
+			'https://challenges.cloudflare.com',
+			'https://hcaptcha.com',
+			'https://*.hcaptcha.com',
+			'https://www.google.com/recaptcha/',
+			'https://recaptcha.google.com/recaptcha/',
+		]);
+		expect(directiveOf(policy, 'default-src')).toEqual(["'self'"]);
+		expect(directiveOf(policy, 'object-src')).toEqual(["'none'"]);
 	});
 });
 
