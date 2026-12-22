@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OnNavigate } from '$app/navigation';
-import { captchaScriptURL, challengeFrom, signInAsDocument } from './captcha';
+import { captchaScriptURL, challengeFrom, newDocumentAcrossSignIn } from './captcha';
 
 describe('challengeFrom', () => {
 	it('reads the provider and site key the engine sent', () => {
@@ -40,7 +40,7 @@ describe('captchaScriptURL', () => {
 	});
 });
 
-describe('signInAsDocument', () => {
+describe('newDocumentAcrossSignIn', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	function browser() {
@@ -56,27 +56,45 @@ describe('signInAsDocument', () => {
 
 	it('loads the sign-in page as a document from a page that arrived elsewhere', () => {
 		const location = browser();
-		const pending = signInAsDocument('/(admin)/admin')(to('/login', 'goto'));
+		const pending = newDocumentAcrossSignIn('/(admin)/admin')(to('/login', 'goto'));
 		expect(pending).toBeInstanceOf(Promise);
 		expect(location.assign).toHaveBeenCalledWith(new URL('http://localhost/login'));
 	});
 
 	it('reloads the entry the browser went back to', () => {
 		const location = browser();
-		signInAsDocument('/forgot-password')(to('/login', 'popstate'));
+		newDocumentAcrossSignIn('/forgot-password')(to('/login', 'popstate'));
 		expect(location.reload).toHaveBeenCalledOnce();
 		expect(location.assign).not.toHaveBeenCalled();
 	});
 
-	it('navigates in place when the document arrived on the sign-in page', () => {
+	// A successful sign-in redirects to the console, and the console must not
+	// run under the sign-in page's policy.
+	it('loads the console as a document when leaving the sign-in page', () => {
 		const location = browser();
-		expect(signInAsDocument('/login')(to('/login'))).toBeUndefined();
-		expect(location.assign).not.toHaveBeenCalled();
+		const pending = newDocumentAcrossSignIn('/login')(to('/(admin)/admin', 'goto'));
+		expect(pending).toBeInstanceOf(Promise);
+		expect(location.assign).toHaveBeenCalledWith(new URL('http://localhost/admin'));
 	});
 
-	it('navigates in place to any other page', () => {
+	it('loads any other signed-out page as a document when leaving the sign-in page', () => {
 		const location = browser();
-		expect(signInAsDocument('/login')(to('/(admin)/admin'))).toBeUndefined();
+		newDocumentAcrossSignIn('/login')(to('/forgot-password'));
+		expect(location.assign).toHaveBeenCalledWith(new URL('http://localhost/forgot-password'));
+	});
+
+	it('navigates in place within the sign-in page, as its second-factor step does', () => {
+		const location = browser();
+		expect(newDocumentAcrossSignIn('/login')(to('/login', 'form'))).toBeUndefined();
+		expect(newDocumentAcrossSignIn('/login')(to('/login'))).toBeUndefined();
+		expect(location.assign).not.toHaveBeenCalled();
+		expect(location.reload).not.toHaveBeenCalled();
+	});
+
+	it('navigates in place between pages that both lie outside the sign-in page', () => {
+		const location = browser();
+		expect(newDocumentAcrossSignIn('/(admin)/admin')(to('/(admin)/admin/api-keys'))).toBeUndefined();
+		expect(newDocumentAcrossSignIn('/forgot-password')(to('/reset-password'))).toBeUndefined();
 		expect(location.assign).not.toHaveBeenCalled();
 	});
 });

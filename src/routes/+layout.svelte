@@ -8,15 +8,16 @@
 	import { fadeRouteChange } from '#lib/page-transition.ts';
 	import { documentTitle, pageBrand } from '#lib/brand.ts';
 	import { firstLoad } from '#lib/progressive.svelte.ts';
-	import { signInAsDocument } from '#lib/captcha.ts';
+	import { newDocumentAcrossSignIn } from '#lib/captcha.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	onNavigate(fadeRouteChange);
 	// Only the sign-in page's policy trusts the captcha providers, and a page
-	// keeps the policy its document arrived with. The route read here is that
-	// document's, because the root layout is created once per document.
-	onNavigate(signInAsDocument(page.route.id));
+	// keeps the policy its document arrived with, so entering or leaving sign
+	// in loads a new document. The route read here is that document's, because
+	// the root layout is created once per document.
+	onNavigate(newDocumentAcrossSignIn(page.route.id));
 
 	// The pages below have hydrated from the server's HTML, which holds every
 	// row. A page reached after this draws its long lists in slices.

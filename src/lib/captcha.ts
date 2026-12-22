@@ -104,16 +104,21 @@ export function withCaptchaSources(policy: string): string {
 }
 
 /**
- * A navigation callback that loads the sign-in page as a new document unless
- * the document already arrived on it. A page runs under the policy its
- * document arrived with, so a sign-in page reached from any other page, by a
+ * A navigation callback that loads a new document whenever a navigation
+ * crosses the sign-in boundary, in either direction. A page runs under the
+ * policy its document arrived with, and only the sign-in page's policy trusts
+ * the captcha providers. A sign-in page reached from another document, by a
  * link, a sign-out or an ended session, would refuse the provider's widget.
+ * A page reached from the sign-in document, such as the console after a
+ * successful sign-in, would keep trusting every provider. A navigation that
+ * stays on the sign-in page, such as its second-factor step, stays in place.
  * The returned promise never settles, so the page in view stays until the
  * browser replaces it.
  */
-export function signInAsDocument(entryRoute: string | null): (navigation: OnNavigate) => Promise<never> | void {
+export function newDocumentAcrossSignIn(entryRoute: string | null): (navigation: OnNavigate) => Promise<never> | void {
+	const enteredOnSignIn = entryRoute === CAPTCHA_ROUTE;
 	return (navigation) => {
-		if (entryRoute === CAPTCHA_ROUTE || navigation.to?.route.id !== CAPTCHA_ROUTE) return;
+		if (!navigation.to || (navigation.to.route.id === CAPTCHA_ROUTE) === enteredOnSignIn) return;
 		if (navigation.type === 'popstate') location.reload();
 		else location.assign(navigation.to.url);
 		return new Promise<never>(() => {});
