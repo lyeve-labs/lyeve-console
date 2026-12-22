@@ -4,7 +4,26 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
-## [Unreleased]
+## [0.35.0] - 2026-12-23
+
+### Added
+
+- The schema builder's preset import takes a preset you paste as well as a file, because some places hand out presets only through a copy button. A chosen file still wins over a paste, a paste is held to the same 1 MB limit as a file, and a refusal shows under the field the preset came from. The button reads Import.
+
+### Changed
+
+- Creating an API key, creating a SCIM connection or rotating its token, deleting a tenant, creating a super admin or granting the role, and setting another account's password ask you to confirm who you are. You answer with the current code from your authenticator app, or with your password when your account has no two-factor authentication, and a wrong answer shows its refusal on that field. Engine 0.69.0 refuses these writes without the answer, and an older engine refuses the answer on the API key and SCIM writes, so upgrade the engine to 0.69.0 before the console or with it.
+- The page finder that Ctrl+K opens is called Go to, and its empty state and result count speak of pages. It shared the name Search with the Search page it lists. The console runs on version 0.71.0 of its component kit, which opens the finder faster on a large menu.
+- The entry editor, the content and schema pages, the reviews list and the dashboard ask the engine for counts and names directly, in one or a few small reads, where each fetched whole records to count them. Each screen draws the same picture as before.
+
+### Fixed
+
+- When a publish, unpublish or delete of selected entries fails on an entry someone deleted in the meantime, the alert says that entry is no longer in the list instead of calling it still selected. Only the failed entries the list still shows stay selected, and when none does, focus moves to the list instead of the page.
+- The reviewer picker on an entry offers only the accounts of the entry's own tenant. A super admin saw every account on the engine, and a review handed to another tenant's account failed to start.
+
+### Security
+
+- Only the sign-in page trusts the CAPTCHA providers' script, frame, style and connection origins in its Content-Security-Policy. Every other page leaves them out, and entering or leaving sign-in loads a fresh page, so each page runs under the policy it needs.
 
 ## [0.34.0] - 2026-12-22
 
