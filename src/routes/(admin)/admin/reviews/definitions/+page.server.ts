@@ -5,7 +5,8 @@ import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { parseStages } from '#lib/review/definition-form.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
-import { notRunning } from '#lib/plugins.ts';
+import { notRunning, runs } from '#lib/plugins.ts';
+import { listPeople, tenantAccounts } from '#lib/server/people.ts';
 import { forbiddenText, section, type Section } from '#lib/api/gate.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { createDefinition, deleteDefinition, type ReviewLimits } from '#lib/api/review.ts';
@@ -23,8 +24,10 @@ export type DefinitionsPage = {
 	limits: ReviewLimits | null;
 	/** The schemas a definition can review. */
 	schemas: Section<string[]>;
-	/** Each account's email by its id, for the escalation picker. */
+	/** Each account's email by its id, so a stage's escalation target reads by email. */
 	people: Record<string, string>;
+	/** The accounts a stage can escalate to, each email by its id. */
+	targets: Record<string, string>;
 };
 
 const SCHEMAS_FAILED = couldNotLoad('content types');
@@ -37,18 +40,26 @@ export const load: PageServerLoad = async (event) => {
 		error(403, forbiddenText('this page', OPERATORS));
 	}
 	const none: Section<never[]> = { ok: true, value: [] };
-	const page: DefinitionsPage = { definitions: none, limits: null, schemas: none, people: {} };
+	const page: DefinitionsPage = { definitions: none, limits: null, schemas: none, people: {}, targets: {} };
 	// The shell says why the page is unavailable while its plugin does not run.
 	if (notRunning(plugins, PLUGIN.review)) return page;
 
 	const client = authedClient(event);
-	const [definitions, schemas, people] = await Promise.all([
+	const directory = listPeople(client);
+	// The review plugin accepts an escalation only to an account whose home is
+	// the tenant the request acts in, which the session read names. An engine
+	// that names none is offered every account and refuses the rest on save.
+	const tenant = user.tenant_id;
+	const [definitions, schemas, people, targets] = await Promise.all([
 		section(loadDefinitions(client), DEFINITIONS_FAILED),
 		section(
 			getSchemas(client).then((rows) => rows.map((s) => s.name)),
 			SCHEMAS_FAILED,
 		),
-		loadPeople(client, user, true),
+		loadPeople(client, user, true, directory),
+		typeof tenant === 'string'
+			? tenantAccounts(client, directory, Promise.resolve(tenant), runs(plugins, PLUGIN.multitenant))
+			: null,
 	]);
 
 	if (definitions.ok) {
@@ -59,6 +70,7 @@ export const load: PageServerLoad = async (event) => {
 	}
 	page.schemas = schemas;
 	page.people = people;
+	page.targets = targets ? Object.fromEntries(targets.map((p) => [p.id, p.email])) : people;
 	return page;
 };
 

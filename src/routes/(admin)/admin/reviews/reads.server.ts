@@ -1,5 +1,5 @@
 import type { authedClient } from '#lib/server/authz.ts';
-import { listPeople } from '#lib/server/people.ts';
+import { listPeople, type Person } from '#lib/server/people.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { getDefinition, listDefinitions, type ReviewDefinition, type ReviewLimits, type ReviewStage } from '#lib/api/review.ts';
 
@@ -30,14 +30,16 @@ export async function loadDefinitions(
 
 /**
  * Each account's email by its id. The directory is an operator's to read, so
- * another reviewer sees their own email and the ids of everyone else.
+ * another reviewer sees their own email and the ids of everyone else. A
+ * caller that reads the directory for something else passes that read.
  */
 export async function loadPeople(
 	client: ReturnType<typeof authedClient>,
 	user: { id: string; email?: string },
 	operator: boolean,
+	directory?: Promise<Person[]>,
 ): Promise<Record<string, string>> {
-	const people = operator ? await listPeople(client) : [];
+	const people = operator ? await (directory ?? listPeople(client)) : [];
 	return Object.fromEntries([
 		...people.map((p) => [p.id, p.email] as const),
 		...(user.email ? [[user.id, user.email] as const] : []),

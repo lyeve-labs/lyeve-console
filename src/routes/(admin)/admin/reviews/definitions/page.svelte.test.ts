@@ -37,6 +37,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 		limits: null,
 		schemas: ['article'],
 		people: {},
+		targets: {},
 		...overrides,
 	};
 	for (const key of ['definitions', 'schemas']) merged[key] = read(merged[key]);
