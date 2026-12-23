@@ -2,6 +2,18 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.35.1",
+      "date": "2026-12-23",
+      "summary": "A preset too large to import shows why under its field instead of an error page.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "A preset you paste or choose in the schema builder that is larger than 1 MB is refused under the field it came from. Console 0.35.0 showed an error page instead, even for a paste just under 1 MB, which now imports."
+        }
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.35.0",
       "date": "2026-12-23",
       "summary": "The console asks you to confirm who you are before the API key, SCIM, tenant and super admin changes engine 0.69.0 protects, and the schema builder imports a preset you paste.",
@@ -39,6 +51,22 @@
       ],
       "upgrade": [
         "Upgrade the engine to 0.69.0 before the console or with it. An older engine refuses the confirmation the console now sends when it creates an API key or a SCIM connection."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.69.1",
+      "date": "2026-12-22",
+      "summary": "Creating an API key, deleting a tenant and the SCIM provider changes accept current_password when you confirm with your password, as the 0.69.0 notes say.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Creating an API key, deleting a tenant and, with SCIM Provisioning, creating a SCIM provider or rotating its token accept current_password when you confirm with your password, as super admin and password changes do. Engine 0.69.0 read only password on these four and refused current_password as invalid JSON. A call that sends password keeps working.",
+          "docs": "/docs/features/api-keys/"
+        }
+      ],
+      "upgrade": [
+        "Pull the 0.69.1 image and restart the engine. The release changes nothing else, so no other step comes before it."
       ]
     },
     {
