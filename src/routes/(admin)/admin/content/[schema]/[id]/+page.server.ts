@@ -18,7 +18,7 @@ import { createTranslation, translationInput, updateTranslation, type Translatio
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople } from '#lib/server/people.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
-import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
+import { loadComments, loadLocalization, loadReleases, loadReview, tenantAccounts } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
 import { UNKNOWN_ACCESS, accessOf, joinAccess, withoutHidden } from '#lib/utils/content-access.ts';
 import { readContentAccess } from '#lib/api/content-access.ts';
@@ -204,7 +204,7 @@ export const load: PageServerLoad = async (event) => {
 	const { params, parent } = event;
 	const client = authedClient(event);
 	const { plugins, user } = await parent();
-	// One read of the directory serves the mention list and the review picker.
+	// One read of the directory names every comment's author.
 	const people = listPeople(client);
 
 	const schema = getSchema(params.schema, client);
@@ -214,9 +214,12 @@ export const load: PageServerLoad = async (event) => {
 	const fields = schema.then((s) => s.fields ?? [], () => [] as SchemaField[]);
 	const entry = getEntry(client, params.id, fields);
 	// Caught where it starts: when the entry read fails the load throws before
-	// the comments ever read the tenant, and a rejection nobody holds by then
-	// is an unhandled one. The entry's own failure is reported below.
+	// the panels ever read the tenant's accounts, and a rejection nobody holds
+	// by then is an unhandled one. The entry's own failure is reported below.
 	const tenant = entry.then((e) => e.tenant_id).catch(() => '');
+	// One read of the tenant's accounts serves the mention list and the review
+	// picker, which offer no one else.
+	const own = tenantAccounts(client, people, tenant, runs(plugins, PLUGIN.multitenant));
 
 	const [schemaDef, item, typeAccess, entryLinks, revisionList, localization, review, comments, releases] = await Promise.all([
 		schema.catch((err: unknown): Schema => readError(err, `Content type "${params.schema}" not found`)),
@@ -237,11 +240,11 @@ export const load: PageServerLoad = async (event) => {
 		listRevisions(client, params.id, fields),
 		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
-			r ? { ...r, people: await people } : null,
+			r ? { ...r, people: await own, named: await people } : null,
 		),
 		// A read that throws is a failed read, so each panel stays on the entry
 		// and says so. Only a build without the plugin leaves a panel off.
-		loadComments(client, params.id, people, tenant, runs(plugins, PLUGIN.multitenant)).catch(() => ({
+		loadComments(client, params.id, people, own).catch(() => ({
 			threads: [],
 			people: [],
 			mentionable: [],

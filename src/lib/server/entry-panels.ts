@@ -69,8 +69,10 @@ export type EntryReview = {
 	/** Approvals the current stage needs before it moves, 1 for a single approval. */
 	approvalsNeeded: number;
 	userId: string;
-	/** The accounts a review can be handed to. Empty for a caller who may not list them. */
+	/** The accounts of the entry's tenant, which a review can be handed to. Empty for a caller who may not list them. */
 	people: Person[];
+	/** Every account the directory names, so an assignee outside the tenant still reads by email. */
+	named: Person[];
 	unavailable: boolean;
 	forbidden: boolean;
 	/** The definitions read failed, so the bar cannot offer to start a review. */
@@ -84,6 +86,7 @@ const REVIEW_NONE = (userId: string): EntryReview => ({
 	approvalsNeeded: 1,
 	userId,
 	people: [],
+	named: [],
 	unavailable: false,
 	forbidden: false,
 	definitionsFailed: false,
@@ -144,25 +147,38 @@ type EntryComments = {
 	unavailable: boolean;
 };
 
+/**
+ * The accounts whose home is the entry's tenant, the only ones a comment can
+ * mention or a review can be handed to. The engine mails a mention and the
+ * review plugin assigns a stage only to an account of the request's tenant,
+ * and refuses anyone else. A caller who may not list accounts gets none. The
+ * directory is one page of every tenant's accounts, so while the tenancy
+ * plugin runs the entry's tenant is read from it instead. Without the plugin
+ * the engine has one tenant, and the directory page is its own.
+ */
+export async function tenantAccounts(
+	client: HttpClient,
+	people: Promise<Person[]>,
+	tenant: Promise<string>,
+	tenancy: boolean,
+): Promise<Person[]> {
+	const [all, own] = await Promise.all([people, tenant]);
+	if (!tenancy) return all.filter((p) => p.tenant_id === own);
+	return own ? listTenantPeople(client, own) : [];
+}
+
 export async function loadComments(
 	client: HttpClient,
 	entryId: string,
 	people: Promise<Person[]>,
-	tenant: Promise<string>,
-	tenancy: boolean,
+	mentionable: Promise<Person[]>,
 ): Promise<EntryComments | null> {
-	// Accounts to mention. A caller who may not list them comments without
-	// mentions. The engine mails only accounts of the entry's own tenant and
-	// refuses the comment for anyone else, so only those are offered. The
-	// directory is one page of every tenant's accounts, so while the tenancy
-	// plugin runs the entry's tenant is read from it instead. Without the
-	// plugin the instance has one tenant, and the directory page is its own.
+	// An author can be any account, so the directory names them, and the
+	// tenant's accounts past its first page are added.
 	const directory = async () => {
-		const [all, own] = await Promise.all([people, tenant]);
-		if (!tenancy) return { people: all, mentionable: all.filter((p) => p.tenant_id === own) };
-		const mentionable = own ? await listTenantPeople(client, own) : [];
+		const [all, own] = await Promise.all([people, mentionable]);
 		const named = new Set(all.map((p) => p.id));
-		return { people: [...all, ...mentionable.filter((p) => !named.has(p.id))], mentionable };
+		return { people: [...all, ...own.filter((p) => !named.has(p.id))], mentionable: own };
 	};
 	try {
 		const threads = await listComments(client, entryId, 'all');
@@ -186,21 +202,20 @@ type EntryReleases = {
 
 export async function loadReleases(client: HttpClient, entryId: string): Promise<EntryReleases | null> {
 	try {
-		const res = await listReleases(client, '', 100, 0);
+		// The open releases and the releases holding the entry come from two
+		// list reads, so the card never reads a release's items.
+		const [res, held] = await Promise.all([
+			listReleases(client, '', 100, 0),
+			listReleases(client, '', 100, 0, entryId),
+		]);
 		const open = rowsOf(res).filter(editable);
-		// The list carries no items, so membership is read from each open
-		// release. A release whose items could not be read is not one that
-		// leaves the entry out, so one failed read leaves the card unread.
-		const reads = await Promise.all(
-			open.map((r) =>
-				client
-					.get<Release>(`/api/admin/content/releases/${encodeURIComponent(r.id)}`)
-					.then((full) => ((full.items ?? []).some((it) => it.entry_id === entryId) ? r.id : null))
-					.catch(() => undefined),
-			),
-		);
-		if (reads.includes(undefined)) return { open: [], holding: [], failed: true };
-		const holding = reads.filter((id): id is string => typeof id === 'string');
+		// The held list counts as membership only when it names the entry it
+		// was narrowed to, because an engine without the filter answers every
+		// release. It is a page of its own, so only the open releases the card
+		// lists are named.
+		const openIds = new Set(open.map((r) => r.id));
+		const narrowed = held.entry_id?.toLowerCase() === entryId.toLowerCase();
+		const holding = narrowed ? rowsOf(held).map((r) => r.id).filter((id) => openIds.has(id)) : [];
 		return { open: open.map((r) => ({ id: r.id, name: r.name, status: r.status })), holding, failed: false };
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 404) return null;

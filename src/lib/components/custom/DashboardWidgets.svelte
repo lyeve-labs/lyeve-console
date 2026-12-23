@@ -59,7 +59,7 @@
 												mono
 												label={c.schema}
 												value={c.rows === null ? 'unknown' : formatCount(c.rows)}
-												sub={c.days ? `${formatCount(c.days.reduce((a, b) => a + b, 0))} changed in 14 days${c.partial ? ', from the latest 200' : ''}` : undefined}
+												sub={c.days ? `${formatCount(c.days.reduce((a, b) => a + b, 0))} changed in 14 days` : undefined}
 											/>
 										</a>
 										{#if c.days}
@@ -124,7 +124,7 @@
 							{:else}
 								<div class="grid grid-cols-2 gap-3">
 									<Stat size="sm" label="Files" value={formatCount(w.media.files)} />
-									<Stat size="sm" label="Space" value={formatBytes(w.media.bytes, 'MB')} sub={w.media.sampled < w.media.files ? `the newest ${formatCount(w.media.sampled)}` : undefined} />
+									<Stat size="sm" label="Space" value={formatBytes(w.media.bytes, 'MB')} />
 								</div>
 								{#if w.media.kinds.length > 0}
 									<ul class="flex flex-wrap gap-2">

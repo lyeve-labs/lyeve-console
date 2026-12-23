@@ -181,12 +181,19 @@
 	}
 
 	let bulkPending = $state<BulkAction | null>(null);
-	let bulkFailure = $state<{ action: BulkAction | 'restore'; done: number; entries: { name: string; reason: string }[] } | null>(
-		null,
-	);
+	let bulkFailure = $state<{
+		action: BulkAction | 'restore';
+		done: number;
+		kept?: number;
+		entries: { name: string; reason: string }[];
+	} | null>(null);
 
-	/** What the alert says above the entries a bulk action or an Undo could not change. */
-	function failureSentence({ action, done, entries: failed }: NonNullable<typeof bulkFailure>): string {
+	/**
+	 * What the alert says above the entries a bulk action or an Undo could not
+	 * change. `kept` counts the failed entries the reloaded list still has,
+	 * which stay selected. The others were deleted or moved off the page since.
+	 */
+	function failureSentence({ action, done, kept = 0, entries: failed }: NonNullable<typeof bulkFailure>): string {
 		const n = failed.length;
 		const count = (k: number) => `${formatCount(k)} ${plural(k, 'entry', 'entries')}`;
 		if (action === 'restore') {
@@ -194,13 +201,18 @@
 			return `${restored}Could not restore the earlier status of ${count(n)}.`;
 		}
 		const went = done > 0 ? `${count(done)} ${BULK_DONE[action]}. ` : '';
-		return `${went}Could not ${action} ${count(n)}. ${n === 1 ? 'It is' : 'They are'} still selected, so you can try again.`;
+		const gone = n - kept;
+		const subject = (k: number) => (k === n ? (n === 1 ? 'It is' : 'They are') : `${formatCount(k)} ${k === 1 ? 'is' : 'are'}`);
+		const still = kept > 0 ? ` ${subject(kept)} still selected, so you can try again.` : '';
+		const missing = gone > 0 ? ` ${subject(gone)} no longer in the list.` : '';
+		return `${went}Could not ${action} ${count(n)}.${still}${missing}`;
 	}
 
 	/**
 	 * Sends the selection to one action. The names are read as it is sent,
-	 * because a deleted entry is gone from the reloaded rows. The entries that
-	 * failed stay selected, so trying again is one more press.
+	 * because a deleted entry is gone from the reloaded rows. The failed
+	 * entries the reloaded rows still have stay selected, so trying again is
+	 * one more press.
 	 */
 	function actOn(action: BulkAction): SubmitFunction {
 		return ({ submitter }) => {
@@ -233,18 +245,17 @@
 					bulkFailure = {
 						action,
 						done: n,
+						kept: chosen.length,
 						entries: bulk.failed.map((f) => ({ name: names.get(f.id) ?? shortId(f.id), reason: f.reason })),
 					};
-					// The selection keeps the failed entries, so the pressed button
-					// stays, and focus goes back to it for the next try.
-					await tick();
-					if (submitter instanceof HTMLElement && submitter.isConnected) submitter.focus();
-				} else {
-					// The pressed button left with the selection, so focus goes to
-					// the control that starts the next one.
-					await tick();
-					(document.getElementById('select-page') ?? document.getElementById('add-filter'))?.focus();
 				}
+				// While the selection keeps a failed entry, the pressed button stays
+				// and focus goes back to it for the next try. Otherwise the button
+				// left with the selection, so focus goes to the control that starts
+				// the next one.
+				await tick();
+				if (chosen.length > 0 && submitter instanceof HTMLElement && submitter.isConnected) submitter.focus();
+				else (document.getElementById('select-page') ?? document.getElementById('add-filter'))?.focus();
 			};
 		};
 	}

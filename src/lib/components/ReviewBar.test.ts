@@ -17,6 +17,7 @@ function assignment(overrides: Partial<ReviewAssignment> = {}): ReviewAssignment
 		id: 'a1',
 		entry_id: 'e1',
 		definition_id: 'd1',
+		content_schema: 'article',
 		current_stage_id: 's2',
 		assignee_id: USER,
 		assigned_by: OTHER,
@@ -219,6 +220,29 @@ describe('ReviewBar, picking the assignees', () => {
 			props: { entryId: 'e1', assignment: assignment({ assignee_ids: [USER, OTHER] }), stages, userId: USER, people },
 		});
 		expect(screen.getByTestId('review-assignee').textContent).toBe('You, mira.costa@example.com');
+	});
+
+	// An assignment made before the plugin checked the tenant can name an
+	// account the picker no longer offers.
+	it('names an assignee the picker does not offer by email', () => {
+		render(ReviewBar, {
+			props: {
+				entryId: 'e1',
+				assignment: assignment({ assignee_ids: [USER, OTHER] }),
+				stages,
+				userId: USER,
+				people: [people[0]],
+				named: [people[1]],
+			},
+		});
+		expect(screen.getByTestId('review-assignee').textContent).toBe('You, mira.costa@example.com');
+	});
+
+	it('does not start on a signed-in user the picker does not offer', () => {
+		render(ReviewBar, {
+			props: { entryId: 'e1', assignment: null, stages: [], userId: USER, definitions, people: [people[1]], named: [people[0]] },
+		});
+		expect((document.querySelector('input[name="assignee_id"]') as HTMLInputElement).value).toBe('');
 	});
 });
 

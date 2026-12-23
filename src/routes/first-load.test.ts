@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ page: { data: {} as Record<string, unknown> } }));
+const state = vi.hoisted(() => ({ page: { data: {} as Record<string, unknown>, route: { id: null } } }));
 vi.mock('$app/state', () => state);
 vi.mock('$app/navigation', () => ({ onNavigate: () => {} }));
 vi.mock('$app/paths', () => ({ asset: (path: string) => path }));

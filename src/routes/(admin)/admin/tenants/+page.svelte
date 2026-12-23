@@ -6,6 +6,7 @@
 		Drawer,
 		Input,
 		ListToolbar,
+		Modal,
 		PageShell,
 		SegmentedControl,
 		Pagination,
@@ -22,7 +23,7 @@
 	import PowerOff from '@lucide/svelte/icons/power-off';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
+	import { drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';
 	import type { Tenant } from '@lyeve-labs/client-rest';
@@ -37,6 +38,7 @@
 	import { TENANT_LIST_KEYS } from './list-keys';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 
 	const drawerEdits = unsavedEdits();
 
@@ -47,9 +49,12 @@
 	// refused. Editing, disabling and deleting a tenant stay open either way.
 	const canProvision = $derived(data.canProvision);
 
-	type Failure = { action?: string; error?: string } | null;
+	type Failure = { action?: string; error?: string; fields?: { step_up?: string }; needsMfa?: boolean } | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
 	const errors = $derived(fieldErrors(failure.drawer));
+	// A failed delete shows in the open delete dialog, and above the list when
+	// no dialog is open, such as after a post made before the page hydrated.
+	const deleteFailures = drawerFailure(() => form as Failure, ['delete']);
 
 	// One drawer for both writes: a null target is a new tenant.
 	let open = $state(false);
@@ -57,18 +62,32 @@
 	let slug = $state('');
 	let name = $state('');
 
-	/**
-	 * Deleting a tenant destroys its rows and users for good, so the row asks
-	 * first and names the tenant. enhance awaits this before it sends anything,
-	 * so canceling here means the request is never made.
+	/*
+	 * Deleting a tenant destroys its rows and users for good, so the row opens
+	 * a dialog that names the tenant and asks the person to confirm it is
+	 * them: the current code once the engine asks for one, else their
+	 * password. The dialog posts the answer the delete action wraps.
 	 */
-	function deleteTenant(name: string): SubmitFunction {
-		return confirmed(
-			`Delete ${name}?`,
-			"All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them.",
-			{ confirmLabel: 'Delete', success: `${name} deleted.` },
-		);
+	let deleting = $state<Tenant | null>(null);
+	let secret = $state('');
+	const deleteFailure = $derived(deleting ? deleteFailures.drawer : null);
+	const mfa = $derived(data.mfaEnrolled || !!deleteFailure?.needsMfa);
+
+	function openDelete(tenant: Tenant) {
+		deleteFailures.opened();
+		secret = '';
+		deleting = tenant;
 	}
+
+	const removeTenant: SubmitFunction = () => {
+		const subject = deleting?.name ?? '';
+		return async ({ result, update }) => {
+			if (result.type !== 'failure') deleting = null;
+			await update();
+			if (result.type === 'success') toast.success(`${subject} deleted.`);
+		};
+	};
+	const removeTenantSubmit = tracked(removeTenant);
 
 	/** The tenant whose enable or disable is on its way, so only its button waits. */
 	let toggling = $state<string | null>(null);
@@ -189,7 +208,7 @@
 		{/if}
 	{/snippet}
 
-	<FormErrors message={failure.page?.error || undefined} />
+	<FormErrors message={deleting ? undefined : failure.page?.error || undefined} />
 
 	{#if data.tenants.ok && data.provisionGate}
 		<GateNotice
@@ -306,21 +325,14 @@
 										{/if}
 									</Button>
 								</form>
-								<form
-									method="post"
-									action="?/delete"
-									use:enhance={deleteTenant(tenant.name)}
+								<Button
+									variant="ghost"
+									size="sm"
+									aria-label="Delete {tenant.name}"
+									onclick={() => openDelete(tenant)}
 								>
-									<input type="hidden" name="id" value={tenant.id} />
-									<Button
-										variant="ghost"
-										size="sm"
-										type="submit"
-										aria-label="Delete {tenant.name}"
-									>
-										<Trash2 size={ICON.sm} class="text-danger" />
-									</Button>
-								</form>
+									<Trash2 size={ICON.sm} class="text-danger" />
+								</Button>
 							</div>
 						</td>
 					</tr>
@@ -383,3 +395,21 @@
 		<Button variant="primary" type="submit" form="tenant-form" loading={saveTenantSubmit.pending}>{editing ? 'Save' : 'Create'}</Button>
 	{/snippet}
 </Drawer>
+
+{#if deleting}
+	<Modal open title="Delete {deleting.name}?" onclose={() => (deleting = null)}>
+		<form method="post" action="?/delete" id="tenant-delete-form" use:enhance={removeTenantSubmit.enhance} class="flex flex-col gap-4">
+			<input type="hidden" name="id" value={deleting.id} />
+			<input type="hidden" name="confirmed" value="yes" />
+			<p class="text-sm text-fg">
+				All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them. This cannot be undone.
+			</p>
+			<FormErrors message={deleteFailure?.fields?.step_up ? undefined : deleteFailure?.error || undefined} />
+			<StepUpField id="tenant-delete-step" {mfa} bind:value={secret} error={deleteFailure?.fields?.step_up} />
+		</form>
+		{#snippet footer()}
+			<Button variant="secondary" onclick={() => (deleting = null)}>Cancel</Button>
+			<Button variant="danger" type="submit" form="tenant-delete-form" disabled={!secret} loading={removeTenantSubmit.pending}>Delete</Button>
+		{/snippet}
+	</Modal>
+{/if}

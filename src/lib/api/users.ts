@@ -27,12 +27,31 @@ export function setUserPassword(
 	id: string,
 	password: string,
 	client: HttpClient,
-	removePasskeys = true
+	removePasskeys = true,
+	stepUp: StepUpBody = {}
 ): Promise<User & { passkeys_removed?: number }> {
 	return client.put<User & { passkeys_removed?: number }>(`/api/admin/users/${encodeURIComponent(id)}/password`, {
 		password,
 		remove_passkeys: removePasskeys,
+		...stepUp,
 	});
+}
+
+/**
+ * The confirmation the engine asks before a password is set or a super admin
+ * appears. These bodies carry the new password in `password`, so the person's
+ * own goes in `current_password`.
+ */
+export type StepUpBody = { mfa_code?: string; current_password?: string };
+
+/** Create an account, with the confirmation a new super admin needs. */
+export function createAccount(client: HttpClient, email: string, password: string, roles: string[], stepUp: StepUpBody = {}): Promise<User> {
+	return client.post<User>('/api/admin/users', { email, password, roles, ...stepUp });
+}
+
+/** Replace an account's roles, with the confirmation granting super admin needs. */
+export function setAccountRoles(client: HttpClient, id: string, roles: string[], stepUp: StepUpBody = {}): Promise<User> {
+	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/roles`, { roles, ...stepUp });
 }
 
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */

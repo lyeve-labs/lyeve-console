@@ -39,6 +39,31 @@ function loadEvent(body: unknown, search = '') {
 	} as never;
 }
 
+const BATCH_STATS = '/api/admin/schemas/batch-stats?';
+
+/** The type names each batch stats read asked for. */
+function askedStats(calls: string[]): string[][] {
+	return calls
+		.filter((u) => u.includes(BATCH_STATS))
+		.map((u) => (new URL(u, 'http://localhost').searchParams.get('names') ?? '').split(','));
+}
+
+/** No read asks one content type for its stats. */
+function noSingleStats(calls: string[]): boolean {
+	return !calls.some((u) => u.endsWith('/stats'));
+}
+
+/** A batch stats answer with one item for each named type that stat answers, by the type's number. */
+function batchStats(url: string, stat: (n: number) => Record<string, unknown> | null): Response {
+	const names = (new URL(url, 'http://localhost').searchParams.get('names') ?? '').split(',');
+	return json(
+		names.flatMap((name) => {
+			const body = stat(Number(/collection_(\d+)$/.exec(name)?.[1]));
+			return body ? [{ name, table: '_x', ...body }] : [];
+		}),
+	);
+}
+
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, void>;
 
 /** The rows a load answered with. A test that reads them expects the read to have succeeded. */
@@ -111,18 +136,15 @@ describe('admin/content/+page.server.ts load', () => {
 	});
 
 	it('counts the rows of the collections on this page, and only those', async () => {
-		// A card with no number chooses nothing. The count comes from the
-		// stats endpoint per collection, asked for the page and not the tenant,
-		// and a collection whose count cannot be read shows no count rather
-		// than a zero nobody measured.
+		// A card with no number chooses nothing. The counts come from one batch
+		// stats read, asked for the page and not the tenant, and a collection
+		// whose count is not in the answer shows no count rather than a zero
+		// nobody measured.
 		const calls: string[] = [];
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) {
-				if (url.includes('collection_1/')) return json({ error: 'no' }, 503);
-				return json({ rows: 7, table: '_x' });
-			}
+			if (url.includes(BATCH_STATS)) return batchStats(url, (n) => (n === 1 ? null : { rows: 7 }));
 			return json(schemas(60));
 		}) as unknown as typeof globalThis.fetch;
 		const event = {
@@ -133,7 +155,8 @@ describe('admin/content/+page.server.ts load', () => {
 
 		const data = (await load(event)) as Loaded;
 
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(3);
+		expect(askedStats(calls)).toEqual([['collection_0', 'collection_1', 'collection_2']]);
+		expect(noSingleStats(calls)).toBe(true);
 		expect(data.stats).toEqual({
 			collection_0: { rows: 7, last_updated: undefined },
 			collection_2: { rows: 7, last_updated: undefined },
@@ -149,10 +172,7 @@ describe('admin/content/+page.server.ts load', () => {
 				const actions = url.endsWith('=collection_1') ? ['create'] : ['create', 'read', 'update', 'delete'];
 				return json({ allowed_actions: actions, hidden_fields: [] });
 			}
-			if (url.endsWith('/stats')) {
-				if (url.includes('collection_2/')) return json({ error: 'not found' }, 404);
-				return json({ rows: 7, table: '_x' });
-			}
+			if (url.includes(BATCH_STATS)) return batchStats(url, (n) => (n === 2 ? null : { rows: 7 }));
 			return json(schemas(3));
 		}) as unknown as typeof globalThis.fetch;
 		const event = {
@@ -164,7 +184,7 @@ describe('admin/content/+page.server.ts load', () => {
 		const data = (await load(event)) as Loaded;
 
 		expect(calls.filter((u) => u.includes('/content/access?'))).toHaveLength(3);
-		expect(calls.some((u) => u.includes('collection_1/stats'))).toBe(false);
+		expect(askedStats(calls)).toEqual([['collection_0', 'collection_2']]);
 		expect(data.stats).toEqual({ collection_0: { rows: 7, last_updated: undefined } });
 		expect(data.access.collection_1.actions).toEqual(['create']);
 	});
@@ -200,11 +220,7 @@ describe('admin/content/+page.server.ts load', () => {
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) {
-				const n = Number(/collection_(\d+)\/stats/.exec(url)?.[1]);
-				if (n === 4) return json({ error: 'no' }, 503);
-				return json({ rows: n === 7 ? 900 : n, table: '_x' });
-			}
+			if (url.includes(BATCH_STATS)) return batchStats(url, (n) => (n === 4 ? null : { rows: n === 7 ? 900 : n }));
 			return json(schemas(9));
 		}) as unknown as typeof globalThis.fetch;
 		const event = {
@@ -215,7 +231,7 @@ describe('admin/content/+page.server.ts load', () => {
 
 		const data = (await load(event)) as Loaded;
 
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(9);
+		expect(askedStats(calls)).toEqual([schemas(9).map((s) => s.name)]);
 		expect(loadedRows(data).map((s: { name: string }) => s.name)).toEqual(['collection_7', 'collection_8', 'collection_6']);
 		expect(data.sort).toBe('rows');
 		expect(data.dir).toBe('desc');
@@ -224,11 +240,7 @@ describe('admin/content/+page.server.ts load', () => {
 	it('puts a count that could not be read after every count that could', async () => {
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
-			if (url.endsWith('/stats')) {
-				const n = Number(/collection_(\d+)\/stats/.exec(url)?.[1]);
-				if (n === 1) return json({ error: 'no' }, 503);
-				return json({ rows: n, table: '_x' });
-			}
+			if (url.includes(BATCH_STATS)) return batchStats(url, (n) => (n === 1 ? null : { rows: n }));
 			return json(schemas(4));
 		}) as unknown as typeof globalThis.fetch;
 		const event = {
@@ -252,7 +264,7 @@ describe('admin/content/+page.server.ts load', () => {
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) return json({ rows: 1, table: '_x' });
+			if (url.includes(BATCH_STATS)) return batchStats(url, () => ({ rows: 1 }));
 			return json(
 				schemas(5).map((s, i) => ({
 					...s,
@@ -269,7 +281,7 @@ describe('admin/content/+page.server.ts load', () => {
 		const data = (await load(event)) as Loaded;
 
 		expect(loadedRows(data).map((s: { name: string }) => s.name)).toEqual(['collection_2', 'collection_4']);
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(2);
+		expect(askedStats(calls)).toEqual([['collection_2', 'collection_4']]);
 	});
 
 	it('falls back to name order for a sort it does not know', async () => {
@@ -297,11 +309,8 @@ describe('admin/content/+page.server.ts load', () => {
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) {
-				const n = Number(/collection_(\d+)\/stats/.exec(url)?.[1]);
-				const body: Record<string, unknown> = { rows: 1, table: '_x' };
-				if (dates[n] !== undefined) body.last_updated = dates[n];
-				return json(body);
+			if (url.includes(BATCH_STATS)) {
+				return batchStats(url, (n) => (dates[n] === undefined ? { rows: 1 } : { rows: 1, last_updated: dates[n] }));
 			}
 			return json(schemas(5));
 		}) as unknown as typeof globalThis.fetch;
@@ -313,7 +322,7 @@ describe('admin/content/+page.server.ts load', () => {
 
 		const data = (await load(event)) as Loaded;
 
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(5);
+		expect(askedStats(calls)).toEqual([schemas(5).map((s) => s.name)]);
 		expect(loadedRows(data).map((s: { name: string }) => s.name)).toEqual([
 			'collection_2',
 			'collection_4',
@@ -326,14 +335,14 @@ describe('admin/content/+page.server.ts load', () => {
 	/*
 	 * A chip narrows the searched set before the page is cut, so the pager
 	 * counts what the chip shows. The option chips read only the schema list.
-	 * The rows chips cost a stats read per collection in the set.
+	 * The rows chips cost one batch stats read for the set.
 	 */
 	it('narrows to the collections made with an option, without counting rows', async () => {
 		const calls: string[] = [];
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) return json({ rows: 1, table: '_x' });
+			if (url.includes(BATCH_STATS)) return batchStats(url, () => ({ rows: 1 }));
 			return json(
 				schemas(6).map((s, i) => ({
 					...s,
@@ -354,7 +363,7 @@ describe('admin/content/+page.server.ts load', () => {
 		expect(loadedRows(data).map((s: { name: string }) => s.name)).toEqual(['collection_0', 'collection_2']);
 		expect(data.total).toBe(3);
 		expect(data.hasMore).toBe(true);
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(2);
+		expect(askedStats(calls)).toEqual([['collection_0', 'collection_2']]);
 	});
 
 	it('narrows to the empty collections by counting the whole searched set', async () => {
@@ -362,11 +371,7 @@ describe('admin/content/+page.server.ts load', () => {
 		const fetch = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.endsWith('/stats')) {
-				const n = Number(/collection_(\d+)\/stats/.exec(url)?.[1]);
-				if (n === 3) return json({ error: 'no' }, 503);
-				return json({ rows: n % 2, table: '_x' });
-			}
+			if (url.includes(BATCH_STATS)) return batchStats(url, (n) => (n === 3 ? null : { rows: n % 2 }));
 			return json(schemas(5));
 		}) as unknown as typeof globalThis.fetch;
 		const event = {
@@ -377,7 +382,7 @@ describe('admin/content/+page.server.ts load', () => {
 
 		const data = (await load(event)) as Loaded;
 
-		expect(calls.filter((u) => u.endsWith('/stats'))).toHaveLength(5);
+		expect(askedStats(calls)).toEqual([schemas(5).map((s) => s.name)]);
 		expect(loadedRows(data).map((s: { name: string }) => s.name)).toEqual(['collection_0', 'collection_2', 'collection_4']);
 		expect(data.total).toBe(3);
 	});

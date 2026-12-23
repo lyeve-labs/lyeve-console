@@ -365,6 +365,7 @@
 						approvalsNeeded={data.review.approvalsNeeded}
 						userId={data.review.userId}
 						people={data.review.people}
+						named={data.review.named}
 						unavailable={data.review.unavailable}
 						forbidden={data.review.forbidden}
 						definitionsFailed={data.review.definitionsFailed}

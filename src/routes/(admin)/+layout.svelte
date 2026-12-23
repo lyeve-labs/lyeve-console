@@ -229,6 +229,8 @@
 	panelLabel="Assistant"
 	panelStorageKey="lyeve-console-assistant"
 	{commands}
+	paletteLabel="Go to"
+	paletteNoun={{ one: 'page', other: 'pages' }}
 >
 	{#snippet brand({ rail })}
 		<!-- On the rail the shell centers the mark in the brand row, so the link

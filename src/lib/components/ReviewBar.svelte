@@ -28,6 +28,7 @@
 		approvalsNeeded = 1,
 		userId = '',
 		people = [],
+		named = [],
 		unavailable = false,
 		forbidden = false,
 		definitionsFailed = false,
@@ -51,6 +52,8 @@
 		 * who may not list them, who types the ids instead.
 		 */
 		people?: { id: string; email: string }[];
+		/** Other accounts an assignee may be, so an older assignment reads by email. */
+		named?: { id: string; email: string }[];
 		/** The plugin is compiled in and did not answer. */
 		unavailable?: boolean;
 		/** The engine refused to show this entry's review to the caller. */
@@ -110,7 +113,7 @@
 		return status === 'approved' || status === 'published';
 	}
 
-	let emails = $derived(new Map(people.map((p) => [p.id, p.email])));
+	let emails = $derived(new Map([...named, ...people].map((p) => [p.id, p.email])));
 
 	function assignee(id: string): string {
 		if (!id || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id)) return 'Nobody';
@@ -126,7 +129,7 @@
 	let definitionId = $state<string | null>(null);
 	let assigneeId = $state('');
 	$effect(() => {
-		if (!assigneeId && userId && (people.length === 0 || emails.has(userId))) assigneeId = userId;
+		if (!assigneeId && userId && (people.length === 0 || people.some((p) => p.id === userId))) assigneeId = userId;
 	});
 
 	// The picker offers the accounts the page could read. The signed-in user

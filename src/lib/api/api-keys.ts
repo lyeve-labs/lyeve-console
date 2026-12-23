@@ -32,6 +32,9 @@ export interface KeyInput {
 	daily_limit?: number;
 	/** Requests a key may make in a UTC clock hour, where 0 is no ceiling. */
 	hourly_limit?: number;
+	/** The confirmation the engine asks before it creates a key. */
+	mfa_code?: string;
+	password?: string;
 }
 
 /** A key's three request ceilings, 0 meaning none. */

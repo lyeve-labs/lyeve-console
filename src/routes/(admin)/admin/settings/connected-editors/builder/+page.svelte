@@ -28,6 +28,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { FORMS_TYPE_TAKEN, FORM_SUBMISSIONS, SUBMISSIONS_PUBLIC, flowNotes, flowOptions } from '#lib/api/form-destinations.ts';
 	import type { ActionData, PageData } from './$types';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -45,6 +46,9 @@
 		formKeyError?: string;
 		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean };
 		serverKeyError?: string;
+		/** The person's confirmation was missing or refused. */
+		serverKeyStepUp?: string;
+		needsMfa?: boolean;
 	}
 
 	const answer = $derived((form ?? {}) as Answer);
@@ -151,6 +155,9 @@
 	const serverKeys = $derived(data.serverKeys?.ok ? data.serverKeys.value : []);
 	const serverKeyOf = (site: string) => serverKeys.find((k) => k.site === site);
 	let serverKeySite = $state<string | null>(null);
+	// A server key outlives the session, so the person confirms it is them.
+	const mfa = $derived(data.mfaEnrolled || !!answer.needsMfa);
+	let serverKeySecret = $state('');
 	const createServerKey = tracked((input) => {
 		const site = String(input.formData.get('site') ?? '');
 		if (!site) return;
@@ -558,10 +565,13 @@
 							class="w-full max-w-sm"
 							error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
 						/>
+						<div class="w-full max-w-sm">
+							<StepUpField id="server-key-step" {mfa} bind:value={serverKeySecret} error={answer.serverKeyStepUp} />
+						</div>
 						{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
 							<Alert tone="danger">{answer.serverKeyError}</Alert>
 						{/if}
-						<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online}>{SERVER_KEY_SAID.label}</Button>
+						<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online || !serverKeySecret}>{SERVER_KEY_SAID.label}</Button>
 					{/if}
 				</form>
 			</Card>
