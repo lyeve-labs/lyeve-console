@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.35.1] - 2026-12-23
+
+### Fixed
+
+- A preset you paste or choose in the schema builder that is larger than 1 MB is refused under the field it came from, where the request size limit replaced the page with the error page. A paste just under 1 MB failed the same way and now imports.
+
 ## [0.35.0] - 2026-12-23
 
 ### Added
