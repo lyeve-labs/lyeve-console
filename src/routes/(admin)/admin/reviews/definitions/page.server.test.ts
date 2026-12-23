@@ -98,6 +98,62 @@ describe('the definitions load', () => {
 	});
 });
 
+describe('the escalation picker', () => {
+	const directory = [
+		{ id: 'setup', email: 'setup@example.com', tenant_id: '' },
+		{ id: 'ana', email: 'ana@example.com', tenant_id: 'acme' },
+		{ id: 'bo', email: 'bo@example.com', tenant_id: 'globex' },
+	];
+
+	function eventAs(user: Record<string, unknown>, running = ['review']) {
+		return {
+			url: new URL('http://localhost/admin/reviews/definitions'),
+			parent: async () => ({ user, plugins: { state: 'named', running, withheld: [] } }),
+		} as never;
+	}
+
+	beforeEach(() => {
+		engine.get.mockImplementation(async (url: string) => {
+			if (url.startsWith('/api/admin/users?')) return directory;
+			if (url.startsWith('/api/admin/tenant-members/acme?')) {
+				return {
+					members: [
+						{ id: 'ana', email: 'ana@example.com', disabled: false, home: true, roles: ['editor'] },
+						{ id: 'bo', email: 'bo@example.com', disabled: false, home: false, roles: ['editor'] },
+					],
+					total: 2,
+				};
+			}
+			return { data: [], total_count: 0 };
+		});
+	});
+
+	// The review plugin refuses an escalation to an account whose home is not
+	// the tenant the request acts in, and the session read names that tenant.
+	it('offers only accounts of the tenant the session acts in, and still names every account', async () => {
+		const out = (await load(
+			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: 'acme' }),
+		)) as DefinitionsPage;
+		expect(out.targets).toEqual({ ana: 'ana@example.com' });
+		expect(Object.keys(out.people).sort()).toEqual(['ana', 'bo', 'setup']);
+	});
+
+	it('reads the tenant from the tenancy plugin while it runs', async () => {
+		const out = (await load(
+			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: 'acme' }, ['review', 'multitenant']),
+		)) as DefinitionsPage;
+		expect(out.targets).toEqual({ ana: 'ana@example.com' });
+	});
+
+	// An engine from before the session read named its tenant refuses the
+	// rest when the definition is saved, with a message on the field.
+	it('offers every account on an engine whose session read names no tenant', async () => {
+		const out = (await load(eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'] }))) as DefinitionsPage;
+		expect(out.targets).toEqual(out.people);
+		expect(Object.keys(out.targets).sort()).toEqual(['ana', 'bo', 'setup']);
+	});
+});
+
 describe('creating a definition', () => {
 	const fields = {
 		name: 'Legal',

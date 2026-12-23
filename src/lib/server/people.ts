@@ -52,3 +52,24 @@ export async function listTenantPeople(client: HttpClient, tenant: string): Prom
 		.filter((m) => m.home && m.id && m.email)
 		.map((m) => ({ id: m.id, email: m.email, tenant_id: tenant }));
 }
+
+/**
+ * The accounts whose home is `tenant`, the only ones a comment can mention, a
+ * review can be handed to or a stage can escalate to. The engine mails a
+ * mention, and the review plugin assigns or escalates a stage, only to an
+ * account of the request's tenant, and refuses anyone else. A caller who may
+ * not list accounts gets none. The directory is one page of every tenant's
+ * accounts, so while the tenancy plugin runs the tenant is read from it
+ * instead. Without the plugin the engine has one tenant, and the directory
+ * page is its own.
+ */
+export async function tenantAccounts(
+	client: HttpClient,
+	people: Promise<Person[]>,
+	tenant: Promise<string>,
+	tenancy: boolean,
+): Promise<Person[]> {
+	const [all, own] = await Promise.all([people, tenant]);
+	if (!tenancy) return all.filter((p) => p.tenant_id === own);
+	return own ? listTenantPeople(client, own) : [];
+}

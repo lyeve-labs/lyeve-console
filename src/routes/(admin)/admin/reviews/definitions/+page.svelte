@@ -202,7 +202,7 @@
 	bind:this={drawer}
 	bind:open
 	schemas={data.schemas}
-	people={data.people}
+	people={data.targets}
 	{stagesLocked}
 	error={createFailed ? formError : undefined}
 	refused={createFailed ? refused : null}

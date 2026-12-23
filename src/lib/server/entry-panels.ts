@@ -17,7 +17,7 @@ import {
 	type ReviewDefinition,
 	type StageSLA,
 } from '#lib/api/review.ts';
-import { listTenantPeople, type Person } from '#lib/server/people.ts';
+import type { Person } from '#lib/server/people.ts';
 
 /**
  * What the Translations panel renders, or null when it does not render.
@@ -146,26 +146,6 @@ type EntryComments = {
 	mentionable: { id: string; email: string }[];
 	unavailable: boolean;
 };
-
-/**
- * The accounts whose home is the entry's tenant, the only ones a comment can
- * mention or a review can be handed to. The engine mails a mention and the
- * review plugin assigns a stage only to an account of the request's tenant,
- * and refuses anyone else. A caller who may not list accounts gets none. The
- * directory is one page of every tenant's accounts, so while the tenancy
- * plugin runs the entry's tenant is read from it instead. Without the plugin
- * the engine has one tenant, and the directory page is its own.
- */
-export async function tenantAccounts(
-	client: HttpClient,
-	people: Promise<Person[]>,
-	tenant: Promise<string>,
-	tenancy: boolean,
-): Promise<Person[]> {
-	const [all, own] = await Promise.all([people, tenant]);
-	if (!tenancy) return all.filter((p) => p.tenant_id === own);
-	return own ? listTenantPeople(client, own) : [];
-}
 
 export async function loadComments(
 	client: HttpClient,
