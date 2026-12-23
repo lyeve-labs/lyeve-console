@@ -30,8 +30,10 @@ function actionName(url: URL): string {
 const LARGE_BODY_ACTIONS: Record<string, readonly string[]> = {
 	// A configuration bundle, up to 8 MiB.
 	'/(admin)/admin/settings/config-sync': ['diff', 'dryRun', 'apply'],
-	// A schema bundle up to 4 MiB, and a saved preset of up to 1 MiB plus its form.
-	'/(admin)/admin/schema': ['import', 'savePreset'],
+	// A schema bundle up to 4 MiB, and a saved or imported preset of up to
+	// 1 MiB plus its form. The preset import measures the preset itself, so
+	// one too large is refused under its field rather than on the error page.
+	'/(admin)/admin/schema': ['import', 'savePreset', 'importPreset'],
 	// A flow bundle up to 4 MiB, and a template of up to 1 MiB plus its form.
 	'/(admin)/admin/flows': ['import'],
 	'/(admin)/admin/flows/[id]': ['import', 'saveTemplate'],
