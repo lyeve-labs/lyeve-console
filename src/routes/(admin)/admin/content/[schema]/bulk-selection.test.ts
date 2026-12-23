@@ -279,7 +279,46 @@ describe('acting on the selection', () => {
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: /Unpublish/ }));
 	});
 
-	/** What a screen reader hears for one outcome: toasts, a changed selection note and failure alerts. */
+	it('reads no count once a reload has emptied the selection', async () => {
+		const { rerender, data } = show();
+		await fireEvent.click(box('Select every entry on this page'));
+		expect(screen.getByTestId('selection-note').textContent).toBe('3 entries selected.');
+		await send(
+			'publishEntries',
+			{ type: 'success', data: { bulk: { action: 'publish', done: ['a1', 'c3'], failed: [{ id: 'b2', reason: 'content not found' }] } } },
+			{ update: () => rerender({ data: { ...data, items: { ok: true, value: ROWS.filter((r) => r.id !== 'b2') } }, form: null as never }) },
+		);
+
+		expect(screen.queryByTestId('selected-count')).toBeNull();
+		expect(screen.getByTestId('selection-note').textContent).toBe('');
+	});
+
+	it('reads no stale count when a reload keeps part of the selection', async () => {
+		const { rerender, data } = show();
+		await fireEvent.click(box('Select every entry on this page'));
+		await send(
+			'unpublishEntries',
+			{
+				type: 'success',
+				data: {
+					bulk: {
+						action: 'unpublish',
+						done: ['a1'],
+						failed: [
+							{ id: 'b2', reason: 'entry is locked by a release' },
+							{ id: 'c3', reason: 'content not found' },
+						],
+					},
+				},
+			},
+			{ update: () => rerender({ data: { ...data, items: { ok: true, value: ROWS.filter((r) => r.id !== 'c3') } }, form: null as never }) },
+		);
+
+		expect(screen.getByTestId('selected-count').textContent).toBe('1 selected');
+		expect(screen.getByTestId('selection-note').textContent).not.toContain('3 entries');
+	});
+
+	/** What a screen reader hears for one outcome: toasts, a selection note that gained new text, and failure alerts. An emptied note says nothing. */
 	async function heard(result: unknown) {
 		show();
 		await fireEvent.click(box('Select every entry on this page'));
@@ -287,7 +326,7 @@ describe('acting on the selection', () => {
 		await send('unpublishEntries', result);
 		return (
 			kit.success.mock.calls.length +
-			(screen.getByTestId('selection-note').textContent === note ? 0 : 1) +
+			([note, ''].includes(screen.getByTestId('selection-note').textContent) ? 0 : 1) +
 			document.querySelectorAll('[role="alert"]').length
 		);
 	}

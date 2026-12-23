@@ -140,15 +140,20 @@
 	let selectedIds = $state<string[]>([]);
 	const chosen = $derived(entries.filter((e) => selectedIds.includes(e.id)));
 	const allChosen = $derived(entries.length > 0 && chosen.length === entries.length);
-	// Read out at each change. Always mounted, like the count below.
-	let selectionNote = $state('');
+	// Read out at each change a person makes. Always mounted, like the count
+	// below. It keeps the count it read out, and once a reload or an action
+	// leaves the list holding another count it reads nothing, because a
+	// screen reader in browse mode still reaches the sentence. Emptying a live
+	// region is not spoken, so an action's outcome is still read out once.
+	let selectionNote = $state({ n: 0, text: '' });
+	const selectionNoteText = $derived(selectionNote.n === chosen.length ? selectionNote.text : '');
 
 	/** Sets the selection and reads its count out, unless an action's outcome says it already. */
 	function select(ids: string[], { quiet = false } = {}) {
 		selectedIds = ids;
 		if (quiet) return;
 		const n = chosen.length;
-		selectionNote = n === 0 ? 'No entries selected.' : `${formatCount(n)} ${plural(n, 'entry', 'entries')} selected.`;
+		selectionNote = { n, text: n === 0 ? 'No entries selected.' : `${formatCount(n)} ${plural(n, 'entry', 'entries')} selected.` };
 	}
 
 	/** An entry's name in a sentence: its title, or the short id of an untitled one. */
@@ -963,7 +968,7 @@
 		     after a change is read, where a region created holding its text is
 		     not. -->
 		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="entry-count">{announcement}</div>
-		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="selection-note">{selectionNote}</div>
+		<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="selection-note">{selectionNoteText}</div>
 
 		{#if filterable}
 			<!-- A GET form, so Enter still searches without JavaScript. The view
