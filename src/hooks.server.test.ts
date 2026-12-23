@@ -523,6 +523,36 @@ describe('a large request body', () => {
 		expect(seen.read).toBe(false);
 	});
 
+	// The action measures a preset itself and answers under the field it came
+	// from, so its body has to reach it rather than end on a plain 413.
+	it.each([
+		['a paste', 'text', 'x'.repeat(MiB + 1), 'Paste a preset of 1 MB or less.'],
+		['a file', 'file', new File([new Uint8Array(MiB + 1)], 'big.json'), 'Choose a file of 1 MB or less.'],
+	])('lets a signed-in preset import of %s over 1 MiB reach the action, which refuses it under the field', async (_, field, value, sentence) => {
+		const { actions } = await import('./routes/(admin)/admin/schema/+page.server');
+		const form = new FormData();
+		form.set(field, value);
+		const sent = new Request('http://localhost/admin/schema?/importPreset', { method: 'POST', body: form });
+		const body = await sent.arrayBuffer();
+		const event = {
+			...stubEvent('/admin/schema?/importPreset', engineWithSession() as never, 'tok'),
+			request: new Request(sent.url, {
+				method: 'POST',
+				headers: { 'content-type': sent.headers.get('content-type')!, 'content-length': String(body.byteLength) },
+				body,
+			}),
+			route: { id: '/(admin)/admin/schema' },
+		};
+		let result: unknown;
+		const resolve = vi.fn(async (passed: unknown) => {
+			result = await actions.importPreset(passed as never);
+			return new Response('ok');
+		});
+		const response = await handle({ event: event as never, resolve });
+		expect(response.status).toBe(200);
+		expect(result).toMatchObject({ status: 413, data: { importError: sentence, importField: field } });
+	});
+
 	it('holds the other schema actions to 1 MiB', async () => {
 		const { event } = post('/admin/schema?/save', '/(admin)/admin/schema', 2 * MiB, { session: 'tok', fetch: engineWithSession() });
 		const resolve = stubResolve();
