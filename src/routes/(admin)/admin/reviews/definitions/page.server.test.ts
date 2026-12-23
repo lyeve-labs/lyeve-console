@@ -120,8 +120,9 @@ describe('the escalation picker', () => {
 					members: [
 						{ id: 'ana', email: 'ana@example.com', disabled: false, home: true, roles: ['editor'] },
 						{ id: 'bo', email: 'bo@example.com', disabled: false, home: false, roles: ['editor'] },
+						{ id: 'cy', email: 'cy@example.com', disabled: false, home: true, roles: ['editor'] },
 					],
-					total: 2,
+					total: 3,
 				};
 			}
 			return { data: [], total_count: 0 };
@@ -138,11 +139,22 @@ describe('the escalation picker', () => {
 		expect(Object.keys(out.people).sort()).toEqual(['ana', 'bo', 'setup']);
 	});
 
+	// The directory is one page of every tenant's accounts, so an account of
+	// the tenant past that page comes from the tenancy plugin's member list.
 	it('reads the tenant from the tenancy plugin while it runs', async () => {
 		const out = (await load(
 			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: 'acme' }, ['review', 'multitenant']),
 		)) as DefinitionsPage;
-		expect(out.targets).toEqual({ ana: 'ana@example.com' });
+		expect(out.targets).toEqual({ ana: 'ana@example.com', cy: 'cy@example.com' });
+	});
+
+	// A super admin who belongs to no tenant, on an address that maps to none,
+	// acts in no tenant, and no account can be offered.
+	it('offers no account when the session acts in no tenant', async () => {
+		const out = (await load(
+			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: '' }, ['review', 'multitenant']),
+		)) as DefinitionsPage;
+		expect(out.targets).toEqual({});
 	});
 
 	// An engine from before the session read named its tenant refuses the
