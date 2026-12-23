@@ -14,14 +14,13 @@
 		SectionHeading,
 		SegmentedControl,
 		Select,
+		SortableList,
 		Toggle,
 		motion,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import ArrowDown from '@lucide/svelte/icons/arrow-down';
-	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
-	import X from '@lucide/svelte/icons/x';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import { submitter } from '#lib/forms.svelte.ts';
@@ -120,12 +119,11 @@
 		open = true;
 	}
 
-	function move(index: number, by: -1 | 1) {
-		const to = index + by;
-		if (to < 0 || to >= stages.length) return;
-		const next = [...stages];
-		[next[index], next[to]] = [next[to], next[index]];
-		stages = next;
+	// The rows the list moves. A stage is announced by its name once it has
+	// one, and by its place until then.
+	let stageRows = $derived(stages.map((s, i) => ({ id: String(s.key), label: s.name.trim() || `stage ${i + 1}` })));
+	function reorder(rows: { id: string }[]) {
+		stages = rows.map((row) => stages.find((s) => String(s.key) === row.id)!);
 	}
 
 	let stagesJSON = $derived(
@@ -185,7 +183,7 @@
 			label="Slug"
 			hint="Permission rules refer to this definition as review:<slug>. If you leave it empty, it is made from the name. It cannot be changed later."
 			bind:value={slug}
-			class="font-mono"
+			mono
 			autocomplete="off"
 		/>
 		{#if schemaOptions.length > 0}
@@ -208,7 +206,7 @@
 					: `${couldNotLoad('content types')} Type the name of the content type whose entries this definition reviews.`}
 				value={contentSchema ?? ''}
 				oninput={(e) => (contentSchema = (e.currentTarget as HTMLInputElement).value)}
-				class="font-mono"
+				mono
 			/>
 		{/if}
 		<Toggle
@@ -221,59 +219,35 @@
 		<Card>
 			<div class="flex flex-col gap-3">
 				<SectionHeading level={3}>Stages, in order</SectionHeading>
-				<ol class="flex flex-col gap-3" aria-label="Stages">
-					{#each stages as stage, i (stage.key)}
-						<li transition:motion.fade|global animate:motion.reorder>
+				<SortableList label="Stages" align="start" items={stageRows} onmove={(m) => reorder(m.items)}>
+					{#snippet row(_, i)}
+						{@const stage = stages[i]}
+						<!-- The header line is as tall as the handle beside it, so the
+						     handle, the stage's number and its remove button share one
+						     line above the stage's fields. -->
+						<div class="flex flex-col gap-2 pb-3">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-sm font-medium text-fg">Stage {i + 1}</span>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									aria-label="Remove stage {i + 1}"
+									disabled={stages.length === 1}
+									onclick={() => (stages = stages.filter((s) => s.key !== stage.key))}
+								>
+									<Trash2 size={ICON.sm} />
+								</Button>
+							</div>
 							<Panel pad="sm">
 								<div class="flex flex-col gap-2">
-									<!-- Beside the three stage buttons a phone left the name field
-									     about 105px, which cut its placeholder. The field keeps a
-									     minimum width beside its number, and the buttons wrap below
-									     it as one group when the row is too narrow. -->
-									<div class="flex flex-wrap items-center gap-2">
-										<span class="text-xs text-faint">{i + 1}.</span>
-										<div class="min-w-48 flex-1">
-											<Input
-												id="stage-name-{stage.key}"
-												label="Stage name"
-												required
-												bind:value={stage.name}
-												placeholder="Copy edit"
-											/>
-										</div>
-										<div class="ms-auto flex gap-2">
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												aria-label="Move stage {i + 1} up"
-												disabled={i === 0}
-												onclick={() => move(i, -1)}
-											>
-												<ArrowUp size={ICON.sm} />
-											</Button>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												aria-label="Move stage {i + 1} down"
-												disabled={i === stages.length - 1}
-												onclick={() => move(i, 1)}
-											>
-												<ArrowDown size={ICON.sm} />
-											</Button>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												aria-label="Remove stage {i + 1}"
-												disabled={stages.length === 1}
-												onclick={() => (stages = stages.filter((s) => s.key !== stage.key))}
-											>
-												<X size={ICON.sm} />
-											</Button>
-										</div>
-									</div>
+									<Input
+										id="stage-name-{stage.key}"
+										label="Stage name"
+										required
+										bind:value={stage.name}
+										placeholder="Copy edit"
+									/>
 									<div class="grid gap-2 sm:grid-cols-2">
 										<Input
 											id="stage-role-{stage.key}"
@@ -379,12 +353,12 @@
 									</div>
 								</div>
 							</Panel>
-						</li>
-					{/each}
-				</ol>
+						</div>
+					{/snippet}
+				</SortableList>
 				<div>
 					<Button type="button" variant="secondary" size="sm" onclick={() => (stages = [...stages, blankStage()])}>
-						<Plus size={ICON.sm} /> New stage
+						<Plus size={ICON.sm} /> Add stage
 					</Button>
 				</div>
 			</div>
