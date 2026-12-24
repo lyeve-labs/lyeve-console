@@ -920,13 +920,33 @@ describe('approving an account', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 
-	it('says the roles were saved when enabling fails', async () => {
+	it('says the roles were saved when enabling fails, at the outage status', async () => {
 		let call = 0;
 		const fetch = vi.fn(async () => (call++ === 0 ? json({ id: 'u9', roles: ['viewer'] }) : json({ error: 'database error' }, 503)));
 		expect(await approve(fetch, { id: 'u9', roles: 'viewer' })).toEqual({
-			status: 400,
-			data: { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.' },
+			status: 503,
+			data: { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true },
 		});
+	});
+
+	it('enables an account that holds roles without touching them', async () => {
+		const fetch = vi.fn(async () => json({ id: 'u9', roles: ['editor'], disabled: false }));
+		const result = await actions.enable(mockEvent({
+			request: { formData: () => Promise.resolve(form({ id: 'u9' })) } as never,
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+		expect(result).toEqual({ ok: true });
+		expect(calls(fetch)).toEqual([['/api/admin/users/u9/state', 'PUT', { disabled: false }]]);
+	});
+
+	it('reports a failed enable at the outage status', async () => {
+		const result = await actions.enable(mockEvent({
+			request: { formData: () => Promise.resolve(form({ id: 'u9' })) } as never,
+			fetch: vi.fn(async () => json({ error: 'database error' }, 503)),
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+		expect(result).toEqual({ status: 503, data: { action: 'enable', error: 'Could not enable the account. Try again.' } });
 	});
 
 	it('asks for the confirmation before granting super admin', async () => {

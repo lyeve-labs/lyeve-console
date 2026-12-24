@@ -7,13 +7,29 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(async () => {}),
 	refreshAll: vi.fn(async () => {}),
 }));
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+// enhance hands each form's submit function over here, so a test can run the
+// one behind a form and apply a result to it.
+const forms = vi.hoisted(() => ({ submits: [] as { node: HTMLFormElement; submit: unknown }[] }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit?: unknown) => {
+		forms.submits.push({ node, submit });
+		return { destroy: () => {} };
+	},
+}));
 const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/state', () => appState);
+const kit = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
+vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
+	const real = await importOriginal<Record<string, unknown>>();
+	return { ...real, toast: { ...(real.toast as object), success: kit.toastSuccess } };
+});
 
 import UsersPage from './+page.svelte';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	forms.submits.length = 0;
+});
 
 function accounts(count: number, from = 0) {
 	return Array.from({ length: count }, (_, i) => ({
@@ -532,44 +548,94 @@ describe('accounts waiting for approval', () => {
 		{ ...locked, email: 'lee@acme.example', roles: ['editor'], disabled: true },
 		active,
 	];
+	const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement;
+	const userForm = () => document.body.querySelector('#user-form') as HTMLFormElement;
 
-	it('marks an account with no role that waits disabled, and not one someone disabled', () => {
+	it('marks a disabled account by whether it holds a role', () => {
 		const { getAllByRole } = render(UsersPage, { props: props({ users: rows }) });
 
 		const [first, second, third] = getAllByRole('row').slice(1);
 		expect(within(first).queryByText('Waiting for approval')).not.toBeNull();
+		expect(within(first).queryByText('Disabled')).toBeNull();
+		expect(within(second).queryByText('Disabled')).not.toBeNull();
 		expect(within(second).queryByText('Waiting for approval')).toBeNull();
 		expect(within(third).queryByText('Waiting for approval')).toBeNull();
+		expect(within(third).queryByText('Disabled')).toBeNull();
 	});
 
-	it('offers to approve only the waiting account', () => {
+	it('offers to approve every disabled account and no enabled one', () => {
 		const { queryByRole } = render(UsersPage, { props: props({ users: rows }) });
 
 		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).not.toBeNull();
-		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).toBeNull();
+		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).not.toBeNull();
+		expect(queryByRole('button', { name: 'Approve user2@b.co' })).toBeNull();
 	});
 
-	it('opens a drawer that posts to approve with the viewer role chosen', async () => {
-		const { getByRole, container } = render(UsersPage, { props: props({ users: rows }) });
+	it('hides Edit roles on a waiting account and keeps it on a disabled one', () => {
+		const { queryByRole } = render(UsersPage, { props: props({ users: rows }) });
+
+		expect(queryByRole('button', { name: 'Edit roles for pat@acme.example' })).toBeNull();
+		expect(queryByRole('button', { name: 'Edit roles for lee@acme.example' })).not.toBeNull();
+	});
+
+	it('opens the approval of a waiting account with no role chosen', async () => {
+		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
 
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
 		await tick();
 
-		const dialog = container.ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
-		expect(dialog.textContent).toContain('Approve pat@acme.example');
-		const posted = container.ownerDocument.querySelector('#user-form') as HTMLFormElement;
-		expect(posted.getAttribute('action')).toBe('?/approve');
-		expect(new FormData(posted).getAll('roles')).toEqual(['viewer']);
-		expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeTruthy();
+		expect(dialog().textContent).toContain('Approve pat@acme.example');
+		expect(userForm().getAttribute('action')).toBe('?/approve');
+		expect(new FormData(userForm()).getAll('roles')).toEqual([]);
+		expect(within(dialog()).getByRole('button', { name: 'Approve' })).toBeTruthy();
 	});
 
-	it('shows a failed approval inside the drawer as a failure', async () => {
-		const failed = { action: 'approve', error: 'Could not approve the account. Try again.' };
-		const { getByRole, container, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
+	it('only enables a disabled account that holds roles', async () => {
+		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
+
+		await fireEvent.click(getByRole('button', { name: 'Approve lee@acme.example' }));
+		await tick();
+
+		expect(userForm().getAttribute('action')).toBe('?/enable');
+		expect(new FormData(userForm()).getAll('roles')).toEqual([]);
+	});
+
+	it('sends only the enable again after a failed enable saved the roles', async () => {
+		const failed = { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true };
+		const { getByRole, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
 		await rerender({ data: data({ users: rows }) as never, form: failed as never });
 
-		const dialog = container.ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
-		expect(dialog.textContent).toContain('Could not approve the account. Try again.');
+		expect(dialog().textContent).toContain('Could not enable the account. Its roles were saved. Try again.');
+		expect(userForm().getAttribute('action')).toBe('?/enable');
+		expect(new FormData(userForm()).getAll('roles')).toEqual([]);
+	});
+
+	it('draws a seat refusal inside the approval drawer', async () => {
+		const refused = { kind: 'cap', cap: 'admin.seats', limit: 3, current: 3, upgradeUrl: 'https://shop.example.com/pricing?plan=basic&utm_source=admin&utm_medium=product&utm_campaign=admin.seats' };
+		const { getByRole, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
+		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rerender({ data: data({ users: rows }) as never, form: { action: 'approve', error: 'Every admin seat is taken.', refused } as never });
+
+		expect(within(dialog()).getByText(/You're using 3 of 3,/)).toBeTruthy();
+		expect(within(dialog()).getByRole('link', { name: 'View the plan' })).toBeTruthy();
+	});
+
+	it('confirms an approval in a toast that names the account', async () => {
+		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
+		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await tick();
+
+		type After = (opts: { result: { type: string }; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
+		const entry = forms.submits.find((f) => f.node === userForm())!;
+		const after = (await (entry.submit as (input: unknown) => Promise<After>)({
+			cancel: vi.fn(),
+			formData: new FormData(userForm()),
+			formElement: userForm(),
+		})) as After;
+		kit.toastSuccess.mockClear();
+		await after({ result: { type: 'success' }, update: vi.fn(async () => {}), formElement: userForm() });
+
+		expect(kit.toastSuccess).toHaveBeenCalledWith('Approved pat@acme.example. They can sign in now.');
 	});
 });

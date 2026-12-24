@@ -12,7 +12,7 @@ import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
-import { section, type Section } from '#lib/api/gate.ts';
+import { isOutage, section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { ROLES, customRolesOf, rolesInWords } from '#lib/roles.ts';
@@ -261,7 +261,24 @@ export const actions: Actions = {
 			await enableAccount(client, id);
 			return { ok: true };
 		} catch (err) {
-			return tagged('approve', actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.'));
+			// The drawer posts only the enable on its next try, so the roles
+			// are not sent twice.
+			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400);
+			return fail(failed.status, { ...failed.data, action: 'approve', rolesSaved: true });
+		}
+	},
+
+	// Lets in a disabled account that already holds its roles.
+	enable: async (event) => {
+		await requireRole(event, ['super_admin']);
+		const client = authedClient(event);
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		try {
+			await enableAccount(client, id);
+			return { ok: true };
+		} catch (err) {
+			return tagged('enable', actionFailure(err, 'Could not enable the account. Try again.', isOutage(err) ? 503 : 400));
 		}
 	},
 

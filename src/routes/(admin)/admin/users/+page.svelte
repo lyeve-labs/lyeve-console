@@ -56,18 +56,18 @@
 	 * when it came back after the drawer opened, so a failed delete never
 	 * appears inside the next New user form as if that form had failed.
 	 */
-	type Failure = { action?: string; error?: string; fields?: Record<string, string>; needsMfa?: boolean };
+	type Failure = { action?: string; error?: string; fields?: Record<string, string>; needsMfa?: boolean; rolesSaved?: boolean };
 	const failure = $derived(form && typeof form === 'object' && 'error' in form ? (form as Failure) : null);
 	let accountOpenedOver = $state.raw<unknown>(null);
 	let passwordOpenedOver = $state.raw<unknown>(null);
 	const accountFailure = $derived(
-		form !== accountOpenedOver && (failure?.action === 'create' || failure?.action === 'updateRoles' || failure?.action === 'approve') ? failure : null
+		form !== accountOpenedOver && (failure?.action === 'create' || failure?.action === 'updateRoles' || failure?.action === 'approve' || failure?.action === 'enable') ? failure : null
 	);
 	const passwordFailure = $derived(
 		form !== passwordOpenedOver && failure?.action === 'setPassword' ? failure : null
 	);
 	const pageFailure = $derived(
-		failure && failure.action !== 'create' && failure.action !== 'updateRoles' && failure.action !== 'approve' && failure.action !== 'setPassword'
+		failure && failure.action !== 'create' && failure.action !== 'updateRoles' && failure.action !== 'approve' && failure.action !== 'enable' && failure.action !== 'setPassword'
 			? failure
 			: null
 	);
@@ -128,13 +128,14 @@
 		open = true;
 	}
 
-	// An account waiting for approval holds no role, so the drawer starts from
-	// the least privileged one, as a new account does.
 	function openApprove(user: User) {
 		openEdit(user);
 		approving = true;
-		roles = ['viewer'];
+		roles = [];
 	}
+	// A disabled account that holds roles is only enabled, and so is a waiting
+	// one whose roles were saved by an approval that then failed to enable it.
+	const enableOnly = $derived(approving && ((editing?.roles.length ?? 0) > 0 || accountFailure?.rolesSaved === true));
 
 	/**
 	 * Deleting an account cannot be undone, so the row asks first and names the
@@ -330,7 +331,10 @@
 									{/each}
 									{#if awaitsApproval(user)}
 										<Badge tone="warn">Waiting for approval</Badge>
-									{:else if user.roles.length === 0}
+									{:else if user.disabled}
+										<Badge tone="neutral">Disabled</Badge>
+									{/if}
+									{#if user.roles.length === 0 && !user.disabled}
 										<span class="text-xs text-faint">none</span>
 									{/if}
 								</div>
@@ -338,7 +342,7 @@
 							<td data-cell="nowrap" class="text-xs text-faint">{formatDate(user.created_at, 'Unknown')}</td>
 							<td>
 								<div class="flex items-center justify-end gap-2">
-									{#if awaitsApproval(user)}
+									{#if user.disabled}
 										<Button
 											variant="ghost"
 											size="sm"
@@ -348,14 +352,18 @@
 											<UserCheck size={ICON.sm} />
 										</Button>
 									{/if}
-									<Button
-										variant="ghost"
-										size="sm"
-										aria-label="Edit roles for {user.email}"
-										onclick={() => openEdit(user)}
-									>
-										<Pencil size={ICON.sm} />
-									</Button>
+									<!-- Saving roles alone would keep a waiting account disabled
+									     and drop its badge, so it is approved instead. -->
+									{#if !awaitsApproval(user)}
+										<Button
+											variant="ghost"
+											size="sm"
+											aria-label="Edit roles for {user.email}"
+											onclick={() => openEdit(user)}
+										>
+											<Pencil size={ICON.sm} />
+										</Button>
+									{/if}
 									<Button
 										variant="ghost"
 										size="sm"
@@ -409,11 +417,11 @@
 	dirty={userEdits.dirty}
 	bind:open
 	title={approving && editing ? `Approve ${editing.email}` : editing ? `Edit ${editing.email}` : 'New user'}
-	description={approving ? 'Choose their roles. Approving lets them sign in.' : undefined}
+	description={enableOnly ? 'Approving lets them sign in.' : approving ? 'Choose their roles. Approving lets them sign in.' : undefined}
 >
 	<form {@attach userEdits.form}
 		method="POST"
-		action={approving ? '?/approve' : editing ? '?/updateRoles' : '?/create'}
+		action={enableOnly ? '?/enable' : approving ? '?/approve' : editing ? '?/updateRoles' : '?/create'}
 		id="user-form"
 		use:enhance={saveAccountSubmit.enhance}
 		class="flex flex-col gap-4"
@@ -474,18 +482,20 @@
 			{/await}
 		{/if}
 
-		<CheckboxGroup
-			name="roles"
-			label="Roles"
-			options={roleOptions}
-			bind:value={roles}
-			hint="Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console."
-		/>
-		{#if data.customRolesFailed}
-			<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>
-		{/if}
-		{#if grantsSuperAdmin}
-			<StepUpField id="user-step" {mfa} passwordName="current_password" bind:value={secret} error={errors.step_up} />
+		{#if !enableOnly}
+			<CheckboxGroup
+				name="roles"
+				label="Roles"
+				options={roleOptions}
+				bind:value={roles}
+				hint="Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console."
+			/>
+			{#if data.customRolesFailed}
+				<Alert tone="warn">Could not load the custom roles. Reload the page to try again.</Alert>
+			{/if}
+			{#if grantsSuperAdmin}
+				<StepUpField id="user-step" {mfa} passwordName="current_password" bind:value={secret} error={errors.step_up} />
+			{/if}
 		{/if}
 	</form>
 	{#snippet footer()}
