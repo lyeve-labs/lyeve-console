@@ -439,6 +439,21 @@ describe('flow editor page', () => {
 		expect(container.querySelector('form#flow-disable')?.getAttribute('action')).toBe('?/disable');
 	});
 
+	// A published flow with unsaved changes carries the widest toolbar, and at
+	// 1280 it fit one row only once Run and Test kept their words for 2xl.
+	it('keeps Run and Test to their icons until 2xl, named for a screen reader, with a narrower name box', () => {
+		const { container, getByRole } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+		for (const name of ['Run', 'Test']) {
+			const button = getByRole('button', { name });
+			expect(button.getAttribute('aria-label')).toBe(name);
+			const word = [...button.querySelectorAll('span')].find((s) => s.textContent?.trim() === name && s.children.length === 0);
+			expect(word?.classList).toContain('hidden');
+			expect(word?.classList).toContain('2xl:inline');
+		}
+		const box = (container.querySelector('#flow-name') as HTMLElement).closest('.w-40');
+		expect(box).toBeTruthy();
+	});
+
 	it('shows the problem count only while the draft is invalid, and opens the problems list from it', async () => {
 		const { getByRole, queryByRole, getByTestId, queryByTestId, container } = setup({
 			errors: [

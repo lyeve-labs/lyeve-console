@@ -143,7 +143,7 @@
 				</Button>
 			{/snippet}
 		</Dropdown>
-		<Input id="flow-name" aria-label="Flow name" value={name} class="w-44 2xl:w-56" oninput={(e) => onname(e.currentTarget.value)} />
+		<Input id="flow-name" aria-label="Flow name" value={name} class="w-40 2xl:w-56" oninput={(e) => onname(e.currentTarget.value)} />
 		<Tooltip text={pillHint} position="bottom">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
@@ -210,17 +210,19 @@
 				</Button>
 			{/if}
 			<!-- A published flow runs from here with the Test tab's trigger. A
-			     Manual trigger has no other way to start. -->
+			     Manual trigger has no other way to start. Run and Test show their
+			     words from 2xl, so a published flow with unsaved changes keeps
+			     the toolbar on one row at 1280. -->
 			{#if onrun && status === 'active' && can.activate}
-				<Button variant="secondary" size="sm" onclick={onrun} loading={running} hint="Run the published version for real">
+				<Button variant="secondary" size="sm" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
 					<Play size={ICON.sm} />
-					Run
+					<span class="hidden 2xl:inline">Run</span>
 				</Button>
 			{/if}
 			{#if can.activate}
-				<Button variant="secondary" size="sm" onclick={ontest} loading={testing}>
+				<Button variant="secondary" size="sm" onclick={ontest} loading={testing} aria-label="Test" hint="Test the draft with the input in the Test tab">
 					<FlaskConical size={ICON.sm} />
-					Test
+					<span class="hidden 2xl:inline">Test</span>
 				</Button>
 			{/if}
 			{#if can.update}
