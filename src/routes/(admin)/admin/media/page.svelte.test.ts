@@ -444,11 +444,29 @@ describe('a refused or failed upload', () => {
 	});
 });
 
+/**
+ * jsdom has neither DataTransfer nor a way to set a file input's files, and
+ * the kit's field puts a dropped file on its input through both. This stands
+ * in for the browser: the field's own drop handling is tested in a browser in
+ * the kit.
+ */
+function droppable(field: HTMLInputElement): void {
+	vi.stubGlobal(
+		'DataTransfer',
+		class {
+			files: File[] = [];
+			items = { add: (file: File) => this.files.push(file) };
+		},
+	);
+	Object.defineProperty(field, 'files', { value: null, writable: true, configurable: true });
+}
+
 describe('the drop target', () => {
 	it('uploads the files dropped on it', async () => {
 		const fetch = vi.fn(async () => new Response('{}', { status: 201 }));
 		vi.stubGlobal('fetch', fetch);
 		setup();
+		droppable(screen.getByLabelText('Upload files') as HTMLInputElement);
 		const target = screen.getByText(/or drop them here/).closest('label') as HTMLElement;
 		await fireEvent.drop(target, { dataTransfer: { files: [new File(['x'], 'dropped.png', { type: 'image/png' })] } });
 
@@ -469,18 +487,19 @@ describe('the drop target', () => {
 		vi.unstubAllGlobals();
 	});
 
-	// A field that keeps its value fires no change for the same file again.
+	// A field that keeps its value fires no change for the same file again, and
+	// the upload list already names each file, so the field shows no choice.
 	it('clears its field, so the same file can be chosen again', async () => {
 		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
-		const set = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+		const reset = vi.spyOn(HTMLFormElement.prototype, 'reset');
 		setup();
 		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
 		Object.defineProperty(field, 'files', { value: [new File(['x'], 'again.png', { type: 'image/png' })], configurable: true });
 		await fireEvent.change(field);
 
-		expect(set.mock.contexts.includes(field)).toBe(true);
-		expect(set.mock.calls[set.mock.contexts.indexOf(field)]).toEqual(['']);
-		set.mockRestore();
+		expect(reset.mock.contexts).toContain(field.form);
+		expect(screen.queryByRole('button', { name: 'Remove again.png' })).toBeNull();
+		reset.mockRestore();
 		vi.unstubAllGlobals();
 	});
 });
