@@ -138,6 +138,38 @@ describe('content entry editor, review bar', () => {
 	});
 });
 
+describe('content entry editor, layout', () => {
+	const full = () => data({ review, releases: { open: [], holding: [], failed: false } });
+	const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+	it('puts the fields before the review, the API address and the release', () => {
+		render(EntryPage, { props: { data: full(), form: null } });
+		const field = screen.getByLabelText(/title/i);
+		const side = screen.getByTestId('entry-side');
+		for (const el of [screen.getByTestId('review-bar'), screen.getByLabelText('API address'), screen.getByTestId('add-to-release')]) {
+			expect(follows(field, el)).toBe(true);
+			expect(side.contains(el)).toBe(true);
+		}
+	});
+
+	it('sets the side column beside the fields from the large breakpoint and under them below it', () => {
+		render(EntryPage, { props: { data: full(), form: null } });
+		const side = screen.getByTestId('entry-side');
+		const row = side.parentElement as HTMLElement;
+		expect(row.classList).toContain('flex-col');
+		expect(row.classList).toContain('lg:flex-row');
+		expect(side.classList).toContain('lg:w-80');
+		expect(side.classList).not.toContain('w-80');
+	});
+
+	it('keeps Save in a bar that sticks to the bottom of the view, so a long entry never hides it', () => {
+		render(EntryPage, { props: { data: full(), form: null } });
+		const bar = screen.getByRole('button', { name: 'Save' }).parentElement as HTMLElement;
+		expect(bar.classList).toContain('sticky');
+		expect(bar.classList).toContain('bottom-4');
+	});
+});
+
 const revision = (num: number) => ({
 	id: `r${num}`,
 	revision_num: num,
@@ -192,11 +224,11 @@ describe('content entry editor, revision history', () => {
 			props: { data: data({ revisions: [revision(2)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: { openedRevision: revision(1) } as never },
 		});
 		const aside = screen.getByTestId('revision-history');
-		const row = aside.parentElement as HTMLElement;
-		expect(row.classList).toContain('flex-col');
-		expect(row.classList).toContain('lg:flex-row');
-		expect(aside.classList).not.toContain('w-69');
-		expect(aside.classList).toContain('lg:w-69');
+		const side = aside.parentElement as HTMLElement;
+		expect(side.dataset.testid).toBe('entry-side');
+		expect((side.parentElement as HTMLElement).classList).toContain('flex-col');
+		expect(side.classList).toContain('lg:w-80');
+		expect(side.classList).not.toContain('w-80');
 	});
 
 	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
@@ -649,7 +681,6 @@ describe('content entry editor, history travel', () => {
 		expect(toggle.getAttribute('aria-expanded')).toBe('true');
 		expect(aside.inert).toBe(false);
 		expect(aside.classList).not.toContain('hidden');
-		expect(aside.classList).toContain('lg:w-69');
 	});
 
 	// A width or rows that travel beside the form lay out the whole form again
