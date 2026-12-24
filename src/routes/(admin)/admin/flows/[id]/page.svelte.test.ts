@@ -294,15 +294,35 @@ describe('flow editor page', () => {
 		expect(getByTestId('flow-outline').querySelector('[data-node-id="join"]')?.textContent).toContain('failed');
 	});
 
-	it('collapses the drawer from a kit button', async () => {
+	it('opens with the drawer closed, and opens and collapses it from a kit button', async () => {
 		const { getByLabelText, queryByTestId } = setup();
-		const toggle = getByLabelText('Collapse drawer');
+		expect(queryByTestId('editor-drawer-body')).toBeNull();
+		const toggle = getByLabelText('Expand drawer');
 		// Every kit control carries the kit's touch class, and the raw-button rule
 		// refuses a hand-styled copy of a kit button.
 		expect(toggle.className).toContain('coarse:min-h-control');
-		expect(queryByTestId('editor-drawer-body')).not.toBeNull();
 		await fireEvent.click(toggle);
+		expect(queryByTestId('editor-drawer-body')).not.toBeNull();
+		await fireEvent.click(getByLabelText('Collapse drawer'));
 		expect(queryByTestId('editor-drawer-body')).toBeNull();
+	});
+
+	it('opens the drawer on the runs tab when the address names a page of runs', () => {
+		state.page.url = new URL('http://localhost/admin/flows/f1?offset=20');
+		try {
+			const { queryByTestId } = setup();
+			expect(queryByTestId('editor-drawer-body')).not.toBeNull();
+		} finally {
+			state.page.url = new URL('http://localhost/admin/flows/f1');
+		}
+	});
+
+	it('says on a narrow screen that the editor works best on a wider one, and keeps the canvas', () => {
+		const { getByTestId } = setup();
+		const notice = getByTestId('flow-narrow-notice');
+		expect(notice.textContent?.trim()).toBe('The flow editor works best on a wider screen.');
+		expect(notice.className).toContain('md:hidden');
+		expect(getByTestId('flow-outline')).toBeTruthy();
 	});
 
 	it('collapses a palette category and reopens it for a search', async () => {
@@ -573,6 +593,63 @@ describe('flow editor page', () => {
 			await tick();
 			expect(shell.focus).toBe(true);
 			expect(getByTestId('focus-toggle').getAttribute('aria-pressed')).toBe('true');
+		});
+
+		it('opens in focus mode below 1536 pixels for a viewer who never chose, and remembers nothing', async () => {
+			const asked: string[] = [];
+			vi.stubGlobal('matchMedia', (query: string) => {
+				asked.push(query);
+				return { matches: true, media: query, addEventListener() {}, removeEventListener() {} };
+			});
+			try {
+				const { shell, context } = shellContext();
+				setup(null, {}, context);
+				await tick();
+				expect(shell.focus).toBe(true);
+				expect(asked).toContain('(min-width: 768px) and (max-width: 1535.98px)');
+				expect(localStorage.getItem(FOCUS_KEY)).toBeNull();
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('leaves focus mode off on a phone, where the shell has no sidebar to narrow', async () => {
+			// A 390 pixel window answers the width alone.
+			vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('min-width'), media: query, addEventListener() {}, removeEventListener() {} }));
+			try {
+				const { shell, context } = shellContext();
+				const { getByTestId } = setup(null, {}, context);
+				await tick();
+				expect(shell.focus).toBe(false);
+				expect(getByTestId('focus-toggle').getAttribute('aria-pressed')).toBe('false');
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('keeps the frame on a wide window for a viewer who never chose', async () => {
+			vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+			try {
+				const { shell, context } = shellContext();
+				setup(null, {}, context);
+				await tick();
+				expect(shell.focus).toBe(false);
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it('keeps a viewer who turned focus mode off out of it on a small window', async () => {
+			localStorage.setItem(FOCUS_KEY, '0');
+			vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+			try {
+				const { shell, context } = shellContext();
+				setup(null, {}, context);
+				await tick();
+				expect(shell.focus).toBe(false);
+			} finally {
+				vi.unstubAllGlobals();
+			}
 		});
 
 		it('toggles from Ctrl+Shift+F and lists the shortcut', async () => {
@@ -879,16 +956,18 @@ describe('flow editor page', () => {
 		expect(publish.parentElement?.textContent).toContain('This draft may already be live');
 	});
 
-	it('seeds the test trigger of a contributed trigger with its type alone and says where the payload keys go', () => {
+	it('seeds the test trigger of a contributed trigger with its type alone and says where the payload keys go', async () => {
 		const flow = { ...fixtureFlow, draft: { ...fixtureFlow.draft, trigger: { type: 'email.bounced', config: { template: 'welcome' } } } };
-		const { container } = setup(null, { flow });
+		const { container, getByLabelText } = setup(null, { flow });
+		await fireEvent.click(getByLabelText('Expand drawer'));
 		const field = container.querySelector('#test-trigger') as HTMLTextAreaElement;
 		expect(JSON.parse(field.value)).toEqual({ type: 'email.bounced' });
 		expect(field.parentElement?.parentElement?.textContent).toContain('beside the type key');
 	});
 
-	it('keeps the built-in hint under the test trigger of a built-in trigger', () => {
-		const { container } = setup();
+	it('keeps the built-in hint under the test trigger of a built-in trigger', async () => {
+		const { container, getByLabelText } = setup();
+		await fireEvent.click(getByLabelText('Expand drawer'));
 		const field = container.querySelector('#test-trigger') as HTMLTextAreaElement;
 		expect(field.parentElement?.parentElement?.textContent).not.toContain('beside the type key');
 	});
@@ -1048,9 +1127,10 @@ describe('flow editor page', () => {
 });
 
 describe('flow editor run', () => {
-	it('offers Run on a published flow the reader may activate, and posts the Test tab trigger to the run action', () => {
-		const { getByRole, container } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+	it('offers Run on a published flow the reader may activate, and posts the Test tab trigger to the run action', async () => {
+		const { getByRole, getByLabelText, container } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
 		expect(getByRole('button', { name: 'Run' })).toBeTruthy();
+		await fireEvent.click(getByLabelText('Expand drawer'));
 		const form = container.querySelector('form#flow-run') as HTMLFormElement;
 		expect(form.getAttribute('action')).toBe('?/runPublished');
 		const trigger = (container.querySelector('#test-trigger') as HTMLTextAreaElement).value;
