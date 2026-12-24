@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { accountCreatedText, passkeysRemovedText, setUserPassword } from './users';
+import { accountCreatedText, awaitsApproval, passkeysRemovedText, setUserPassword } from './users';
 
 describe('setUserPassword', () => {
 	it('puts the password to the account under the admin users routes', async () => {
@@ -72,5 +72,13 @@ describe('accountCreatedText', () => {
 		expect(accountCreatedText('ada@example.com', 'https://cms.example.com', 'default')).toBe(
 			'Created ada@example.com. They sign in at https://cms.example.com/login.'
 		);
+	});
+});
+
+describe('awaitsApproval', () => {
+	it('is true only for a disabled account that holds no role', () => {
+		expect(awaitsApproval({ disabled: true, roles: [] })).toBe(true);
+		expect(awaitsApproval({ disabled: true, roles: ['editor'] })).toBe(false);
+		expect(awaitsApproval({ disabled: false, roles: [] })).toBe(false);
 	});
 });

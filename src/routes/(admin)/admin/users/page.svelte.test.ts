@@ -524,3 +524,52 @@ describe('accounts a tenant identity provider created', () => {
 	});
 });
 
+
+describe('accounts waiting for approval', () => {
+	const [waiting, locked, active] = accounts(3);
+	const rows = [
+		{ ...waiting, email: 'pat@acme.example', roles: [], disabled: true, tenant_local: true },
+		{ ...locked, email: 'lee@acme.example', roles: ['editor'], disabled: true },
+		active,
+	];
+
+	it('marks an account with no role that waits disabled, and not one someone disabled', () => {
+		const { getAllByRole } = render(UsersPage, { props: props({ users: rows }) });
+
+		const [first, second, third] = getAllByRole('row').slice(1);
+		expect(within(first).queryByText('Waiting for approval')).not.toBeNull();
+		expect(within(second).queryByText('Waiting for approval')).toBeNull();
+		expect(within(third).queryByText('Waiting for approval')).toBeNull();
+	});
+
+	it('offers to approve only the waiting account', () => {
+		const { queryByRole } = render(UsersPage, { props: props({ users: rows }) });
+
+		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).not.toBeNull();
+		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).toBeNull();
+	});
+
+	it('opens a drawer that posts to approve with the viewer role chosen', async () => {
+		const { getByRole, container } = render(UsersPage, { props: props({ users: rows }) });
+
+		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await tick();
+
+		const dialog = container.ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent).toContain('Approve pat@acme.example');
+		const posted = container.ownerDocument.querySelector('#user-form') as HTMLFormElement;
+		expect(posted.getAttribute('action')).toBe('?/approve');
+		expect(new FormData(posted).getAll('roles')).toEqual(['viewer']);
+		expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeTruthy();
+	});
+
+	it('shows a failed approval inside the drawer as a failure', async () => {
+		const failed = { action: 'approve', error: 'Could not approve the account. Try again.' };
+		const { getByRole, container, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
+		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rerender({ data: data({ users: rows }) as never, form: failed as never });
+
+		const dialog = container.ownerDocument.querySelector('[role="dialog"]') as HTMLElement;
+		expect(dialog.textContent).toContain('Could not approve the account. Try again.');
+	});
+});

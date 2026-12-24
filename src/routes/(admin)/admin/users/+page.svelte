@@ -26,13 +26,14 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import UserCheck from '@lucide/svelte/icons/user-check';
 	import Users from '@lucide/svelte/icons/users';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
-	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
+	import { accountCreatedText, awaitsApproval, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -60,13 +61,13 @@
 	let accountOpenedOver = $state.raw<unknown>(null);
 	let passwordOpenedOver = $state.raw<unknown>(null);
 	const accountFailure = $derived(
-		form !== accountOpenedOver && (failure?.action === 'create' || failure?.action === 'updateRoles') ? failure : null
+		form !== accountOpenedOver && (failure?.action === 'create' || failure?.action === 'updateRoles' || failure?.action === 'approve') ? failure : null
 	);
 	const passwordFailure = $derived(
 		form !== passwordOpenedOver && failure?.action === 'setPassword' ? failure : null
 	);
 	const pageFailure = $derived(
-		failure && failure.action !== 'create' && failure.action !== 'updateRoles' && failure.action !== 'setPassword'
+		failure && failure.action !== 'create' && failure.action !== 'updateRoles' && failure.action !== 'approve' && failure.action !== 'setPassword'
 			? failure
 			: null
 	);
@@ -79,10 +80,11 @@
 	const mfa = $derived(data.mfaEnrolled || !!accountFailure?.needsMfa || !!passwordFailure?.needsMfa);
 	let secret = $state('');
 
-	// One drawer for both writes. A null target is a new account. A user is the
-	// account whose roles are being changed.
+	// One drawer for every write. A null target is a new account. A user is the
+	// account whose roles are being changed, or the one being approved.
 	let open = $state(false);
 	let editing = $state<User | null>(null);
+	let approving = $state(false);
 	let email = $state('');
 	let password = $state('');
 	let roles = $state<string[]>(['viewer']);
@@ -106,6 +108,7 @@
 	function openCreate() {
 		accountOpenedOver = form;
 		editing = null;
+		approving = false;
 		email = '';
 		password = '';
 		roles = ['viewer'];
@@ -117,11 +120,20 @@
 	function openEdit(user: User) {
 		accountOpenedOver = form;
 		editing = user;
+		approving = false;
 		email = user.email;
 		password = '';
 		roles = [...user.roles];
 		secret = '';
 		open = true;
+	}
+
+	// An account waiting for approval holds no role, so the drawer starts from
+	// the least privileged one, as a new account does.
+	function openApprove(user: User) {
+		openEdit(user);
+		approving = true;
+		roles = ['viewer'];
 	}
 
 	/**
@@ -179,12 +191,19 @@
 	const saveAccount: SubmitFunction = () => {
 		const subject = email;
 		const created = !editing;
+		const approved = approving;
 		const chosenTenant = tenant;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
 				await refreshAll();
-				toast.success(created ? accountCreatedText(subject, page.url.origin, chosenTenant) : `Updated roles for ${subject}`);
+				toast.success(
+					created
+						? accountCreatedText(subject, page.url.origin, chosenTenant)
+						: approved
+							? `Approved ${subject}. They can sign in now.`
+							: `Updated roles for ${subject}`,
+				);
 			} else {
 				await update();
 			}
@@ -309,7 +328,9 @@
 									{#each user.roles as held (held)}
 										<Badge tone={roleTone(held)}>{held}</Badge>
 									{/each}
-									{#if user.roles.length === 0}
+									{#if awaitsApproval(user)}
+										<Badge tone="warn">Waiting for approval</Badge>
+									{:else if user.roles.length === 0}
 										<span class="text-xs text-faint">none</span>
 									{/if}
 								</div>
@@ -317,6 +338,16 @@
 							<td data-cell="nowrap" class="text-xs text-faint">{formatDate(user.created_at, 'Unknown')}</td>
 							<td>
 								<div class="flex items-center justify-end gap-2">
+									{#if awaitsApproval(user)}
+										<Button
+											variant="ghost"
+											size="sm"
+											aria-label="Approve {user.email}"
+											onclick={() => openApprove(user)}
+										>
+											<UserCheck size={ICON.sm} />
+										</Button>
+									{/if}
 									<Button
 										variant="ghost"
 										size="sm"
@@ -374,10 +405,15 @@
 <!-- Create and edit share the drawer, as every list in the admin does. The
      roles are the only field an existing account exposes for editing. The
      email and the password stay as the engine holds them. -->
-<Drawer dirty={userEdits.dirty} bind:open title={editing ? `Edit ${editing.email}` : 'New user'}>
+<Drawer
+	dirty={userEdits.dirty}
+	bind:open
+	title={approving && editing ? `Approve ${editing.email}` : editing ? `Edit ${editing.email}` : 'New user'}
+	description={approving ? 'Choose their roles. Approving lets them sign in.' : undefined}
+>
 	<form {@attach userEdits.form}
 		method="POST"
-		action={editing ? '?/updateRoles' : '?/create'}
+		action={approving ? '?/approve' : editing ? '?/updateRoles' : '?/create'}
 		id="user-form"
 		use:enhance={saveAccountSubmit.enhance}
 		class="flex flex-col gap-4"
@@ -454,7 +490,7 @@
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="user-form" loading={saveAccountSubmit.pending}>{editing ? 'Save' : 'Create'}</Button>
+		<Button variant="primary" type="submit" form="user-form" loading={saveAccountSubmit.pending}>{approving ? 'Approve' : editing ? 'Save' : 'Create'}</Button>
 	{/snippet}
 </Drawer>
 

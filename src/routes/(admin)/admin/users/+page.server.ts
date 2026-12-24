@@ -7,7 +7,7 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, passwordTooLong, setAccountRoles, setUserPassword, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
+import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
 import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
@@ -222,6 +222,46 @@ export const actions: Actions = {
 			const full = seatRefusal(err);
 			if (full) return fail(402, { action: 'updateRoles', error: refusalText(full), refused: full });
 			return tagged('updateRoles', actionFailure(err, 'Could not save the roles. Try again.'));
+		}
+	},
+
+	/*
+	 * Lets in an account that waits for approval: it gets its roles first and
+	 * is enabled after, so it is never enabled without a role. A seat refusal
+	 * therefore lands before anything changes.
+	 */
+	approve: async (event) => {
+		await requireRole(event, ['super_admin']);
+		const client = authedClient(event);
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		const roles = form
+			.getAll('roles')
+			.flatMap((value) => String(value).split(','))
+			.map((r) => r.trim())
+			.filter(Boolean);
+		if (roles.length === 0) {
+			return fail(400, { action: 'approve', error: 'Choose at least one role.' });
+		}
+		let confirmed: Confirmation = { step: 'password', body: {} };
+		if (roles.includes('super_admin') && form.has('step')) {
+			confirmed = confirmation(form, 'approve');
+			if ('failure' in confirmed) return confirmed.failure;
+		}
+		try {
+			await setAccountRoles(client, id, roles, confirmed.body);
+		} catch (err) {
+			const stepRefused = confirmationRefused(err, confirmed.step, 'approve');
+			if (stepRefused) return stepRefused;
+			const full = seatRefusal(err);
+			if (full) return fail(402, { action: 'approve', error: refusalText(full), refused: full });
+			return tagged('approve', actionFailure(err, 'Could not approve the account. Try again.'));
+		}
+		try {
+			await enableAccount(client, id);
+			return { ok: true };
+		} catch (err) {
+			return tagged('approve', actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.'));
 		}
 	},
 

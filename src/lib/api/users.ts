@@ -54,6 +54,22 @@ export function setAccountRoles(client: HttpClient, id: string, roles: string[],
 	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/roles`, { roles, ...stepUp });
 }
 
+/** Let a disabled account sign in again. */
+export function enableAccount(client: HttpClient, id: string): Promise<User> {
+	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/state`, { disabled: false });
+}
+
+/**
+ * Whether an account waits for an administrator to let it in. The engine
+ * refuses to create an account with no role and refuses to take every role
+ * away, so an account with none was made by a sign-in through an identity
+ * provider that granted it nothing. Such a sign-in creates the account
+ * disabled. An account someone disabled keeps its roles.
+ */
+export function awaitsApproval(user: Pick<User, 'disabled' | 'roles'>): boolean {
+	return user.disabled === true && (user.roles ?? []).length === 0;
+}
+
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */
 export function passkeysRemovedText(count: number | undefined): string {
 	if (!count) return '';

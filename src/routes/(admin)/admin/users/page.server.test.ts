@@ -877,3 +877,65 @@ describe('deleting an account', () => {
 		expect(calls).toEqual([]);
 	});
 });
+
+// An account a sign-in created with no role waits, disabled, for a super
+// admin to give it roles and let it in.
+describe('approving an account', () => {
+	function approve(fetch: unknown, data: Record<string, string>) {
+		return actions.approve(mockEvent({
+			request: { formData: () => Promise.resolve(form(data)) } as never,
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+	}
+	const calls = (fetch: unknown) =>
+		(fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url, init]) => [
+			String(url).replace(/^.*(\/api\/)/, '$1'),
+			(init as RequestInit).method,
+			JSON.parse(String((init as RequestInit).body)),
+		]);
+
+	it('sets the roles first and then enables the account', async () => {
+		const fetch = vi.fn(async () => json({ id: 'u9', email: 'pat@acme.example', roles: ['editor'] }));
+		expect(await approve(fetch, { id: 'u9', roles: 'editor' })).toEqual({ ok: true });
+		expect(calls(fetch)).toEqual([
+			['/api/admin/users/u9/roles', 'PUT', { roles: ['editor'] }],
+			['/api/admin/users/u9/state', 'PUT', { disabled: false }],
+		]);
+	});
+
+	it('asks for a role and sends nothing without one', async () => {
+		const fetch = vi.fn();
+		expect(await approve(fetch, { id: 'u9' })).toEqual({ status: 400, data: { action: 'approve', error: 'Choose at least one role.' } });
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('leaves the account disabled when the roles are refused', async () => {
+		const fetch = vi.fn(async () => {
+			throw new ApiError(402, 'cap_exceeded', { error: 'cap_exceeded', cap: 'admin.seats', limit: 3, current: 3 });
+		});
+		const result = (await approve(fetch, { id: 'u9', roles: 'admin' })) as { status: number; data: { action: string } };
+		expect(result.status).toBe(402);
+		expect(result.data.action).toBe('approve');
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('says the roles were saved when enabling fails', async () => {
+		let call = 0;
+		const fetch = vi.fn(async () => (call++ === 0 ? json({ id: 'u9', roles: ['viewer'] }) : json({ error: 'database error' }, 503)));
+		expect(await approve(fetch, { id: 'u9', roles: 'viewer' })).toEqual({
+			status: 400,
+			data: { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.' },
+		});
+	});
+
+	it('asks for the confirmation before granting super admin', async () => {
+		const fetch = vi.fn();
+		const result = await approve(fetch, { id: 'u9', roles: 'super_admin', step: 'password' });
+		expect(result).toEqual({
+			status: 400,
+			data: { action: 'approve', error: 'Check the highlighted fields.', fields: { step_up: 'Enter your current password.' }, needsMfa: false },
+		});
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
