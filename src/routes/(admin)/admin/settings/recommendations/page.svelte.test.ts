@@ -247,6 +247,13 @@ describe('the preview failure', () => {
 // A heading list that jumps from h1 to h3 reads to a screen reader as a
 // missing section.
 describe('heading outline', () => {
+	it('lets a keyboard reach the example calls to scroll them', () => {
+		const { container } = render(RecommendationsPage, props());
+		const block = container.querySelector('pre');
+		expect(block?.getAttribute('tabindex')).toBe('0');
+		expect(block?.getAttribute('aria-label')).toBe('Example calls');
+	});
+
 	it('steps its headings down one level at a time', () => {
 		const { container } = render(RecommendationsPage, { props: props() });
 		expect(outlineSkips(container)).toEqual([]);
