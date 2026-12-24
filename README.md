@@ -6,6 +6,8 @@ content, manage users and roles, and configure the engine. It is part of
 engine's API. The engine is
 [lyeve-core](https://github.com/lyeve-labs/lyeve-core).
 
+![In LyEve Console, a trip is written and created as a draft, then published, and the content list shows it as published.](https://lyeve.com/docs/readme/lyeve-console.gif)
+
 | | |
 |---|---|
 | **Status** | Stable |
