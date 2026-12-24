@@ -34,6 +34,7 @@
 	import RuleControls from './RuleControls.svelte';
 	import RuleDrawer from './RuleDrawer.svelte';
 	import RulesLegend from './RulesLegend.svelte';
+	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
 	import {
 		ACTIONS,
@@ -261,6 +262,8 @@
 				{/snippet}
 			</ListToolbar>
 
+			<MarkKey />
+
 			{#if !filterMatches}
 				<EmptyState
 					title="No resources match this search"
@@ -272,9 +275,9 @@
 						<tr>
 							<th scope="col">Role and resource</th>
 							{#each ACTIONS as action}
-								<th scope="col" class="text-center">{ACTION_LABEL[action]}</th>
+								<th scope="col" class="text-center max-sm:hidden">{ACTION_LABEL[action]}</th>
 							{/each}
-							<th scope="col">Field mask</th>
+							<th scope="col" class="max-sm:hidden">Field mask</th>
 							<th scope="col"><span class="sr-only">Rule controls</span></th>
 						</tr>
 					</thead>
@@ -299,7 +302,7 @@
 												? 'rotate-90'
 												: ''}"
 										/>
-										<span class="font-mono text-xs font-medium text-fg">{role}</span>
+										<span class="font-mono text-xs font-medium text-fg max-sm:break-all max-sm:whitespace-normal">{role}</span>
 										{#if role === EXEMPT_ROLE}
 											<Badge tone="violet">Exempt</Badge>
 										{:else if role === DEFAULT_ROLE && rules.ruleCount(role) === 0}
@@ -312,11 +315,11 @@
 									</button>
 								</td>
 								{#each ACTIONS as action}
-									<td data-cell="nowrap" class="text-center"><SummaryCell {rules} {role} {action} /></td>
+									<td data-cell="nowrap" class="text-center max-sm:hidden"><SummaryCell {rules} {role} {action} /></td>
 								{/each}
-								<td></td>
+								<td class="max-sm:hidden"></td>
 								<td>
-									<div class="flex justify-end">
+									<div class="flex min-w-max justify-end">
 										<Button
 											variant="ghost"
 											size="sm"
@@ -339,11 +342,12 @@
 											<Asterisk size={ICON.sm} class="shrink-0 text-brand" aria-hidden="true" />
 											<Badge tone="brand">Every content type</Badge>
 										</span>
+										{@render phoneActions(role, WILDCARD)}
 									</td>
 									{#each ACTIONS as action}
-										<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
+										<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
 									{/each}
-									<td><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
+									<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
 									<td><RuleControls {role} schema={WILDCARD} perm={wildcard} onedit={openRule} ondelete={askDelete} /></td>
 								</tr>
 
@@ -351,7 +355,7 @@
 									<tr class={row.schema === ALL_FLOWS ? 'bg-brand/5' : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
-												<span class="font-mono text-xs text-fg">{row.schema}</span>
+												<span class="font-mono text-xs text-fg max-sm:break-all max-sm:whitespace-normal">{row.schema}</span>
 												{#if row.schema === ALL_FLOWS}
 													<Badge tone="brand">Every flow</Badge>
 												{:else if isFlowResource(row.schema)}
@@ -365,11 +369,12 @@
 											{:else if row.perm.actions.length === 0}
 												<span class="block pl-6 text-xs text-faint">rule grants nothing</span>
 											{/if}
+											{@render phoneActions(role, row.schema)}
 										</td>
 										{#each ACTIONS as action}
-											<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
+											<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
 										{/each}
-										<td><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
+										<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
 										<td><RuleControls {role} schema={row.schema} perm={row.perm} onedit={openRule} ondelete={askDelete} /></td>
 									</tr>
 								{/each}
@@ -401,6 +406,12 @@
 		<RulesLegend />
 	{/if}
 </PageShell>
+
+<!-- Below the small breakpoint the action columns fold into this line, so a
+     phone reads every action of a row without scrolling the table. -->
+{#snippet phoneActions(role: string, schema: string)}
+	<span class="block pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-actions">{rules.allowedLine(role, schema)}</span>
+{/snippet}
 
 <RuleDrawer
 	bind:this={ruleDrawer}

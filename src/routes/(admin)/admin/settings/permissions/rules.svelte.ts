@@ -57,13 +57,6 @@ export type TriState = 'none' | 'some' | 'all';
 /** Where a single grant came from, which decides whether it can be cleared here. */
 export type Mark = 'none' | 'stored' | 'inherited' | 'default' | 'exempt';
 
-/** A role's summary fills its bar, out of 32: empty for none, half for some, full for all. */
-export const SUMMARY_FILL: Record<TriState, number> = {
-	none: 0,
-	some: 16,
-	all: 32,
-};
-
 /**
  * The rule a resource inherits from: the wildcard for a schema, the
  * all-flows rule for one flow, nothing for those two themselves.
@@ -253,6 +246,13 @@ export class RuleMatrix {
 		const own = this.rule(role, schema);
 		if (own) return own.actions.includes(action) ? 'stored' : 'none';
 		return this.inheritedActions(role, schema).includes(action) ? 'inherited' : 'none';
+	}
+
+	/** The actions a role may take on a resource, as one line for a phone. */
+	allowedLine(role: string, schema: string): string {
+		const allowed = ACTIONS.filter((action) => applies(action, schema) && this.markFor(role, schema, action) !== 'none');
+		if (allowed.length === 0) return 'Allows nothing';
+		return `Allows ${new Intl.ListFormat('en-US', { type: 'conjunction' }).format(allowed.map((action) => ACTION_LABEL[action]))}`;
 	}
 
 	markText(role: string, schema: string, action: Action): string {

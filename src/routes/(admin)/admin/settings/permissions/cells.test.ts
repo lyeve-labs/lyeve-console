@@ -71,32 +71,34 @@ describe('MarkCell', () => {
 describe('SummaryCell', () => {
 	const summary = (role: string, action: string) =>
 		render(SummaryCell, { props: { rules, role, action } as never }).container;
+	const word = (c: HTMLElement) => c.querySelector('[data-summary]')?.textContent?.trim();
+	const sentence = (c: HTMLElement) => said(c.querySelector('.sr-only') as HTMLElement);
 
-	it('fills the bar by how much of the role grants the action, drawn in currentColor', () => {
+	it('writes how much of the role grants the action as a word beside an icon, never a bar', () => {
 		const some = summary('editor', 'create');
-		const bar = some.querySelector('svg[data-summary="some"]');
-		expect(bar?.querySelector('rect:not([data-fill])')?.getAttribute('stroke')).toBe('currentColor');
-		expect(bar?.querySelector('rect[data-fill]')?.getAttribute('width')).toBe('16');
+		expect(some.querySelector('[data-summary="some"]')?.getAttribute('aria-hidden')).toBe('true');
+		expect(word(some)).toBe('Some');
+		expect(some.querySelector('[data-summary] svg')).toBeTruthy();
+		expect(some.querySelector('rect')).toBeNull();
 		cleanup();
 		const denied = matrix([rule('reviewer', 'article', [])]);
-		const none = render(SummaryCell, { props: { rules: denied, role: 'reviewer', action: 'read' } as never }).container;
-		expect(none.querySelector('rect[data-fill]')?.getAttribute('width')).toBe('0');
+		expect(word(render(SummaryCell, { props: { rules: denied, role: 'reviewer', action: 'read' } as never }).container)).toBe('None');
 	});
 
-	it('fills the bar of admin, which no rule names, for every content type and flow', () => {
+	it('writes All for admin, which no rule names, on every content type and flow', () => {
 		const c = summary('admin', 'read');
-		expect(c.querySelector('rect[data-fill]')?.getAttribute('width')).toBe('32');
-		expect(said(c)).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
+		expect(word(c)).toBe('All');
+		expect(sentence(c)).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
 	});
 
-	it('says what the bar shows to a screen reader', () => {
-		expect(said(summary('editor', 'read'))).toBe('editor is allowed read on some content types. editor is denied read on every flow.');
+	it('says the whole state to a screen reader', () => {
+		expect(sentence(summary('editor', 'read'))).toBe('editor is allowed read on some content types. editor is denied read on every flow.');
 	});
 
 	it('marks the exempt role with a shield and says it is always allowed', () => {
 		const c = summary('super_admin', 'update');
 		expect(c.querySelector('[data-mark="exempt"]')).toBeTruthy();
-		expect(said(c)).toBe('super_admin is always allowed update on every content type. The role is exempt from these rules.');
+		expect(sentence(c)).toBe('super_admin is always allowed update on every content type. The role is exempt from these rules.');
 	});
 });
 
@@ -125,6 +127,14 @@ describe('RuleControls', () => {
 		render(RuleControls, { props: { role, schema, perm, onedit, ondelete } });
 		return { onedit, ondelete };
 	}
+
+	// A phone narrows the table, and the button's own grid gives the cell no
+	// minimum, so without one the icons shrink to a few pixels.
+	it('keeps both icons at their size however narrow the table gets', () => {
+		controls('editor', 'article', rules.rule('editor', 'article') as Permission);
+		const row = screen.getByRole('button', { name: 'Edit rule for editor on article' }).closest('div') as HTMLElement;
+		expect(row.classList).toContain('min-w-max');
+	});
 
 	it('edits and removes a stored rule through the page', async () => {
 		const perm = rules.rule('editor', 'article') as Permission;

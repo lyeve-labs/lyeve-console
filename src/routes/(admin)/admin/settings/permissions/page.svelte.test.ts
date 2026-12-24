@@ -411,7 +411,7 @@ describe('permissions page role disclosure', () => {
 		const first = container.querySelector('#rules-editor tr') as HTMLElement;
 		expect(first.textContent).toContain('Every content type');
 		// The icon draws the asterisk, so the cell names the row once.
-		expect(first.querySelector('td')?.textContent?.trim()).toBe('Every content type');
+		expect(first.querySelector('td > span')?.textContent?.trim()).toBe('Every content type');
 	});
 });
 
@@ -421,11 +421,11 @@ describe('permissions page collapsed summary', () => {
 		// action on any content type created later and on every flow, and the bar
 		// is drawn full.
 		const { container } = setupWith([], []);
-		const cells = [...roleRow(container, 'admin').querySelectorAll('td')].filter((td) => td.querySelector('svg[data-summary]'));
+		const cells = [...roleRow(container, 'admin').querySelectorAll('td')].filter((td) => td.querySelector('[data-summary]'));
 		expect(cells).toHaveLength(5);
 		for (const [i, action] of ['create', 'read', 'update', 'delete', 'activate'].entries()) {
-			expect(cells[i].querySelector('svg')?.getAttribute('data-summary')).toBe('all');
-			const said = cells[i].textContent?.replace(/\s+/g, ' ').trim();
+			expect(cells[i].querySelector('[data-summary]')?.getAttribute('data-summary')).toBe('all');
+			const said = cells[i].querySelector('.sr-only')?.textContent?.replace(/\s+/g, ' ').trim();
 			expect(said).toBe(
 				action === 'activate'
 					? 'admin is allowed activate on every flow.'
@@ -856,7 +856,7 @@ describe('permissions page marks without color', () => {
 		expect(new Set(Object.values(shapes)).size).toBe(4);
 	});
 
-	it('fills a summary bar empty for none, half for some and full for all', () => {
+	it('writes a role-wide state as None, Some or All, never as a bar that reads as loading', () => {
 		const { container } = setupWith(
 			[
 				rule('editor', 'article', ['read']),
@@ -866,18 +866,11 @@ describe('permissions page marks without color', () => {
 			],
 			['article', 'page'],
 		);
-		const fill = (role: string, state: string) => {
-			const bar = roleRow(container, role).querySelector(`svg[data-summary="${state}"]`);
-			// The outline and the fill are both drawn in currentColor, so the bar
-			// keeps its shape under forced colors.
-			expect(bar?.querySelector('rect:not([data-fill])')?.getAttribute('stroke')).toBe('currentColor');
-			const rect = bar?.querySelector('rect[data-fill]');
-			expect(rect?.getAttribute('fill')).toBe('currentColor');
-			return rect?.getAttribute('width');
-		};
-		expect(fill('viewer', 'none')).toBe('0');
-		expect(fill('editor', 'some')).toBe('16');
-		expect(fill('reviewer', 'all')).toBe('32');
+		const word = (role: string, state: string) => roleRow(container, role).querySelector(`[data-summary="${state}"]`)?.textContent?.trim();
+		expect(word('viewer', 'none')).toBe('None');
+		expect(word('editor', 'some')).toBe('Some');
+		expect(word('reviewer', 'all')).toBe('All');
+		expect(container.querySelector('rect[data-fill]')).toBeNull();
 		expect(roleRow(container, 'super_admin').querySelector('[data-mark="exempt"]')).toBeTruthy();
 	});
 });
@@ -919,5 +912,32 @@ describe('a refusal shown on the page', () => {
 		const { queryByRole, getByRole } = render_({ roleCap: 1, roleCount: 1 });
 		expect(queryByRole('button', { name: 'New role' })).toBeNull();
 		expect(getByRole('link', { name: 'View the plan' }).classList.contains('bg-brand')).toBe(true);
+	});
+});
+
+describe('permissions page key and phone layout', () => {
+	it('puts a key of every mark above the matrix, each mark with its word', () => {
+		const { container } = setupWith([rule('editor', 'article', ['read'])], ['article']);
+		const key = container.querySelector('[data-testid="mark-key"]') as HTMLElement;
+		const table = container.querySelector('table') as HTMLElement;
+		expect(key.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const items = [...key.querySelectorAll('li')].map((li) => [li.querySelector('[data-mark]')?.getAttribute('data-mark'), li.textContent?.trim()]);
+		expect(items).toEqual([
+			['stored', 'Granted'],
+			['inherited', 'Inherited'],
+			['default', 'Allowed by default'],
+			['none', 'Denied'],
+			['exempt', 'Exempt'],
+		]);
+	});
+
+	it('folds the action columns into one line per row below the small breakpoint', () => {
+		const { container } = setupWith([rule('editor', '*', ['read']), rule('editor', 'article', ['create', 'read'])], ['article', 'page']);
+		for (const th of [...container.querySelectorAll('thead th')].slice(1, 7)) expect(th.classList).toContain('max-sm:hidden');
+		const line = (schema: string) => childRow(container, 'editor', schema).querySelector('[data-testid="phone-actions"]');
+		expect(line('article')?.classList).toContain('sm:hidden');
+		expect(line('article')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Allows Create and Read');
+		const wildcard = container.querySelector('#rules-editor tr [data-testid="phone-actions"]');
+		expect(wildcard?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Allows Read');
 	});
 });
