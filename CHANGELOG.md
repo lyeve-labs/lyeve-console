@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A review definition's stages are put in order the way every other list in the console is: drag the handle beside a stage's title, choose a place from the handle's menu, or press Alt with an arrow key. The up and down arrows are gone, a trash button removes a stage, and the button below the stages reads Add stage.
 
+### Fixed
+
+- A switch that is on draws its knob in a color that stands out from the filled track in both themes. In the light theme the knob was nearly black on the teal fill.
+
 ## [0.35.1] - 2026-12-23
 
 ### Fixed
