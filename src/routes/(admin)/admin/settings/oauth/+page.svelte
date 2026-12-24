@@ -17,7 +17,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
-	import type { OAuthProvider } from '@lyeve-labs/client';
+	import type { OAuthProvider as ClientProvider } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
@@ -33,6 +33,11 @@
 	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// The engine says whether the stored default roles grant anything on a
+	// first sign-in. A list that grants nothing shows as an empty field.
+	type OAuthProvider = ClientProvider & { default_roles_apply?: boolean };
+	const shownRoles = (p: OAuthProvider) => (p.default_roles_apply ? p.default_roles.join(', ') : '');
 
 	// The drawer shows a failed save, and a failed delete shows above the list.
 	type Failure = { error?: string; action?: string } | null;
@@ -100,7 +105,7 @@
 		issuerUrl = p.issuer_url;
 		scopes = p.scopes.join(', ');
 		rolesClaim = p.roles_claim;
-		defaultRoles = p.default_roles.join(', ');
+		defaultRoles = shownRoles(p);
 		enabled = p.enabled;
 		failure.opened();
 		open = true;
@@ -114,7 +119,7 @@
 			.join(',');
 	// An edit posts the default roles only when they differ from the stored
 	// list, so saving another field never sends them back as a new choice.
-	const defaultRolesChanged = $derived(!editing || roleList(defaultRoles) !== roleList(editing.default_roles.join(',')));
+	const defaultRolesChanged = $derived(!editing || roleList(defaultRoles) !== roleList(shownRoles(editing)));
 
 	/** Closes the drawer once the write lands. A failure keeps it open beside the message. */
 	const saveProvider: SubmitFunction = () => {
@@ -211,8 +216,8 @@
 								</td>
 								<td class="text-xs text-muted">{provider.scopes.join(', ')}</td>
 								<td class="text-xs text-muted">
-									<span class="font-mono">{provider.roles_claim}</span>, default
-									{provider.default_roles.join(', ')}
+									<span class="font-mono">{provider.roles_claim}</span>{#if shownRoles(provider)}, default
+										{shownRoles(provider)}{/if}
 								</td>
 								<td data-cell="nowrap">
 									<div class="flex items-center justify-end gap-1">

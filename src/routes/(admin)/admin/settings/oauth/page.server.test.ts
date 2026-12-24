@@ -109,6 +109,12 @@ describe('OAuth provider writes', () => {
 		expect(calls[0].body).toMatchObject({ default_roles: ['viewer'] });
 	});
 
+	it('sends an empty list when an edit cleared the default roles', async () => {
+		const { event, calls } = write({ ...PROVIDER, default_roles: '' });
+		await actions.update(event);
+		expect(calls[0].body).toMatchObject({ default_roles: [] });
+	});
+
 	it('deletes the named provider', async () => {
 		const { event, calls } = write({ id: 'o1' });
 		expect(await actions.delete(event)).toEqual({ success: true });

@@ -58,7 +58,9 @@ export const actions: Actions = {
 		const id = form.get('id') as string;
 
 		const scopesRaw = form.get('scopes') as string;
-		const defaultRolesRaw = form.get('default_roles') as string;
+		// The form posts the default roles only when an edit changed them, so
+		// a posted empty field clears them and an absent one leaves them alone.
+		const defaultRolesRaw = form.get('default_roles') as string | null;
 		const secret = form.get('client_secret') as string;
 
 		const payload: Record<string, unknown> = {
@@ -67,7 +69,7 @@ export const actions: Actions = {
 			issuer_url: form.get('issuer_url'),
 			scopes: scopesRaw ? scopesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
 			roles_claim: (form.get('roles_claim') as string) || 'roles',
-			default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+			default_roles: defaultRolesRaw === null ? undefined : defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean),
 			enabled: form.get('enabled') === 'true',
 		};
 		if (secret) payload['client_secret'] = secret;
