@@ -63,7 +63,7 @@ describe('OAuth provider writes', () => {
 		expect(calls).toEqual([]);
 	});
 
-	it('creates a provider with the default scopes and roles when none are given', async () => {
+	it('creates a provider with the default scopes and no default roles when none are given', async () => {
 		const { event, calls } = write(PROVIDER);
 		expect(await actions.create(event)).toEqual({ success: true });
 		expect(calls).toEqual([
@@ -77,7 +77,6 @@ describe('OAuth provider writes', () => {
 					issuer_url: 'https://accounts.google.com',
 					scopes: ['openid', 'email', 'profile'],
 					roles_claim: 'roles',
-					default_roles: ['editor'],
 					enabled: true,
 				},
 			},
@@ -96,6 +95,24 @@ describe('OAuth provider writes', () => {
 		expect(calls).toHaveLength(1);
 		expect(calls[0]).toMatchObject({ method: 'PUT', path: '/api/admin/oauth-providers/o1' });
 		expect(calls[0].body).not.toHaveProperty('client_secret');
+	});
+
+	it('leaves the stored default roles alone when the edit does not post them', async () => {
+		const { event, calls } = write(PROVIDER);
+		await actions.update(event);
+		expect(calls[0].body).not.toHaveProperty('default_roles');
+	});
+
+	it('sends the default roles an edit changed', async () => {
+		const { event, calls } = write({ ...PROVIDER, default_roles: 'viewer' });
+		await actions.update(event);
+		expect(calls[0].body).toMatchObject({ default_roles: ['viewer'] });
+	});
+
+	it('sends an empty list when an edit cleared the default roles', async () => {
+		const { event, calls } = write({ ...PROVIDER, default_roles: '' });
+		await actions.update(event);
+		expect(calls[0].body).toMatchObject({ default_roles: [] });
 	});
 
 	it('deletes the named provider', async () => {
