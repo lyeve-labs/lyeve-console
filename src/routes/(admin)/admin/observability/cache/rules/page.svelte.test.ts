@@ -108,6 +108,65 @@ describe('response cache rules', () => {
 	});
 });
 
+/*
+ * A tag no rule carries purges nothing, so the tag is chosen from the ones
+ * the rules use rather than typed, and Purge all stays its own action.
+ */
+describe('purge by tag', () => {
+	const tagged = (tags: string[][]) =>
+		props({
+			rules: {
+				gate: { state: 'ok' },
+				rows: tags.map((t, i) => ({ ...rule, id: `r${i}`, pattern: `/api/v1/content/s${i}/**`, tags: t })),
+				licensed: false,
+				limit: { limit: 10, current: tags.length },
+			},
+		});
+
+	it('offers the tags the rules use, once each and sorted', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice'], ['posts'], []]) });
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		expect(screen.getAllByRole('option').map((o) => o.textContent?.trim())).toEqual(['kiosk_notice', 'posts']);
+	});
+
+	it('waits on Purge tag until a tag is chosen, then posts that tag by name', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice']]) });
+		const button = screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement;
+		const posted = () => (button.form?.querySelector('input[name="tag"]') as HTMLInputElement).value;
+		expect(button.disabled).toBe(true);
+		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('Choose a tag');
+		expect(posted()).toBe('');
+
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'kiosk_notice' }));
+		expect(button.disabled).toBe(false);
+		expect(posted()).toBe('kiosk_notice');
+		expect(button.form?.getAttribute('action')).toBe('?/purge');
+	});
+
+	it('draws no tag field when no rule has a tag', () => {
+		render(RulesPage, { props: tagged([[], []]) });
+		expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Purge tag' })).toBeNull();
+		expect(screen.getByRole('button', { name: /Purge all/ })).toBeTruthy();
+	});
+
+	it('keeps Purge all a form of its own that posts no tag', () => {
+		render(RulesPage, { props: tagged([['posts']]) });
+		const all = screen.getByRole('button', { name: /Purge all/ }) as HTMLButtonElement;
+		expect(all.disabled).toBe(false);
+		expect(all.form?.getAttribute('action')).toBe('?/purge');
+		expect(all.form?.querySelector('[name="tag"]')).toBeNull();
+		expect(all.form).not.toBe((screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement).form);
+	});
+
+	it('makes the tag list searchable past ten tags', async () => {
+		render(RulesPage, { props: tagged([Array.from({ length: 11 }, (_, i) => `tag${i}`)]) });
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		expect(screen.getByPlaceholderText('Search')).toBeTruthy();
+	});
+});
+
 describe('a failed rule save', () => {
 	// The message went to the page behind the drawer, so the open panel said
 	// nothing about why the save did not happen.

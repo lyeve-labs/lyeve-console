@@ -63,17 +63,18 @@ describe('DbStatus', () => {
 	it('reports a database that matches the schemas', () => {
 		render(DbStatus, { props: { pending: 0, redirectTo: '/admin' } });
 
-		expect(screen.getByText('Database synced')).toBeTruthy();
+		expect(screen.getByRole('img', { name: 'No migrations waiting.' })).toBeTruthy();
+		expect(screen.queryByRole('button')).toBeNull();
 		expect(document.querySelector('form')).toBeNull();
 	});
 
 	it('says the count is unknown when the shell got no answer', () => {
-		// Reading no answer as zero would paint the chip green and claim the
-		// database is in step with a server that has not spoken.
+		// Reading no answer as zero would claim the database is in step with a
+		// server that has not spoken.
 		render(DbStatus, { props: { pending: null, redirectTo: '/admin' } });
 
-		expect(screen.getByText('Database unknown')).toBeTruthy();
-		expect(screen.queryByText('Database synced')).toBeNull();
+		expect(screen.getByRole('img', { name: 'Could not check for migrations.' })).toBeTruthy();
+		expect(screen.queryByRole('img', { name: 'No migrations waiting.' })).toBeNull();
 	});
 
 	it('makes the pending count the control that clears it', () => {
@@ -254,20 +255,32 @@ describe('DbStatus', () => {
 });
 
 /*
- * Below sm the words were hidden from everyone, so a reader on a phone had a
- * colored dot and a tooltip a finger cannot open. The words stay for a screen
- * reader and an icon of its own shape stands for each state.
+ * The quiet states are an icon alone, so the sentence has to reach every
+ * reader: a screen reader by the name, a pointer and a keyboard by the
+ * tooltip, and the state by the icon's shape rather than its color.
  */
-describe('DbStatus on a narrow screen', () => {
+describe('DbStatus with nothing to apply', () => {
 	it.each([
-		[null, 'Database unknown'],
-		[0, 'Database synced'],
-	])('keeps the words for a screen reader when pending is %s', (pending, words) => {
+		[null, 'Could not check for migrations.'],
+		[0, 'No migrations waiting.'],
+	])('shows its sentence on keyboard focus when pending is %s', async (pending, sentence) => {
 		render(DbStatus, { props: { pending, redirectTo: '/admin' } });
-		const label = screen.getByText(words);
-		expect(label.className).toContain('sr-only');
-		expect(label.className).not.toContain('hidden');
-		expect(screen.getByTestId('db-status').querySelector('svg')).not.toBeNull();
+		const status = screen.getByTestId('db-status');
+		expect(status.getAttribute('aria-label')).toBe(sentence);
+		expect(status.tabIndex).toBe(0);
+		const tip = screen.getByText(sentence, { selector: 'span[aria-hidden="true"]' });
+		expect(tip.className).toContain('invisible');
+		await fireEvent.focusIn(status);
+		expect(tip.className).not.toContain('invisible');
+		await fireEvent.keyDown(status, { key: 'Escape' });
+		expect(tip.className).toContain('invisible');
+	});
+
+	it('shows its sentence on hover', async () => {
+		render(DbStatus, { props: { pending: 0, redirectTo: '/admin' } });
+		const tip = screen.getByText('No migrations waiting.', { selector: 'span[aria-hidden="true"]' });
+		await fireEvent.mouseEnter(screen.getByTestId('db-status').parentElement!);
+		expect(tip.className).not.toContain('invisible');
 	});
 
 	it('draws a different icon for each state', () => {
