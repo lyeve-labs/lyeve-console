@@ -2,6 +2,40 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.35.2",
+      "date": "2026-12-24",
+      "summary": "Put a review definition's stages in order the way you order every other list, and see at a glance whether a switch is on.",
+      "items": [
+        {
+          "kind": "improved",
+          "text": "Drag the handle beside a stage's title to move it, choose Move up or Move down from the handle's menu, or press Alt with an arrow key. A trash button removes a stage, and Add stage adds one at the end.",
+          "docs": "/docs/console/reviews-and-releases/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A switch that is on shows its knob in a color that stands out from the filled track in both themes. In the light theme the knob was nearly black on the teal fill."
+        }
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.69.2",
+      "date": "2026-12-23",
+      "summary": "SMTP settings you save in the console reach the mailer, and the SMTP user and password are stored encrypted.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "SMTP relay settings saved on the email settings page in the console now reach the mailer, and the SMTP user and password are stored encrypted and shown masked. Before, a relay saved there never sent a mail, and its user and password were stored in plain text.",
+          "docs": "/docs/features/email/"
+        }
+      ],
+      "upgrade": [
+        "Set ENCRYPTION_KEY before you upgrade. Without it, an SMTP password saved in the console is dropped when the engine starts and has to be entered again.",
+        "When it starts, the engine moves SMTP settings saved in the console to the names the mailer reads and encrypts the user and password. Restart it once more after the upgrade, or save the email settings, so the mailer uses the moved values."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.35.1",
       "date": "2026-12-23",
       "summary": "A preset too large to import shows why under its field instead of an error page.",
