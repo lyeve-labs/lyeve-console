@@ -30,7 +30,7 @@
 		type FeedEntry,
 		INTEGRATION_EXAMPLE,
 	} from '#lib/api/recommendations.ts';
-	import { formatMillis, formatPercent, plural } from '#lib/format.ts';
+	import { formatMillis, formatPercent, plural, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 
@@ -259,7 +259,7 @@
 				</EmptyState>
 			{:else if stats}
 				<div class="grid gap-4 sm:grid-cols-3">
-					<Stat size="sm" mono label="Readers assigned" value={stats.total_users} />
+					<Stat size="sm" mono label="Readers assigned" value={formatCount(stats.total_users)} />
 					<Stat size="sm" mono label="Getting recommendations" value={formatPercent(stats.recommendation_pct / 100)} />
 					<Stat size="sm" mono label="Control arm, random" value={formatPercent(stats.random_pct / 100)} />
 				</div>

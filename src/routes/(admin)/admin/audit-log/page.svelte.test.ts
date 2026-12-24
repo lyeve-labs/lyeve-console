@@ -95,6 +95,17 @@ function pager(container: HTMLElement, label: string): HTMLAnchorElement | undef
 // The pager has to work from the server-rendered document. Driven from a click
 // handler it is inert until the page hydrates, which on a slow page is long
 // enough for a person to click it and see nothing happen.
+describe('Audit log count', () => {
+	it('groups the number of entries in the description', () => {
+		const { container } = render(AuditLogPage, {
+			props: { data: data() as never, form: null as never },
+		});
+
+		expect(container.textContent).toContain('13,043 entries');
+		expect(container.textContent).not.toContain('13043 entries');
+	});
+});
+
 describe('Audit log pagination', () => {
 	it('offers the next page as a link carrying the advanced offset', () => {
 		const { container } = render(AuditLogPage, {

@@ -44,7 +44,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { plural } from '#lib/format.ts';
+	import { formatCount, plural } from '#lib/format.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -252,7 +252,7 @@
 
 <PageShell
 	title="Media library"
-	description={data.items.ok ? `${total} ${plural(total, 'file')}` : undefined}
+	description={data.items.ok ? `${formatCount(total)} ${plural(total, 'file')}` : undefined}
 	width="wide"
 >
 	{#snippet actions()}

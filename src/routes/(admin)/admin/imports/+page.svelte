@@ -70,7 +70,7 @@
 	// says why it offers none.
 	const schemaList = $derived(data.schemas.ok ? data.schemas.value : null);
 	const running = $derived(data.jobs.filter(cancelable));
-	const runningText = $derived(running.length === 1 ? 'One import is running.' : `${running.length} imports are running.`);
+	const runningText = $derived(running.length === 1 ? 'One import is running.' : `${formatCount(running.length)} imports are running.`);
 	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const rejecting = $derived(data.jobs.filter((j) => outcome(j) === 'partial' || outcome(j) === 'nothing'));
 
