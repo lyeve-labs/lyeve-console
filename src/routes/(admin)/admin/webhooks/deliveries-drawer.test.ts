@@ -123,6 +123,33 @@ describe('the history and its own failures', () => {
 	});
 });
 
+/** A class or a cell mode that holds a word, or the whole cell, on one line. */
+const ONE_LINE = /\b(?:whitespace-nowrap|truncate|break-words)\b/;
+
+/** Whether the text can break, up to its cell, so it never widens the table. */
+function wraps(text: Element): boolean {
+	for (let el: Element | null = text; el && el.tagName !== 'TR'; el = el.parentElement) {
+		if (ONE_LINE.test(el.getAttribute('class') ?? '')) return false;
+		if (['nowrap', 'truncate'].includes(el.getAttribute('data-cell') ?? '')) return false;
+	}
+	return true;
+}
+
+// The drawer is the widest a docked panel goes. A time held on one line and
+// an address no line could break made the table wider than it, so the Retry
+// column sat past the right edge.
+describe('the history in the width of the drawer', () => {
+	it('lets the time and a long error wrap', () => {
+		const failed = { ...delivery('d1', false), status_code: null, error: 'Post "http://receiver-relay:18066/hook": EOF' };
+		render(DeliveriesDrawer, { props: props(read([failed as never])) });
+		const cells = [...document.body.querySelectorAll('tbody tr td')];
+		const error = [...document.body.querySelectorAll('tbody span')].find((s) => s.textContent === failed.error);
+		expect(error).toBeTruthy();
+		expect(wraps(cells[0])).toBe(true);
+		expect(wraps(error as Element)).toBe(true);
+	});
+});
+
 describe('a delivery retry result arriving', () => {
 	it('opens on its row under the retry button', async () => {
 		const listed = read([delivery('d1', true), delivery('d2', false)]);
