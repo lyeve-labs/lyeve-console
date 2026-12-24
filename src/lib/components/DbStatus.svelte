@@ -21,10 +21,10 @@
 	 * apply when the queue no longer matches them, so a drop queued after the
 	 * list was read never runs unseen.
 	 */
-	import { Badge, Button, Modal } from '@lyeve-labs/ui-kit';
+	import { Badge, Button, Modal, Tooltip } from '@lyeve-labs/ui-kit';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
+	import DatabaseCheck from '@lucide/svelte/icons/database-check';
 	import { ICON } from '#lib/icon.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import { invalidate, refreshAll } from '$app/navigation';
@@ -90,28 +90,35 @@
 	};
 
 	// Below sm the words leave the screen and stay with a screen reader. Each
-	// state keeps an icon of its own shape, so the chip never says which state
-	// it is in by color alone.
+	// state keeps an icon of its own shape, so the status never says which
+	// state it is in by color alone.
 	const words = 'sr-only sm:not-sr-only';
 </script>
 
-{#if pending === null}
-	<!-- Not "checking": the shell asked and got no answer. Reading that as zero
-	     would paint this green and claim a database nobody heard from is in step
-	     with the schemas. -->
-	<span data-testid="db-status" title="Could not check for pending migrations">
-		<Badge size="md" class="h-8">
-			<CircleHelp size={ICON.sm} class="shrink-0" aria-hidden="true" />
-			<span class={words}>Database unknown</span>
-		</Badge>
-	</span>
-{:else if pending === 0}
-	<span data-testid="db-status" title="No pending migrations">
-		<Badge tone="success" size="md" class="h-8">
-			<CircleCheck size={ICON.sm} class="shrink-0" aria-hidden="true" />
-			<span class={words}>Database synced</span>
-		</Badge>
-	</span>
+{#if pending === null || pending === 0}
+	{@const sentence = pending === 0 ? 'No migrations waiting.' : 'Could not check for migrations.'}
+	<!-- Nothing to do, so the state is an icon the size of its neighbors and
+	     not a control. The sentence is its name and its tooltip, and it takes a
+	     tab stop only so a keyboard reader can open the tooltip too. A button
+	     would open a dialog with nothing in it to do. Not "checking" when the
+	     shell got no answer: reading that as zero would claim a database nobody
+	     heard from is in step with the schemas. -->
+	<Tooltip text={sentence} describe={false}>
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<span
+			role="img"
+			aria-label={sentence}
+			tabindex="0"
+			data-testid="db-status"
+			class="inline-flex items-center justify-center rounded-lg border border-transparent p-1.75 coarse:min-h-control coarse:min-w-control"
+		>
+			{#if pending === 0}
+				<DatabaseCheck size={ICON.md} class="text-success" aria-hidden="true" />
+			{:else}
+				<CircleHelp size={ICON.md} class="text-muted" aria-hidden="true" />
+			{/if}
+		</span>
+	</Tooltip>
 {:else}
 	<!-- Pending work, so the control that clears it is the thing on screen
 	     rather than a label pointing at one somewhere else. It opens the list
@@ -165,7 +172,7 @@
 <!-- One element is both the message and the live region, on the page and
      empty until a sync ends, because a screen reader announces a region only
      when text arrives in one already there. Empty, it is visually hidden and
-     adds no gap to the header. A success is spoken only, since the chip shows
+     adds no gap to the header. A success is spoken only, since the icon shows
      it. A div because in Firefox Orca drops a quick
      insertion into a paragraph, and no status role because Orca reads a
      status bar as chrome and says nothing. -->
