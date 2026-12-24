@@ -37,10 +37,10 @@ describe('the definition drawer', () => {
 			},
 		]);
 		await fireEvent.input(screen.getByRole('textbox', { name: /Stage name/ }), { target: { value: 'Copy edit' } });
-		await fireEvent.click(screen.getByRole('button', { name: 'New stage' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Add stage' }));
 		const names = screen.getAllByRole('textbox', { name: /Stage name/ });
 		await fireEvent.input(names[1], { target: { value: 'Sign-off' } });
-		await fireEvent.click(screen.getByRole('button', { name: 'Move stage 2 up' }));
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Sign-off' }), { key: 'ArrowUp', altKey: true });
 		expect(hidden().map((s: { name: string }) => s.name)).toEqual(['Sign-off', 'Copy edit']);
 		expect((document.querySelector('input[name="publish_on_approve"]') as HTMLInputElement).value).toBe('true');
 	});
@@ -76,17 +76,25 @@ describe('the definition drawer', () => {
 		expect(screen.getByRole('textbox', { name: /User id/ })).toBeTruthy();
 	});
 
-	it('keeps the stage name beside its number and wraps the stage buttons as one group', async () => {
+	it('orders the stages with the kit list, its handle beside each stage title', async () => {
 		render(DefinitionDrawer, { props: props() });
-		const field = (document.body.querySelector('input[id^="stage-name-"]') as HTMLElement).closest('.min-w-48') as HTMLElement;
-		expect(field.className).toContain('flex-1');
-		const row = field.parentElement as HTMLElement;
-		expect(row.className).toContain('flex-wrap');
-		const group = (document.body.querySelector('[aria-label="Move stage 1 up"]') as HTMLElement).closest('.ms-auto') as HTMLElement;
-		expect(group.parentElement).toBe(row);
-		for (const name of ['Move stage 1 up', 'Move stage 1 down', 'Remove stage 1']) {
-			expect(group.querySelector(`[aria-label="${name}"]`), name).not.toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add stage' }));
+		const rows = screen.getByRole('list', { name: 'Stages' }).querySelectorAll(':scope > li');
+		expect(rows).toHaveLength(2);
+		for (const [i, li] of [...rows].entries()) {
+			expect(li.classList.contains('items-start')).toBe(true);
+			expect(li.querySelector(`[aria-label="Move stage ${i + 1}"]`)).not.toBeNull();
+			expect(li.querySelector(`[aria-label="Remove stage ${i + 1}"]`)).not.toBeNull();
+			expect(li.textContent).toContain(`Stage ${i + 1}`);
 		}
+		expect(screen.queryByRole('button', { name: /Move stage \d (up|down)/ })).toBeNull();
+	});
+
+	it('sets the slug in the code font and leaves its label and hint in the text font', () => {
+		render(DefinitionDrawer, { props: props() });
+		const slug = document.getElementById('definition-slug') as HTMLInputElement;
+		expect(slug.className).toContain('font-mono');
+		expect(slug.parentElement?.closest('.font-mono')).toBeNull();
 	});
 });
 
@@ -94,11 +102,11 @@ describe('the definition drawer', () => {
 const onRow = (list: Element[], el: Element | null) => !!el && list.some((row) => row.classList.contains('grid') && row.contains(el));
 
 describe('the stages in motion', () => {
-	it('fades a stage in on New stage and out on remove', async () => {
+	it('fades a stage in on Add stage and out on remove', async () => {
 		render(DefinitionDrawer, { props: props() });
 		const watch = watchTransitions();
 		try {
-			await fireEvent.click(screen.getByRole('button', { name: 'New stage' }));
+			await fireEvent.click(screen.getByRole('button', { name: 'Add stage' }));
 			const stages = screen.getByRole('list', { name: 'Stages' }).querySelectorAll(':scope > li');
 			expect(watch.entered).toContain(stages[1]);
 			const remove = [...stages[1].querySelectorAll('button')].find((b) => /Remove stage/.test(b.getAttribute('aria-label') ?? ''))!;
