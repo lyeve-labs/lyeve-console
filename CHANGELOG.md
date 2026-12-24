@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- A review definition's stages are put in order the way every other list in the console is: drag the handle beside a stage's title, choose a place from the handle's menu, or press Alt with an arrow key. The up and down arrows are gone, a trash button removes a stage, and the button below the stages reads Add stage.
+- A review definition's stages are put in order the way every other list in the console is: drag the handle beside a stage's title, choose Move up or Move down from the handle's menu, or press Alt with an arrow key. The up and down arrows are gone, a trash button removes a stage, and the button below the stages reads Add stage.
 
 ### Fixed
 
