@@ -185,11 +185,13 @@
 		void sendQueued();
 	}
 
-	// The drop target's own field, cleared the way the picker is.
+	// The drop target's field hands its files to the upload list and empties,
+	// the way the picker does. A reset of its form also clears the chosen file
+	// the field shows, which the list below already names.
+	let dropForm = $state<HTMLFormElement | undefined>(undefined);
 	function handleDrop(files: FileList | null) {
 		queue(files);
-		const field = document.getElementById('media-drop') as HTMLInputElement | null;
-		if (field) field.value = '';
+		dropForm?.reset();
 	}
 
 	function handlePick(e: Event) {
@@ -293,7 +295,9 @@
 	{#if data.items.ok}
 		<!-- The drop target beside the title row's picker. Its own file field
 		     is the keyboard path, and it takes the same files. -->
-		<FileInput id="media-drop" label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={handleDrop} />
+		<form bind:this={dropForm} onsubmit={(e) => e.preventDefault()}>
+			<FileInput id="media-drop" label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={handleDrop} />
+		</form>
 	{/if}
 
 	<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="upload-note">{uploadNote}</div>
