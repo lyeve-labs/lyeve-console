@@ -2,6 +2,37 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.36.0",
+      "date": "2026-12-28",
+      "summary": "File fields show the file you chose, a dropped file reaches its import, a masking rule's test keeps your sample, and the webhook history fits its panel.",
+      "items": [
+        {
+          "kind": "improved",
+          "text": "A file field shows the file you chose, with a Remove button. A file you drop on it is sent with its form, and a dropped file of a type the field does not accept is named under the field.",
+          "docs": "/docs/console/media-and-imports/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A file dropped on an import field is sent with its form: the flow import, a flow template saved from a file, the content type import and a content type preset. Before, only a file chosen in the file dialog was sent."
+        },
+        {
+          "kind": "fixed",
+          "text": "With PII Masking, a masking rule's test run keeps your sample, so you can change the pattern and run it again without pasting the sample again.",
+          "docs": "/docs/features/pii-masking/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The webhook delivery history and the dead letter queue fit their side panels on a laptop screen. Long errors wrap, and the queue shows the whole last error.",
+          "docs": "/docs/console/webhooks/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The docs links in What's new are underlined, so you can find them without telling their color apart from the text."
+        }
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.35.2",
       "date": "2026-12-24",
       "summary": "Put a review definition's stages in order the way you order every other list, and see at a glance whether a switch is on.",
