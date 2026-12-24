@@ -2,6 +2,7 @@ import type { HttpClient, User } from '@lyeve-labs/client';
 import { withOrganization } from '#lib/organization.ts';
 import { plural } from '../format';
 import { query, readAll, statedTotal, type ListEnvelope } from './list';
+import { formatCount } from '#lib/format.ts';
 
 /**
  * An account as the users list reads it. `tenant_local` marks an account that
@@ -88,7 +89,7 @@ export async function waitingAccountIds(client: HttpClient): Promise<string[]> {
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */
 export function passkeysRemovedText(count: number | undefined): string {
 	if (!count) return '';
-	return `${count} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
+	return `${formatCount(count)} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
 }
 
 /**

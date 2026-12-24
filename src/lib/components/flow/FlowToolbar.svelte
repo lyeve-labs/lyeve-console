@@ -143,11 +143,11 @@
 				</Button>
 			{/snippet}
 		</Dropdown>
-		<Input id="flow-name" aria-label="Flow name" value={name} class="w-48 lg:w-56" oninput={(e) => onname(e.currentTarget.value)} />
+		<Input id="flow-name" aria-label="Flow name" value={name} class="w-44 2xl:w-56" oninput={(e) => onname(e.currentTarget.value)} />
 		<Tooltip text={pillHint} position="bottom">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
-					<code class="hidden truncate font-mono text-xs text-faint lg:inline">{slug}</code>
+					<code class="hidden truncate font-mono text-xs text-faint 2xl:inline">{slug}</code>
 				{/if}
 				<Badge tone={statusTone(status)} dot>{statusLabel}</Badge>
 				{#if dirty}

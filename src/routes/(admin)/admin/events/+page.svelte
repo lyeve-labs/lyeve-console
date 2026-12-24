@@ -29,7 +29,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { didFire, failedOnly, progressOf } from '#lib/api/events.ts';
 	import { jobTone } from '#lib/tones.ts';
-	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
+	import { NO_VALUE, formatDateTime, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -119,7 +119,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label={filtered ? 'Matching' : 'Recorded'} value={data.total} />
+			<Stat size="sm" mono label={filtered ? 'Matching' : 'Recorded'} value={formatCount(data.total)} />
 			<!-- The log is read a page at a time and the engine counts no errors
 			     of its own, so this figure covers the rows on this page only. -->
 			<Stat
@@ -127,14 +127,14 @@
 				mono
 				label="With errors"
 				value={failures}
-				sub={`of the ${data.events.length} on this page`}
+				sub={`of the ${formatCount(data.events.length)} on this page`}
 				tone={failures > 0 ? 'danger' : undefined}
 			/>
 			<Stat
 				size="sm"
 				mono
 				label="Replays"
-				value={data.runs.ok ? data.runs.value.total : NO_VALUE}
+				value={data.runs.ok ? formatCount(data.runs.value.total) : NO_VALUE}
 				sub={data.runs.ok ? undefined : 'Could not load'}
 			/>
 		</div>

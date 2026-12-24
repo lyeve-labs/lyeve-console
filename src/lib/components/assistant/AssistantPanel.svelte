@@ -19,7 +19,7 @@
 	import SquarePen from '@lucide/svelte/icons/square-pen';
 	import X from '@lucide/svelte/icons/x';
 	import { ICON } from '#lib/icon.ts';
-	import { formatUsd } from '#lib/format.ts';
+	import { formatUsd, formatCount } from '#lib/format.ts';
 	import { methodTone } from '#lib/tones.ts';
 	import type { AssistantSession, PageContext } from '#lib/assistant/session.svelte.ts';
 	import { refusalSentence, retryable } from '#lib/assistant/refusal.ts';
@@ -369,7 +369,7 @@
 
 		{#if session.working}
 			<p class="text-xs text-muted" data-testid="assistant-working">
-				Working{session.steps.length > 0 ? `, ${stepsDone} of ${session.steps.length} steps done: ${session.steps[session.steps.length - 1].title}` : ''}
+				Working{session.steps.length > 0 ? `, ${stepsDone} of ${formatCount(session.steps.length)} steps done: ${session.steps[session.steps.length - 1].title}` : ''}
 			</p>
 		{:else if session.status === 'stopped'}
 			<p class="text-xs text-muted">Stopped. Anything the assistant had not finished was not done.</p>

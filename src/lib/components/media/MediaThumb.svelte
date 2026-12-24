@@ -48,7 +48,7 @@
 		     it unless the operator wrote alt text of their own. -->
 		<img
 			{src}
-			alt={item.alt_text}
+			alt={item.alt_text ?? ''}
 			class="h-full w-full object-cover"
 			loading="lazy"
 			decoding="async"

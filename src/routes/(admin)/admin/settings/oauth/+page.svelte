@@ -29,6 +29,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -152,8 +153,8 @@
 
 	{#if data.providers.ok}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={providers.length} />
-			<Stat size="sm" mono label="Enabled" value={enabledCount} />
+			<Stat size="sm" mono label="Providers" value={formatCount(providers.length)} />
+			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
 		</div>
 	{/if}
 

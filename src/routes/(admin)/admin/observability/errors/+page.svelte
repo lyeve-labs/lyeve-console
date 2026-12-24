@@ -64,7 +64,7 @@
 	// so those two count the rows read. They cover every alert only when every
 	// alert is on this page.
 	const wholeList = $derived(data.offset === 0 && (data.total === null ? data.alerts.length < data.limit : data.total <= data.alerts.length));
-	const pageNote = $derived(wholeList ? undefined : `of the ${data.alerts.length} on this page`);
+	const pageNote = $derived(wholeList ? undefined : `of the ${formatCount(data.alerts.length)} on this page`);
 
 	const bySeverity = $derived(
 		new Map(data.codes.map((c) => [c.id, { severity: c.severity, title: c.title }])),
@@ -160,16 +160,16 @@
 				size="sm"
 				mono
 				label="Unacknowledged failures"
-				value={open.length}
+				value={formatCount(open.length)}
 				sub={pageNote}
 				tone={open.length > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="New in the last day" value={fresh.length} sub={pageNote} />
+			<Stat size="sm" mono label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
 			<Stat
 				size="sm"
 				mono
 				label="Distinct failures tracked"
-				value={data.total ?? data.alerts.length}
+				value={formatCount(data.total ?? data.alerts.length)}
 				sub={data.total === null ? pageNote : undefined}
 			/>
 		</div>

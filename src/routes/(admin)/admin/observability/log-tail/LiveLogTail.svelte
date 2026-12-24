@@ -97,8 +97,8 @@
 				}
 				// A pause holds the table still for reading, so what arrives
 				// meanwhile waits and joins the table on resume.
-				if (logPaused) held = [entry, ...held].slice(0, MAX_LOG_ENTRIES);
-				else void addOnTop([entry]);
+				if (logPaused) held = [...held, entry].slice(-MAX_LOG_ENTRIES);
+				else void addLines([entry]);
 			} catch { /* ignore malformed */ }
 		});
 
@@ -118,26 +118,23 @@
 	let held: LogEntry[] = [];
 	let scroller: HTMLDivElement | undefined = $state();
 
-	// A reader scrolled into the table is reading a row, so the rows that
-	// arrive above it scroll the box by their own height and that row stays
-	// where it was. At the top the newest row arrives in view, which is the
-	// tail. The browser's own scroll anchoring is off on the box, so this is
-	// the one rule in every browser.
-	async function addOnTop(next: LogEntry[]) {
+	// The newest line arrives at the bottom, as a tail does, so a line never
+	// moves the lines already drawn and the page reads no layout shift. A
+	// reader at the bottom follows the tail as the box scrolls itself. A reader
+	// scrolled up stays on the line they read: new lines arrive below it, and
+	// the browser's scroll anchoring holds it when the oldest leave the top.
+	async function addLines(next: LogEntry[]) {
 		const box = scroller;
-		const anchor = box && box.scrollTop > 0 ? box.querySelector<HTMLElement>('tbody tr') : null;
-		const before = anchor?.offsetTop ?? 0;
-		logEntries = [...next, ...logEntries].slice(0, MAX_LOG_ENTRIES);
-		if (!box || !anchor) return;
+		const following = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 2;
+		logEntries = [...logEntries, ...next].slice(-MAX_LOG_ENTRIES);
+		if (!box || !following) return;
 		await tick();
-		// A row the new ones pushed out of the table is still connected while
-		// it fades, and inert. It marks no place, so the box stays put.
-		if (anchor.isConnected && !anchor.inert) box.scrollTop += anchor.offsetTop - before;
+		box.scrollTop = box.scrollHeight;
 	}
 
 	function togglePause() {
 		if (logPaused) {
-			void addOnTop(held);
+			void addLines(held);
 			held = [];
 		}
 		logPaused = !logPaused;
@@ -252,46 +249,49 @@
 			{/snippet}
 		</ListToolbar>
 
-		{#if logEntries.length === 0}
-			{#if logState !== 'refused'}
-				<EmptyState
-					iconSnippet={noLogEntries}
-					title="Waiting for log entries"
-					description="Entries at the selected level appear here as they are written."
-				/>
-			{/if}
-		{:else}
-			<div bind:this={scroller} class="max-h-96 overflow-y-auto overscroll-contain rounded-xl [overflow-anchor:none]">
-				<Table hoverable label="Live log tail">
-					<thead>
-						<tr>
-							<th scope="col">Time</th>
-							<th scope="col">Level</th>
-							<th scope="col">Message</th>
-							<th scope="col">Source</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each logEntries as entry (entry.sequence)}
-							<tr class="align-top" transition:motion.fade>
-								<td class="whitespace-nowrap font-mono text-xs">
-									<!-- A timestamp that will not parse shows as it arrived, never as "Invalid Date". -->
-									<span class="text-faint">{formatTime(entry.timestamp, entry.timestamp)}</span>
-								</td>
-								<td class="whitespace-nowrap">
-									<Badge tone={logLevelTone(entry.level)}>{logLevelLabel(entry.level)}</Badge>
-								</td>
-								<td class="font-mono text-xs">{entry.message}</td>
-								<td class="whitespace-nowrap text-xs">
-									<span class="text-faint">
-										{#if entry.tenant_id}<span class="mr-2">tenant {entry.tenant_id}</span>{/if}
-										{#if entry.plugin}<span>plugin {entry.plugin}</span>{/if}
-									</span>
-								</td>
+		<!-- One box of a fixed height holds the wait and then the lines, and
+		     scrolls itself, so lines arriving never move the page below it. -->
+		{#if logEntries.length > 0 || logState !== 'refused'}
+			<div bind:this={scroller} class="h-96 overflow-y-auto overscroll-contain rounded-xl">
+				{#if logEntries.length === 0}
+					<EmptyState
+						class="h-full"
+						iconSnippet={noLogEntries}
+						title="Waiting for log entries"
+						description="Entries at the selected level appear here as they are written."
+					/>
+				{:else}
+					<Table hoverable label="Live log tail">
+						<thead>
+							<tr>
+								<th scope="col">Time</th>
+								<th scope="col">Level</th>
+								<th scope="col">Message</th>
+								<th scope="col">Source</th>
 							</tr>
-						{/each}
-					</tbody>
-				</Table>
+						</thead>
+						<tbody>
+							{#each logEntries as entry (entry.sequence)}
+								<tr class="align-top" transition:motion.fade>
+									<td class="whitespace-nowrap font-mono text-xs">
+										<!-- A timestamp that will not parse shows as it arrived, never as "Invalid Date". -->
+										<span class="text-faint">{formatTime(entry.timestamp, entry.timestamp)}</span>
+									</td>
+									<td class="whitespace-nowrap">
+										<Badge tone={logLevelTone(entry.level)}>{logLevelLabel(entry.level)}</Badge>
+									</td>
+									<td class="font-mono text-xs">{entry.message}</td>
+									<td class="whitespace-nowrap text-xs">
+										<span class="text-faint">
+											{#if entry.tenant_id}<span class="mr-2">tenant {entry.tenant_id}</span>{/if}
+											{#if entry.plugin}<span>plugin {entry.plugin}</span>{/if}
+										</span>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</Table>
+				{/if}
 			</div>
 		{/if}
 	{/if}

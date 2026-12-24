@@ -6,7 +6,6 @@
 		Checkbox,
 		Drawer,
 		EmptyState,
-		FileInput,
 		Input,
 		ListToolbar,
 		PageShell,
@@ -44,7 +43,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { plural } from '#lib/format.ts';
+	import { formatCount, plural } from '#lib/format.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -185,13 +184,27 @@
 		void sendQueued();
 	}
 
-	// The drop target's field hands its files to the upload list and empties,
-	// the way the picker does. A reset of its form also clears the chosen file
-	// the field shows, which the list below already names.
-	let dropForm = $state<HTMLFormElement | undefined>(undefined);
-	function handleDrop(files: FileList | null) {
-		queue(files);
-		dropForm?.reset();
+	// Files dragged over the library drop onto it, the grid and the empty
+	// state alike. The header's Upload files is the keyboard path. A drag
+	// fires enter and leave for each child it crosses, so the depth counts
+	// them and the outline goes only when the drag leaves the library.
+	let dragDepth = $state(0);
+	const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+	function dragEnter(e: DragEvent) {
+		if (!carriesFiles(e)) return;
+		e.preventDefault();
+		dragDepth += 1;
+	}
+	function dragOver(e: DragEvent) {
+		if (carriesFiles(e)) e.preventDefault();
+	}
+	function dragLeave() {
+		dragDepth = Math.max(0, dragDepth - 1);
+	}
+	function drop(e: DragEvent) {
+		e.preventDefault();
+		dragDepth = 0;
+		queue(e.dataTransfer?.files ?? null);
 	}
 
 	function handlePick(e: Event) {
@@ -252,17 +265,17 @@
 
 <PageShell
 	title="Media library"
-	description={data.items.ok ? `${total} ${plural(total, 'file')}` : undefined}
+	description={data.items.ok ? `${formatCount(total)} ${plural(total, 'file')}` : undefined}
 	width="wide"
 >
 	{#snippet actions()}
 		<!-- A library that could not be read offers nothing to add to it. -->
 		{#if data.items.ok}
-			<!-- The kit's FileInput is a drop zone, and the library's upload control is
-			     a button in the title row, so the picker stays hidden and the Button
-			     opens it. A Button inside a <label> does not work: the label's
-			     activation behavior is skipped for interactive descendants, so the
-			     picker would never open for a mouse user.
+			<!-- The library's one upload control is a button in the title row, so
+			     the picker stays hidden and the Button opens it. A Button inside a
+			     <label> does not work: the label's activation behavior is skipped
+			     for interactive descendants, so the picker would never open for a
+			     mouse user.
 
 			     Hidden from the eye is not hidden from a screen reader: sr-only keeps
 			     the picker in the accessibility tree, where an input carrying no label
@@ -290,14 +303,6 @@
 
 	{#if data.items.ok}
 		<p class="text-xs text-muted">By default a file can be up to {formatBytes(DEFAULT_UPLOAD_LIMIT_BYTES)}. SVG files are not accepted.</p>
-	{/if}
-
-	{#if data.items.ok}
-		<!-- The drop target beside the title row's picker. Its own file field
-		     is the keyboard path, and it takes the same files. -->
-		<form bind:this={dropForm} onsubmit={(e) => e.preventDefault()}>
-			<FileInput id="media-drop" label="Upload files" multiple accept={UPLOAD_ACCEPT} onchange={handleDrop} />
-		</form>
 	{/if}
 
 	<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="upload-note">{uploadNote}</div>
@@ -363,27 +368,44 @@
 		<EmptyState level={2} title="No files match these filters" description="Clear the search to see the whole library.">
 			{#snippet action()}<Button variant="secondary" href="/admin/media">Clear filters</Button>{/snippet}
 		</EmptyState>
-	{:else if items.length === 0}
-		<EmptyState level={2} title="No files yet" description="Upload images, PDFs, video or audio.">
-			{#snippet iconSnippet()}
-				<Image size={ICON.lg} />
-			{/snippet}
-			{#snippet action()}
-				<Button variant="secondary" loading={uploading} onclick={() => picker?.click()}>
-					<Upload size={ICON.sm} /> Upload files
-				</Button>
-			{/snippet}
-		</EmptyState>
 	{:else}
-		{#if view === 'list'}
-			<MediaTable {items} onselect={(item) => (selectedId = item.id)} />
-		{:else}
-			<MediaGrid {items} onselect={(item) => (selectedId = item.id)} />
-		{/if}
+		<!-- The library is the drop target: the empty state, or the grid with
+		     an outline over it while files are dragged in. -->
+		<div
+			class="relative"
+			role="group"
+			aria-label="Media files"
+			data-testid="media-drop"
+			ondragenter={dragEnter}
+			ondragover={dragOver}
+			ondragleave={dragLeave}
+			ondrop={drop}
+		>
+			{#if items.length === 0}
+				<EmptyState level={2} title="No files yet" description="Drop images, PDFs, video or audio here, or choose Upload files.">
+					{#snippet iconSnippet()}
+						<Image size={ICON.lg} />
+					{/snippet}
+				</EmptyState>
+			{:else if view === 'list'}
+				<MediaTable {items} onselect={(item) => (selectedId = item.id)} />
+			{:else}
+				<MediaGrid {items} onselect={(item) => (selectedId = item.id)} />
+			{/if}
+			{#if dragDepth > 0}
+				<div
+					class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-card border-2 border-dashed border-brand bg-ink/80 text-sm font-medium text-fg"
+					transition:motion.fade
+				>
+					Drop files to upload
+				</div>
+			{/if}
+		</div>
 
 		<!-- The total is stated only when the envelope carried one. Absent is not
 		     zero here, so it is left out rather than sent as a number nobody
 		     measured, and the count carries the range instead. -->
+		{#if items.length > 0}
 		<Pagination
 			page={pageNumber(data.offset, data.limit)}
 			perPage={data.limit}
@@ -393,6 +415,7 @@
 			noun="files"
 			href={pageHref('/admin/media', data.limit, data.q ? { q: data.q } : {})}
 		/>
+		{/if}
 	{/if}
 </PageShell>
 

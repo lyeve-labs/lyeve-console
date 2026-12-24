@@ -391,6 +391,45 @@ describe('raw-count', () => {
     expect(check('raw-count', '<p>{n.toLocaleString()}</p>')).toHaveLength(1);
     expect(check('raw-count', "<p>{n.toLocaleString('en-US')}</p>")).toHaveLength(1);
   });
+
+  it('fails a count interpolated into a template string', () => {
+    // audit-log's description, as it printed 25673 entries.
+    const src = "<PageShell description={data.total === null ? undefined : `${data.total} ${plural(data.total, 'entry', 'entries')}`} />";
+    expect(check('raw-count', src)).toHaveLength(1);
+    expect(check('raw-count', '<script>const said = `${rows.length} rows, ${prunedCount} pruned`;</script>')).toHaveLength(2);
+  });
+
+  it('fails a count a Stat shows as its value, alone, behind a fallback or in a branch', () => {
+    expect(check('raw-count', '<Stat size="sm" mono label="Sampled" value={data.total} />')).toHaveLength(1);
+    expect(check('raw-count', '<Stat label="Waits" value={pool.wait_count ?? NO_VALUE} />')).toHaveLength(1);
+    expect(check('raw-count', "<Stat label=\"Variants\" value={data.variants.ok ? data.variants.value.length : 'unknown'} />")).toHaveLength(1);
+    expect(check('raw-count', '<Stat label="Providers" value="{data.enabled}/{data.total_providers}" />')).toHaveLength(1);
+  });
+
+  it('accepts the same counts once the formatter prints them', () => {
+    const src = [
+      "<PageShell description={`${formatCount(data.total)} ${plural(data.total, 'entry', 'entries')}`} />",
+      '<Stat label="Sampled" value={formatCount(data.total)} />',
+      '<Stat label="Waits" value={formatCount(pool.wait_count)} />',
+      "<Stat label=\"Variants\" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />",
+      '<Stat label="Providers" value="{formatCount(data.enabled)}/{formatCount(data.total_providers)}" />',
+    ].join('\n');
+    expect(check('raw-count', src)).toEqual([]);
+  });
+
+  it('leaves a word, an amount and a path alone', () => {
+    const src = [
+      '<Stat label="Engine" value={pool.engine} />',
+      "<Stat label=\"Spend\" value={summary ? money(summary.total_amount, summary.currency) : (dashboard?.total_cost_this_month ?? NO_VALUE)} />",
+      '<a href={`/admin/x?offset=${offset}&id=${row.id}`}>{row.name}</a>',
+    ].join('\n');
+    expect(check('raw-count', src)).toEqual([]);
+  });
+
+  it('does not read the text a test expects', () => {
+    const rule = rules.find((r) => r.id === 'raw-count');
+    expect(rule.test('const want = `${rows.length} rows`;', 'src/lib/example.test.ts')).toEqual([]);
+  });
 });
 
 describe('raw-date', () => {
