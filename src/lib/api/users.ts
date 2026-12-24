@@ -60,14 +60,16 @@ export function enableAccount(client: HttpClient, id: string): Promise<User> {
 }
 
 /**
- * Whether an account waits for an administrator to let it in. The engine
- * refuses to create an account with no role and refuses to take every role
- * away, so an account with none was made by a sign-in through an identity
- * provider that granted it nothing. Such a sign-in creates the account
- * disabled. An account someone disabled keeps its roles.
+ * The ids of the accounts that wait for an administrator to let them in: a
+ * first sign-in through an identity provider that granted no role creates the
+ * account disabled and the sign-in plugin lists it. The engine's own list
+ * cannot tell them apart, because an erased account is disabled with no role
+ * too. The list is the caller's tenant's, read up to the engine's page ceiling.
  */
-export function awaitsApproval(user: Pick<User, 'disabled' | 'roles'>): boolean {
-	return user.disabled === true && (user.roles ?? []).length === 0;
+export async function waitingAccountIds(client: HttpClient): Promise<string[]> {
+	const page = await client.get<{ data?: unknown }>('/api/admin/oauth-waiting-accounts?limit=200');
+	const rows = Array.isArray(page?.data) ? page.data : [];
+	return rows.map((row) => (row as { id?: unknown })?.id).filter((id): id is string => typeof id === 'string');
 }
 
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */

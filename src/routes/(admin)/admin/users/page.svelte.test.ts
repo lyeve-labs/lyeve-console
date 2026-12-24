@@ -547,14 +547,20 @@ describe('accounts waiting for approval', () => {
 		{ ...waiting, email: 'pat@acme.example', roles: [], disabled: true, tenant_local: true },
 		{ ...locked, email: 'lee@acme.example', roles: ['editor'], disabled: true },
 		active,
+		// An erasure leaves the account disabled with no role, as a held sign-in is.
+		{ ...accounts(1, 3)[0], email: 'erased-u3@localhost', roles: [], disabled: true },
 	];
+	// The sign-in plugin lists only the held sign-in.
+	const listed = { users: rows, waiting: [waiting.id] };
 	const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement;
 	const userForm = () => document.body.querySelector('#user-form') as HTMLFormElement;
 
-	it('marks a disabled account by whether it holds a role', () => {
-		const { getAllByRole } = render(UsersPage, { props: props({ users: rows }) });
+	it('marks only the accounts the sign-in plugin lists as waiting', () => {
+		const { getAllByRole } = render(UsersPage, { props: props(listed) });
 
-		const [first, second, third] = getAllByRole('row').slice(1);
+		const [first, second, third, fourth] = getAllByRole('row').slice(1);
+		expect(within(fourth).queryByText('Waiting for approval')).toBeNull();
+		expect(within(fourth).queryByText('Disabled')).not.toBeNull();
 		expect(within(first).queryByText('Waiting for approval')).not.toBeNull();
 		expect(within(first).queryByText('Disabled')).toBeNull();
 		expect(within(second).queryByText('Disabled')).not.toBeNull();
@@ -563,23 +569,50 @@ describe('accounts waiting for approval', () => {
 		expect(within(third).queryByText('Disabled')).toBeNull();
 	});
 
-	it('offers to approve every disabled account and no enabled one', () => {
-		const { queryByRole } = render(UsersPage, { props: props({ users: rows }) });
+	it('offers to approve a listed account and a disabled one with roles, and no other', () => {
+		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
 		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).not.toBeNull();
 		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).not.toBeNull();
 		expect(queryByRole('button', { name: 'Approve user2@b.co' })).toBeNull();
+		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+	});
+
+	it('marks nothing and offers no approval to a roleless account when nothing is listed', () => {
+		const { queryByRole, queryByText } = render(UsersPage, { props: props({ users: rows, waiting: [] }) });
+
+		expect(queryByText('Waiting for approval')).toBeNull();
+		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).toBeNull();
+		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+	});
+
+	it('says when the list of waiting accounts could not be read', () => {
+		const { getByText } = render(UsersPage, { props: props({ users: rows, waiting: [], waitingFailed: true }) });
+
+		expect(getByText('Could not load which accounts wait for approval. Reload the page to try again.')).toBeTruthy();
+	});
+
+	it('puts a missing role on the Roles group as well as the top of the drawer', async () => {
+		const failed = { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } };
+		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
+		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rerender({ data: data(listed) as never, form: failed as never });
+
+		expect(dialog().textContent).toContain('Check the highlighted field.');
+		const group = within(dialog()).getByRole('group', { name: /Roles/ });
+		const described = (group.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+		expect(described.join(' ')).toContain('Choose at least one role.');
 	});
 
 	it('hides Edit roles on a waiting account and keeps it on a disabled one', () => {
-		const { queryByRole } = render(UsersPage, { props: props({ users: rows }) });
+		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
 		expect(queryByRole('button', { name: 'Edit roles for pat@acme.example' })).toBeNull();
 		expect(queryByRole('button', { name: 'Edit roles for lee@acme.example' })).not.toBeNull();
 	});
 
 	it('opens the approval of a waiting account with no role chosen', async () => {
-		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
+		const { getByRole } = render(UsersPage, { props: props(listed) });
 
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
 		await tick();
@@ -591,7 +624,7 @@ describe('accounts waiting for approval', () => {
 	});
 
 	it('only enables a disabled account that holds roles', async () => {
-		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
+		const { getByRole } = render(UsersPage, { props: props(listed) });
 
 		await fireEvent.click(getByRole('button', { name: 'Approve lee@acme.example' }));
 		await tick();
@@ -602,9 +635,9 @@ describe('accounts waiting for approval', () => {
 
 	it('sends only the enable again after a failed enable saved the roles', async () => {
 		const failed = { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true };
-		const { getByRole, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
+		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
-		await rerender({ data: data({ users: rows }) as never, form: failed as never });
+		await rerender({ data: data(listed) as never, form: failed as never });
 
 		expect(dialog().textContent).toContain('Could not enable the account. Its roles were saved. Try again.');
 		expect(userForm().getAttribute('action')).toBe('?/enable');
@@ -613,16 +646,16 @@ describe('accounts waiting for approval', () => {
 
 	it('draws a seat refusal inside the approval drawer', async () => {
 		const refused = { kind: 'cap', cap: 'admin.seats', limit: 3, current: 3, upgradeUrl: 'https://shop.example.com/pricing?plan=basic&utm_source=admin&utm_medium=product&utm_campaign=admin.seats' };
-		const { getByRole, rerender } = render(UsersPage, { props: { data: data({ users: rows }) as never, form: null as never } });
+		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
-		await rerender({ data: data({ users: rows }) as never, form: { action: 'approve', error: 'Every admin seat is taken.', refused } as never });
+		await rerender({ data: data(listed) as never, form: { action: 'approve', error: 'Every admin seat is taken.', refused } as never });
 
 		expect(within(dialog()).getByText(/You're using 3 of 3,/)).toBeTruthy();
 		expect(within(dialog()).getByRole('link', { name: 'View the plan' })).toBeTruthy();
 	});
 
 	it('confirms an approval in a toast that names the account', async () => {
-		const { getByRole } = render(UsersPage, { props: props({ users: rows }) });
+		const { getByRole } = render(UsersPage, { props: props(listed) });
 		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
 		await tick();
 

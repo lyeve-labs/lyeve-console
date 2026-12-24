@@ -33,7 +33,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
-	import { accountCreatedText, awaitsApproval, passkeysRemovedText } from '#lib/api/users.ts';
+	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -223,6 +223,13 @@
 		})),
 	);
 	const rows = $derived(data.users.ok ? data.users.value : []);
+	// Only the sign-in plugin knows which accounts wait for approval. An erased
+	// account is disabled with no role too, so the row's state cannot say.
+	const waiting = $derived(new Set<string>(data.waiting ?? []));
+	const awaitsApproval = (user: User) => user.disabled === true && waiting.has(user.id);
+	// A disabled account that holds roles is let in by enabling it. One with no
+	// role that nobody holds for approval, such as an erased account, is not.
+	const offersApproval = (user: User) => awaitsApproval(user) || (user.disabled === true && user.roles.length > 0);
 
 	/*
 	 * Links, not goto(). A click that lands before the page hydrates reaches no
@@ -252,6 +259,9 @@
 	{/snippet}
 
 	<FormErrors message={pageFailure?.error} />
+	{#if data.waitingFailed}
+		<Alert tone="warn">Could not load which accounts wait for approval. Reload the page to try again.</Alert>
+	{/if}
 
 	<!-- The kit's empty state titles itself as an h3. This names the list
 	     under the page title so a heading list never skips a level. -->
@@ -342,7 +352,7 @@
 							<td data-cell="nowrap" class="text-xs text-faint">{formatDate(user.created_at, 'Unknown')}</td>
 							<td>
 								<div class="flex items-center justify-end gap-2">
-									{#if user.disabled}
+									{#if offersApproval(user)}
 										<Button
 											variant="ghost"
 											size="sm"
@@ -488,6 +498,7 @@
 				label="Roles"
 				options={roleOptions}
 				bind:value={roles}
+				error={errors.roles}
 				hint="Only an admin or a super admin can open Content and Media, so give the admin role to anyone who edits entries in the console."
 			/>
 			{#if data.customRolesFailed}

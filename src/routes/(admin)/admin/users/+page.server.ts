@@ -7,7 +7,7 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
+import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
 import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
@@ -63,6 +63,12 @@ export const load: PageServerLoad = async (event) => {
 			: section(listPermissions(client).then((r) => customRolesOf(Array.isArray(r) ? r : [])), couldNotLoad('the custom roles')),
 		// Which confirmation a new super admin or a set password asks for.
 		mfaEnrolled(client),
+		// The accounts a first sign-in held for approval. Only the sign-in
+		// plugin knows them, so without it (a 404 from an engine that lacks it
+		// or predates the list) no account is marked as waiting.
+		notRunning(plugins, PLUGIN.oauth)
+			? Promise.resolve<Section<string[]>>({ ok: true, value: [] })
+			: section(waitingAccountIds(client), couldNotLoad('the accounts waiting for approval')),
 	]);
 	// An account belongs to one tenant. With several, the engine cannot tell
 	// which one a new account is for unless the form names it. Only the create
@@ -78,7 +84,7 @@ export const load: PageServerLoad = async (event) => {
 				),
 				couldNotLoad('the tenants')
 			);
-	const [rows, rules, mfa] = await reads;
+	const [rows, rules, mfa, held] = await reads;
 	const page = rows.ok && Array.isArray(rows.value) ? rows.value : [];
 	const hasMore = page.length > limit;
 	if (rows.ok) {
@@ -89,7 +95,9 @@ export const load: PageServerLoad = async (event) => {
 	const users: Section<ListedUser[]> = rows.ok ? { ok: true, value: page.slice(0, limit) } : rows;
 	const customRoles = rules.ok ? rules.value : [];
 	const customRolesFailed = !rules.ok && rules.gate.state !== 'absent';
-	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa };
+	const waiting = held.ok ? held.value : [];
+	const waitingFailed = !held.ok && held.gate.state !== 'absent';
+	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa, waiting, waitingFailed };
 };
 
 type Confirmation = { step: StepUpStep; body: StepUpBody } | { failure: ReturnType<typeof fail> };
@@ -241,7 +249,7 @@ export const actions: Actions = {
 			.map((r) => r.trim())
 			.filter(Boolean);
 		if (roles.length === 0) {
-			return fail(400, { action: 'approve', error: 'Choose at least one role.' });
+			return fail(400, { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } });
 		}
 		let confirmed: Confirmation = { step: 'password', body: {} };
 		if (roles.includes('super_admin') && form.has('step')) {

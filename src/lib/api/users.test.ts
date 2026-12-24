@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { accountCreatedText, awaitsApproval, passkeysRemovedText, setUserPassword } from './users';
+import { accountCreatedText, passkeysRemovedText, setUserPassword, waitingAccountIds } from './users';
 
 describe('setUserPassword', () => {
 	it('puts the password to the account under the admin users routes', async () => {
@@ -75,10 +75,15 @@ describe('accountCreatedText', () => {
 	});
 });
 
-describe('awaitsApproval', () => {
-	it('is true only for a disabled account that holds no role', () => {
-		expect(awaitsApproval({ disabled: true, roles: [] })).toBe(true);
-		expect(awaitsApproval({ disabled: true, roles: ['editor'] })).toBe(false);
-		expect(awaitsApproval({ disabled: false, roles: [] })).toBe(false);
+describe('waitingAccountIds', () => {
+	it('reads the ids the sign-in plugin lists as waiting', async () => {
+		const get = vi.fn(async () => ({ data: [{ id: 'u1', email: 'pat@acme.example' }, { id: 'u2' }], total_count: 2 }));
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toEqual(['u1', 'u2']);
+		expect(get).toHaveBeenCalledWith('/api/admin/oauth-waiting-accounts?limit=200');
+	});
+
+	it('reads no id from an answer without a list', async () => {
+		const get = vi.fn(async () => ({}));
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toEqual([]);
 	});
 });

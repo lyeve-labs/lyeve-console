@@ -124,8 +124,57 @@ describe('the accounts list', () => {
 			customRoles: [],
 			customRolesFailed: false,
 			mfaEnrolled: false,
+			waiting: [],
+			waitingFailed: false,
 		});
 		expect(await result.tenants).toEqual({ ok: true, value: [] });
+	});
+
+	/** A load event whose waiting list answers with `waiting`, and every other read with no rows. */
+	function waitingEvent(waiting: () => Response) {
+		const fetch = vi.fn(async (url: string) =>
+			String(url).includes('/api/admin/oauth-waiting-accounts') ? waiting() : json([])
+		) as unknown as typeof globalThis.fetch;
+		return {
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			url: new URL('http://localhost/admin/users'),
+			parent: async () => ({ user: { roles: ['super_admin'] } }),
+		} as never;
+	}
+
+	it('marks the accounts the sign-in plugin lists as waiting', async () => {
+		const result = await run(waitingEvent(() => json({ data: [{ id: 'u9', email: 'pat@acme.example', provider_name: 'google' }], total_count: 1 })));
+
+		expect(result.waiting).toEqual(['u9']);
+		expect(result.waitingFailed).toBe(false);
+	});
+
+	it('marks no account when the engine has no waiting list', async () => {
+		const result = await run(waitingEvent(() => json({ error: 'not found' }, 404)));
+
+		expect(result.waiting).toEqual([]);
+		expect(result.waitingFailed).toBe(false);
+	});
+
+	it('marks no account and says so when the waiting list fails', async () => {
+		const result = await run(waitingEvent(() => json({ error: 'database error' }, 503)));
+
+		expect(result.waiting).toEqual([]);
+		expect(result.waitingFailed).toBe(true);
+	});
+
+	it('does not ask for the waiting list when the sign-in plugin is not running', async () => {
+		const fetch = vi.fn(async () => json([])) as unknown as typeof globalThis.fetch;
+		const result = await run({
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+			url: new URL('http://localhost/admin/users'),
+			parent: async () => ({ user: { roles: ['super_admin'] }, plugins: { state: 'named', running: [], withheld: [] } }),
+		} as never);
+
+		expect(result.waiting).toEqual([]);
+		expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).some((url) => url.includes('oauth-waiting-accounts'))).toBe(false);
 	});
 
 	it('offers the roles the permission rules name beyond the built-in four', async () => {
@@ -906,7 +955,10 @@ describe('approving an account', () => {
 
 	it('asks for a role and sends nothing without one', async () => {
 		const fetch = vi.fn();
-		expect(await approve(fetch, { id: 'u9' })).toEqual({ status: 400, data: { action: 'approve', error: 'Choose at least one role.' } });
+		expect(await approve(fetch, { id: 'u9' })).toEqual({
+			status: 400,
+			data: { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } },
+		});
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
