@@ -7,12 +7,12 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, passwordTooLong, setAccountRoles, setUserPassword, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
+import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
 import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
-import { section, type Section } from '#lib/api/gate.ts';
+import { isOutage, section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { ROLES, customRolesOf, rolesInWords } from '#lib/roles.ts';
@@ -63,6 +63,12 @@ export const load: PageServerLoad = async (event) => {
 			: section(listPermissions(client).then((r) => customRolesOf(Array.isArray(r) ? r : [])), couldNotLoad('the custom roles')),
 		// Which confirmation a new super admin or a set password asks for.
 		mfaEnrolled(client),
+		// The accounts a first sign-in held for approval. Only the sign-in
+		// plugin knows them, so without it (a 404 from an engine that lacks it
+		// or predates the list) no account is marked as waiting.
+		notRunning(plugins, PLUGIN.oauth)
+			? Promise.resolve<Section<string[]>>({ ok: true, value: [] })
+			: section(waitingAccountIds(client), couldNotLoad('the accounts waiting for approval')),
 	]);
 	// An account belongs to one tenant. With several, the engine cannot tell
 	// which one a new account is for unless the form names it. Only the create
@@ -78,7 +84,7 @@ export const load: PageServerLoad = async (event) => {
 				),
 				couldNotLoad('the tenants')
 			);
-	const [rows, rules, mfa] = await reads;
+	const [rows, rules, mfa, held] = await reads;
 	const page = rows.ok && Array.isArray(rows.value) ? rows.value : [];
 	const hasMore = page.length > limit;
 	if (rows.ok) {
@@ -89,7 +95,9 @@ export const load: PageServerLoad = async (event) => {
 	const users: Section<ListedUser[]> = rows.ok ? { ok: true, value: page.slice(0, limit) } : rows;
 	const customRoles = rules.ok ? rules.value : [];
 	const customRolesFailed = !rules.ok && rules.gate.state !== 'absent';
-	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa };
+	const waiting = held.ok ? held.value : [];
+	const waitingFailed = !held.ok && held.gate.state !== 'absent';
+	return { users, limit, offset, q, role, hasMore, tenants, customRoles, customRolesFailed, mfaEnrolled: mfa, waiting, waitingFailed };
 };
 
 type Confirmation = { step: StepUpStep; body: StepUpBody } | { failure: ReturnType<typeof fail> };
@@ -222,6 +230,63 @@ export const actions: Actions = {
 			const full = seatRefusal(err);
 			if (full) return fail(402, { action: 'updateRoles', error: refusalText(full), refused: full });
 			return tagged('updateRoles', actionFailure(err, 'Could not save the roles. Try again.'));
+		}
+	},
+
+	/*
+	 * Lets in an account that waits for approval: it gets its roles first and
+	 * is enabled after, so it is never enabled without a role. A seat refusal
+	 * therefore lands before anything changes.
+	 */
+	approve: async (event) => {
+		await requireRole(event, ['super_admin']);
+		const client = authedClient(event);
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		const roles = form
+			.getAll('roles')
+			.flatMap((value) => String(value).split(','))
+			.map((r) => r.trim())
+			.filter(Boolean);
+		if (roles.length === 0) {
+			return fail(400, { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } });
+		}
+		let confirmed: Confirmation = { step: 'password', body: {} };
+		if (roles.includes('super_admin') && form.has('step')) {
+			confirmed = confirmation(form, 'approve');
+			if ('failure' in confirmed) return confirmed.failure;
+		}
+		try {
+			await setAccountRoles(client, id, roles, confirmed.body);
+		} catch (err) {
+			const stepRefused = confirmationRefused(err, confirmed.step, 'approve');
+			if (stepRefused) return stepRefused;
+			const full = seatRefusal(err);
+			if (full) return fail(402, { action: 'approve', error: refusalText(full), refused: full });
+			return tagged('approve', actionFailure(err, 'Could not approve the account. Try again.'));
+		}
+		try {
+			await enableAccount(client, id);
+			return { ok: true };
+		} catch (err) {
+			// The drawer posts only the enable on its next try, so the roles
+			// are not sent twice.
+			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400);
+			return fail(failed.status, { ...failed.data, action: 'approve', rolesSaved: true });
+		}
+	},
+
+	// Lets in a disabled account that already holds its roles.
+	enable: async (event) => {
+		await requireRole(event, ['super_admin']);
+		const client = authedClient(event);
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		try {
+			await enableAccount(client, id);
+			return { ok: true };
+		} catch (err) {
+			return tagged('enable', actionFailure(err, 'Could not enable the account. Try again.', isOutage(err) ? 503 : 400));
 		}
 	},
 

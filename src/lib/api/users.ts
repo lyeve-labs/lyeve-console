@@ -54,6 +54,24 @@ export function setAccountRoles(client: HttpClient, id: string, roles: string[],
 	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/roles`, { roles, ...stepUp });
 }
 
+/** Let a disabled account sign in again. */
+export function enableAccount(client: HttpClient, id: string): Promise<User> {
+	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/state`, { disabled: false });
+}
+
+/**
+ * The ids of the accounts that wait for an administrator to let them in: a
+ * first sign-in through an identity provider that granted no role creates the
+ * account disabled and the sign-in plugin lists it. The engine's own list
+ * cannot tell them apart, because an erased account is disabled with no role
+ * too. The list is the caller's tenant's, read up to the engine's page ceiling.
+ */
+export async function waitingAccountIds(client: HttpClient): Promise<string[]> {
+	const page = await client.get<{ data?: unknown }>('/api/admin/oauth-waiting-accounts?limit=200');
+	const rows = Array.isArray(page?.data) ? page.data : [];
+	return rows.map((row) => (row as { id?: unknown })?.id).filter((id): id is string => typeof id === 'string');
+}
+
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */
 export function passkeysRemovedText(count: number | undefined): string {
 	if (!count) return '';
