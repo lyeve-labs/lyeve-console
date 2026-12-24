@@ -7,7 +7,7 @@
 	import EventTriggerForm from './EventTriggerForm.svelte';
 	import InlineDataEditor from './InlineDataEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
-	import { isLocked, type DatasourceOption, type EventTypes, type FlowDefinition, type FlowOption, type NodeSpec, type SchemaOption, type Selection } from '#lib/flow/types.ts';
+	import { isLocked, leadSentence, type DatasourceOption, type EventTypes, type FlowDefinition, type FlowOption, type NodeSpec, type SchemaOption, type Selection } from '#lib/flow/types.ts';
 	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode, upstreamOf } from '#lib/flow/graph.ts';
 	import { categoryIcon, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
@@ -241,7 +241,7 @@
 			{/if}
 		</div>
 		{#if nodeSpec?.description}
-			<p class="text-xs text-muted" data-testid="node-description">{nodeSpec.description}</p>
+			<p class="text-xs text-muted" data-testid="node-description">{leadSentence(nodeSpec.description)}</p>
 		{/if}
 		<Input
 			id="node-name"
@@ -376,7 +376,7 @@
 					<span class="truncate text-xs text-faint">{pluginLabel(triggerSpec.plugin)}</span>
 				</div>
 			{/if}
-			<p class="text-xs text-muted">{triggerSpec.description}</p>
+			<p class="text-xs text-muted" data-testid="trigger-description">{leadSentence(triggerSpec.description)}</p>
 			<NodeConfigForm
 				schema={triggerSpec.config_schema}
 				value={definition.trigger.config}

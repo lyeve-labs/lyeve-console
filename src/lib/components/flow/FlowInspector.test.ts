@@ -28,6 +28,27 @@ describe('FlowInspector node header', () => {
 	});
 });
 
+describe('FlowInspector description', () => {
+	const long =
+		'Starts the flow when a caller reaches it. With the flow-pro capability a GraphQL mutation may start it too. The payload carries the method.';
+
+	it('shows the first sentence of a node\'s description and leaves the rest to the guide', () => {
+		const catalog = fixtureCatalog.map((s) => (s.type === 'content.query' ? { ...s, description: long } : s));
+		const { getByTestId } = render(FlowInspector, {
+			props: { definition: joinFlow, catalog, selected: { kind: 'node', id: 'orders' }, errors: [], onchange: vi.fn(), onselect: vi.fn() },
+		});
+		expect(getByTestId('node-description').textContent).toBe('Starts the flow when a caller reaches it.');
+	});
+
+	it('shows the first sentence of the trigger\'s description', () => {
+		const catalog = fixtureCatalog.map((s) => (s.type === joinFlow.trigger.type ? { ...s, description: long } : s));
+		const { getByTestId } = render(FlowInspector, {
+			props: { definition: joinFlow, catalog, selected: null, errors: [], onchange: vi.fn(), onselect: vi.fn() },
+		});
+		expect(getByTestId('trigger-description').textContent).toBe('Starts the flow when a caller reaches it.');
+	});
+});
+
 describe('FlowInspector upstream outputs', () => {
 	it('lists the outputs the selected node can read, under its settings', () => {
 		const { getByTestId } = setup({ kind: 'node', id: 'join' }, []);
