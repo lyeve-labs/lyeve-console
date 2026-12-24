@@ -59,6 +59,28 @@ describe('OAuth providers page', () => {
 		expect(enabledField()).toBe('true');
 	});
 
+	const postedRoles = () => {
+		const form = document.body.querySelector<HTMLFormElement>('form#provider-form');
+		return form ? new FormData(form).getAll('default_roles') : null;
+	};
+
+	it('opens a new provider with no default roles', async () => {
+		const { getByRole } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'New provider' }));
+		expect(postedRoles()).toEqual(['']);
+	});
+
+	it('posts the default roles on an edit only once they change', async () => {
+		const { getByRole } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'Edit google' }));
+		expect(postedRoles()).toEqual([]);
+		const field = document.body.querySelector<HTMLInputElement>('#provider-default-roles');
+		await fireEvent.input(field!, { target: { value: 'editor, ' } });
+		expect(postedRoles()).toEqual([]);
+		await fireEvent.input(field!, { target: { value: 'viewer' } });
+		expect(postedRoles()).toEqual(['viewer']);
+	});
+
 	const drawerText = () => document.body.querySelector('form#provider-form')?.textContent ?? '';
 
 	it('shows a refused save inside the open drawer', async () => {

@@ -36,9 +36,12 @@ export const actions: Actions = {
 					issuer_url: (form.get('issuer_url') as string) ?? '',
 					scopes: scopesRaw ? scopesRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['openid', 'email', 'profile'],
 					roles_claim: (form.get('roles_claim') as string) || 'roles',
-					default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['editor'],
+					// An empty field sends no list, so no role is chosen for the
+					// people who sign in through the provider. The client's type
+					// still requires one, which the engine does not.
+					default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
 					enabled: form.get('enabled') === 'true',
-				},
+				} as Parameters<typeof createOAuthProvider>[0],
 				client,
 			);
 		} catch (e: unknown) {

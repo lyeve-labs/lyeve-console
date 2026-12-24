@@ -86,7 +86,7 @@
 		issuerUrl = '';
 		scopes = 'openid, email, profile';
 		rolesClaim = 'roles';
-		defaultRoles = 'editor';
+		defaultRoles = '';
 		enabled = false;
 		failure.opened();
 		open = true;
@@ -105,6 +105,16 @@
 		failure.opened();
 		open = true;
 	}
+
+	const roleList = (value: string) =>
+		value
+			.split(',')
+			.map((r) => r.trim())
+			.filter(Boolean)
+			.join(',');
+	// An edit posts the default roles only when they differ from the stored
+	// list, so saving another field never sends them back as a new choice.
+	const defaultRolesChanged = $derived(!editing || roleList(defaultRoles) !== roleList(editing.default_roles.join(',')));
 
 	/** Closes the drawer once the write lands. A failure keeps it open beside the message. */
 	const saveProvider: SubmitFunction = () => {
@@ -282,7 +292,7 @@
 		/>
 		<Input
 			id="provider-default-roles"
-			name="default_roles"
+			name={defaultRolesChanged ? 'default_roles' : undefined}
 			label="Default roles"
 			hint="Comma separated."
 			bind:value={defaultRoles}
