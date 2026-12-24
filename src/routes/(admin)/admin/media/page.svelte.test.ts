@@ -444,63 +444,41 @@ describe('a refused or failed upload', () => {
 	});
 });
 
-/**
- * jsdom has neither DataTransfer nor a way to set a file input's files, and
- * the kit's field puts a dropped file on its input through both. This stands
- * in for the browser: the field's own drop handling is tested in a browser in
- * the kit.
- */
-function droppable(field: HTMLInputElement): void {
-	vi.stubGlobal(
-		'DataTransfer',
-		class {
-			files: File[] = [];
-			items = { add: (file: File) => this.files.push(file) };
-		},
-	);
-	Object.defineProperty(field, 'files', { value: null, writable: true, configurable: true });
-}
+/** A drag of files, as the browser hands one to a drop target. */
+const filesDrag = (files: File[]) => ({ dataTransfer: { types: ['Files'], files } });
 
 describe('the drop target', () => {
-	it('uploads the files dropped on it', async () => {
+	it('uploads the files dropped on the grid', async () => {
 		const fetch = vi.fn(async () => new Response('{}', { status: 201 }));
 		vi.stubGlobal('fetch', fetch);
 		setup();
-		droppable(screen.getByLabelText('Upload files') as HTMLInputElement);
-		const target = screen.getByText(/or drop them here/).closest('label') as HTMLElement;
-		await fireEvent.drop(target, { dataTransfer: { files: [new File(['x'], 'dropped.png', { type: 'image/png' })] } });
+		const library = screen.getByTestId('media-drop');
+		await fireEvent.dragEnter(library, filesDrag([]));
+		expect(library.textContent).toContain('Drop files to upload');
+		await fireEvent.drop(library, filesDrag([new File(['x'], 'dropped.png', { type: 'image/png' })]));
 
+		expect(library.textContent).not.toContain('Drop files to upload');
 		await waitFor(() => expect(nav.goto).toHaveBeenCalledWith('/admin/media', { refreshAll: true, reset: false }));
 		expect(row('dropped.png').textContent).toContain('Uploaded');
 		vi.unstubAllGlobals();
 	});
 
-	it('takes the files chosen through its own field, the keyboard path', async () => {
-		const fetch = vi.fn(async () => new Response('{}', { status: 201 }));
-		vi.stubGlobal('fetch', fetch);
-		setup();
-		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
-		Object.defineProperty(field, 'files', { value: [new File(['x'], 'typed.png', { type: 'image/png' })], configurable: true });
-		await fireEvent.change(field);
+	it('is the empty state of an empty library, with no upload control of its own', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+		setup([]);
+		const library = screen.getByTestId('media-drop');
+		expect(library.textContent).toContain('No files yet');
+		expect(library.querySelector('button')).toBeNull();
+		await fireEvent.drop(library, filesDrag([new File(['x'], 'first.png', { type: 'image/png' })]));
 
-		await waitFor(() => expect(row('typed.png').textContent).toContain('Uploaded'));
+		await waitFor(() => expect(row('first.png').textContent).toContain('Uploaded'));
 		vi.unstubAllGlobals();
 	});
 
-	// A field that keeps its value fires no change for the same file again, and
-	// the upload list already names each file, so the field shows no choice.
-	it('clears its field, so the same file can be chosen again', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
-		const reset = vi.spyOn(HTMLFormElement.prototype, 'reset');
-		setup();
-		const field = screen.getByLabelText('Upload files') as HTMLInputElement;
-		Object.defineProperty(field, 'files', { value: [new File(['x'], 'again.png', { type: 'image/png' })], configurable: true });
-		await fireEvent.change(field);
-
-		expect(reset.mock.contexts).toContain(field.form);
-		expect(screen.queryByRole('button', { name: 'Remove again.png' })).toBeNull();
-		reset.mockRestore();
-		vi.unstubAllGlobals();
+	it('offers one upload control, the one in the header', () => {
+		const { container } = setup();
+		expect(screen.getAllByRole('button', { name: /Upload files/ })).toHaveLength(1);
+		expect(container.querySelector('label input[type="file"]')).toBeNull();
 	});
 });
 
