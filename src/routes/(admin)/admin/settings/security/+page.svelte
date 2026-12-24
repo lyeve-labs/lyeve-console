@@ -86,9 +86,9 @@
 					<ul class="divide-y divide-line">
 						{#each controls as c (c.control)}
 							{@const Icon = ICON[c.status]}
-							<li class="flex flex-wrap items-start gap-x-4 gap-y-2 p-4">
+							<li class="flex items-start gap-4 p-4">
 								<Icon size={RUNG.md} class="mt-0.5 shrink-0 {ICON_CLASS[c.status]}" aria-hidden="true" />
-								<div class="min-w-0 flex-1 basis-64">
+								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2">
 										<span class="text-sm font-medium text-fg">{label(c)}</span>
 										<Badge tone={TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
@@ -96,14 +96,14 @@
 									{#if CONTROL_SUMMARY[c.control]}
 										<p class="mt-1 text-sm text-muted">{CONTROL_SUMMARY[c.control]}</p>
 									{/if}
-									<p class="mt-1 font-mono text-xs text-faint">{c.detail}</p>
+									<!-- The report's own detail line is the engine's diagnostic, so it stays in the boot log. -->
+									{#if c.remedy}
+										<p class="mt-1 text-sm text-fg">
+											<span class="text-faint">To turn it on:</span>
+											{c.remedy}
+										</p>
+									{/if}
 								</div>
-								{#if c.remedy}
-									<p class="basis-full text-sm text-fg sm:basis-72 sm:text-right">
-										<span class="text-faint">To turn it on:</span>
-										{c.remedy}
-									</p>
-								{/if}
 							</li>
 						{/each}
 					</ul>
