@@ -117,7 +117,7 @@
 									<span>
 										{item.text}
 										{#if item.docs}
-											<a href={docsUrl(item.docs)} {...external} class="text-brand underline-offset-2 hover:underline">Read the docs</a>
+											<a href={docsUrl(item.docs)} {...external} class="text-brand underline underline-offset-2">Read the docs</a>
 										{/if}
 									</span>
 								</li>
