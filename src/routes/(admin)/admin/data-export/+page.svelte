@@ -75,7 +75,7 @@
 	const POLL_MS = 2000;
 
 	const running = $derived(data.jobs.filter(active));
-	const runningText = $derived(running.length === 1 ? 'One export is running.' : `${running.length} exports are running.`);
+	const runningText = $derived(running.length === 1 ? 'One export is running.' : `${formatCount(running.length)} exports are running.`);
 	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const failed = $derived(data.jobs.filter((j) => j.status === 'failed').length);
 	// Running and failed are counted from the rows on this page, so once the

@@ -38,7 +38,7 @@
 		statusTone,
 		type ReleaseConflict,
 	} from '#lib/api/content-releases.ts';
-	import { formatDateTime, plural } from '#lib/format.ts';
+	import { formatDateTime, plural, formatCount } from '#lib/format.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
@@ -257,7 +257,7 @@
 					{/snippet}
 					<p class="mb-3 text-sm text-muted">
 						{blocking.length > 0
-							? `${blocking.length} ${plural(blocking.length, 'conflict stops', 'conflicts stop')} this release from publishing. Resolve each one or remove the entry.`
+							? `${formatCount(blocking.length)} ${plural(blocking.length, 'conflict stops', 'conflicts stop')} this release from publishing. Resolve each one or remove the entry.`
 							: 'None of these conflicts stop the release. Deleted entries are skipped when it publishes.'}
 					</p>
 					<ul class="flex flex-col gap-2 coarse:gap-6" data-testid="release-conflicts">

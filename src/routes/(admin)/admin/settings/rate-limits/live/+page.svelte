@@ -6,6 +6,7 @@
 	import { exhausted, resetsIn, type LimiterState } from '#lib/api/rate-limit.ts';
 	import type { PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -57,7 +58,7 @@
 				size="sm"
 				mono
 				label="Callers at their limit"
-				value={data.status.ok ? spent.length : '?'}
+				value={data.status.ok ? formatCount(spent.length) : '?'}
 				tone={spent.length > 0 ? 'warn' : 'neutral'}
 			/>
 		</div>
@@ -95,7 +96,7 @@
 								<td data-cell="nowrap" class="font-mono text-xs text-faint">{s.endpoint}</td>
 								<td data-cell="nowrap">
 									<Badge tone={s.remaining <= 0 ? 'danger' : 'neutral'}>
-										{s.remaining} of {s.burst}
+										{formatCount(s.remaining)} of {formatCount(s.burst)}
 									</Badge>
 								</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{resetsIn(s.reset_at)}</td>

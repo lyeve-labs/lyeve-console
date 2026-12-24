@@ -8,6 +8,7 @@
 	import type { ImportPlan } from '../+page.server';
 	import { IMPORT_SOURCES } from '../import-sources';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -174,7 +175,7 @@
 									{/if}
 								</div>
 								{#if p.ddl?.length}
-									<Collapsible label={`${p.ddl.length} ${p.ddl.length === 1 ? 'statement' : 'statements'}`} class="mt-2">
+									<Collapsible label={`${formatCount(p.ddl.length)} ${p.ddl.length === 1 ? 'statement' : 'statements'}`} class="mt-2">
 										<pre class="mt-1 overflow-x-auto rounded bg-surface-2 p-3 font-mono text-xs whitespace-pre-wrap text-fg">{p.ddl.join('\n\n')}</pre>
 									</Collapsible>
 								{/if}

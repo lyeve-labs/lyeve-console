@@ -335,6 +335,9 @@
 				showProblems = true;
 			}
 			testError = failure.text;
+			// The failure is said in the Test tab, so the dock opens on it.
+			tab = 'test';
+			drawerOpen = true;
 		} finally {
 			testing = false;
 		}
@@ -408,10 +411,10 @@
 		};
 	};
 
-	// Drawer
-	let drawerOpen = $state(true);
-	// A page of runs is a link, so an address that names one opens on the
-	// runs tab.
+	// Drawer. It opens closed, so the canvas has the window's height for the
+	// graph, and a test run opens it on its result. A page of runs is a link,
+	// so an address that names one opens it on the runs tab.
+	let drawerOpen = $state(page.url.searchParams.has('offset'));
 	let tab = $state(page.url.searchParams.has('offset') ? 'runs' : 'test');
 	const runs = $derived(data.runs.ok ? data.runs.value : null);
 	const templates = $derived(data.templates.ok ? data.templates.value : []);
@@ -542,6 +545,7 @@
 		if ('run' in form && form.run) {
 			lastRun = form.run;
 			focusStep = null;
+			drawerOpen = true;
 			if ('ran' in form && form.ran) {
 				testError = '';
 				tab = 'test';
@@ -725,6 +729,11 @@
 				{showKeys}
 			/>
 
+			<!-- Below md the panels overlay the canvas and the graph fits small,
+			     so the editor says where it has room, and the canvas still works. -->
+			<p class="shrink-0 border-b border-line px-3 py-2 text-xs text-muted md:hidden" data-testid="flow-narrow-notice">
+				The flow editor works best on a wider screen.
+			</p>
 			{#if data.catalogGate.state !== 'ok'}
 				<!-- The palette and every inspector form come from the node types,
 				     so the editor says they could not be read rather than offering

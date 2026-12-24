@@ -1363,8 +1363,8 @@
 		<p>
 			Read and write this content type's entries through these routes. Reads need an API key in the X-API-Key
 			header. Writes need a key with the editor, admin or super admin role. An editor key also needs an access rule on the
-			<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page. See the
-			<a href="/admin/api-reference" class="text-brand hover:underline">API reference</a>
+			<a href="/admin/settings/permissions" class="link-inline">Permissions</a> page. See the
+			<a href="/admin/api-reference" class="link-inline">API reference</a>
 			for every parameter.
 		</p>
 		<ul class="space-y-2">

@@ -53,7 +53,7 @@
 		type Probe,
 		type ProbeType,
 	} from '#lib/api/synthetic.ts';
-	import { formatDateTime, plural } from '#lib/format.ts';
+	import { formatDateTime, plural, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref, queryWithout, returnAddress } from '#lib/back.ts';
@@ -119,7 +119,7 @@
 	);
 	const paused = $derived(data.counts?.paused ?? data.probes.filter((p) => probeHealth(p) === 'paused').length);
 	const wholeList = $derived(!!data.counts || (data.offset === 0 && !data.hasMore));
-	const pageNote = $derived(wholeList ? undefined : `of the ${data.probes.length} on this page`);
+	const pageNote = $derived(wholeList ? undefined : `of the ${formatCount(data.probes.length)} on this page`);
 
 	// The load matches every probe before it cuts the page, so a match past
 	// the first page shows on the first. Both live in the URL, so the pager and
@@ -279,7 +279,7 @@
 		<FormErrors message={formError || undefined} refused={pageRefusal} />
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Probes" value={data.total ?? data.probes.length} sub={data.total === null ? pageNote : undefined} />
+			<Stat size="sm" mono label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
 			<Stat
 				size="sm"
 				mono

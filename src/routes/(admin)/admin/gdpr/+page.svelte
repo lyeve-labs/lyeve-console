@@ -13,7 +13,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
-	import { plural } from '#lib/format.ts';
+	import { plural, formatCount } from '#lib/format.ts';
 	import type { StepUpFactor } from '#lib/api/export-step-up.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -159,7 +159,7 @@
 					     file and the page says what it means for the file. -->
 					{#if exportResult.errors.length > 0}
 						<Alert tone="warn" title="This export is incomplete">
-							{exportResult.errors.length === 1 ? 'One plugin' : `${exportResult.errors.length} plugins`} could not export this subject's data, so the file is missing it.
+							{exportResult.errors.length === 1 ? 'One plugin' : `${formatCount(exportResult.errors.length)} plugins`} could not export this subject's data, so the file is missing it.
 							Export again before you send the file.
 						</Alert>
 					{/if}

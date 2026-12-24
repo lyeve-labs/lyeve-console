@@ -25,7 +25,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import AuditTabs from '#lib/components/AuditTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { NO_VALUE, formatDateTime, plural } from '#lib/format.ts';
+	import { NO_VALUE, formatDateTime, plural, formatCount } from '#lib/format.ts';
 	import { actionWithQuery, listQuery, queryWithout } from '#lib/back.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
@@ -131,7 +131,7 @@
 
 <PageShell
 	title="Audit log"
-	description={data.total === null ? undefined : `${data.total} ${plural(data.total, 'entry', 'entries')}`}
+	description={data.total === null ? undefined : `${formatCount(data.total)} ${plural(data.total, 'entry', 'entries')}`}
 	width="wide"
 >
 	{#snippet actions()}
@@ -161,7 +161,7 @@
 
 	{#if prunedCount > 0}
 		<Alert tone="success" autoDismiss>
-			Pruned {prunedCount} audit log {plural(prunedCount, 'entry', 'entries')}.
+			Pruned {formatCount(prunedCount)} audit log {plural(prunedCount, 'entry', 'entries')}.
 		</Alert>
 	{/if}
 
@@ -218,7 +218,7 @@
 			<EmptyState
 				iconSnippet={emptyIcon}
 				title="No entries on this page"
-				description={`The audit log has ${data.total} ${plural(data.total ?? 0, 'entry', 'entries')}, but none are on this page. Go to the first page.`}
+				description={`The audit log has ${formatCount(data.total)} ${plural(data.total ?? 0, 'entry', 'entries')}, but none are on this page. Go to the first page.`}
 			>
 				{#snippet action()}
 					<Button variant="secondary" href={pageHref(0)}>Go to the first page</Button>

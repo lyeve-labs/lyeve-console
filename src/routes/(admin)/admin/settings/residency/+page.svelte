@@ -34,7 +34,7 @@
 		unassigned,
 		type Region,
 	} from '#lib/api/residency.ts';
-	import { formatDateTime, plural } from '#lib/format.ts';
+	import { formatDateTime, plural, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -165,9 +165,9 @@
 				/>
 			{:else if summary}
 				<div class="grid gap-4 sm:grid-cols-4">
-					<Stat size="sm" mono label="Regions" value={summary.total_regions} />
-					<Stat size="sm" mono label="Tenants" value={summary.total_tenants} />
-					<Stat size="sm" mono label="Replicated" value={summary.replicating_count} />
+					<Stat size="sm" mono label="Regions" value={formatCount(summary.total_regions)} />
+					<Stat size="sm" mono label="Tenants" value={formatCount(summary.total_tenants)} />
+					<Stat size="sm" mono label="Replicated" value={formatCount(summary.replicating_count)} />
 					<Stat
 						size="sm"
 						mono

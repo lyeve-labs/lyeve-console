@@ -36,7 +36,7 @@
 		deprovisionTone,
 		type ScimProvider,
 	} from '#lib/api/scim.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatDateTime, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
@@ -178,7 +178,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Connections" value={data.providers.length} />
+			<Stat size="sm" mono label="Connections" value={formatCount(data.providers.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">

@@ -11,6 +11,7 @@
 	import type { Release } from '#lib/api/content-releases.ts';
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	interface Props {
 		releases: Pick<Release, 'id' | 'name' | 'status'>[];
@@ -50,7 +51,7 @@
 		{/if}
 		{#if holding.length > 0}
 			<p class="text-sm text-muted">
-				In {holding.length === 1 ? 'a release' : `${holding.length} releases`}:
+				In {holding.length === 1 ? 'a release' : `${formatCount(holding.length)} releases`}:
 				{#each releases.filter((r) => holding.includes(r.id)) as r, i (r.id)}
 					{i > 0 ? ', ' : ''}<a class="text-brand underline" href="/admin/releases/{r.id}">{r.name}</a>
 				{/each}

@@ -3,6 +3,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import JsonTree from './JsonTree.svelte';
 	import { ICON } from '#lib/icon.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	/**
 	 * A JSON value as a tree: objects and lists fold, scalars print. The two
@@ -41,7 +42,7 @@
 	}
 
 	const summary = $derived(
-		isList ? `[${entries.length}]` : isObject ? `{${entries.length}}` : ''
+		isList ? `[${formatCount(entries.length)}]` : isObject ? `{${formatCount(entries.length)}}` : ''
 	);
 </script>
 

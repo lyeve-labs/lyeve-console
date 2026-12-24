@@ -104,7 +104,7 @@
 					value={(levels && logLevelLabel(levels.default_level)) || NO_VALUE}
 					sub={overrideCount === null
 						? 'Could not load'
-						: `${overrideCount} tenant and plugin ${plural(overrideCount, 'override')}`}
+						: `${formatCount(overrideCount)} tenant and plugin ${plural(overrideCount, 'override')}`}
 					accent="brand"
 				/>
 				<Stat
@@ -129,14 +129,14 @@
 								aria-label={lv === data.level ? 'Show all levels' : `Show only ${lv} entries`}
 								class={`relative -my-0.5 py-0.5 hit-area inline-flex rounded-full ring-offset-1 transition-opacity hover:opacity-80 ${lv === data.level ? 'ring-2 ring-brand' : ''}`}
 							>
-								<Badge tone={logLevelTone(lv)}>{lv} {byLevel[lv]}</Badge>
+								<Badge tone={logLevelTone(lv)}>{lv} {formatCount(byLevel[lv])}</Badge>
 							</a>
 						{/if}
 					{/each}
 					{#if volume?.alerts?.length}
 						<span class="ml-2 flex items-center gap-1 text-xs text-warn">
 							<AlertTriangle size={ICON.xs} aria-hidden="true" />
-							{volume.alerts.length} volume {plural(volume.alerts.length, 'alert')}
+							{formatCount(volume.alerts.length)} volume {plural(volume.alerts.length, 'alert')}
 						</span>
 					{/if}
 				</div>

@@ -7,7 +7,7 @@
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
 	import { LATENCY_TOP_CHOICES } from '#lib/api/observability.ts';
-	import { formatMillis, NO_VALUE } from '#lib/format.ts';
+	import { formatMillis, NO_VALUE, formatCount } from '#lib/format.ts';
 	import ObservabilityTabs from '#lib/components/ObservabilityTabs.svelte';
 	import type { PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
@@ -87,7 +87,7 @@
 					<Stat size="sm" label="Open" mono value={pool.open_connections ?? NO_VALUE} />
 					<Stat size="sm" label="In use" mono value={pool.in_use ?? NO_VALUE} />
 					<Stat size="sm" label="Idle" mono value={pool.idle ?? NO_VALUE} />
-					<Stat size="sm" label="Wait count" mono value={pool.wait_count ?? NO_VALUE} />
+					<Stat size="sm" label="Wait count" mono value={formatCount(pool.wait_count)} />
 				{/if}
 			</div>
 			{#if pool.errors && pool.errors.length > 0}

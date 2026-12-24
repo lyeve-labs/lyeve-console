@@ -8,7 +8,7 @@
 
 import { tick } from 'svelte';
 import { useShell } from '#lib/shell.svelte.ts';
-import { readFocus, writeFocus } from './prefs';
+import { FOCUS_UNCHOSEN, readFocus, writeFocus } from './prefs';
 import { safeStorage } from '#lib/aside.ts';
 
 /** What the shell moves when focus mode changes: the sidebar's width and the header's row. */
@@ -54,17 +54,22 @@ async function shellSettled(): Promise<void> {
  */
 export function focusMode(refit: () => void): { on: boolean } {
 	const shell = useShell();
-	let on = $state(false);
-	let restored = false;
+	// Decided while the editor initializes, so the shell first paints in the
+	// frame the editor opens in. Deciding after the first paint moved the
+	// sidebar, the header and the toolbar's second row under the reader.
+	const chosen = readFocus(safeStorage());
+	let on = $state(chosen ?? (typeof window.matchMedia === 'function' && window.matchMedia(FOCUS_UNCHOSEN).matches));
+	if (shell) shell.focus = on;
+	// Only a change is written, so a start the viewer never chose is not
+	// stored and a wider window later starts from its own default.
+	let first = true;
 
 	$effect(() => {
-		// Read first and unconditionally, as the sidebar's own memory does: an
-		// effect that only writes on its first pass never depends on the state
-		// and never runs again.
+		// Read first and unconditionally: an effect that returns before reading
+		// never depends on the state and never runs again.
 		const value = on;
-		if (!restored) {
-			restored = true;
-			on = readFocus(safeStorage());
+		if (first) {
+			first = false;
 			return;
 		}
 		writeFocus(safeStorage(), value);

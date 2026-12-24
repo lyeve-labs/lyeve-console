@@ -31,7 +31,7 @@
 		shortPattern,
 		type CustomRule,
 	} from '#lib/api/pii-mask.ts';
-	import { plural } from '#lib/format.ts';
+	import { plural, formatCount } from '#lib/format.ts';
 	import { confirmed, submitter } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
@@ -187,8 +187,8 @@
 				label="Rules applied"
 				value={rules.filter((r) => !overridden.has(r.name.toUpperCase())).length + enabledCount}
 			/>
-			<Stat size="sm" mono label="Your own rules" value={`${enabledCount} of ${maxEnabled}`} />
-			<Stat size="sm" mono label="Mask styles" value={tags.length} />
+			<Stat size="sm" mono label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
+			<Stat size="sm" mono label="Mask styles" value={formatCount(tags.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">
