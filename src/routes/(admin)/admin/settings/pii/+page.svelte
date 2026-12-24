@@ -32,7 +32,7 @@
 		type CustomRule,
 	} from '#lib/api/pii-mask.ts';
 	import { plural } from '#lib/format.ts';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, submitter } from '#lib/forms.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -40,7 +40,8 @@
 	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	const runTest = tracked(() => {});
+	// The result is read against the sample that produced it, so the run keeps it.
+	const runTest = submitter(undefined, { reset: false });
 
 	const rules = $derived(inApplyOrder(data.rules?.presets ?? []));
 	const custom = $derived(data.rules?.custom ?? []);
