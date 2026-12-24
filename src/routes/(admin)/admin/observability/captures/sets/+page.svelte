@@ -127,7 +127,7 @@
 			{:else if data.sets.length === 0}
 				<p class="text-sm text-muted">
 					No replay sets yet. Select captures on the
-					<a href="/admin/observability/captures" class="text-brand hover:underline">Captures</a> tab and save them
+					<a href="/admin/observability/captures" class="link-inline">Captures</a> tab and save them
 					as a set to replay them together and compare each response with the original.
 				</p>
 			{:else}
