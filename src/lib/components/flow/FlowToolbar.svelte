@@ -160,15 +160,19 @@
 		     or a variable is what a node most often turns out to be missing,
 		     so both are a click from the canvas. The words show once the row
 		     has room for them. -->
+		<!-- Each button sits in its hint's wrapper, so the wrapper is what
+		     leaves the row, or an empty one would keep its gap. -->
 		{#if shortcuts}
-			<Button variant="ghost" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
-				<Database size={ICON.sm} />
-				<span class="hidden @min-[110rem]/flowbar:inline">Datasources</span>
-			</Button>
-			<Button variant="ghost" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
-				<Variable size={ICON.sm} />
-				<span class="hidden @min-[110rem]/flowbar:inline">Variables</span>
-			</Button>
+			<div class="contents @max-[80rem]/flowbar:hidden">
+				<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
+					<Database size={ICON.sm} />
+					<span class="hidden @min-[110rem]/flowbar:inline">Datasources</span>
+				</Button>
+				<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
+					<Variable size={ICON.sm} />
+					<span class="hidden @min-[110rem]/flowbar:inline">Variables</span>
+				</Button>
+			</div>
 		{/if}
 		<Dropdown items={menu} align="left">
 			{#snippet trigger({ open, toggle })}
@@ -233,25 +237,29 @@
 			</Button>
 			<!-- The flow's lifecycle, icon-only in the danger tone beside the
 			     primary actions, as the schema builder places its delete. -->
-			{#if status === 'active' && can.activate}
-				<Button variant="ghost" size="sm" class="hidden text-danger @min-[80rem]/flowbar:inline-flex" aria-label="Disable flow" hint="Stop serving the published version" onclick={ondisable}>
-					<Ban size={ICON.sm} />
-				</Button>
-			{/if}
-			{#if can.delete}
-				<Button variant="ghost" size="sm" class="hidden text-danger @min-[80rem]/flowbar:inline-flex" aria-label="Delete flow" hint="Delete the flow, its versions and its runs" onclick={ondelete}>
-					<Trash2 size={ICON.sm} />
-				</Button>
-			{/if}
+			<div class="contents @max-[80rem]/flowbar:hidden">
+				{#if status === 'active' && can.activate}
+					<Button variant="ghost" size="sm" class="text-danger" aria-label="Disable flow" hint="Stop serving the published version" onclick={ondisable}>
+						<Ban size={ICON.sm} />
+					</Button>
+				{/if}
+				{#if can.delete}
+					<Button variant="ghost" size="sm" class="text-danger" aria-label="Delete flow" hint="Delete the flow, its versions and its runs" onclick={ondelete}>
+						<Trash2 size={ICON.sm} />
+					</Button>
+				{/if}
+			</div>
 			<!-- A published flow runs from here with the Test tab's trigger. A
 			     Manual trigger has no other way to start. Run and Test show their
 			     words on a wide row, so a published flow with unsaved changes keeps
 			     the toolbar on one row. -->
 			{#if onrun && status === 'active' && can.activate}
-				<Button variant="secondary" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
-					<Play size={ICON.sm} />
-					<span class="hidden @min-[110rem]/flowbar:inline">Run</span>
-				</Button>
+				<div class="contents @max-[80rem]/flowbar:hidden">
+					<Button variant="secondary" size="sm" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
+						<Play size={ICON.sm} />
+						<span class="hidden @min-[110rem]/flowbar:inline">Run</span>
+					</Button>
+				</div>
 			{/if}
 			{#if can.activate}
 				<Button variant="secondary" size="sm" onclick={ontest} loading={testing} aria-label="Test" hint="Test the draft with the input in the Test tab">
@@ -261,13 +269,13 @@
 			{/if}
 			{#if can.update}
 				<Button variant={writes.save.variant} size="sm" type="submit" form="flow-save" disabled={writes.save.disabled} hint={writes.save.hint} loading={saving}>
-					<Save size={ICON.sm} class="hidden @min-[80rem]/flowbar:block" />
+					<Save size={ICON.sm} class="@max-[80rem]/flowbar:hidden" />
 					Save
 				</Button>
 			{/if}
 			{#if can.activate}
 				<Button variant={writes.publish.variant} size="sm" type="submit" form="flow-publish" disabled={writes.publish.disabled} hint={writes.publish.hint} loading={publishing}>
-					<Rocket size={ICON.sm} class="hidden @min-[80rem]/flowbar:block" />
+					<Rocket size={ICON.sm} class="@max-[80rem]/flowbar:hidden" />
 					Publish
 				</Button>
 			{/if}

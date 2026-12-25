@@ -120,3 +120,27 @@ describe('FlowToolbar back link', () => {
 		expect(bubble(link)?.classList).not.toContain('invisible');
 	});
 });
+
+describe('FlowToolbar controls that leave a narrow row', () => {
+	// Each icon button sits in its hint's wrapper, a flex item of the row. A
+	// button hidden inside it leaves the empty wrapper and its gap on the row,
+	// 56px across the five, so the wrapper is what has to leave.
+	const NARROW_HIDE = '.\\@max-\\[80rem\\]\\/flowbar\\:hidden';
+
+	it('take their hint wrappers with them', () => {
+		const view = setup(1440);
+		const controls = [
+			view.getByRole('link', { name: 'Datasources' }),
+			view.getByRole('link', { name: 'Variables' }),
+			view.getByRole('button', { name: 'Run' }),
+			view.getByRole('button', { name: 'Disable flow' }),
+			view.getByRole('button', { name: 'Delete flow' }),
+		];
+		for (const control of controls) {
+			const leaving = control.closest(NARROW_HIDE);
+			expect(leaving, control.getAttribute('aria-label') ?? '').toBeTruthy();
+			expect(leaving?.contains(control.parentElement), control.getAttribute('aria-label') ?? '').toBe(true);
+			expect(leaving).not.toBe(control);
+		}
+	});
+});
