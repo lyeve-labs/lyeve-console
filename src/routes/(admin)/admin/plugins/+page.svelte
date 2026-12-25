@@ -15,11 +15,11 @@
 		Card,
 		CheckboxGroup,
 		EmptyState,
+		ListToolbar,
 		PageShell,
 		SearchInput,
 		SectionHeading,
 		Select,
-		Toolbar,
 		type ChoiceOption
 	} from '@lyeve-labs/ui-kit';
 	import Check from '@lucide/svelte/icons/check';
@@ -145,31 +145,30 @@
 			</EmptyState>
 		{/if}
 	{:else}
-		<!-- One row from the leading edge that wraps where it must. The list
-		     toolbar holds its filters at the trailing edge, so once the five
-		     states wrapped they started mid-page under nothing. -->
-		<Toolbar label="Filter the plugins">
-			<div class="w-full min-w-0 md:w-80">
+		<ListToolbar label="Filter the plugins">
+			{#snippet search()}
 				<label for="plugin-search" class="sr-only">Search plugins</label>
 				<SearchInput id="plugin-search" placeholder="Search plugins" bind:value={query} />
-			</div>
-			<label for="plugin-category" class="sr-only">Category</label>
-			<Select
-				id="plugin-category"
-				options={categoryOptions}
-				value={category}
-				onvaluechange={(v) => (category = v)}
-				searchable
-				class="w-44"
-			/>
-			<CheckboxGroup
-				label="State"
-				labelHidden
-				orientation="horizontal"
-				options={STATE_OPTIONS}
-				bind:value={states}
-			/>
-		</Toolbar>
+			{/snippet}
+			{#snippet filters()}
+				<label for="plugin-category" class="sr-only">Category</label>
+				<Select
+					id="plugin-category"
+					options={categoryOptions}
+					value={category}
+					onvaluechange={(v) => (category = v)}
+					searchable
+					class="w-44"
+				/>
+				<CheckboxGroup
+					label="State"
+					labelHidden
+					orientation="horizontal"
+					options={STATE_OPTIONS}
+					bind:value={states}
+				/>
+			{/snippet}
+		</ListToolbar>
 
 		{#if filtered.length === 0}
 			<EmptyState
