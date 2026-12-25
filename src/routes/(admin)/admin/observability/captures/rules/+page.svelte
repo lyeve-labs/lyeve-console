@@ -178,7 +178,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Capture rules">
+				<Table actions label="Capture rules">
 					<thead>
 						<tr>
 							<th scope="col">Route</th>
@@ -200,7 +200,7 @@
 								<td data-cell="nowrap">
 									<Badge tone={r.enabled ? 'success' : 'neutral'} dot>{r.enabled ? 'Capturing' : 'Off'}</Badge>
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !canCreate && r.enabled}
 											<!-- The plugin refuses any change that leaves a rule enabled on

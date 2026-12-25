@@ -51,7 +51,7 @@ describe('locales page', () => {
 
 	it('lists the enabled locales with the default marked and the chain in order', () => {
 		render(LocalesPage, { props: { data: data(), form: null } });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('en (default)')).toBeTruthy();
 		expect(screen.getByRole('list', { name: 'Fallback chain' }).textContent).toMatch(/1\.\s*fr.*2\.\s*de/s);
 		expect(hidden('enabled_locales')).toEqual(['en', 'fr', 'de']);

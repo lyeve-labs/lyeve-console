@@ -16,7 +16,7 @@
 	description="Edit the system prompt for each use case. The shipped text is version 0. Each save creates a new version, and each transcript shows the version it used."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
@@ -28,14 +28,14 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Prompts">
+			<Table actions label="Prompts">
 				<thead>
 					<tr>
 						<th scope="col">Use case</th>
 						<th scope="col">Current</th>
 						<th scope="col">Saved versions</th>
 						<th scope="col">Last saved</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -55,7 +55,7 @@
 							</td>
 							<td data-cell="nowrap" class="text-muted">{p.versions.length}</td>
 							<td data-cell="nowrap" class="text-muted">{latest ? formatDateTime(latest.created_at) : 'never'}</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/prompts/{p.use_case}" variant="ghost" size="sm">
 									Manage <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

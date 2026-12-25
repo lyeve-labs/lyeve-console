@@ -244,7 +244,7 @@
 				{plural(running, 'experiment is', 'experiments are')} running and splitting traffic now.
 			</p>
 
-			<Table label="Experiments">
+			<Table actions label="Experiments">
 				<thead>
 					<tr>
 						<th scope="col">Experiment</th>
@@ -274,7 +274,7 @@
 							<td data-cell="nowrap" class="text-xs text-faint">
 								{formatDateTime(e.created_at)}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex items-center justify-end gap-1">
 									<!-- Only the moves the engine accepts from this status. A
 									     button that can only answer 409 is worse than no

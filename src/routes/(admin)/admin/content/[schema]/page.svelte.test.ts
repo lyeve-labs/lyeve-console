@@ -246,7 +246,8 @@ describe('content listing layout', () => {
 	it('sets the actions heading over its icons, at the end of the column', () => {
 		const { container } = render(ContentListPage, { props: { data: two(), form: null } });
 		const th = [...container.querySelectorAll('thead th')].find((h) => h.textContent?.trim() === 'Actions') as HTMLElement;
-		expect(th.querySelector('span')?.classList).toContain('text-end');
+		expect(th.nextElementSibling).toBeNull();
+		expect(th.closest('[class~="[&_tr>:last-child:not([colspan])]:text-end"]')).not.toBeNull();
 	});
 
 	it('keeps the bulk forms out of the section rhythm, so they leave no gap', () => {

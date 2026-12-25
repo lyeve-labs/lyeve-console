@@ -312,7 +312,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table label="Admin tokens">
+			<Table actions label="Admin tokens">
 				<thead>
 					<tr>
 						<th scope="col">Name and prefix</th>
@@ -322,7 +322,7 @@
 						<th scope="col">Expires</th>
 						<th scope="col">Last used</th>
 						<th scope="col">Status</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

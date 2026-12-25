@@ -259,9 +259,9 @@
 				</EmptyState>
 			{:else if stats}
 				<div class="grid gap-4 sm:grid-cols-3">
-					<Stat size="sm" mono label="Readers assigned" value={formatCount(stats.total_users)} />
-					<Stat size="sm" mono label="Getting recommendations" value={formatPercent(stats.recommendation_pct / 100)} />
-					<Stat size="sm" mono label="Control arm, random" value={formatPercent(stats.random_pct / 100)} />
+					<Stat size="sm" label="Readers assigned" value={formatCount(stats.total_users)} />
+					<Stat size="sm" label="Getting recommendations" value={formatPercent(stats.recommendation_pct / 100)} />
+					<Stat size="sm" label="Control arm, random" value={formatPercent(stats.random_pct / 100)} />
 				</div>
 				<p class="text-xs text-muted">
 					{stats.recommendation_count} readers see computed recommendations and

@@ -47,7 +47,7 @@ describe('tenant cost budgets page', () => {
 	it('lists the budgets under the strip and offers a new one', () => {
 		render(BudgetsPage, { props: { data: data(), form: null } });
 		expect(screen.getByRole('tab', { name: 'Budgets' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByTestId('budget-row').textContent).toContain('50%, 80%, 100%');
 		expect(screen.getByTestId('budget-row').textContent).toContain('2026-09-01 to 2026-09-30');
 		expect(screen.getByRole('button', { name: 'Delete Storage cap' })).toBeTruthy();

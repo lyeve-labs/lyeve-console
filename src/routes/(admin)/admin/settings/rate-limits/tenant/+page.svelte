@@ -148,7 +148,7 @@
 					{which === 'allow' ? 'No address skips the rules.' : 'No address is refused.'}
 				</p>
 			{:else}
-				<Table label={title}>
+				<Table actions label={title}>
 					<thead>
 						<tr>
 							<th scope="col">Address</th>
@@ -161,7 +161,7 @@
 							<tr>
 								<td data-cell="nowrap" class="font-mono text-xs">{e.cidr}</td>
 								<td class="text-xs text-muted">{e.note || '-'}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/deleteAddress" use:enhance={removeAddress(e)}>
 											<input type="hidden" name="id" value={e.id} />

@@ -119,20 +119,18 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label={filtered ? 'Matching' : 'Recorded'} value={formatCount(data.total)} />
+			<Stat class="tabular-nums" size="sm" label={filtered ? 'Matching' : 'Recorded'} value={formatCount(data.total)} />
 			<!-- The log is read a page at a time and the engine counts no errors
 			     of its own, so this figure covers the rows on this page only. -->
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label="With errors"
 				value={failures}
 				sub={`of the ${formatCount(data.events.length)} on this page`}
 				tone={failures > 0 ? 'danger' : undefined}
 			/>
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label="Replays"
 				value={data.runs.ok ? formatCount(data.runs.value.total) : NO_VALUE}
 				sub={data.runs.ok ? undefined : 'Could not load'}

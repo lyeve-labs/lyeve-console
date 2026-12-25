@@ -106,32 +106,28 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Published" value={data.status.published} />
-			<Stat
+			<Stat class="tabular-nums" size="sm" label="Published" value={data.status.published} />
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label={outbox?.enabled ? 'Attempts refused by the broker' : 'Refused by the broker'}
 				value={data.status.failed}
 				tone={data.status.failed > 0 ? (outbox?.enabled ? 'warn' : 'danger') : 'neutral'}
 			/>
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label="Nowhere to send"
 				value={data.status.dropped}
 				tone={data.status.dropped > 0 ? 'warn' : 'neutral'}
 			/>
 			{#if outbox?.enabled}
-				<Stat
+				<Stat class="tabular-nums"
 					size="sm"
-					mono
 					label="Waiting in the outbox"
 					value={outbox.available ? outbox.pending : NO_VALUE}
 					tone={outbox.available && outbox.pending > 0 ? 'warn' : 'neutral'}
 				/>
-				<Stat
+				<Stat class="tabular-nums"
 					size="sm"
-					mono
 					label="Lost after every attempt"
 					value={outbox.available ? outbox.dead : NO_VALUE}
 					tone={outbox.available && outbox.dead > 0 ? 'danger' : 'neutral'}

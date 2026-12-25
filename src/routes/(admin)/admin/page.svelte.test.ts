@@ -557,3 +557,15 @@ describe('dashboard streamed lists', () => {
 		expect(text).toContain('Could not load the audit log. Reload the page to try again.');
 	});
 });
+
+describe('the Beta mark', () => {
+	it('sits beside the title on a composed dashboard', () => {
+		render(DashboardPage, { props: { data: data({ composed: [] }), form: null } });
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+
+	it('is absent from the standard dashboard', () => {
+		render(DashboardPage, { props: { data: data(), form: null } });
+		expect(screen.queryByTestId('page-badge')).toBeNull();
+	});
+});

@@ -43,7 +43,7 @@
 	description="Create pages for this tenant, each with its own menu entry."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
@@ -84,12 +84,12 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Pages">
+				<Table actions label="Pages">
 					<thead>
 						<tr>
 							<th scope="col">Page</th>
 							<th scope="col">Seen by</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>

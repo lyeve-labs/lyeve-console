@@ -108,16 +108,20 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	documentTitle="Budgets - Tenant costs"
 	description="Set a budget and see how close spending is to it."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
 			<!-- A budget list that could not be read offers no write against it. -->
 			{#if budgets}
 				<Button variant="primary" size="sm" onclick={openCreate}>
@@ -145,7 +149,7 @@
 				<Alert tone="success" autoDismiss>Budgets saved.</Alert>
 			{/if}
 			{#if budgets && budgets.length > 0}
-				<Table label="Budgets">
+				<Table actions label="Budgets">
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -155,7 +159,7 @@
 							<th scope="col">Spend</th>
 							<th scope="col">Window</th>
 							<th scope="col">Alerts at</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -170,7 +174,7 @@
 									{formatDate(budget.period_start)} to {formatDate(lastDay(budget.period_end))}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-muted">{budget.alert_thresholds.map((t) => `${t}%`).join(', ') || NO_VALUE}</td>
-								<td data-cell="nowrap" class="text-right">
+								<td>
 									<form method="POST" action="?/deleteBudget" use:enhance={deleteBudget(budget.name)}>
 										<input type="hidden" name="id" value={budget.id} />
 										<Button

@@ -117,18 +117,20 @@
 	});
 </script>
 
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={openCreate}>
+		<Plus size={ICON.sm} aria-hidden="true" /> New price
+	</Button>
+{/snippet}
+
 <PageShell
 	title="AI prices"
 	description="Set what tokens cost for each provider kind and model. Transcript cost estimates use these prices, which apply to the whole engine."
 	width="wide"
+	actions={canWrite ? headerActions : undefined}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if canWrite}
-			<Button variant="primary" size="sm" onclick={openCreate}>
-				<Plus size={ICON.sm} aria-hidden="true" /> New price
-			</Button>
-		{/if}
 	{/snippet}
 
 	<!-- The row's "Saved." arrives with a new row, and a screen reader announces
@@ -158,7 +160,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Prices">
+			<Table actions={data.isSuperAdmin} label="Prices">
 				<thead>
 					<tr>
 						<th scope="col">Kind</th>
@@ -167,7 +169,7 @@
 						<th scope="col">Output per 1K</th>
 						<th scope="col">Image per call</th>
 						<th scope="col">Updated</th>
-						{#if data.isSuperAdmin}<th scope="col" class="text-right">Actions</th>{/if}
+						{#if data.isSuperAdmin}<th scope="col">Actions</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -186,7 +188,7 @@
 								{/if}
 							</td>
 							{#if data.isSuperAdmin}
-								<td class="text-right">
+								<td>
 									<span class="inline-flex items-center gap-1">
 										<Button variant="ghost" size="sm" onclick={() => openEdit(p)} aria-label="Edit price for {p.model}">
 											<Pencil size={ICON.sm} aria-hidden="true" />

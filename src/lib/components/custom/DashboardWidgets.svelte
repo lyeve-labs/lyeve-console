@@ -56,7 +56,6 @@
 										<a href="/admin/content/{c.schema}" class="block rounded-card outline-none transition-shadow hover:ring-1 hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-focus">
 											<Stat
 												size="sm"
-												mono
 												label={c.schema}
 												value={c.rows === null ? 'unknown' : formatCount(c.rows)}
 												sub={c.days ? `${formatCount(c.days.reduce((a, b) => a + b, 0))} changed in 14 days` : undefined}

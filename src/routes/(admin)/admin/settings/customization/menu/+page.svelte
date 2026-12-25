@@ -70,7 +70,7 @@
 	description="Hide, pin and add entries in this tenant's menu."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

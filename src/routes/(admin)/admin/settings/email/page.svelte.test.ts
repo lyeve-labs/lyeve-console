@@ -121,6 +121,7 @@ describe('email providers page', () => {
 		expect(container.textContent).toContain('so email providers did not load');
 		expect(queryByText('No providers yet')).toBeNull();
 		expect(queryByText('New provider')).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('tells a role the plugin refuses that it cannot open the providers', () => {
@@ -131,7 +132,7 @@ describe('email providers page', () => {
 
 	it('lists transport, endpoint and the webhook path per row and never a key', () => {
 		const { container } = setup();
-		expect(container.textContent).toContain('Beta');
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = [...container.querySelectorAll('tbody tr')];
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('SMTP');

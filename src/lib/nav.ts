@@ -769,10 +769,13 @@ export function adminTrail(pathname: string, items: NavTree): string[] {
 	return best ? best.trail.slice(-2) : [];
 }
 
-/** The header's text for the current page: its trail, or the admin's name off the map. */
-export function adminSection(pathname: string, items: NavTree, name = PRODUCT_NAME): string {
+/**
+ * The header's trail for the current page, or the admin's name off the map. The
+ * shell joins it from sm and shows the last name alone on a phone.
+ */
+export function adminSection(pathname: string, items: NavTree, name = PRODUCT_NAME): string[] {
 	const trail = adminTrail(pathname, items);
-	return trail.length > 0 ? trail.join(' / ') : name;
+	return trail.length > 0 ? trail : [name];
 }
 
 // Every entry, whoever reads: which plugin draws a page is a fact about the

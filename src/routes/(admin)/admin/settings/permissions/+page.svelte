@@ -50,6 +50,14 @@
 	} from './rules.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	// The pinned rule controls cell paints the surface over its row, so a
+	// tinted row lays its tint over the surface in that cell too, and keeps the
+	// hover fill the rest of the row takes.
+	const ROLE_ROW =
+		'bg-surface-2/30 [&>td:last-child]:bg-[color-mix(in_oklab,var(--color-surface-2)_30%,var(--color-surface))]! [&:hover>td:last-child]:bg-surface-2!';
+	const WILDCARD_ROW =
+		'bg-brand/5 [&>td:last-child]:bg-[color-mix(in_oklab,var(--color-brand)_5%,var(--color-surface))]! [&:hover>td:last-child]:bg-surface-2!';
+
 	const refusal = $derived(formRefusal(form));
 
 	// The rule drawer and the new role drawer each show their own failure, and
@@ -272,7 +280,7 @@
 					description="Clear the search, or turn on Show resources with no rule to include content types and flows without a rule of their own."
 				/>
 			{:else}
-				<Table label="Rules by role">
+				<Table actions label="Rules by role">
 					<thead>
 						<tr>
 							<th scope="col">Role and resource</th>
@@ -289,7 +297,7 @@
 						{@const rows = childRows(role)}
 						{@const wildcard = rules.rule(role, WILDCARD)}
 						<tbody>
-							<tr class="bg-surface-2/30">
+							<tr class={ROLE_ROW}>
 								<td data-cell="nowrap">
 									<button
 										type="button"
@@ -322,7 +330,7 @@
 								{/each}
 								<td class="max-sm:hidden"></td>
 								<td>
-									<div class="flex min-w-max justify-end">
+									<div class="flex justify-end">
 										<Button
 											variant="ghost"
 											size="sm"
@@ -339,7 +347,7 @@
 
 						<tbody id="rules-{role}">
 							{#if open}
-								<tr class="bg-brand/5" transition:motion.fade|global>
+								<tr class={WILDCARD_ROW} transition:motion.fade|global>
 									<td data-cell="nowrap">
 										<span class="flex items-center gap-2 pl-6">
 											<Asterisk size={ICON.sm} class="shrink-0 text-brand" aria-hidden="true" />
@@ -355,7 +363,7 @@
 								</tr>
 
 								{#each rows as row (row.schema)}
-									<tr class={row.schema === ALL_FLOWS ? 'bg-brand/5' : ''} transition:motion.fade|global>
+									<tr class={row.schema === ALL_FLOWS ? WILDCARD_ROW : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
 												<span class="font-mono text-xs text-fg max-sm:break-all max-sm:whitespace-normal">{row.schema}</span>

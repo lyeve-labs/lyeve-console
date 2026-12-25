@@ -51,7 +51,7 @@ function mount(widgets: unknown[] = [], custom = false, running: string[] = ['co
 describe('dashboard editor page', () => {
 	it('is marked beta and says the stock dashboard is showing', () => {
 		mount();
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByTestId('layout-state').textContent).toMatch(/stock dashboard/);
 	});
 

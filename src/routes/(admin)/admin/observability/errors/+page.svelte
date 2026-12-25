@@ -158,16 +158,14 @@
 			     each is ten, and a count of events says the opposite. -->
 			<Stat
 				size="sm"
-				mono
 				label="Unacknowledged failures"
 				value={formatCount(open.length)}
 				sub={pageNote}
 				tone={open.length > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
+			<Stat size="sm" label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
 			<Stat
 				size="sm"
-				mono
 				label="Distinct failures tracked"
 				value={formatCount(data.total ?? data.alerts.length)}
 				sub={data.total === null ? pageNote : undefined}
@@ -198,7 +196,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Failures">
+				<Table actions label="Failures">
 					<thead>
 						<tr>
 							<th scope="col">Failure</th>
@@ -248,7 +246,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(a.last_seen)}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !a.acknowledged}
 											<form method="POST" action="?/acknowledge" use:enhance={ack()}>

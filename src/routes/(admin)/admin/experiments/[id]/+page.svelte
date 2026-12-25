@@ -184,9 +184,9 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
-			<Stat size="sm" mono label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
-			<Stat size="sm" mono label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
+			<Stat size="sm" label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
+			<Stat size="sm" label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
+			<Stat size="sm" label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
 		</div>
 
 		{#if results && results.variants.length > 0}
@@ -252,7 +252,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Variants">
+			<Table actions label="Variants">
 				<thead>
 					<tr>
 						<th scope="col">Variant</th>
@@ -277,7 +277,7 @@
 							<td class="max-w-sm truncate font-mono text-xs text-faint" title={v.config}>
 								{v.config || NO_VALUE}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeVariant" use:enhance={removeVariant(v)}>
 										<input type="hidden" name="vid" value={v.id} />
@@ -318,7 +318,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Metrics">
+			<Table actions label="Metrics">
 				<thead>
 					<tr>
 						<th scope="col">Metric</th>
@@ -338,7 +338,7 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{m.event_name}</td>
 							<td data-cell="nowrap" class="text-xs text-faint">{m.metric_type}</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeMetric" use:enhance={removeMetric(m)}>
 										<input type="hidden" name="mid" value={m.id} />

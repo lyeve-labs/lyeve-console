@@ -171,14 +171,14 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Analytics destinations">
+				<Table actions label="Analytics destinations">
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
 							<th scope="col">Type</th>
 							<th scope="col">Status</th>
 							<th scope="col">Retries</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -190,7 +190,7 @@
 									<Badge tone={p.enabled ? 'success' : 'neutral'} dot>{p.enabled ? 'On' : 'Off'}</Badge>
 								</td>
 								<td data-cell="nowrap" class="text-xs text-muted">{retryText(p.retry_policy)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-2">
 										<Button variant="ghost" size="sm" aria-label="Edit {p.name}" onclick={() => openEdit(p)}>
 											<Pencil size={ICON.sm} />
@@ -242,7 +242,7 @@
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Deliveries owed">
+				<Table actions label="Deliveries owed">
 					<thead>
 						<tr>
 							<th scope="col">Event</th>
@@ -267,7 +267,7 @@
 									{d.next_attempt_at ? formatDateTime(d.next_attempt_at) : NO_VALUE}
 								</td>
 								<td class="max-w-md truncate text-xs text-muted" title={d.last_error}>{d.last_error || NO_VALUE}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/replay" use:enhance={replaySubmit}>
 											<input type="hidden" name="id" value={d.id} />

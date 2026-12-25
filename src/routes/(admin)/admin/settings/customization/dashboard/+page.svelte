@@ -202,8 +202,10 @@
 	description="Build this tenant's dashboard from widgets and choose which roles see each one."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		<Button variant="secondary" size="sm" href="/admin">
 			<LayoutDashboard size={ICON.sm} /> View dashboard
 		</Button>

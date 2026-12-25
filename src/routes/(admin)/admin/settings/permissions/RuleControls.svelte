@@ -26,9 +26,7 @@
 	} = $props();
 </script>
 
-<!-- min-w-max keeps the icons their size when a phone narrows the table,
-     because the button's own grid gives the cell no minimum. -->
-<div class="flex min-w-max justify-end gap-1">
+<div class="flex justify-end gap-1">
 	<Button
 		variant="ghost"
 		size="sm"

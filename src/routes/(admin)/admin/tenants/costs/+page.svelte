@@ -45,15 +45,19 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	description="See what this tenant's resources cost this month."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
 			<form method="POST" action="?/aggregate" use:enhance={track}>
 				<Button
 					type="submit"
@@ -97,7 +101,6 @@
 								<Stat
 									label="Spend so far"
 									value={summary ? money(summary.total_amount, summary.currency) : (dashboard?.total_cost_this_month ?? NO_VALUE)}
-									mono
 								/>
 								{#if dashboard}
 									<div class="grid gap-3 sm:grid-cols-3" data-testid="cost-dashboard">
@@ -113,7 +116,7 @@
 											size="sm"
 											tone={dashboard.open_anomalies > 0 ? 'warn' : undefined}
 										/>
-										<Stat label="Could save" value={money(dashboard.potential_savings, summary?.currency ?? '')} size="sm" mono />
+										<Stat label="Could save" value={money(dashboard.potential_savings, summary?.currency ?? '')} size="sm" />
 									</div>
 								{/if}
 							</div>

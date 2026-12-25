@@ -128,14 +128,6 @@ describe('RuleControls', () => {
 		return { onedit, ondelete };
 	}
 
-	// A phone narrows the table, and the button's own grid gives the cell no
-	// minimum, so without one the icons shrink to a few pixels.
-	it('keeps both icons at their size however narrow the table gets', () => {
-		controls('editor', 'article', rules.rule('editor', 'article') as Permission);
-		const row = screen.getByRole('button', { name: 'Edit rule for editor on article' }).closest('div') as HTMLElement;
-		expect(row.classList).toContain('min-w-max');
-	});
-
 	it('edits and removes a stored rule through the page', async () => {
 		const perm = rules.rule('editor', 'article') as Permission;
 		const { onedit, ondelete } = controls('editor', 'article', perm);

@@ -37,7 +37,7 @@ describe('AI providers page', () => {
 	it('marks the page Beta beside its title', () => {
 		const { getByTestId } = setup();
 		expect(getByTestId('page-title').textContent?.trim()).toBe('AI providers');
-		expect(getByTestId('page-actions').textContent).toContain('Beta');
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
 	});
 
 	it('lists kind, priority, modalities and the key state per row', () => {
@@ -72,6 +72,7 @@ describe('AI providers page', () => {
 		cleanup();
 		const admin = setup({ isSuperAdmin: false });
 		expect(admin.queryByText('New provider')).toBeNull();
+		expect(admin.queryByTestId('page-actions')).toBeNull();
 		expect(admin.getByText(/until a super admin adds a provider/)).toBeTruthy();
 	});
 

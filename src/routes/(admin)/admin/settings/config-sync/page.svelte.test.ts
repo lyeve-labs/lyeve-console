@@ -165,3 +165,10 @@ async function twoFrames(): Promise<void> {
 	await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 	await tick();
 }
+
+describe('the Beta mark', () => {
+	it('sits beside the title', () => {
+		const { getByTestId } = setup();
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});

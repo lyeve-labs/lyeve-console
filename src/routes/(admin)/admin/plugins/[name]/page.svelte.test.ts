@@ -77,7 +77,7 @@ describe('plugin detail page', () => {
 
 	it('marks a beta plugin, and only a beta one', () => {
 		renderPage({ ...SEARCH, beta: true });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		cleanup();
 		renderPage(SEARCH);
 		expect(screen.queryByText('Beta')).toBeNull();
@@ -155,6 +155,7 @@ describe('plugin detail page', () => {
 		renderPage(SEARCH, { roles: ['admin'], trafficRead: false });
 		expect(screen.queryByText('Requests')).toBeNull();
 		expect(screen.queryByText('Request statistics unavailable')).toBeNull();
+		expect(screen.queryByTestId('page-actions')).toBeNull();
 	});
 
 	it('reads only, with no form on the page', () => {

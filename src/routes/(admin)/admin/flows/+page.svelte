@@ -67,6 +67,7 @@
 	// admin is not sent to a page that can only refuse them.
 	const isAdmin = $derived(data.user.roles.includes('admin') || data.user.roles.includes('super_admin'));
 	const canDelete = (flow: Flow) => flowGrants(flow.actions).delete;
+	const anyDeletable = $derived(data.flows.some(canDelete));
 
 	// The dialog asks for a name and derives the slug, and nothing else. A
 	// template is a question for a reader who has a canvas to put it on, so
@@ -190,33 +191,37 @@
 </script>
 
 {#if enabled}
+	{#snippet headerActions()}
+		{#if isAdmin}
+			<Button variant="ghost" size="sm" href="/admin/flows/datasources">
+				<Database size={ICON.sm} />
+				Datasources
+			</Button>
+			<Button variant="ghost" size="sm" href="/admin/flows/variables">
+				<Variable size={ICON.sm} />
+				Variables
+			</Button>
+		{/if}
+		{#if canCreate}
+			<Button variant="secondary" size="sm" onclick={openImport}>
+				<Upload size={ICON.sm} />
+				Import
+			</Button>
+			<Button variant="primary" size="sm" onclick={() => openCreate()}>
+				<Plus size={ICON.sm} />
+				New flow
+			</Button>
+		{/if}
+	{/snippet}
+
 	<PageShell
 		title="Flows"
 		description="Build custom API endpoints and automations on a canvas."
 		width="wide"
+		actions={isAdmin || canCreate ? headerActions : undefined}
 	>
-		{#snippet actions()}
+		{#snippet badge()}
 			<Badge tone="violet" size="sm">Beta</Badge>
-			{#if isAdmin}
-				<Button variant="ghost" size="sm" href="/admin/flows/datasources">
-					<Database size={ICON.sm} />
-					Datasources
-				</Button>
-				<Button variant="ghost" size="sm" href="/admin/flows/variables">
-					<Variable size={ICON.sm} />
-					Variables
-				</Button>
-			{/if}
-			{#if canCreate}
-				<Button variant="secondary" size="sm" onclick={openImport}>
-					<Upload size={ICON.sm} />
-					Import
-				</Button>
-				<Button variant="primary" size="sm" onclick={() => openCreate()}>
-					<Plus size={ICON.sm} />
-					New flow
-				</Button>
-			{/if}
 		{/snippet}
 
 		{#if data.gate.state !== 'ok'}
@@ -324,7 +329,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table hoverable label="Flows">
+			<Table actions={anyDeletable} hoverable label="Flows">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -333,7 +338,9 @@
 						<th scope="col">Trigger</th>
 						<th scope="col">Version</th>
 						<th scope="col">Last run</th>
-						<th scope="col">Actions</th>
+						{#if anyDeletable}
+							<th scope="col">Actions</th>
+						{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -365,16 +372,18 @@
 									<span class="text-xs text-faint">never</span>
 								{/if}
 							</td>
-							<td>
-								{#if canDelete(flow)}
-									<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
-										<input type="hidden" name="id" value={flow.id} />
-										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
-										</Button>
-									</form>
-								{/if}
-							</td>
+							{#if anyDeletable}
+								<td>
+									{#if canDelete(flow)}
+										<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
+											<input type="hidden" name="id" value={flow.id} />
+											<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
+												<Trash2 size={ICON.sm} class="text-danger" />
+											</Button>
+										</form>
+									{/if}
+								</td>
+							{/if}
 						</tr>
 					{/each}
 				</tbody>

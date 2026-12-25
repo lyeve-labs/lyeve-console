@@ -265,13 +265,13 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Members">
+			<Table actions label="Members">
 				<thead>
 					<tr>
 						<th scope="col">Account</th>
 						<th scope="col">Roles here</th>
 						<th scope="col">Access</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

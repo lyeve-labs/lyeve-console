@@ -203,29 +203,31 @@
 	const placeholderHint = `A JSON template. ${BODY_PLACEHOLDERS.map((p) => `{{${p}}}`).join(', ')} are filled in at send time. {{to}} is an array of addresses, {{to_first}} its first address and {{to_objects}} the same list as objects with an email key.`;
 </script>
 
+{#snippet headerActions()}
+	<Button variant="secondary" size="sm" href="/admin/settings/email/templates">
+		<FileText size={ICON.sm} />
+		Templates
+	</Button>
+	<Button variant="secondary" size="sm" href="/admin/settings/email/triggers">
+		<MailPlus size={ICON.sm} />
+		Triggers
+	</Button>
+	<Button variant="primary" size="sm" onclick={openCreate}>
+		<Plus size={ICON.sm} />
+		New provider
+	</Button>
+{/snippet}
+
 <PageShell
 	title="Email"
 	documentTitle="Email providers"
 	description="Set up how this engine sends mail."
 	width="wide"
 	back={{ href: '/admin/settings', label: 'Settings' }}
+	actions={data.providers.ok ? headerActions : undefined}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if data.providers.ok}
-			<Button variant="secondary" size="sm" href="/admin/settings/email/templates">
-				<FileText size={ICON.sm} />
-				Templates
-			</Button>
-			<Button variant="secondary" size="sm" href="/admin/settings/email/triggers">
-				<MailPlus size={ICON.sm} />
-				Triggers
-			</Button>
-			<Button variant="primary" size="sm" onclick={openCreate}>
-				<Plus size={ICON.sm} />
-				New provider
-			</Button>
-		{/if}
 	{/snippet}
 
 	<section class="flex flex-col gap-4">
@@ -254,7 +256,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Email providers">
+			<Table actions label="Email providers">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

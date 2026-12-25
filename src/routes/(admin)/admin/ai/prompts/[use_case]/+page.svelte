@@ -14,6 +14,9 @@
 
 	const back = { href: '/admin/ai/prompts', label: 'Prompts' };
 	const p = $derived(data.prompt);
+	const restorable = $derived(
+		p !== null && (p.active_version !== 0 || p.versions.some((v) => v.version !== p.active_version)),
+	);
 	// The editor starts from the text in force and is re-seeded when a new
 	// version comes into force, after a save or a restore, even one whose text
 	// matches the old. The version and the text are read through derived
@@ -86,14 +89,16 @@
 				{:else if form?.scope === 'restore' && 'version' in form}
 					<Alert tone="success" autoDismiss>Version {form.from} restored as version {form.version}.</Alert>
 				{/if}
-				<Table label="Versions">
+				<Table actions={restorable} label="Versions">
 					<thead>
 						<tr>
 							<th scope="col">Version</th>
 							<th scope="col">Saved</th>
 							<th scope="col">By</th>
 							<th scope="col">Text</th>
-							<th scope="col" class="text-right">Actions</th>
+							{#if restorable}
+								<th scope="col">Actions</th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -110,17 +115,19 @@
 										<pre class="whitespace-pre-wrap font-mono text-xs text-muted">{v.body}</pre>
 									</Collapsible>
 								</td>
-								<td class="text-right">
-									{#if v.version !== p.active_version}
-										{@const restore = tracked(() => {})}
-										<form method="POST" action="?/restore" use:enhance={restore.enhance} class="inline">
-											<input type="hidden" name="version" value={v.version} />
-											<Button variant="ghost" size="sm" type="submit" loading={restore.pending} aria-label="Make version {v.version} current">
-												<History size={ICON.sm} aria-hidden="true" />
-											</Button>
-										</form>
-									{/if}
-								</td>
+								{#if restorable}
+									<td>
+										{#if v.version !== p.active_version}
+											{@const restore = tracked(() => {})}
+											<form method="POST" action="?/restore" use:enhance={restore.enhance} class="inline">
+												<input type="hidden" name="version" value={v.version} />
+												<Button variant="ghost" size="sm" type="submit" loading={restore.pending} aria-label="Make version {v.version} current">
+													<History size={ICON.sm} aria-hidden="true" />
+												</Button>
+											</form>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 						<tr>
@@ -135,16 +142,18 @@
 									<pre class="whitespace-pre-wrap font-mono text-xs text-muted">{p.default}</pre>
 								</Collapsible>
 							</td>
-							<td class="text-right">
-								{#if p.active_version !== 0}
-									<form method="POST" action="?/restore" use:enhance={restoreDefault.enhance} class="inline">
-										<input type="hidden" name="version" value="0" />
-										<Button variant="ghost" size="sm" type="submit" loading={restoreDefault.pending} aria-label="Make the shipped default current">
-											<History size={ICON.sm} aria-hidden="true" />
-										</Button>
-									</form>
-								{/if}
-							</td>
+							{#if restorable}
+								<td>
+									{#if p.active_version !== 0}
+										<form method="POST" action="?/restore" use:enhance={restoreDefault.enhance} class="inline">
+											<input type="hidden" name="version" value="0" />
+											<Button variant="ghost" size="sm" type="submit" loading={restoreDefault.pending} aria-label="Make the shipped default current">
+												<History size={ICON.sm} aria-hidden="true" />
+											</Button>
+										</form>
+									{/if}
+								</td>
+							{/if}
 						</tr>
 					</tbody>
 				</Table>

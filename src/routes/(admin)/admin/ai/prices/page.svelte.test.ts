@@ -52,7 +52,7 @@ describe('AI prices page', () => {
 	it('marks the page Beta beside its title', () => {
 		const { getByTestId } = setup();
 		expect(getByTestId('page-title').textContent?.trim()).toBe('AI prices');
-		expect(getByTestId('page-actions').textContent).toContain('Beta');
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
 	});
 
 	it('edits a row in the drawer, keyed by its kind and model, and offers Save', async () => {
@@ -102,6 +102,7 @@ describe('AI prices page', () => {
 		expect(container.querySelector('tbody button')).toBeNull();
 		expect(container.querySelector('tbody tr')?.textContent).toContain('$0.0025');
 		expect(queryByRole('button', { name: /new price/i })).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('matches a saved result to its row', () => {
@@ -195,5 +196,12 @@ describe('AI prices table', () => {
 		const row = container.querySelector('tbody tr') as HTMLElement;
 		const updated = [...row.querySelectorAll('td')][5];
 		expect(updated.getAttribute('data-cell')).toBe('nowrap');
+	});
+});
+
+describe('the actions column', () => {
+	it('leaves the column out for a reader without the actions', () => {
+		const { container } = setup({ isSuperAdmin: false });
+		expect(container.querySelector('thead th:last-child')?.textContent?.trim()).toBe('Updated');
 	});
 });

@@ -58,14 +58,15 @@
 	const pageParams = $derived<Record<string, string>>(data.days === DEFAULT_DASHBOARD_DAYS ? {} : { days: String(data.days) });
 </script>
 
-<PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide">
-	{#snippet actions()}
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={() => (open = true)} disabled={ceiling !== null}>
+		<Plus size={ICON.sm} aria-hidden="true" /> New provider
+	</Button>
+{/snippet}
+
+<PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide" actions={canWrite ? headerActions : undefined}>
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if canWrite}
-			<Button variant="primary" size="sm" onclick={() => (open = true)} disabled={ceiling !== null}>
-				<Plus size={ICON.sm} aria-hidden="true" /> New provider
-			</Button>
-		{/if}
 	{/snippet}
 
 	<AiSection level={2} tab="providers" gate={data.gate} layoutGate={data.aiLayoutGate} noun="providers">
@@ -81,10 +82,10 @@
 				{/if}
 			</div>
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-				<Stat size="sm" mono label="Providers" value="{formatCount(data.dashboard.enabled_providers)}/{formatCount(data.dashboard.total_providers)}" sub="enabled" />
-				<Stat size="sm" mono label="Calls" value={formatCount(data.dashboard.total_calls)} />
-				<Stat size="sm" mono label="Average latency" value="{Math.round(data.dashboard.avg_latency_ms)} ms" />
-				<Stat size="sm" mono label="Cost" value={formatUsd(data.dashboard.total_cost)} />
+				<Stat size="sm" label="Providers" value="{formatCount(data.dashboard.enabled_providers)}/{formatCount(data.dashboard.total_providers)}" sub="enabled" />
+				<Stat size="sm" label="Calls" value={formatCount(data.dashboard.total_calls)} />
+				<Stat size="sm" label="Average latency" value="{Math.round(data.dashboard.avg_latency_ms)} ms" />
+				<Stat size="sm" label="Cost" value={formatUsd(data.dashboard.total_cost)} />
 			</div>
 		{/if}
 
@@ -108,7 +109,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Providers">
+			<Table actions label="Providers">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -117,7 +118,7 @@
 						<th scope="col">Modalities</th>
 						<th scope="col">Key</th>
 						<th scope="col">Status</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -153,7 +154,7 @@
 									<Badge tone="neutral" dot>Disabled</Badge>
 								{/if}
 							</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/providers/{p.id}" variant="ghost" size="sm">
 									{data.isSuperAdmin ? 'Manage' : 'View'} <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

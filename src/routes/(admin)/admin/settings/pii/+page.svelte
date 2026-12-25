@@ -181,14 +181,13 @@
 			<!-- What is running, which is the presets this tenant has not
 			     replaced plus its own enabled rules. The presets alone are not
 			     what masks a value. -->
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label="Rules applied"
 				value={rules.filter((r) => !overridden.has(r.name.toUpperCase())).length + enabledCount}
 			/>
-			<Stat size="sm" mono label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
-			<Stat size="sm" mono label="Mask styles" value={formatCount(tags.length)} />
+			<Stat class="tabular-nums" size="sm" label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
+			<Stat class="tabular-nums" size="sm" label="Mask styles" value={formatCount(tags.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">
@@ -207,7 +206,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Your own rules">
+				<Table actions label="Your own rules">
 					<thead>
 						<tr>
 							<th scope="col">Order</th>
@@ -215,7 +214,7 @@
 							<th scope="col">Matches</th>
 							<th scope="col">Replaced with</th>
 							<th scope="col">State</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -237,7 +236,7 @@
 										<Badge tone="neutral">Off</Badge>
 									{/if}
 								</td>
-								<td data-cell="nowrap" class="text-right">
+								<td>
 									<Button variant="ghost" size="sm" aria-label={`Edit ${rule.name}`} onclick={() => edit(rule)}>
 										<Pencil size={ICON.sm} />
 									</Button>

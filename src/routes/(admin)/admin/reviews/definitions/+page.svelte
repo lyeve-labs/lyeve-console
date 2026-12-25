@@ -73,20 +73,22 @@
 	}
 </script>
 
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={openCreate} disabled={atCeiling}>
+		<Plus size={ICON.sm} />
+		New definition
+	</Button>
+{/snippet}
+
 <PageShell
 	title="Reviews"
 	documentTitle="Definitions - Reviews"
 	description="Define the review stages content moves through."
 	width="wide"
+	actions={data.definitions.ok ? headerActions : undefined}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if data.definitions.ok}
-			<Button variant="primary" size="sm" onclick={openCreate} disabled={atCeiling}>
-				<Plus size={ICON.sm} />
-				New definition
-			</Button>
-		{/if}
 	{/snippet}
 
 	{#if (!open || !createFailed) && (formError || refused)}
@@ -132,14 +134,14 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Review definitions">
+			<Table actions label="Review definitions">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
 						<th scope="col">Content type</th>
 						<th scope="col">Stages</th>
 						<th scope="col">On approval</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -176,7 +178,7 @@
 									{row.definition.publish_on_approve ? 'Publishes' : 'No change'}
 								</Badge>
 							</td>
-							<td data-cell="nowrap" class="text-right">
+							<td>
 								<form method="POST" action="?/delete" use:enhance={deleteDefinition(row.definition.name)}>
 									<input type="hidden" name="id" value={row.definition.id} />
 									<Button

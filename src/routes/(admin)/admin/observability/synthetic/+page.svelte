@@ -279,16 +279,15 @@
 		<FormErrors message={formError || undefined} refused={pageRefusal} />
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
+			<Stat size="sm" label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
 			<Stat
 				size="sm"
-				mono
 				label="Failing"
 				value={failing}
 				sub={pageNote}
 				tone={failing > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="Paused" value={paused} sub={pageNote} />
+			<Stat size="sm" label="Paused" value={paused} sub={pageNote} />
 		</div>
 
 		{#if !data.alerts.ok}
@@ -378,7 +377,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Probes">
+				<Table actions label="Probes">
 					<thead>
 						<tr>
 							<th scope="col">Probe</th>
@@ -414,7 +413,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{p.last_run_at ? formatDateTime(p.last_run_at) : 'Never'}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/run" use:enhance={runNow(p)}>
 											<input type="hidden" name="id" value={p.id} />

@@ -124,3 +124,10 @@ describe('heading outline', () => {
 		expect(outlineSkips(container)).toEqual([]);
 	});
 });
+
+describe('the Beta mark', () => {
+	it('sits beside the title', () => {
+		render(CustomizationPage, { props: props() });
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});

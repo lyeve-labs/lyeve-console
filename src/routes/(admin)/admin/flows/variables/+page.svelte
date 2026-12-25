@@ -161,7 +161,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Variables">
+			<Table actions label="Variables">
 				<thead>
 					<tr>
 						<th scope="col">Key</th>

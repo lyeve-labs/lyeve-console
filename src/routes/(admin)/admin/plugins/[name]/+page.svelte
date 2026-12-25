@@ -83,12 +83,26 @@
 	<Activity size={ICON.lg} />
 {/snippet}
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
+<!-- The settings page is a super admin's alone. -->
+{#snippet headerActions()}
+	<Button variant="secondary" size="sm" href="/admin/settings/configuration?plugin={encodeURIComponent(pluginName)}">
+		<Settings size={ICON.sm} />
+		Settings
+	</Button>
+{/snippet}
+
 <PageShell
 	{title}
 	documentTitle={`${title} - Plugins`}
 	description={plugin?.description || 'See what this plugin does and the routes it serves on this engine.'}
 	width="wide"
 	{back}
+	badge={plugin?.beta ? betaBadge : undefined}
+	actions={isSuperAdmin ? headerActions : undefined}
 >
 	{#snippet breadcrumb()}
 		<Breadcrumb
@@ -96,18 +110,6 @@
 		/>
 	{/snippet}
 
-	{#snippet actions()}
-		{#if plugin?.beta}
-			<Badge tone="violet" size="sm">Beta</Badge>
-		{/if}
-		<!-- The settings page is a super admin's alone. -->
-		{#if isSuperAdmin}
-			<Button variant="secondary" size="sm" href="/admin/settings/configuration?plugin={encodeURIComponent(pluginName)}">
-				<Settings size={ICON.sm} />
-				Settings
-			</Button>
-		{/if}
-	{/snippet}
 
 	{#if data.statusGate}
 		<GateNotice level={2} gate={data.statusGate} {title} absent="" />
@@ -196,10 +198,10 @@
 				/>
 			{:else}
 				<div class="grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="traffic-stats">
-					<Stat size="sm" label="Requests sampled" mono value={formatCount(data.traffic.count)} />
-					<Stat size="sm" label="Average" mono value={formatNs(data.traffic.avg_duration_ns)} />
-					<Stat size="sm" label="Slowest" mono value={formatNs(data.traffic.max_duration_ns)} />
-					<Stat size="sm" label="Allocated" mono value={formatBytes(data.traffic.total_alloc_bytes)} />
+					<Stat size="sm" label="Requests sampled" value={formatCount(data.traffic.count)} />
+					<Stat size="sm" label="Average" value={formatNs(data.traffic.avg_duration_ns)} />
+					<Stat size="sm" label="Slowest" value={formatNs(data.traffic.max_duration_ns)} />
+					<Stat size="sm" label="Allocated" value={formatBytes(data.traffic.total_alloc_bytes)} />
 				</div>
 				<p class="text-xs text-faint">
 					Across every tenant, from the profiler's recent sample. Resetting the profiler restarts the count.

@@ -56,6 +56,7 @@
 
 {#if deliveries}
 	{@const items = deliveries.read.ok ? deliveries.read.value : []}
+	{@const retryable = items.some((d) => !d.success || retryResults[d.id] !== undefined)}
 	<Drawer open title="Delivery history for {name}" size="xl" onclose={close}>
 	{#snippet children()}
 			<FormErrors message={failure?.error || undefined} refused={formRefusal(failure)} />
@@ -77,7 +78,7 @@
 				{#if items.length >= deliveries.limit}
 					<p class="mb-2 text-xs text-muted">Showing the newest {deliveries.limit} attempts. Older attempts are stored but not shown here.</p>
 				{/if}
-				<Table label="Delivery history">
+				<Table actions={retryable} label="Delivery history">
 					<thead>
 						<tr>
 							<th scope="col">Time</th>
@@ -86,7 +87,9 @@
 							<th scope="col">Status</th>
 							<th scope="col">Duration</th>
 							<th scope="col">Result</th>
-							<th scope="col">Retry</th>
+							{#if retryable}
+								<th scope="col">Retry</th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -129,41 +132,43 @@
 										</span>
 									{/if}
 								</td>
-								<td>
-									{#if !d.success}
-										{@const retry = tracked(() => {})}
-										<form method="POST" action="?/retry-delivery" use:enhance={retry.enhance}>
-											<input type="hidden" name="id" value={deliveries.id} />
-											<input type="hidden" name="delivery_id" value={d.id} />
-											<Button
-												variant="ghost"
-												size="sm"
-												type="submit"
-												disabled={held !== null}
-												loading={retry.pending}
-												title="Retry this delivery"
-												aria-label="Retry the delivery attempted at {formatDateTime(
-													d.attempted_at
-												)}"
-											>
-												<RotateCcw size={ICON.sm} />
-											</Button>
-										</form>
-									{/if}
-									<!-- The plugin answers a retry under the failed delivery's own id,
-									     so the result shows under that row's button, which stays for
-									     another try. -->
-									{#if retryResults[d.id]}
-										{@const rr = retryResults[d.id]}
-										<div class="grid" transition:motion.collapse>
-											<div class="min-h-0">
-												<span class="text-xs break-words {rr.success ? 'text-success' : 'text-danger'}">
-													{rr.message}
-												</span>
+								{#if retryable}
+									<td>
+										{#if !d.success}
+											{@const retry = tracked(() => {})}
+											<form method="POST" action="?/retry-delivery" use:enhance={retry.enhance}>
+												<input type="hidden" name="id" value={deliveries.id} />
+												<input type="hidden" name="delivery_id" value={d.id} />
+												<Button
+													variant="ghost"
+													size="sm"
+													type="submit"
+													disabled={held !== null}
+													loading={retry.pending}
+													title="Retry this delivery"
+													aria-label="Retry the delivery attempted at {formatDateTime(
+														d.attempted_at
+													)}"
+												>
+													<RotateCcw size={ICON.sm} />
+												</Button>
+											</form>
+										{/if}
+										<!-- The plugin answers a retry under the failed delivery's own id,
+										     so the result shows under that row's button, which stays for
+										     another try. -->
+										{#if retryResults[d.id]}
+											{@const rr = retryResults[d.id]}
+											<div class="grid" transition:motion.collapse>
+												<div class="min-h-0">
+													<span class="text-xs break-words {rr.success ? 'text-success' : 'text-danger'}">
+														{rr.message}
+													</span>
+												</div>
 											</div>
-										</div>
-									{/if}
-								</td>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

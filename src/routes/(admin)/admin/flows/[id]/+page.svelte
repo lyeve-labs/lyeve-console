@@ -893,7 +893,7 @@
 						{:else if data.runs.value.rows.length === 0}
 							<p class="text-sm text-muted">No runs yet.</p>
 						{:else}
-							<Table hoverable label="Runs">
+							<Table actions hoverable label="Runs">
 								<thead>
 									<tr>
 										<th scope="col">Status</th>

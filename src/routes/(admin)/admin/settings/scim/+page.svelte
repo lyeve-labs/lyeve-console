@@ -178,7 +178,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Connections" value={formatCount(data.providers.length)} />
+			<Stat size="sm" label="Connections" value={formatCount(data.providers.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">
@@ -232,13 +232,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Connections">
+				<Table actions={canWrite} label="Connections">
 					<thead>
 						<tr>
 							<th scope="col">Connection</th>
 							<th scope="col">Deprovisioned accounts are</th>
 							<th scope="col">Created</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -258,8 +260,8 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(p.created_at)}
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											<Button
 												variant="ghost"
@@ -282,8 +284,8 @@
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

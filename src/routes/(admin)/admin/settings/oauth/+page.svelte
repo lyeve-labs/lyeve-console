@@ -153,8 +153,8 @@
 
 	{#if data.providers.ok}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={formatCount(providers.length)} />
-			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
+			<Stat size="sm" label="Providers" value={formatCount(providers.length)} />
+			<Stat size="sm" label="Enabled" value={formatCount(enabledCount)} />
 		</div>
 	{/if}
 
@@ -190,7 +190,7 @@
 					description="The search covers each provider's name, issuer and client ID."
 				/>
 			{:else}
-				<Table label="Providers">
+				<Table actions label="Providers">
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
@@ -220,7 +220,7 @@
 									<span class="font-mono">{provider.roles_claim}</span>{#if shownRoles(provider)}, default
 										{shownRoles(provider)}{/if}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<Button
 											variant="ghost"

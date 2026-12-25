@@ -112,16 +112,19 @@
 	</ul>
 {/snippet}
 
+<!-- The tenant's own layout is marked beta with the rest of customization. -->
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Dashboard"
 	description="See what changed and what needs attention."
 	width="wide"
+	badge={data.composed ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.composed}
-			<!-- The tenant's own layout: marked beta with the rest of
-			     customization, and one click from its editor for an admin. -->
-			<Badge tone="violet" size="sm">Beta</Badge>
 			{#if data.isAdmin}
 				<Button variant="secondary" size="sm" href="/admin/settings/customization/dashboard">
 					<Pencil size={ICON.sm} /> Edit dashboard
@@ -278,7 +281,6 @@
 						<Stat
 							class="h-full"
 							label="Content types"
-							accent="neutral"
 							value={schemas ? formatCount(schemas.length) : NO_VALUE}
 							sub={collectionsSub}
 						/>
@@ -290,7 +292,6 @@
 					<a href="/admin/content" class="block h-full rounded-card outline-none transition-shadow hover:ring-1 hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-focus">
 						<Stat class="h-full"
 							label="Entries"
-							accent="neutral"
 							value={data.entryTotal === null ? NO_VALUE : formatCount(data.entryTotal)}
 							sub={data.entryTotal === null ? 'entries unavailable' : (entriesSub ?? 'across every content type')}
 						/>
@@ -309,7 +310,6 @@
 						<a href="/admin/analytics" class="block h-full rounded-card outline-none transition-shadow hover:ring-1 hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-focus">
 							<Stat class="h-full"
 								label="P95 latency, {data.window}"
-								accent="neutral"
 								value={data.requests ? ms(data.requests.p95) : NO_VALUE}
 								sub={data.requests ? 'average across endpoints' : 'analytics unavailable'}
 							/>

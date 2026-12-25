@@ -83,19 +83,18 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	documentTitle="Prices - Tenant costs"
 	description="Set the price this tenant pays for each resource."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
-	{#snippet actions()}
-		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
-		{/if}
-	{/snippet}
-
 	<CostTabs active="prices" />
 
 	{#if !data.enabled}

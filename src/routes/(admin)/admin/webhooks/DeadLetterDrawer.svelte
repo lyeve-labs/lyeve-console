@@ -46,6 +46,9 @@
 	/** What a row's last replay or dismissal came to. `done` means it left the queue. */
 	type Outcome = { text: string; done: boolean };
 	let deadLetterResults = $state<Record<string, Outcome>>({});
+	const withActions = $derived(
+		deadLetterItems.some((dl) => deadLetterResults[dl.id] !== undefined || dl.status === 'pending'),
+	);
 
 	/**
 	 * The plugin marks an entry replayed only when the receiver answers 2xx,
@@ -132,7 +135,7 @@
 						{refusalText(held)} You can still delete entries.
 					</p>
 				{/if}
-				<Table label="Dead letters">
+				<Table actions={withActions} label="Dead letters">
 					<thead>
 						<tr>
 							<th scope="col">Webhook</th>
@@ -141,7 +144,9 @@
 							<th scope="col">Last error</th>
 							<th scope="col">Status</th>
 							<th scope="col">Dead at</th>
-							<th scope="col">Actions</th>
+							{#if withActions}
+								<th scope="col">Actions</th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -172,59 +177,59 @@
 									<span class="whitespace-nowrap">{day}</span>
 									<span class="whitespace-nowrap">{clock.join(' ')}</span>
 								</td>
-								<td>
-									{#if outcome}
-										<span class="text-xs text-muted" data-testid="dead-letter-outcome">{outcome.text}</span>
-									{/if}
-									{#if dl.status === 'pending' && !outcome?.done}
-										{@const replay = tracked(() => {})}
-										{@const dismiss = tracked(() => {})}
-										<!-- min-w-max: a button's smallest width leaves out its icon, so a
-										     column squeezed to that width drew three blank buttons. -->
-										<div class="flex min-w-max items-center gap-1">
-											<form method="POST" action="?/dead-letter-replay" use:enhance={replay.enhance}>
-												<input type="hidden" name="id" value={dl.id} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													title="Replay"
-													disabled={held !== null}
-													loading={replay.pending}
-													aria-label="Replay the dead letter from {dl.webhook_name}"
-												>
-													<RotateCcw size={ICON.sm} />
-												</Button>
-											</form>
-											<form method="POST" action="?/dead-letter-dismiss" use:enhance={dismiss.enhance}>
-												<input type="hidden" name="id" value={dl.id} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													title="Dismiss"
-													disabled={held !== null}
-													loading={dismiss.pending}
-													aria-label="Dismiss the dead letter from {dl.webhook_name}"
-												>
-													<XCircle size={ICON.sm} />
-												</Button>
-											</form>
-											<form method="POST" action="?/dead-letter-delete" use:enhance={deletePermanently(dl)}>
-												<input type="hidden" name="id" value={dl.id} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													title="Delete permanently"
-													aria-label="Delete the dead letter from {dl.webhook_name} permanently"
-												>
-													<Trash2 size={ICON.sm} class="text-danger" />
-												</Button>
-											</form>
-										</div>
-									{/if}
-								</td>
+								{#if withActions}
+									<td>
+										{#if outcome}
+											<span class="text-xs text-muted" data-testid="dead-letter-outcome">{outcome.text}</span>
+										{/if}
+										{#if dl.status === 'pending' && !outcome?.done}
+											{@const replay = tracked(() => {})}
+											{@const dismiss = tracked(() => {})}
+											<div class="flex items-center gap-1">
+												<form method="POST" action="?/dead-letter-replay" use:enhance={replay.enhance}>
+													<input type="hidden" name="id" value={dl.id} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														title="Replay"
+														disabled={held !== null}
+														loading={replay.pending}
+														aria-label="Replay the dead letter from {dl.webhook_name}"
+													>
+														<RotateCcw size={ICON.sm} />
+													</Button>
+												</form>
+												<form method="POST" action="?/dead-letter-dismiss" use:enhance={dismiss.enhance}>
+													<input type="hidden" name="id" value={dl.id} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														title="Dismiss"
+														disabled={held !== null}
+														loading={dismiss.pending}
+														aria-label="Dismiss the dead letter from {dl.webhook_name}"
+													>
+														<XCircle size={ICON.sm} />
+													</Button>
+												</form>
+												<form method="POST" action="?/dead-letter-delete" use:enhance={deletePermanently(dl)}>
+													<input type="hidden" name="id" value={dl.id} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														title="Delete permanently"
+														aria-label="Delete the dead letter from {dl.webhook_name} permanently"
+													>
+														<Trash2 size={ICON.sm} class="text-danger" />
+													</Button>
+												</form>
+											</div>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

@@ -226,7 +226,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Connected agents">
+					<Table actions label="Connected agents">
 						<thead>
 							<tr>
 								<th scope="col">Agent</th>
@@ -252,7 +252,7 @@
 									</td>
 									<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(a.first_used_at)}</td>
 									<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(a.last_used_at)}</td>
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											{#if a.disconnected_at}
 												{@const allow = tracked(() => {})}

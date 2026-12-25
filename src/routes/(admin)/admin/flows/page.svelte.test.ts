@@ -93,7 +93,7 @@ describe('flows list page', () => {
 			last_run: { id: 'r1', status: 'succeeded' as const, started_at: new Date(Date.now() - 120_000).toISOString(), duration_ms: 40 },
 		};
 		const { container, getByText } = setup({ flows: [fixtureFlow, active] });
-		expect(getByText('Beta')).toBeTruthy();
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('Draft');
@@ -207,6 +207,11 @@ describe('flows list page', () => {
 		cleanup();
 		const admin = setup();
 		expect(admin.container.querySelector('a[href="/admin/flows/datasources"]')).not.toBeNull();
+	});
+
+	it('draws no header actions for a reader who can neither open the admin routes nor create', () => {
+		const { container } = setup({ user: { roles: ['editor'] }, canCreate: false });
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('filters by status and search through query parameters', () => {
@@ -457,6 +462,13 @@ describe('flows list page role grants', () => {
 		const { getByLabelText, queryByLabelText } = setup({ flows: [{ ...fixtureFlow, actions: ['read', 'update'] }, other] });
 		expect(getByLabelText('Delete Send receipt')).toBeTruthy();
 		expect(queryByLabelText(`Delete ${fixtureFlow.name}`)).toBeNull();
+	});
+
+	it('draws no actions column when no listed flow carries delete', () => {
+		const { container } = setup({ flows: [{ ...fixtureFlow, actions: ['read', 'update'] }] });
+		const headings = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(headings).not.toContain('Actions');
+		expect(headings.at(-1)).toBe('Last run');
 	});
 
 	it('draws everything when the engine carries no grants', () => {

@@ -71,7 +71,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('reviews page', () => {
 	it('opens on the Assignments tab under the Beta badge', () => {
 		render(ReviewsPage, { props: { data: data() } });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByRole('tab', { name: 'Assignments' }).getAttribute('aria-selected')).toBe('true');
 	});
 
