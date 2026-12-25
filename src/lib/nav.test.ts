@@ -430,35 +430,35 @@ describe('adminSection', () => {
 		// /admin/settings/license lives under a Settings node that also owns
 		// /admin/settings, and the shallower one matches too. Taking the first
 		// match would call every settings sub-page Settings.
-		expect(adminSection('/admin/settings/license', tree)).toBe('Settings / License');
+		expect(adminSection('/admin/settings/license', tree)).toEqual(['Settings', 'License']);
 	});
 
 	it('names content activity from its own row, not the content one', () => {
-		expect(adminSection('/admin/content-activity', tree)).toBe('Insight / Content activity');
-		expect(adminSection('/admin/content-activity', adminNav(['admin']))).toBe('Insight / Content activity');
+		expect(adminSection('/admin/content-activity', tree)).toEqual(['Insight', 'Content activity']);
+		expect(adminSection('/admin/content-activity', adminNav(['admin']))).toEqual(['Insight', 'Content activity']);
 	});
 
 	it('names a section from its own entry', () => {
-		expect(adminSection('/admin/settings', tree)).toBe('Settings');
+		expect(adminSection('/admin/settings', tree)).toEqual(['Settings']);
 	});
 
 	it('ignores a trailing slash', () => {
-		expect(adminSection('/admin/settings/', tree)).toBe('Settings');
+		expect(adminSection('/admin/settings/', tree)).toEqual(['Settings']);
 	});
 
 	it('falls back to the product name for a route with no nav entry', () => {
-		expect(adminSection('/admin/nowhere', tree)).toBe('LyEve Console');
+		expect(adminSection('/admin/nowhere', tree)).toEqual(['LyEve Console']);
 	});
 
 	it('files a page where the sidebar files it, not where its URL is mounted', () => {
-		expect(adminSection('/admin/settings/graphql', tree)).toBe('Delivery / GraphQL');
-		expect(adminSection('/admin/settings/oauth', tree)).toBe('Access / OAuth providers');
-		expect(adminSection('/admin/api-labs', tree)).toBe('Delivery / API labs');
+		expect(adminSection('/admin/settings/graphql', tree)).toEqual(['Delivery', 'GraphQL']);
+		expect(adminSection('/admin/settings/oauth', tree)).toEqual(['Access', 'OAuth providers']);
+		expect(adminSection('/admin/api-labs', tree)).toEqual(['Delivery', 'API labs']);
 	});
 
 	it('keeps the last two labels of a deep trail', () => {
 		expect(adminTrail('/admin/observability/queries', tree)).toEqual(['Observability', 'Slow queries']);
-		expect(adminSection('/admin/ai/providers/p1', tree)).toBe('AI / Providers');
+		expect(adminSection('/admin/ai/providers/p1', tree)).toEqual(['AI', 'Providers']);
 	});
 
 	it('files every tab under the row of its area', () => {
@@ -477,23 +477,23 @@ describe('adminSection', () => {
 	});
 
 	it('names a depth-0 destination and its detail pages by the destination alone', () => {
-		expect(adminSection('/admin/flows', tree)).toBe('Flows');
-		expect(adminSection('/admin/flows/f1', tree)).toBe('Flows');
+		expect(adminSection('/admin/flows', tree)).toEqual(['Flows']);
+		expect(adminSection('/admin/flows/f1', tree)).toEqual(['Flows']);
 	});
 
 	it('names a page with no sidebar row by its own title, under the row that encloses it', () => {
 		for (const roles of [['super_admin'], ['viewer']]) {
 			const nav = adminNav(roles);
-			expect(adminSection('/admin/settings/mfa', nav)).toBe('Settings / Two-factor authentication');
-			expect(adminSection('/admin/settings/devices', nav)).toBe('Settings / Trusted devices');
-			expect(adminSection('/admin/settings/account', nav)).toBe('Settings / Account and appearance');
-			expect(adminSection('/admin/settings/connected-editors', nav)).toBe('Settings / Builder connections');
-			expect(adminSection('/admin/settings/connected-editors/builder', nav)).toBe('Settings / Builder connections');
+			expect(adminSection('/admin/settings/mfa', nav)).toEqual(['Settings', 'Two-factor authentication']);
+			expect(adminSection('/admin/settings/devices', nav)).toEqual(['Settings', 'Trusted devices']);
+			expect(adminSection('/admin/settings/account', nav)).toEqual(['Settings', 'Account and appearance']);
+			expect(adminSection('/admin/settings/connected-editors', nav)).toEqual(['Settings', 'Builder connections']);
+			expect(adminSection('/admin/settings/connected-editors/builder', nav)).toEqual(['Settings', 'Builder connections']);
 		}
 		// A tenant's own page is named by its menu row when the menu lists it.
 		const custom = customizeNav(tree, { hidden: [], pinned: [], links: [], pages: [{ slug: 'launch', title: 'Launch' }] }, ['super_admin']);
-		expect(adminSection('/admin/pages/launch', custom)).toBe('Pages / Launch');
-		expect(adminSection('/admin/pages/launch', tree)).toBe('Pages');
+		expect(adminSection('/admin/pages/launch', custom)).toEqual(['Pages', 'Launch']);
+		expect(adminSection('/admin/pages/launch', tree)).toEqual(['Pages']);
 	});
 
 	it('names the deepest section this reader can actually see', () => {
@@ -501,15 +501,15 @@ describe('adminSection', () => {
 		// License row, so the page falls back to the section that encloses it
 		// rather than naming a destination that is not in their nav.
 		const editor = adminNav(['editor']);
-		expect(adminSection('/admin/settings/license', editor)).toBe('Settings');
+		expect(adminSection('/admin/settings/license', editor)).toEqual(['Settings']);
 	});
 
 	it('does not let the dashboard claim a route with no entry', () => {
 		// Dashboard's href is /admin, which is a prefix of every admin route. A
 		// plain prefix test over every node would name every unmapped page
 		// Dashboard.
-		expect(adminSection('/admin', tree)).toBe('Dashboard');
-		expect(adminSection('/admin/nowhere', tree)).toBe('LyEve Console');
+		expect(adminSection('/admin', tree)).toEqual(['Dashboard']);
+		expect(adminSection('/admin/nowhere', tree)).toEqual(['LyEve Console']);
 	});
 });
 

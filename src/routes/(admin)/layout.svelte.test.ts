@@ -249,7 +249,14 @@ describe('admin shell header', () => {
 	it('names a page the sidebar does not list by its own title', async () => {
 		await mount(SUPER, '/admin/settings/mfa');
 
-		expect(screen.getByText('Settings / Two-factor authentication')).toBeTruthy();
+		const crumb = screen.getByText('Settings /').parentElement;
+		expect(crumb?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Settings / Two-factor authentication');
+	});
+
+	it('hides the trail above the current page on a phone', async () => {
+		await mount(SUPER, '/admin/settings/mfa');
+
+		expect(screen.getByText('Settings /').classList).toContain('max-sm:hidden');
 	});
 });
 
