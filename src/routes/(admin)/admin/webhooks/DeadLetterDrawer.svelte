@@ -132,7 +132,7 @@
 						{refusalText(held)} You can still delete entries.
 					</p>
 				{/if}
-				<Table label="Dead letters">
+				<Table actions label="Dead letters">
 					<thead>
 						<tr>
 							<th scope="col">Webhook</th>
@@ -179,9 +179,7 @@
 									{#if dl.status === 'pending' && !outcome?.done}
 										{@const replay = tracked(() => {})}
 										{@const dismiss = tracked(() => {})}
-										<!-- min-w-max: a button's smallest width leaves out its icon, so a
-										     column squeezed to that width drew three blank buttons. -->
-										<div class="flex min-w-max items-center gap-1">
+										<div class="flex items-center gap-1">
 											<form method="POST" action="?/dead-letter-replay" use:enhance={replay.enhance}>
 												<input type="hidden" name="id" value={dl.id} />
 												<Button

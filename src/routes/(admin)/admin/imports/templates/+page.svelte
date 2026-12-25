@@ -105,7 +105,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Mapping templates">
+			<Table actions label="Mapping templates">
 				<thead>
 					<tr>
 						<th scope="col">Template</th>

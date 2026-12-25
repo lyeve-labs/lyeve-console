@@ -312,7 +312,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table label="Users">
+			<Table actions label="Users">
 				<thead>
 					<tr>
 						<th scope="col">Email</th>

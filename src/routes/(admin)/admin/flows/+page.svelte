@@ -326,7 +326,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table hoverable label="Flows">
+			<Table actions hoverable label="Flows">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

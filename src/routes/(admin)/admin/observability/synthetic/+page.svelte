@@ -377,7 +377,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Probes">
+				<Table actions label="Probes">
 					<thead>
 						<tr>
 							<th scope="col">Probe</th>

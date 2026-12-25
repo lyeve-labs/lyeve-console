@@ -280,7 +280,7 @@
 					</p>
 				{/if}
 
-				<Table label="Content types" hoverable cell="truncate">
+				<Table actions label="Content types" hoverable cell="truncate">
 					<thead>
 						<tr>
 							{@render sortHeader('name', 'Content type', 'left')}

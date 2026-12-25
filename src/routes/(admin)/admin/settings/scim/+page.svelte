@@ -232,7 +232,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Connections">
+				<Table actions label="Connections">
 					<thead>
 						<tr>
 							<th scope="col">Connection</th>

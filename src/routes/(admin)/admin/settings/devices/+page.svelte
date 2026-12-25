@@ -154,7 +154,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Your trusted devices">
+				<Table actions label="Your trusted devices">
 					<thead>
 						<tr>
 							<th scope="col">Device</th>

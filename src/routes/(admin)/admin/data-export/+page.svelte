@@ -303,7 +303,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Exports">
+					<Table actions label="Exports">
 						<thead>
 							<tr>
 								<th scope="col">Name</th>
@@ -434,7 +434,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Schedules">
+				<Table actions label="Schedules">
 					<thead>
 						<tr>
 							<th scope="col">Name</th>

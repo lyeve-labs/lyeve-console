@@ -83,7 +83,7 @@
 	{#if columns.length === 0}
 		<p class="text-sm text-muted">No columns yet. Add one to start the table.</p>
 	{:else}
-		<Table label="Inline table" cell="auto">
+		<Table actions label="Inline table" cell="auto">
 			<thead>
 				<tr>
 					{#each head as { key, name }, c (key)}

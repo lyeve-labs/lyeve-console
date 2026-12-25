@@ -160,7 +160,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Prices">
+			<Table actions={data.isSuperAdmin} label="Prices">
 				<thead>
 					<tr>
 						<th scope="col">Kind</th>

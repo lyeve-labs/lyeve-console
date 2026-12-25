@@ -347,7 +347,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Datasources">
+			<Table actions label="Datasources">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

@@ -178,7 +178,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Capture rules">
+				<Table actions label="Capture rules">
 					<thead>
 						<tr>
 							<th scope="col">Route</th>

@@ -148,7 +148,7 @@
 					{which === 'allow' ? 'No address skips the rules.' : 'No address is refused.'}
 				</p>
 			{:else}
-				<Table label={title}>
+				<Table actions label={title}>
 					<thead>
 						<tr>
 							<th scope="col">Address</th>

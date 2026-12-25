@@ -337,7 +337,7 @@
 					description="Set a Pushgateway URL, an OTLP endpoint, a StatsD address or a New Relic key in the plugin's settings and restart the engine."
 				/>
 			{:else}
-				<Table label="Exporters">
+				<Table actions label="Exporters">
 					<thead>
 						<tr>
 							<th scope="col">Exporter</th>

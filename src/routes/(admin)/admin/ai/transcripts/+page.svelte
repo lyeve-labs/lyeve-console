@@ -88,7 +88,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Transcripts">
+			<Table actions label="Transcripts">
 				<thead>
 					<tr>
 						<th scope="col">Use case</th>

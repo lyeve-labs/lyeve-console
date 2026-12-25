@@ -131,7 +131,7 @@
 					as a set to replay them together and compare each response with the original.
 				</p>
 			{:else}
-				<Table label="Replay sets">
+				<Table actions label="Replay sets">
 					<thead>
 						<tr>
 							<th scope="col">Set</th>

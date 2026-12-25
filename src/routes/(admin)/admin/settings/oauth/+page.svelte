@@ -190,7 +190,7 @@
 					description="The search covers each provider's name, issuer and client ID."
 				/>
 			{:else}
-				<Table label="Providers">
+				<Table actions label="Providers">
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>

@@ -220,7 +220,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Response cache rules">
+					<Table actions label="Response cache rules">
 						<thead>
 							<tr>
 								<th scope="col">Route</th>

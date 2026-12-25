@@ -272,7 +272,7 @@
 					description="Clear the search, or turn on Show resources with no rule to include content types and flows without a rule of their own."
 				/>
 			{:else}
-				<Table label="Rules by role">
+				<Table actions label="Rules by role">
 					<thead>
 						<tr>
 							<th scope="col">Role and resource</th>
@@ -322,7 +322,7 @@
 								{/each}
 								<td class="max-sm:hidden"></td>
 								<td>
-									<div class="flex min-w-max justify-end">
+									<div class="flex justify-end">
 										<Button
 											variant="ghost"
 											size="sm"

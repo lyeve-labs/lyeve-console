@@ -172,7 +172,7 @@
 		{#if overview}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Global limit</SectionHeading>
-				<Table label="Global limit">
+				<Table actions label="Global limit">
 					<thead>
 						<tr>
 							<th scope="col">Applies to</th>
@@ -233,7 +233,7 @@
 						Your license does not include changing them.
 					{/if}
 				</p>
-				<Table label="Protections">
+				<Table actions label="Protections">
 					<thead>
 						<tr>
 							<th scope="col">Protection</th>
@@ -339,7 +339,7 @@
 					</EmptyState>
 				{/if}
 			{:else}
-				<Table label="Custom rules">
+				<Table actions label="Custom rules">
 					<thead>
 						<tr>
 							<th scope="col">Endpoint</th>

@@ -84,7 +84,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Pages">
+				<Table actions label="Pages">
 					<thead>
 						<tr>
 							<th scope="col">Page</th>

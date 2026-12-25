@@ -77,7 +77,7 @@
 				{#if items.length >= deliveries.limit}
 					<p class="mb-2 text-xs text-muted">Showing the newest {deliveries.limit} attempts. Older attempts are stored but not shown here.</p>
 				{/if}
-				<Table label="Delivery history">
+				<Table actions label="Delivery history">
 					<thead>
 						<tr>
 							<th scope="col">Time</th>

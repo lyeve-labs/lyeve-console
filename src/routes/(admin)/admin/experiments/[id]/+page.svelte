@@ -252,7 +252,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Variants">
+			<Table actions label="Variants">
 				<thead>
 					<tr>
 						<th scope="col">Variant</th>
@@ -318,7 +318,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Metrics">
+			<Table actions label="Metrics">
 				<thead>
 					<tr>
 						<th scope="col">Metric</th>

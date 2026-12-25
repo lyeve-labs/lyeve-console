@@ -131,7 +131,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Providers">
+				<Table actions label="Providers">
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>

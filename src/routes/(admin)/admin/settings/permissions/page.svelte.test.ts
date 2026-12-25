@@ -983,3 +983,15 @@ describe('permissions page key and phone layout', () => {
 		expect(said(line)).toContain('editor is allowed read on some content types.');
 	});
 });
+
+describe('rule controls on a narrow table', () => {
+	// The kit pins the last column and keeps each button at its icon's width,
+	// so a phone that scrolls the matrix sideways keeps the controls whole.
+	it('keeps the role and rule controls in the pinned last column', () => {
+		const { container } = setup();
+		const add = container.querySelector('button[aria-label="Add a content type rule for editor"]') as HTMLElement;
+		const cell = add.closest('td') as HTMLElement;
+		expect(cell.nextElementSibling).toBeNull();
+		expect(cell.closest('[class~="[&_tr>:last-child:not([colspan])]:sticky"]')).not.toBeNull();
+	});
+});

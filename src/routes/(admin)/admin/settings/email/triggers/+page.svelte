@@ -162,7 +162,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<Table label="Email triggers">
+		<Table actions label="Email triggers">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

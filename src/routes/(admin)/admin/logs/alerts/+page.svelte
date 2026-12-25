@@ -144,7 +144,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Volume alert rules">
+				<Table actions={data.superAdmin} label="Volume alert rules">
 					<thead>
 						<tr>
 							<th scope="col">Watches</th>

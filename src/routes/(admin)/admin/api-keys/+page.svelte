@@ -297,7 +297,7 @@
 				The admin API refuses a key with an admin role. Move automation that calls it to <a class="underline" href="/admin/admin-tokens">admin tokens</a>. These keys still work on the content API.
 			</Alert>
 		{/if}
-		<Table label="API keys">
+		<Table actions label="API keys">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

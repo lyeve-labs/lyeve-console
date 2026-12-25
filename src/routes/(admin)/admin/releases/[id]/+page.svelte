@@ -293,7 +293,7 @@
 						{#snippet iconSnippet()}<FileText size={ICON.lg} />{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Entries in the release">
+					<Table actions label="Entries in the release">
 						<thead>
 							<tr>
 								<th scope="col">Entry</th>

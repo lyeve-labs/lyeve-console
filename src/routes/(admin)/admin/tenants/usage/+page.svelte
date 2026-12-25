@@ -317,7 +317,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Quotas">
+				<Table actions label="Quotas">
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
@@ -423,7 +423,7 @@
 				{#if isSuperAdmin && paidReason}
 					<p class="text-xs text-muted" data-testid="approve-held">{paidReason}</p>
 				{/if}
-				<Table label="Requests for more">
+				<Table actions label="Requests for more">
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>

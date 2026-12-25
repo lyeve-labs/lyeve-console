@@ -206,7 +206,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Your own rules">
+				<Table actions label="Your own rules">
 					<thead>
 						<tr>
 							<th scope="col">Order</th>

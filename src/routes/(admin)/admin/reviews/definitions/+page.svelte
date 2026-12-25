@@ -134,7 +134,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Review definitions">
+			<Table actions label="Review definitions">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

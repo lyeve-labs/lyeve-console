@@ -279,7 +279,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Storage">
+			<Table actions label="Storage">
 				<thead>
 					<tr>
 						<th scope="col">Provider</th>

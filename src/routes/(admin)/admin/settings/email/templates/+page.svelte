@@ -176,7 +176,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<Table label="Email templates">
+		<Table actions label="Email templates">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

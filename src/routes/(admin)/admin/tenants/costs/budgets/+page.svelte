@@ -149,7 +149,7 @@
 				<Alert tone="success" autoDismiss>Budgets saved.</Alert>
 			{/if}
 			{#if budgets && budgets.length > 0}
-				<Table label="Budgets">
+				<Table actions label="Budgets">
 					<thead>
 						<tr>
 							<th scope="col">Name</th>

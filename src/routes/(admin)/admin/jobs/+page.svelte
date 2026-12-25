@@ -219,7 +219,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-		<Table label="Scheduled jobs">
+		<Table actions label="Scheduled jobs">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

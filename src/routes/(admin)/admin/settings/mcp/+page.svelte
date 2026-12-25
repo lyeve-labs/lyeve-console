@@ -226,7 +226,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Connected agents">
+					<Table actions label="Connected agents">
 						<thead>
 							<tr>
 								<th scope="col">Agent</th>

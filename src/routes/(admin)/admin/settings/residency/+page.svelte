@@ -283,7 +283,7 @@
 						Showing the first 100 regions. Any others are not listed here.
 					</p>
 				{/if}
-				<Table label="Regions">
+				<Table actions label="Regions">
 					<thead>
 						<tr>
 							<th scope="col">Region</th>

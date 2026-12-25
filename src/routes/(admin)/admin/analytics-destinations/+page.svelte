@@ -171,7 +171,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Analytics destinations">
+				<Table actions label="Analytics destinations">
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -242,7 +242,7 @@
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Deliveries owed">
+				<Table actions label="Deliveries owed">
 					<thead>
 						<tr>
 							<th scope="col">Event</th>

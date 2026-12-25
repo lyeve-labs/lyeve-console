@@ -380,7 +380,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-		<Table label="Webhooks">
+		<Table actions label="Webhooks">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

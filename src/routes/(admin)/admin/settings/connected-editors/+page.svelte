@@ -322,7 +322,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Builder connections">
+				<Table actions label="Builder connections">
 					<thead>
 						<tr>
 							<th scope="col">Approved by</th>

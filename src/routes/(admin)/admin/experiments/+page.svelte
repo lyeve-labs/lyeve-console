@@ -244,7 +244,7 @@
 				{plural(running, 'experiment is', 'experiments are')} running and splitting traffic now.
 			</p>
 
-			<Table label="Experiments">
+			<Table actions label="Experiments">
 				<thead>
 					<tr>
 						<th scope="col">Experiment</th>

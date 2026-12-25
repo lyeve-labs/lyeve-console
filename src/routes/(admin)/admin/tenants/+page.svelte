@@ -260,7 +260,7 @@
 	{:else}
 		{@render toolbar()}
 
-		<Table label="Tenants">
+		<Table actions label="Tenants">
 			<thead>
 				<tr>
 					<th scope="col">Slug</th>

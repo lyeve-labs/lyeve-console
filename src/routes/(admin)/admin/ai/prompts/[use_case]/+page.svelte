@@ -86,7 +86,7 @@
 				{:else if form?.scope === 'restore' && 'version' in form}
 					<Alert tone="success" autoDismiss>Version {form.from} restored as version {form.version}.</Alert>
 				{/if}
-				<Table label="Versions">
+				<Table actions label="Versions">
 					<thead>
 						<tr>
 							<th scope="col">Version</th>

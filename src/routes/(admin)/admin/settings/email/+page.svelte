@@ -256,7 +256,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Email providers">
+			<Table actions label="Email providers">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

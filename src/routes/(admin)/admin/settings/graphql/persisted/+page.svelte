@@ -113,7 +113,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Persisted queries">
+				<Table actions label="Persisted queries">
 					<thead>
 						<tr>
 							<th scope="col">Operation</th>

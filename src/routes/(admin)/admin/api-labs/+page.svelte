@@ -131,7 +131,7 @@
 			</EmptyState>
 		{:else}
 			<div class="max-h-72 overflow-auto rounded border border-line">
-				<Table label="Choose an endpoint">
+				<Table actions label="Choose an endpoint">
 					<tbody>
 						{#each visible.slice(0, 200) as e (e.id)}
 							<tr>
@@ -142,15 +142,7 @@
 								     by the summary, it stacked one character per line. -->
 								<td class="min-w-56 font-mono text-xs [overflow-wrap:anywhere]">{e.path}</td>
 								<td class="hidden max-w-sm truncate text-xs text-faint sm:table-cell">{e.summary}</td>
-								<!-- On a narrow screen the row is wider than its scroll box, and the
-								     Select button sat past the edge. The cell sticks to the box's end
-								     so the button is always in view. It is painted with the table's
-								     opaque surface, and on hover the row's surface-2, so text
-								     scrolling under the cell never shows through. -->
-								<td
-									data-cell="nowrap"
-									class="sticky end-0 z-1 bg-surface transition-colors [tr:hover>&]:bg-surface-2"
-								>
+								<td data-cell="nowrap">
 									<Button
 										variant={selectedId === e.id ? 'primary' : 'ghost'}
 										size="sm"

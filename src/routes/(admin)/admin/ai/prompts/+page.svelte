@@ -28,7 +28,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Prompts">
+			<Table actions label="Prompts">
 				<thead>
 					<tr>
 						<th scope="col">Use case</th>

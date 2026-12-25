@@ -265,7 +265,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Policies">
+				<Table actions label="Policies">
 					<thead>
 						<tr>
 							<th scope="col">Covers</th>
@@ -351,7 +351,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Legal holds">
+				<Table actions label="Legal holds">
 					<thead>
 						<tr>
 							<th scope="col">Hold</th>

@@ -1266,7 +1266,7 @@
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
 			{/if}
-			<Table label="Entries">
+			<Table actions={canDelete} label="Entries">
 				<thead>
 					<tr>
 						{#if selectable}
@@ -1309,9 +1309,7 @@
 							{@render sortHeader('updated_at', 'Updated')}
 						{/if}
 						{#if canDelete}
-							<!-- The table aligns every heading to the start, so the label ends
-							     the column inside its own block, over the icons below it. -->
-							<th scope="col"><span class="block text-end">Actions</span></th>
+							<th scope="col">Actions</th>
 						{/if}
 					</tr>
 				</thead>
