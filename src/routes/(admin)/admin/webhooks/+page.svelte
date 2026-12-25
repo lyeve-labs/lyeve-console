@@ -380,7 +380,9 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-		<Table actions label="Webhooks">
+		<!-- The actions column stays unpinned: its six controls are 312px wide,
+		     which on a phone would leave 30px of the box for the data under them. -->
+		<Table label="Webhooks">
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

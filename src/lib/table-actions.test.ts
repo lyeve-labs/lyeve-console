@@ -11,6 +11,12 @@ import { describe, expect, it } from 'vitest';
 
 const ACTION_HEADINGS = /^(Actions|Row actions|Rule controls|Revoke|Export now|Retry)$/;
 
+/**
+ * Tables left unpinned, each for a reason its file states: a column so wide
+ * that pinning it leaves a phone too little of the box for the data.
+ */
+const UNPINNED = new Set(['src/routes/(admin)/admin/webhooks/+page.svelte']);
+
 /** The opening tag of every Table in a file, with the text of its head's last heading. */
 function tables(src: string): { tag: string; last: string; line: number }[] {
 	const found: { tag: string; last: string; line: number }[] = [];
@@ -35,7 +41,7 @@ describe('row actions columns', () => {
 		const unpinned: string[] = [];
 		for (const file of globSync('src/**/*.svelte')) {
 			for (const t of tables(readFileSync(file, 'utf8'))) {
-				if (!ACTION_HEADINGS.test(t.last)) continue;
+				if (!ACTION_HEADINGS.test(t.last) || UNPINNED.has(file)) continue;
 				const attrs = t.tag.replace(/\{[^}]*\}/g, '');
 				if (!/\sactions(\s|=|>|\/)/.test(attrs)) unpinned.push(`${file}:${t.line}`);
 			}
