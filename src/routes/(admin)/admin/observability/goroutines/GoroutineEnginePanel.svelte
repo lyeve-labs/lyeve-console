@@ -86,12 +86,13 @@
      instead of failing. -->
 <section class="flex flex-col gap-4" data-testid="goroutine-engine">
 	<div class="flex flex-wrap items-center gap-2">
+		<SectionHeading level={2}>Goroutine engine</SectionHeading>
 		<Badge tone="violet" size="sm">Beta</Badge>
 		<span class="text-xs text-faint">Changes apply to every replica and stay after a restart.</span>
 	</div>
 
 	{#if !geAnswered}
-		<EmptyState level={2}
+		<EmptyState
 			iconSnippet={noGoroutineEngine}
 			title="Goroutine engine unavailable"
 			description="Could not load the worker pool, parallel engine or async hook state. Reload the page to try again."
@@ -100,7 +101,7 @@
 		<div class="grid gap-4 md:grid-cols-2" data-testid="goroutine-views">
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Tracker</SectionHeading>
+					<SectionHeading level={3}>Tracker</SectionHeading>
 				{/snippet}
 				{#if ge.snapshot}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
@@ -116,7 +117,7 @@
 
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Worker pool</SectionHeading>
+					<SectionHeading level={3}>Worker pool</SectionHeading>
 				{/snippet}
 				{#if ge.pool}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
@@ -136,7 +137,7 @@
 
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Parallel engine</SectionHeading>
+					<SectionHeading level={3}>Parallel engine</SectionHeading>
 				{/snippet}
 				{#if ge.parallel}
 					<div class="grid grid-cols-2 gap-4">
@@ -150,7 +151,7 @@
 
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Async hooks</SectionHeading>
+					<SectionHeading level={3}>Async hooks</SectionHeading>
 				{/snippet}
 				{#if ge.asyncHooks}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
@@ -172,7 +173,7 @@
 		<Card>
 			{#snippet header()}
 				<div class="flex flex-wrap items-center gap-2">
-					<SectionHeading level={2}>Goroutines by owner</SectionHeading>
+					<SectionHeading level={3}>Goroutines by owner</SectionHeading>
 					<span class="ms-auto text-xs text-faint">{ge.byOwner.length} owners</span>
 				</div>
 			{/snippet}
@@ -219,7 +220,7 @@
 		<div class="grid gap-4 lg:grid-cols-3" data-testid="goroutine-tunables">
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Resize the pool</SectionHeading>
+					<SectionHeading level={3}>Resize the pool</SectionHeading>
 				{/snippet}
 				<form method="POST" action="?/pool" use:enhance={tunable('pool')} class="flex flex-col gap-4" aria-label="Resize the pool">
 					<fieldset disabled={!canTune || !ge.pool} class="flex flex-col gap-4">
@@ -242,7 +243,7 @@
 
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Parallel engine</SectionHeading>
+					<SectionHeading level={3}>Parallel engine</SectionHeading>
 				{/snippet}
 				<form method="POST" action="?/parallel" use:enhance={tunable('parallel')} class="flex flex-col gap-4" aria-label="Reconfigure the parallel engine">
 					<fieldset disabled={!canTune || !ge.parallel} class="flex flex-col gap-4">
@@ -275,7 +276,7 @@
 
 			<Card>
 				{#snippet header()}
-					<SectionHeading level={2}>Async hooks</SectionHeading>
+					<SectionHeading level={3}>Async hooks</SectionHeading>
 				{/snippet}
 				<form method="POST" action="?/asyncHooks" use:enhance={tunable('asyncHooks')} class="flex flex-col gap-4" aria-label="Reconfigure the async hooks">
 					<fieldset disabled={!canTune || !ge.asyncHooks} class="flex flex-col gap-4">

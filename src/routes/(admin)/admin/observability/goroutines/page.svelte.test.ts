@@ -244,11 +244,15 @@ describe('the goroutine engine page', () => {
 	});
 });
 
-// The tab strip names the open view, so no heading under it says it again.
+// The tab opens two panels, so the engine's own heading stays beside the
+// runtime's: without it the engine's eight cards became peers of the runtime
+// panel, and two of their names read twice at one level.
 describe('the open tab', () => {
-	it('is named once, by the tab', () => {
+	it('keeps one heading per panel, with each card under its own', () => {
 		const { container } = render(GoroutinesPage, { props: props() });
-		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(headingsRepeatingTab(container)).toEqual(['Goroutine engine']);
 		expect(outlineSkips(container)).toEqual([]);
+		const panels = [...container.querySelectorAll('h2')].map((h) => h.textContent?.trim());
+		expect(panels).toEqual(['Goroutine engine', 'Runtime and scaling']);
 	});
 });
