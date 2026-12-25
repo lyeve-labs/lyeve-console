@@ -79,8 +79,10 @@
 	description="Define the review stages content moves through."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		{#if data.definitions.ok}
 			<Button variant="primary" size="sm" onclick={openCreate} disabled={atCeiling}>
 				<Plus size={ICON.sm} />

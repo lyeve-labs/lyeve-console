@@ -101,7 +101,7 @@
 	description="See where each entry under review stands."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

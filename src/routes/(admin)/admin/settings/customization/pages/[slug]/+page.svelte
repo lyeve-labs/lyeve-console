@@ -151,8 +151,10 @@
 	width="wide"
 	back={{ href: '/admin/settings/customization/pages', label: 'Customization' }}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		<Button variant="secondary" size="sm" href="/admin/pages/{data.customPage.slug}">
 			<ExternalLink size={ICON.sm} /> View page
 		</Button>

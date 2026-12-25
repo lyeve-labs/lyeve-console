@@ -108,16 +108,20 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	documentTitle="Budgets - Tenant costs"
 	description="Set a budget and see how close spending is to it."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
 			<!-- A budget list that could not be read offers no write against it. -->
 			{#if budgets}
 				<Button variant="primary" size="sm" onclick={openCreate}>

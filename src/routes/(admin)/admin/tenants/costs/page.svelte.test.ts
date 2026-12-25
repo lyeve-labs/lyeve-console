@@ -50,7 +50,7 @@ describe('tenant costs page', () => {
 	it('renders the summary and the month under the strip', () => {
 		render(CostsPage, { props: { data: data(), form: null } });
 		expect(screen.getByRole('tab', { name: 'This month' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('12.50 USD')).toBeTruthy();
 		expect(screen.getByTestId('cost-summary').textContent).toContain('USD');
 		expect(screen.getByText('From 4 cost lines since the first of the month. Costs are updated every hour from the usage and AI meters.')).toBeTruthy();

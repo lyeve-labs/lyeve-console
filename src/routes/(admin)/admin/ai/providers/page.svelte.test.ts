@@ -37,7 +37,7 @@ describe('AI providers page', () => {
 	it('marks the page Beta beside its title', () => {
 		const { getByTestId } = setup();
 		expect(getByTestId('page-title').textContent?.trim()).toBe('AI providers');
-		expect(getByTestId('page-actions').textContent).toContain('Beta');
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
 	});
 
 	it('lists kind, priority, modalities and the key state per row', () => {

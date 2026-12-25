@@ -27,7 +27,7 @@ describe('tenant cost prices page', () => {
 	it('draws a price card per resource under the strip', () => {
 		render(PricesPage, { props: { data: data(), form: null } });
 		expect(screen.getByRole('tab', { name: 'Prices' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('Set by this tenant')).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Use default/ })).toBeTruthy();
 		expect(screen.getAllByRole('form', { name: /Price for/ })).toHaveLength(5);

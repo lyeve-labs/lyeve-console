@@ -29,7 +29,7 @@
 	description="Review every AI request from routes, flow nodes, the editor assistant and other plugins, with the prompt and the reply."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

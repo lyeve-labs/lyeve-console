@@ -77,7 +77,7 @@ describe('plugin detail page', () => {
 
 	it('marks a beta plugin, and only a beta one', () => {
 		renderPage({ ...SEARCH, beta: true });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		cleanup();
 		renderPage(SEARCH);
 		expect(screen.queryByText('Beta')).toBeNull();

@@ -80,7 +80,7 @@
 	description="Set this tenant's name, accent color, welcome line, logo and tab icon."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

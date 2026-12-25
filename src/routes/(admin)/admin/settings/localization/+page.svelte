@@ -91,7 +91,7 @@
 	width="wide"
 	back={{ href: '/admin/settings', label: 'Settings' }}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

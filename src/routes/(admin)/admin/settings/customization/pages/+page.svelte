@@ -43,7 +43,7 @@
 	description="Create pages for this tenant, each with its own menu entry."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

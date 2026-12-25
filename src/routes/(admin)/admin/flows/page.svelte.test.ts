@@ -93,7 +93,7 @@ describe('flows list page', () => {
 			last_run: { id: 'r1', status: 'succeeded' as const, started_at: new Date(Date.now() - 120_000).toISOString(), duration_ms: 40 },
 		};
 		const { container, getByText } = setup({ flows: [fixtureFlow, active] });
-		expect(getByText('Beta')).toBeTruthy();
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('Draft');

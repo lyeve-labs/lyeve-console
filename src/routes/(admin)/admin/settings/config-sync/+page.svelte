@@ -172,7 +172,7 @@
 	description="Move content types, flows, permission rules, webhooks and settings from one engine to another in one bundle. Content is never included."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

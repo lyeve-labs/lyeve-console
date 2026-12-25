@@ -210,8 +210,10 @@
 	width="wide"
 	back={{ href: '/admin/settings', label: 'Settings' }}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		{#if data.providers.ok}
 			<Button variant="secondary" size="sm" href="/admin/settings/email/templates">
 				<FileText size={ICON.sm} />

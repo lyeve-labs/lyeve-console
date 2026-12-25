@@ -83,7 +83,7 @@ describe('custom page editor', () => {
 
 	it('marks the editor as beta', () => {
 		mount();
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 	});
 });
 

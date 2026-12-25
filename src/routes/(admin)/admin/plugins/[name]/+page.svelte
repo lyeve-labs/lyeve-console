@@ -83,12 +83,17 @@
 	<Activity size={ICON.lg} />
 {/snippet}
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	{title}
 	documentTitle={`${title} - Plugins`}
 	description={plugin?.description || 'See what this plugin does and the routes it serves on this engine.'}
 	width="wide"
 	{back}
+	badge={plugin?.beta ? betaBadge : undefined}
 >
 	{#snippet breadcrumb()}
 		<Breadcrumb
@@ -97,9 +102,6 @@
 	{/snippet}
 
 	{#snippet actions()}
-		{#if plugin?.beta}
-			<Badge tone="violet" size="sm">Beta</Badge>
-		{/if}
 		<!-- The settings page is a super admin's alone. -->
 		{#if isSuperAdmin}
 			<Button variant="secondary" size="sm" href="/admin/settings/configuration?plugin={encodeURIComponent(pluginName)}">

@@ -195,8 +195,10 @@
 		description="Build custom API endpoints and automations on a canvas."
 		width="wide"
 	>
-		{#snippet actions()}
+		{#snippet badge()}
 			<Badge tone="violet" size="sm">Beta</Badge>
+		{/snippet}
+		{#snippet actions()}
 			{#if isAdmin}
 				<Button variant="ghost" size="sm" href="/admin/flows/datasources">
 					<Database size={ICON.sm} />

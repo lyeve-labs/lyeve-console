@@ -95,7 +95,7 @@ describe('the role split', () => {
 			TelemetryPage,
 			props({ superAdmin: false, families: [REQUESTS], pluginStatus: statusSaying('beta') }),
 		);
-		expect(container.textContent).toContain('Beta');
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		expect(container.textContent).toContain('One exporter set');
 		expect(container.textContent).toContain('tenant slug');
 	});

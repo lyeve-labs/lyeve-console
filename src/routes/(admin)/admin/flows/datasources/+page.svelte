@@ -262,8 +262,10 @@
 		width="wide"
 		back={flowBack(page.url)}
 	>
-		{#snippet actions()}
+		{#snippet badge()}
 			<Badge tone="violet" size="sm">Beta</Badge>
+		{/snippet}
+		{#snippet actions()}
 			<!-- Stored rows outlive the feature and fill the body, so the header
 			     says the feature is not enabled. An empty page says so in its body. -->
 			{#if !available && data.datasources.length > 0}

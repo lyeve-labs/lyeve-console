@@ -45,15 +45,19 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	description="See what this tenant's resources cost this month."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
 			<form method="POST" action="?/aggregate" use:enhance={track}>
 				<Button
 					type="submit"

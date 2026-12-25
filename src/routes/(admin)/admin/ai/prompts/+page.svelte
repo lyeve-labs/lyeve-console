@@ -16,7 +16,7 @@
 	description="Edit the system prompt for each use case. The shipped text is version 0. Each save creates a new version, and each transcript shows the version it used."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 

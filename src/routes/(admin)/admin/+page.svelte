@@ -112,16 +112,19 @@
 	</ul>
 {/snippet}
 
+<!-- The tenant's own layout is marked beta with the rest of customization. -->
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Dashboard"
 	description="See what changed and what needs attention."
 	width="wide"
+	badge={data.composed ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.composed}
-			<!-- The tenant's own layout: marked beta with the rest of
-			     customization, and one click from its editor for an admin. -->
-			<Badge tone="violet" size="sm">Beta</Badge>
 			{#if data.isAdmin}
 				<Button variant="secondary" size="sm" href="/admin/settings/customization/dashboard">
 					<Pencil size={ICON.sm} /> Edit dashboard

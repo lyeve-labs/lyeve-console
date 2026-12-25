@@ -47,7 +47,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('definitions page', () => {
 	it('lists a definition with its ordered stages, roles and SLAs', () => {
 		render(DefinitionsPage, { props: { data: data(), form: null } });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		const row = screen.getByTestId('definition-row');
 		expect(row.textContent).toContain('Editorial');
 		expect(row.textContent).toContain('editorial');

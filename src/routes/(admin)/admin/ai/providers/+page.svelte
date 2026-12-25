@@ -59,8 +59,10 @@
 </script>
 
 <PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide">
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		{#if canWrite}
 			<Button variant="primary" size="sm" onclick={() => (open = true)} disabled={ceiling !== null}>
 				<Plus size={ICON.sm} aria-hidden="true" /> New provider
