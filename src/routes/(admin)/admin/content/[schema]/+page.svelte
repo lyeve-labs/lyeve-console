@@ -6,6 +6,7 @@
 		Badge,
 		Breadcrumb,
 		Button,
+		Calendar,
 		Checkbox,
 		DatePicker,
 		DateTimePicker,
@@ -20,6 +21,7 @@
 		SegmentedControl,
 		Select,
 		Table,
+		calendarRange,
 		confirm,
 		motion,
 		toast,
@@ -36,6 +38,7 @@
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import EntryBoard from '#lib/components/content/EntryBoard.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -52,6 +55,8 @@
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
 	import { hides, may } from '#lib/utils/content-access.ts';
+	import { utcDay } from '#lib/utils/content-form.ts';
+	import { narrowsToDays } from '#lib/utils/entry-layouts.ts';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import {
 		FAMILY_OPS,
@@ -61,6 +66,7 @@
 		forgetView,
 		hasViewParam,
 		isListOp,
+		layoutFields,
 		listPath,
 		rememberView,
 		sortKeys,
@@ -72,6 +78,7 @@
 		type Condition,
 		type FilterKey,
 		type FilterOp,
+		type Layout,
 		type Match,
 		type View,
 	} from '#lib/utils/entry-view.ts';
@@ -345,9 +352,73 @@
 	 * never swaps the remembered view in for it: a person who clears the
 	 * filters gets the list without them, not the saved ones back.
 	 */
-	function viewHref(next: View, { q = data.q, offset = 0 }: { q?: string; offset?: number } = {}): string {
-		return `${path}${viewQuery(next, data.schemaDef, { explicit: true, q, offset })}`;
+	function viewHref(
+		next: View,
+		{ q = data.q, offset = 0, month = data.month }: { q?: string; offset?: number; month?: string | null } = {},
+	): string {
+		return `${path}${viewQuery(next, data.schemaDef, { explicit: true, q, offset, month })}`;
 	}
+
+	// The layouts besides the table, each offered with the first field it can
+	// arrange the entries by. A type with no such field does not offer it.
+	const boardFields = $derived(layoutFields(data.schemaDef, 'board'));
+	const dateFields = $derived(layoutFields(data.schemaDef, 'calendar'));
+	const layout = $derived(view.layout);
+	const layoutField = $derived(userFields.find((f) => f.name === layout?.field));
+	const layoutOptions = $derived([
+		{ value: 'table', label: 'Table', href: viewHref({ ...view, layout: undefined }) },
+		...(boardFields.length > 0 ? [layoutOption('board', 'Board', boardFields)] : []),
+		...(dateFields.length > 0 ? [layoutOption('calendar', 'Calendar', dateFields)] : []),
+	]);
+	const fieldChoices = $derived(layout ? (layout.kind === 'board' ? boardFields : dateFields) : []);
+
+	function layoutOption(kind: Layout['kind'], label: string, fields: SchemaField[]) {
+		return { value: kind, label, href: viewHref({ ...view, layout: { kind, field: fields[0].name } }) };
+	}
+
+	/** Arranges the entries by another field of the content type. */
+	function arrangeBy(field: string) {
+		if (layout) void goto(viewHref({ ...view, layout: { ...layout, field } }), { reset: false });
+	}
+
+	// The month moves as soon as the reader turns it, and its entries follow
+	// with the load the turn asks for.
+	let month = $derived(data.month ?? undefined);
+
+	function openMonth() {
+		void goto(viewHref(view, { month }), { reset: false });
+	}
+
+	const entryHref = $derived((id: string) => `${path}/${id}${rowQuery}`);
+	const boardEntries = $derived(
+		entries.map((e) => ({
+			id: e.id,
+			label: nameOf(e),
+			value: e.data[layout?.field ?? ''],
+			href: entryHref(e.id),
+			status: data.schemaDef.with_draft_publish ? String(e.data._status ?? 'published') : undefined,
+		})),
+	);
+	const calendarItems = $derived(
+		entries.map((e) => ({ id: e.id, label: nameOf(e), date: utcDay(e.data[layout?.field ?? '']), href: entryHref(e.id) })),
+	);
+
+	/** How much of the content type a board or a calendar shows, or nothing for a board that shows all of it. */
+	const layoutNote = $derived.by(() => {
+		const read = formatCount(entries.length);
+		const more = data.total > entries.length;
+		const of = more ? ` of ${formatCount(data.total)}` : '';
+		const others = more ? ' Add a filter to see the others.' : '';
+		if (layout?.kind === 'board') return more ? `Showing ${read}${of} entries.${others}` : '';
+		if (layout?.kind !== 'calendar' || !data.month) return '';
+		const falls = `whose ${humanizeFieldName(layout.field)} falls on these days`;
+		if (narrowsToDays(view)) return `Showing ${read}${of} ${plural(data.total, 'entry', 'entries')} ${falls}.${others}`;
+		// The read holds entries of every month, so only the ones drawn count.
+		const days = calendarRange(data.month);
+		const n = calendarItems.filter((i) => i.date >= days.start && i.date <= days.end).length;
+		const from = more ? `, from the first ${read}${of} that match the filters` : '';
+		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} ${falls}${from}.${others}`;
+	});
 
 	// An offset need not sit on a page boundary: it arrives in the URL and a
 	// delete can leave a hand-edited one behind. pageNumber floors it onto the
@@ -356,7 +427,7 @@
 	// A row link carries the view and page it was opened from, so the entry's
 	// back link can return to them. The first page of the default view stays a
 	// clean path.
-	let rowQuery = $derived(viewQuery(view, data.schemaDef, { q: data.q, offset: data.offset }));
+	let rowQuery = $derived(viewQuery(view, data.schemaDef, { q: data.q, offset: data.offset, month: data.month }));
 
 	// Page links rather than a callback, so a page turn works before the page
 	// hydrates. The whole view rides along, or a page turn would drop it.
@@ -745,6 +816,8 @@
 		await tick();
 		if (!data.items.ok) {
 			announcement = 'Could not load entries.';
+		} else if (layout?.kind === 'calendar') {
+			announcement = layoutNote;
 		} else if (data.total === 0) {
 			// The same words the empty state on screen uses.
 			announcement =
@@ -1005,8 +1078,22 @@
 						{#each hiddenFields as [name, value], i (i)}
 							<input type="hidden" {name} {value} />
 						{/each}
+						{#if data.month}<input type="hidden" name="month" value={data.month} />{/if}
 					{/snippet}
 					{#snippet filters()}
+						{#if layoutOptions.length > 1}
+							<SegmentedControl label="Layout" labelHidden value={layout?.kind ?? 'table'} options={layoutOptions} />
+						{/if}
+						{#if fieldChoices.length > 1}
+							<label for="layout-field" class="sr-only">{layout?.kind === 'board' ? 'Group by' : 'Date'}</label>
+							<Select
+								id="layout-field"
+								value={layout?.field}
+								options={fieldChoices.map((f) => ({ value: f.name, label: `By ${humanizeFieldName(f.name)}` }))}
+								onvaluechange={arrangeBy}
+								class="w-44"
+							/>
+						{/if}
 						{#if data.schemaDef.with_draft_publish}
 							<SegmentedControl
 								label="Status"
@@ -1192,19 +1279,25 @@
 					</div>
 				{/if}
 
-				<MultiSelect
-					label="Columns"
-					value={columns}
-					options={columnOptions}
-					searchable={columnOptions.length > 10}
-					placeholder="Choose columns"
-					class="w-full lg:max-w-3xl"
-					onchange={(v) => {
-						columns = v;
-						changed(true);
-					}}
-				/>
+				{#if !layout}
+					<MultiSelect
+						label="Columns"
+						value={columns}
+						options={columnOptions}
+						searchable={columnOptions.length > 10}
+						placeholder="Choose columns"
+						class="w-full lg:max-w-3xl"
+						onchange={(v) => {
+							columns = v;
+							changed(true);
+						}}
+					/>
+				{/if}
 			</form>
+		{/if}
+
+		{#if data.items.ok && layoutNote}
+			<p class="text-sm text-muted">{layoutNote}</p>
 		{/if}
 
 		{#if !data.items.ok}
@@ -1213,6 +1306,12 @@
 				title="Entries of {typeLabel}"
 				absent="Content entries are not included in this build."
 			/>
+		{:else if layout?.kind === 'calendar'}
+			<!-- A month with no entries is drawn too, or the reader could not
+			     leave it. A link loads its entry when pressed, as a row does. -->
+			<div data-sveltekit-preload-data="tap">
+				<Calendar label="Entries of {typeLabel}" items={calendarItems} bind:month onrangechange={openMonth} level={3} />
+			</div>
 		{:else if entries.length === 0 && (view.filters.length > 0 || data.q)}
 			<EmptyState title="No entries match these filters">
 				{#snippet iconSnippet()}
@@ -1253,6 +1352,15 @@
 					{/snippet}
 				</EmptyState>
 			{/if}
+		{:else if layout && layoutField}
+			<div data-sveltekit-preload-data="tap">
+				<EntryBoard
+					field={layoutField}
+					entries={boardEntries}
+					label="Entries of {typeLabel}"
+					canMove={may(data.access, 'update')}
+				/>
+			</div>
 		{:else}
 			<!-- The bulk actions post through these by their ids. Hidden, they
 			     take no place in the section's gap. -->

@@ -150,6 +150,12 @@ export function datetimeInput(stored: unknown): string {
 	return dt ? formatLocalInput(dt) : String(stored);
 }
 
+/** The day a stored date or datetime falls on in UTC, as `YYYY-MM-DD`, or an empty string when it names none. */
+export function utcDay(stored: unknown): string {
+	const dt = toInstant(stored, 'utc');
+	return dt ? formatUtcInstant(dt).slice(0, 10) : '';
+}
+
 /** A local wall clock from the DateTimePicker as the UTC instant the API stores. */
 export function datetimeStored(input: string): string {
 	const dt = toInstant(input, 'local');

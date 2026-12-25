@@ -2,13 +2,16 @@ import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
-import { authedClient, exactParse, requireUser, withExactIntegers } from '#lib/server/authz.ts';
+import { calendarRange } from '@lyeve-labs/ui-kit';
+import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
 import { actionError, actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
+import { fieldRefusalOf } from '#lib/server/content-validation.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { gateOf, section, type Gate, type Section } from '#lib/api/gate.ts';
 import { pageWindow, pastEndOffset, totalOf, withOffset, type ListEnvelope } from '#lib/api/list.ts';
 import { fieldKey } from '#lib/utils/content-form.ts';
+import { calendarView, monthOf } from '#lib/utils/entry-layouts.ts';
 import { asked } from '#lib/server/asked.ts';
 import {
 	UNKNOWN_ACCESS,
@@ -23,6 +26,7 @@ import {
 	apiQuery,
 	filterKeys,
 	hasViewParam,
+	layoutFields,
 	readView,
 	viewQuery,
 	type View,
@@ -95,7 +99,7 @@ export const load: PageServerLoad = async (event) => {
 	const { params, url, cookies } = event;
 	const client = authedClient(event);
 
-	const { limit, offset } = pageWindow(url, DEFAULT_LIMIT, MAX_LIMIT);
+	const { limit, offset: askedOffset } = pageWindow(url, DEFAULT_LIMIT, MAX_LIMIT);
 	const q = (url.searchParams.get('q') ?? '').trim();
 
 	// A filter path resolves against the related content types' definitions.
@@ -139,10 +143,16 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	let view = readView(url.searchParams, schemaDef, limit, related);
+	// A board and a calendar have no pages. Each reads the most entries one
+	// request returns, and says so when the view holds more.
+	const month = view.layout?.kind === 'calendar' ? monthOf(url.searchParams.get('month')) : null;
+	const offset = view.layout ? 0 : askedOffset;
+	const asked = month ? calendarView(view, schemaDef, calendarRange(month)) : view;
+	const query = apiQuery(params.schema, view.layout ? { ...asked, limit: MAX_LIMIT } : view, q, offset);
 	// Streamed, so the table never waits for the filter's titles.
 	const filterTitles = heldTitles(client, view, schemaDef, related);
 	const listed = await section(
-		client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, view, q, offset)}`),
+		client.get<ListEnvelope<EntryRow>>(`/api/admin/content?${query}`),
 		entriesGate,
 	);
 	// The rows report the reader's access as it is now, which a rule written
@@ -163,6 +173,7 @@ export const load: PageServerLoad = async (event) => {
 		limit,
 		offset,
 		q,
+		month,
 		view,
 		filterTitles,
 	};
@@ -171,8 +182,10 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	const rows = listed.value.data ?? [];
-	// The table draws the chosen columns, the entry's name and its status.
-	const shown = fields.filter((f) => view.columns.includes(f.name));
+	// The table draws the chosen columns, the entry's name and its status. A
+	// board or a calendar draws the field it arranges the entries by instead.
+	const { layout } = view;
+	const shown = fields.filter((f) => (layout ? f.name === layout.field : view.columns.includes(f.name)));
 	// The table shows an integer field's stored digits, which the plain read
 	// rounds past 2^53. Only a page with an integer column is read again for them.
 	const exactRows = shown.some((f) => f.field_type === 'integer')
@@ -439,7 +452,47 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 	};
 }
 
+/** Why a move left an entry whose value changed since the board was read. */
+const MOVED_SINCE = 'Someone changed this entry after you opened the board. Reload the page to see the latest version.';
+
+/**
+ * Sets the field a board groups by on one entry. The engine replaces the
+ * whole body on a write, so the entry is read first and goes back with that
+ * one value changed. A failure with an empty sentence claims nothing, because
+ * the write may have landed.
+ */
+async function moveEntry(event: RequestEvent) {
+	await requireUser(event);
+	const client = authedClient(event);
+	const form = await event.request.formData();
+	const [id, name, from, to] = ['id', 'field', 'from', 'to'].map((key) => String(form.get(key) ?? ''));
+	const path = `/api/admin/content/${encodeURIComponent(id)}`;
+	try {
+		const { def } = await readListDefinitions(event, event.params.schema ?? '');
+		if (!id || !layoutFields(def, 'board').some((f) => f.name === name)) {
+			return fail(400, { error: 'This content type changed after you opened the board. Reload the page and try again.' });
+		}
+		const entry = await client.get<EntryRow>(path);
+		const exact = exactParse(entry) as EntryRow | undefined;
+		const body = stripProtectedFields(withExactIntegers(def.fields, entry.body ?? {}, exact?.body));
+		if (String(body[name] ?? '') !== from) return fail(409, { error: MOVED_SINCE });
+		// These links are kept beside the entry, and a body that holds one is refused.
+		for (const f of def.fields) {
+			if (f.field_type === 'relation' && (f.relation_type ?? 'belongs_to') !== 'belongs_to') delete body[f.name];
+		}
+		await client.put(path, { body: { ...body, [name]: to || null } });
+	} catch (err) {
+		if (err instanceof ApiError && err.status === 404) return fail(404, { error: GONE });
+		const refused = fieldRefusalOf(err, [name]);
+		if (refused) return fail(422, { error: refused.fieldErrors[name] ?? refused.error });
+		return actionFailure(err, '');
+	}
+	return { moved: id };
+}
+
 export const actions: Actions = {
+	moveEntry,
+
 	publishEntries: (event) => actOnEntries(event, 'publish'),
 
 	unpublishEntries: (event) => actOnEntries(event, 'unpublish'),

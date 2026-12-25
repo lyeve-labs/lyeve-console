@@ -30,6 +30,8 @@ declare module '@lyeve-labs/client' {
 		fields?: SchemaField[];
 		/** The json field holds a list of those objects rather than one. */
 		repeatable?: boolean;
+		/** The rules a value is held to, such as the moves between a field's options. */
+		validation?: { rule: string; params?: Record<string, unknown>; message?: string }[];
 	}
 	interface Schema {
 		/** Indexes over two or more fields of the content type. */
