@@ -3,7 +3,7 @@ import { render, cleanup } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-	page: { status: 500, error: null as { message: string } | null, url: new URL('http://admin.test/admin/content/posts?page=2'), route: { id: null } },
+	page: { status: 500, error: null as { message: string } | null, url: new URL('http://admin.test/admin/content/posts?page=2'), route: { id: null as string | null } },
 }));
 
 vi.mock('$app/state', () => state);
@@ -25,14 +25,28 @@ function renderAt(status: number, message = '') {
 
 describe('Admin error page', () => {
 	it('shows the status code carried by the page state', () => {
-		const { getByText } = renderAt(404);
-		expect(getByText('404')).toBeTruthy();
+		const { getByText } = renderAt(403);
+		expect(getByText('403')).toBeTruthy();
 	});
 
-	it('renders the not-found face for 404', () => {
-		const { getByText } = renderAt(404, 'no such job');
-		expect(getByText('Not found')).toBeTruthy();
-		expect(getByText('no such job')).toBeTruthy();
+	// "Not found", the record's own sentence and a 404 badge said one thing
+	// three times, and the way out was the dashboard rather than the list.
+	it('says a missing record in one sentence and leads back to its list', () => {
+		state.page.route = { id: '/(admin)/admin/releases/[id]' as never };
+		const { getByRole, queryByText, queryByRole } = renderAt(404, 'This release no longer exists.');
+		expect(getByRole('heading', { level: 2, name: 'This release no longer exists.' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Back to releases' }).getAttribute('href')).toBe('/admin/releases');
+		expect(queryByText('Not found')).toBeNull();
+		expect(queryByText('404')).toBeNull();
+		expect(queryByRole('link', { name: /dashboard/i })).toBeNull();
+		state.page.route = { id: null };
+	});
+
+	it('leads to the dashboard from a missing page that has no list', () => {
+		const { getByRole, queryByText } = renderAt(404);
+		expect(getByRole('heading', { level: 2, name: 'That page or record does not exist.' })).toBeTruthy();
+		expect(getByRole('link', { name: /dashboard/i }).getAttribute('href')).toBe('/admin');
+		expect(queryByText('404')).toBeNull();
 	});
 
 	it('offers a sign-in link for 401', () => {

@@ -28,14 +28,15 @@ describe('Root error page', () => {
 	});
 
 	it('shows the status code carried by the page state', () => {
-		const { getByText } = renderAt(404);
-		expect(getByText('404')).toBeTruthy();
+		const { getByText } = renderAt(403);
+		expect(getByText('403')).toBeTruthy();
 	});
 
-	it('renders the not-found face for 404', () => {
-		const { getByText } = renderAt(404, 'gone');
-		expect(getByText('Not found')).toBeTruthy();
-		expect(getByText('gone')).toBeTruthy();
+	it('says a missing page in one sentence, with no status badge', () => {
+		const { getByRole, queryByText } = renderAt(404, 'This page does not exist.');
+		expect(getByRole('heading', { name: 'This page does not exist.' })).toBeTruthy();
+		expect(queryByText('Not found')).toBeNull();
+		expect(queryByText('404')).toBeNull();
 	});
 
 	it('offers a sign-in link for 401', () => {

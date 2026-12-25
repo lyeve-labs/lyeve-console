@@ -91,9 +91,9 @@ export const load: PageServerLoad = async (event) => {
 			clearSessionCookie({ cookies, url });
 			redirect(302, '/login');
 		}
-		readError(err, 'Flow not found');
+		readError(err, 'This flow no longer exists.');
 	}
-	if (!flow?.id) error(404, 'Flow not found');
+	if (!flow?.id) error(404, 'This flow no longer exists.');
 
 	// The runs tab pages by the address, so a page of runs is a link.
 	const { offset: runsOffset } = pageWindow(url, RUNS_PER_PAGE, RUNS_PER_PAGE);

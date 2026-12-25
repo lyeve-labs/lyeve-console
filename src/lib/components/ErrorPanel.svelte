@@ -35,9 +35,11 @@
 		 * section. A caller placed straight under the page title passes 2.
 		 */
 		level?: 2 | 3;
+		/** The list a missing record belongs to, offered as the way back from a 404. */
+		list?: { href: string; label: string };
 	}
 
-	let { status, message = '', homeHref, homeLabel, level = 3 }: Props = $props();
+	let { status, message = '', homeHref, homeLabel, level = 3, list }: Props = $props();
 
 	const RELOAD = 'Reload the page to try again.';
 
@@ -82,11 +84,15 @@
 		server: 'danger',
 	} as const;
 
+	// A missing record is said once, in its own sentence. A title, the same
+	// sentence under it and a 404 badge said one thing three times.
+	const MISSING = 'That page or record does not exist.';
+
 	const title = $derived(
 		{
 			'signed-out': 'Not signed in',
 			denied: 'No access',
-			missing: 'Not found',
+			missing: message || MISSING,
 			busy: BUSY.title,
 			outage: OUTAGE.title,
 			server: 'Could not complete the request',
@@ -117,7 +123,7 @@
 		{
 			'signed-out': SESSION_ENDED,
 			denied: message || 'You do not have access to this page.',
-			missing: message || 'That page or record does not exist.',
+			missing: undefined,
 			busy: message || BUSY.body,
 			outage: OUTAGE.body,
 			server: serverHint,
@@ -131,15 +137,15 @@
 	const retryHref = $derived(page.url.pathname + page.url.search);
 </script>
 
-<EmptyState {title} {level} description={hint}>
+{#snippet badge()}
+	<div class="flex flex-col items-center gap-3">
+		<Badge tone={tones[variant]}>{status}</Badge>
+	</div>
+{/snippet}
+
+<EmptyState {title} {level} description={hint} children={variant === 'missing' ? undefined : badge}>
 	{#snippet iconSnippet()}
 		<Icon size={ICON.lg} />
-	{/snippet}
-
-	{#snippet children()}
-		<div class="flex flex-col items-center gap-3">
-			<Badge tone={tones[variant]}>{status}</Badge>
-		</div>
 	{/snippet}
 
 	{#snippet action()}
@@ -158,6 +164,16 @@
 				     engine, and signing in again cannot help until it answers. -->
 				<Button href={retryHref} data-sveltekit-reload>
 					<RefreshCw size={ICON.sm} aria-hidden="true" /> {OUTAGE.action}
+				</Button>
+			{:else if variant === 'missing'}
+				<!-- One way back: to the list the record was in, or home when it
+				     belongs to none. -->
+				<Button href={list?.href ?? homeHref}>
+					{#if list}
+						<ArrowLeft size={ICON.sm} aria-hidden="true" /> Back to {list.label}
+					{:else}
+						<Home size={ICON.sm} aria-hidden="true" /> {homeLabel}
+					{/if}
 				</Button>
 			{:else}
 				<Button href={homeHref}>
