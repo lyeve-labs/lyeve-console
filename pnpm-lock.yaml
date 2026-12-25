@@ -21,8 +21,8 @@ importers:
         specifier: ^0.3.2
         version: 0.3.2(@lyeve-labs/client@0.8.0)
       '@lyeve-labs/ui-kit':
-        specifier: 0.73.1
-        version: 0.73.1(@lucide/svelte@1.75.0(svelte@5.58.0))(svelte@5.58.0)(tailwindcss@4.3.5)
+        specifier: ^0.74.1
+        version: 0.74.1(@lucide/svelte@1.75.0(svelte@5.58.0))(svelte@5.58.0)(tailwindcss@4.3.5)
       '@tiptap/core':
         specifier: ^3.34.0
         version: 3.34.0(@tiptap/pm@3.34.0)
@@ -277,8 +277,8 @@ packages:
     resolution: {integrity: sha512-Ds0VP0KfyUp7ZdGO/IIv/YHjE+Cxo/38nUYUDilLIdwdZjMK0ruBZneu3DmXLRRhoX8vdW/ZCjtrY5jZ59UYnA==}
     engines: {node: '>=24'}
 
-  '@lyeve-labs/ui-kit@0.73.1':
-    resolution: {integrity: sha512-0gb0YZv2FMcRobrxYBs3NZgr6LShOl/DvQa9+ows2d4bJt+8KU7xAuyoTk2khpZq6eYrakiADVzoZPlpUVS6MA==}
+  '@lyeve-labs/ui-kit@0.74.1':
+    resolution: {integrity: sha512-DpxOPt8nK67Eez4RwdPAP/UT8b7J+ot/v9dcWjYFI1OHAZ58HJDTA91VcHOybCc+KG78zU3fOgXkWP/3htVTdQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@lucide/svelte': '>=0.511.0 <2'
@@ -1832,7 +1832,7 @@ snapshots:
 
   '@lyeve-labs/client@0.8.0': {}
 
-  '@lyeve-labs/ui-kit@0.73.1(@lucide/svelte@1.75.0(svelte@5.58.0))(svelte@5.58.0)(tailwindcss@4.3.5)':
+  '@lyeve-labs/ui-kit@0.74.1(@lucide/svelte@1.75.0(svelte@5.58.0))(svelte@5.58.0)(tailwindcss@4.3.5)':
     dependencies:
       '@lucide/svelte': 1.75.0(svelte@5.58.0)
       svelte: 5.58.0
