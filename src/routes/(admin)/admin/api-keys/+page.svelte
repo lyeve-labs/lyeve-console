@@ -32,7 +32,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { confirmed, fieldErrors, submitter } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, roleTone } from '#lib/roles.ts';
+	import { ROLE_OPTIONS, roleName } from '#lib/roles.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -327,7 +327,7 @@
 						<td data-cell="nowrap">
 							<div class="flex flex-wrap gap-1">
 								{#each key.roles as role (role)}
-									<Badge tone={roleTone(role)} size="sm">{role}</Badge>
+									<Badge size="sm">{roleName(role)}</Badge>
 								{/each}
 								{#if key.roles.length === 0}
 									<span class="text-xs text-faint">none</span>

@@ -480,7 +480,7 @@ describe('Users role filter', () => {
 		const { getByRole } = render(UsersPage, { props: props({ q: 'ada' }) });
 		appState.page.url = new URL('http://localhost/');
 
-		expect(getByRole('link', { name: 'super_admin' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100&role=super_admin');
+		expect(getByRole('link', { name: 'Super admin' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100&role=super_admin');
 		expect(getByRole('link', { name: 'All' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100');
 	});
 
@@ -670,5 +670,17 @@ describe('accounts waiting for approval', () => {
 		await after({ result: { type: 'success' }, update: vi.fn(async () => {}), formElement: userForm() });
 
 		expect(kit.toastSuccess).toHaveBeenCalledWith('Approved pat@acme.example. They can sign in now.');
+	});
+});
+
+// The list printed the stored id ("super_admin") in the danger tone, so a
+// page of super admins read as a page of errors.
+describe('Users roles', () => {
+	it('names each role in words', () => {
+		const users = [{ ...accounts(1)[0], roles: ['super_admin', 'reviewer'] }];
+		const { getAllByText, queryByText } = render(UsersPage, { props: props({ users }) });
+		expect(getAllByText('Super admin').some((el) => el.closest('tbody'))).toBe(true);
+		expect(getAllByText('reviewer').some((el) => el.closest('tbody'))).toBe(true);
+		expect(queryByText('super_admin')).toBeNull();
 	});
 });

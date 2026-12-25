@@ -32,7 +32,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
+	import { ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
 	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -337,7 +337,7 @@
 							<td data-cell="nowrap">
 								<div class="flex flex-wrap gap-1">
 									{#each user.roles as held (held)}
-										<Badge tone={roleTone(held)}>{held}</Badge>
+										<Badge>{roleName(held)}</Badge>
 									{/each}
 									{#if awaitsApproval(user)}
 										<Badge tone="warn">Waiting for approval</Badge>

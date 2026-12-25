@@ -19,6 +19,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { enhance } from '#lib/enhance.ts';
+	import { roleName } from '#lib/roles.ts';
 	import { tick } from 'svelte';
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';
@@ -170,14 +171,14 @@
 		let message = '';
 		const kind = isFlowResource(target.schema_name) ? 'flow' : 'content type';
 		if (target.schema_name === WILDCARD || target.schema_name === ALL_FLOWS) {
-			const left = target.role === DEFAULT_ROLE ? `${target.role} can use any ${kind} without one` : `any ${kind} without one is denied`;
+			const left = target.role === DEFAULT_ROLE ? `${roleName(target.role)} can use any ${kind} without one` : `any ${kind} without one is denied`;
 			message = `Every ${kind} falls back to its own rule, and ${left}.`;
 		} else if (rules.defaultUnderneath(target.role, target.schema_name)) {
-			message = `${target.role} can then use this ${kind} by default, until a rule names ${target.role} on it again.`;
+			message = `${roleName(target.role)} can then use this ${kind} by default, until a rule names ${roleName(target.role)} on it again.`;
 		} else if (inherited.length > 0) {
-			message = `The ${parentLabel(target.schema_name)} for ${target.role} then applies to this ${isFlowResource(target.schema_name) ? 'flow' : 'content type'} and grants ${inherited.join(', ')}.`;
+			message = `The ${parentLabel(target.schema_name)} for ${roleName(target.role)} then applies to this ${isFlowResource(target.schema_name) ? 'flow' : 'content type'} and grants ${inherited.join(', ')}.`;
 		}
-		const ok = await confirmDialog(`Delete the rule for ${target.role} on ${where}?`, message, { confirmLabel: 'Delete' });
+		const ok = await confirmDialog(`Delete the rule for ${roleName(target.role)} on ${where}?`, message, { confirmLabel: 'Delete' });
 		if (!ok) return;
 		deleteId = target.id;
 		// The hidden field takes the id on the next render, and the form posts
@@ -312,7 +313,7 @@
 												? 'rotate-90'
 												: ''}"
 										/>
-										<span class="font-mono text-xs font-medium text-fg max-sm:break-all max-sm:whitespace-normal">{role}</span>
+										<span class="text-sm font-medium text-fg max-sm:break-all max-sm:whitespace-normal">{roleName(role)}</span>
 										{#if role === EXEMPT_ROLE}
 											<Badge tone="violet">Exempt</Badge>
 										{:else if role === DEFAULT_ROLE && rules.ruleCount(role) === 0}
@@ -396,13 +397,13 @@
 											{#if filterText}
 												No content types in this role match this search.
 											{:else if wildcard && role === DEFAULT_ROLE}
-												No content type rules of its own. Every content type uses the wildcard rule above, and {role} can use every flow by default.
+												No content type rules of its own. Every content type uses the wildcard rule above, and {roleName(role)} can use every flow by default.
 											{:else if wildcard}
 												No content type rules of its own. Every content type uses the wildcard rule above, and every flow is denied.
 											{:else if role === DEFAULT_ROLE}
-												{role} can use every content type and flow by default. Once you save a rule for {role} on a content type or on Every content type, that rule decides.
+												{roleName(role)} can use every content type and flow by default. Once you save a rule for {roleName(role)} on a content type or on Every content type, that rule decides.
 											{:else}
-												{role} has no rules, so it is denied every action on every content type and flow.
+												{roleName(role)} has no rules, so it is denied every action on every content type and flow.
 											{/if}
 										</td>
 									</tr>

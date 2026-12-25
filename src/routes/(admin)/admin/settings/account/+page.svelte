@@ -17,7 +17,7 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Sun from '@lucide/svelte/icons/sun';
 	import { ICON } from '#lib/icon.ts';
-	import { roleTone } from '#lib/roles.ts';
+	import { roleName } from '#lib/roles.ts';
 	import { rolesLabel } from '#lib/device-login.ts';
 	import type { PageData } from './$types';
 
@@ -55,7 +55,7 @@
 {#snippet roleBadges()}
 	<span class="flex flex-wrap gap-1">
 		{#each data.user.roles as role (role)}
-			<Badge tone={roleTone(role)} size="sm">{rolesLabel([role])}</Badge>
+			<Badge size="sm">{roleName(role)}</Badge>
 		{:else}
 			<span class="text-faint">none</span>
 		{/each}

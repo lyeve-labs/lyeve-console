@@ -363,3 +363,13 @@ describe('server key badges', () => {
 		expect(document.body.textContent).not.toContain('a site');
 	});
 });
+
+describe('API key roles', () => {
+	it('names each role in words', () => {
+		const { container } = setup([key({ roles: ['super_admin', 'editor'] })]);
+		const row = container.querySelector('tbody tr') as HTMLElement;
+		expect(row.textContent).toContain('Super admin');
+		expect(row.textContent).toContain('Editor');
+		expect(row.textContent).not.toContain('super_admin');
+	});
+});

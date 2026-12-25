@@ -22,7 +22,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
-	import { roleTone } from '#lib/roles.ts';
+	import { roleName } from '#lib/roles.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { page } from '$app/state';
 	import { listBack } from '#lib/back.ts';
@@ -286,7 +286,7 @@
 							<td>
 								<div class="flex flex-wrap gap-1">
 									{#each m.roles as role (role)}
-										<Badge tone={roleTone(role)} size="sm">{role}</Badge>
+										<Badge size="sm">{roleName(role)}</Badge>
 									{/each}
 								</div>
 							</td>
