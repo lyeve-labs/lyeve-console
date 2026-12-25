@@ -56,6 +56,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
 	import ImportRowsDrawer from './ImportRowsDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The shell's data says whether the plugin runs, so the polled load never
@@ -254,7 +255,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={withActions} label="Imports">
+				<Table actions={withActions} label="Imports" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Source</th>

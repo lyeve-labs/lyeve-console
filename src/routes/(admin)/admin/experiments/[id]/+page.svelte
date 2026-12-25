@@ -44,6 +44,7 @@
 	import { page } from '$app/state';
 	import { listBack } from '#lib/back.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const variantEdits = unsavedEdits();
 	const metricEdits = unsavedEdits();
@@ -252,7 +253,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Variants">
+			<Table actions label="Variants" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Variant</th>
@@ -318,7 +319,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Metrics">
+			<Table actions label="Metrics" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Metric</th>

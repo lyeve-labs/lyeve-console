@@ -35,6 +35,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { PageData, ActionData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -265,7 +266,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Members">
+			<Table actions label="Members" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Account</th>

@@ -49,6 +49,7 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -171,7 +172,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Analytics destinations">
+				<Table actions label="Analytics destinations" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -242,7 +243,7 @@
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Deliveries owed">
+				<Table actions label="Deliveries owed" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Event</th>

@@ -19,6 +19,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 	
@@ -161,7 +162,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Variables">
+			<Table actions label="Variables" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Key</th>

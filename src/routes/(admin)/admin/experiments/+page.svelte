@@ -42,6 +42,7 @@
 	import { listQuery } from '#lib/back.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -244,7 +245,7 @@
 				{plural(running, 'experiment is', 'experiments are')} running and splitting traffic now.
 			</p>
 
-			<Table actions label="Experiments">
+			<Table actions label="Experiments" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Experiment</th>

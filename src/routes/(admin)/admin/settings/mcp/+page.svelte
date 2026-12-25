@@ -26,6 +26,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { ROLES } from '#lib/roles.ts';
 	import type { ActionData, PageData } from './$types';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -226,7 +227,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions label="Connected agents">
+					<Table actions label="Connected agents" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Agent</th>

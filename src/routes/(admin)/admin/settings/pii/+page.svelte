@@ -36,6 +36,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -206,7 +207,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Your own rules">
+				<Table actions label="Your own rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Order</th>

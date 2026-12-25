@@ -57,6 +57,7 @@
 	import RequestLimits from './RequestLimits.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const createEdits = unsavedEdits();
 	const limitEdits = unsavedEdits();
@@ -298,7 +299,7 @@
 				The admin API refuses a key with an admin role. Move automation that calls it to <a class="underline" href="/admin/admin-tokens">admin tokens</a>. These keys still work on the content API.
 			</Alert>
 		{/if}
-		<Table actions label="API keys">
+		<Table actions label="API keys" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

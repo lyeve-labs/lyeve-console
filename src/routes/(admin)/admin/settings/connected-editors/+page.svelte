@@ -44,6 +44,7 @@
 	} from '#lib/api/connected-editors.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -323,7 +324,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={anyApproved} label="Builder connections">
+				<Table actions={anyApproved} label="Builder connections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Approved by</th>

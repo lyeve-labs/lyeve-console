@@ -17,6 +17,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -176,7 +177,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<Table actions label="Email templates">
+		<Table actions label="Email templates" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>

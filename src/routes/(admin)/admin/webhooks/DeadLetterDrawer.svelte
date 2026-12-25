@@ -20,6 +20,7 @@
 	import { formatCount, formatDateTime, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { eventTone } from '#lib/tones.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	interface Props {
 		/** The page's one action result, which carries each replay or dismissal. */
@@ -135,7 +136,7 @@
 						{refusalText(held)} You can still delete entries.
 					</p>
 				{/if}
-				<Table actions={withActions} label="Dead letters">
+				<Table actions={withActions} label="Dead letters" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Webhook</th>

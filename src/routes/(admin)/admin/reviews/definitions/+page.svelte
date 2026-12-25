@@ -17,6 +17,7 @@
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
 	import DefinitionDrawer from './DefinitionDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -131,7 +132,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Review definitions">
+			<Table actions label="Review definitions" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

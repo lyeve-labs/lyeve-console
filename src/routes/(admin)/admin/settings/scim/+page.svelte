@@ -43,6 +43,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const connectionEdits = unsavedEdits();
 	const tokenEdits = unsavedEdits();
@@ -232,7 +233,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={canWrite} label="Connections">
+				<Table actions={canWrite} label="Connections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Connection</th>

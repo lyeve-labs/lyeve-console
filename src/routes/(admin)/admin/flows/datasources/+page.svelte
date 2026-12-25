@@ -42,6 +42,7 @@
 	import { AUTH_TYPES, EMPTY_AUTH, SSL_MODES, authFieldsOf, isAuthType, isSqlKind, secretKept, sslModeFor, type AuthFields } from '#lib/flow/datasources.ts';
 	import { relativeTime, formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -349,7 +350,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Datasources">
+			<Table actions label="Datasources" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name</th>

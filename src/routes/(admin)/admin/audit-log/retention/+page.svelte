@@ -42,6 +42,7 @@
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const policyEdits = unsavedEdits();
 	const holdEdits = unsavedEdits();
@@ -265,7 +266,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={canWrite} label="Policies">
+				<Table actions={canWrite} label="Policies" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Covers</th>
@@ -353,7 +354,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={canWrite} label="Legal holds">
+				<Table actions={canWrite} label="Legal holds" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Hold</th>

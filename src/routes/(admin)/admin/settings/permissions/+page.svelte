@@ -37,6 +37,7 @@
 	import RulesLegend from './RulesLegend.svelte';
 	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import {
 		ACTIONS,
 		ACTION_LABEL,
@@ -281,7 +282,7 @@
 					description="Clear the search, or turn on Show resources with no rule to include content types and flows without a rule of their own."
 				/>
 			{:else}
-				<Table actions label="Rules by role">
+				<Table actions label="Rules by role" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Role and resource</th>

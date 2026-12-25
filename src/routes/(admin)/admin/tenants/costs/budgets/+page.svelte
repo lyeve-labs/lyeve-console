@@ -28,6 +28,7 @@
 	import { lastDay } from '#lib/cost/forms.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -147,7 +148,7 @@
 				<Alert tone="success" autoDismiss>Budgets saved.</Alert>
 			{/if}
 			{#if budgets && budgets.length > 0}
-				<Table actions label="Budgets">
+				<Table actions label="Budgets" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>

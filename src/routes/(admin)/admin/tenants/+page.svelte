@@ -41,6 +41,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -276,7 +277,7 @@
 	{:else}
 		{@render toolbar()}
 
-		<Table actions label="Tenants">
+		<Table actions label="Tenants" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Slug</th>

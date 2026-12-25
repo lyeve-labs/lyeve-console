@@ -27,6 +27,7 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -154,7 +155,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Your trusted devices">
+				<Table actions label="Your trusted devices" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Device</th>

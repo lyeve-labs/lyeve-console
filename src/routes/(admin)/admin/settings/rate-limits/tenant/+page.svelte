@@ -35,6 +35,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const limitEdits = unsavedEdits();
 	const addressEdits = unsavedEdits();
@@ -148,7 +149,7 @@
 					{which === 'allow' ? 'No address skips the rules.' : 'No address is refused.'}
 				</p>
 			{:else}
-				<Table actions label={title}>
+				<Table actions label={title} class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Address</th>

@@ -23,6 +23,7 @@
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -130,7 +131,7 @@
 					as a set to replay them together and compare each response with the original.
 				</p>
 			{:else}
-				<Table actions label="Replay sets">
+				<Table actions label="Replay sets" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Set</th>

@@ -17,6 +17,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import TemplateDrawer from './TemplateDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -105,7 +106,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Mapping templates">
+			<Table actions label="Mapping templates" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Template</th>

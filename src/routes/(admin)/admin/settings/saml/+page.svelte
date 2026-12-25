@@ -43,6 +43,7 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -318,7 +319,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={canWrite} label="Providers">
+				<Table actions={canWrite} label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>

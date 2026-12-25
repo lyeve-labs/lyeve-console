@@ -33,6 +33,7 @@
 	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -337,7 +338,7 @@
 					description="Set a Pushgateway URL, an OTLP endpoint, a StatsD address or a New Relic key in the plugin's settings and restart the engine."
 				/>
 			{:else}
-				<Table actions label="Exporters">
+				<Table actions label="Exporters" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Exporter</th>

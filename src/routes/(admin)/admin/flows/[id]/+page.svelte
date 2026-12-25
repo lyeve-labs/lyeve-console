@@ -67,6 +67,7 @@
 	import { RUN_QUESTION, parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
 	import { renewingOnce } from '#lib/renew.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -893,7 +894,7 @@
 						{:else if data.runs.value.rows.length === 0}
 							<p class="text-sm text-muted">No runs yet.</p>
 						{:else}
-							<Table actions hoverable label="Runs">
+							<Table actions hoverable label="Runs" class={RAISE_PINNED_CELL}>
 								<thead>
 									<tr>
 										<th scope="col">Status</th>

@@ -39,6 +39,7 @@
 	import RuleDrawer from './RuleDrawer.svelte';
 	import GlobalDrawer from './GlobalDrawer.svelte';
 	import ProtectionDrawer from './ProtectionDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -175,7 +176,7 @@
 		{#if overview}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Global limit</SectionHeading>
-				<Table actions={data.superAdmin} label="Global limit">
+				<Table actions={data.superAdmin} label="Global limit" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Applies to</th>
@@ -238,7 +239,7 @@
 						Your license does not include changing them.
 					{/if}
 				</p>
-				<Table actions={protectionActions} label="Protections">
+				<Table actions={protectionActions} label="Protections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Protection</th>
@@ -348,7 +349,7 @@
 					</EmptyState>
 				{/if}
 			{:else}
-				<Table actions label="Custom rules">
+				<Table actions label="Custom rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Endpoint</th>

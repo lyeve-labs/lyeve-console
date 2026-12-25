@@ -62,6 +62,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const startEdits = unsavedEdits();
 	const scheduleEdits = unsavedEdits();
@@ -304,7 +305,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions={withActions} label="Exports">
+					<Table actions={withActions} label="Exports" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Name</th>
@@ -439,7 +440,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Schedules">
+				<Table actions label="Schedules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
