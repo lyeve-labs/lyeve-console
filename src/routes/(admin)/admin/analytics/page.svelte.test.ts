@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { render, cleanup } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createRawSnippet } from 'svelte';
+import { Badge } from '@lyeve-labs/ui-kit';
 
 import AnalyticsPage from './+page.svelte';
 import { outlineSkips } from '#lib/test-outline.ts';
@@ -219,5 +221,35 @@ describe('server error tile', () => {
 		expectRead(940, '0.9%', 'elevated', 'text-warn');
 		expectRead(960, '1.0%', 'critical', 'text-danger');
 		expectRead(1000, '1.0%', 'critical', 'text-danger');
+	});
+});
+
+// A badge tones from the percent it shows, as the server error tile does, so
+// 0.96% shown as "1.0%" never reads as success.
+describe('per-endpoint error badges', () => {
+	const toneClass = (tone: 'success' | 'warn' | 'danger') => {
+		const { container } = render(Badge, { props: { tone, children: createRawSnippet(() => ({ render: () => '<span>x</span>' })) } });
+		const cls = (container.firstElementChild as HTMLElement).className;
+		cleanup();
+		return cls;
+	};
+
+	const badgeFor = (error_rate: number) => {
+		const items = [{ ...method('GET /api/v1/content/posts', 1000), error_rate }];
+		const { container } = render(AnalyticsPage, { props: props({ endpoints: ok({ items, total: 1 }) }) });
+		const row = [...container.querySelectorAll('tbody tr')].find((r) => r.textContent?.includes('GET /api/v1/content/posts'));
+		const cell = [...(row?.querySelectorAll('td') ?? [])].find((td) => /%$/.test(td.textContent?.trim() ?? ''));
+		const badge = cell?.firstElementChild as HTMLElement;
+		const read = { shown: badge.textContent?.trim(), cls: badge.className };
+		cleanup();
+		return read;
+	};
+
+	it('reads the band at the precision the figure is shown', () => {
+		const tones = { success: toneClass('success'), warn: toneClass('warn'), danger: toneClass('danger') };
+		expect(badgeFor(0.0094)).toEqual({ shown: '0.9%', cls: tones.success });
+		expect(badgeFor(0.0096)).toEqual({ shown: '1.0%', cls: tones.warn });
+		expect(badgeFor(0.0494)).toEqual({ shown: '4.9%', cls: tones.warn });
+		expect(badgeFor(0.0496)).toEqual({ shown: '5.0%', cls: tones.danger });
 	});
 });

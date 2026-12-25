@@ -49,9 +49,12 @@
 		methods.reduce((sum: number, it: BreakdownItem) => sum + it.request_count, 0)
 	);
 
+	// An endpoint's badge reads the percent it shows, as the server error tile
+	// does, so a rate shown as "1.0%" is never green and "5.0%" never amber.
 	function errorRateVariant(rate: number): StatusTone {
-		if (rate >= 0.05) return 'danger';
-		if (rate >= 0.01) return 'warn';
+		const shown = Number.parseFloat(formatPercent(rate));
+		if (shown >= 5) return 'danger';
+		if (shown >= 1) return 'warn';
 		return 'success';
 	}
 
