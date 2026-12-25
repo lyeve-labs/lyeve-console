@@ -17,6 +17,7 @@
 		SearchInput,
 		Pagination,
 		Table,
+		Tag,
 		type StatusTone,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
@@ -340,9 +341,9 @@
 							{#if scopesOf(key).length === 0}
 								<span class="text-faint">none</span>
 							{:else}
-								<ul class="flex flex-col gap-0.5">
+								<ul class="flex flex-col items-start gap-1" data-testid="key-scopes">
 									{#each describeScopes(scopesOf(key)) as line (line)}
-										<li class="font-mono">{line}</li>
+										<li><Tag label={line} class="whitespace-nowrap font-mono" /></li>
 									{/each}
 								</ul>
 							{/if}

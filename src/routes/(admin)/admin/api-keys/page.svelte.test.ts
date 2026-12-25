@@ -102,6 +102,16 @@ describe('API keys page', () => {
 		expect(container.textContent).toContain('none');
 	});
 
+	// A scope broken before its colon read as two scopes and made the row four
+	// lines tall, so each one is a tag that keeps to one line.
+	it('draws each scope as one tag that does not wrap', () => {
+		const { container } = setup([key({ scopes: ['content.posts:read', 'content.posts:create', 'schemas:read'] })]);
+		const cell = container.querySelector('[data-testid="key-scopes"]') as HTMLElement;
+		const tags = [...cell.querySelectorAll('li > span')];
+		expect(tags.map((t) => t.textContent?.trim())).toEqual(['content.posts: read, create', 'schemas: read']);
+		for (const t of tags) expect(t.className).toContain('whitespace-nowrap');
+	});
+
 	it('shows the hourly and daily ceilings beside the usage', () => {
 		const { container } = setup([key({ hourly_limit: 60, daily_limit: 1000 })]);
 		expect(container.textContent).toMatch(/Also 60\/h, 1,?000\/day/);
