@@ -460,7 +460,7 @@ describe('flow editor page', () => {
 		expect(back.getAttribute('aria-label')).toBe('Flows');
 		expect(word(back, 'Flows')?.classList).toContain(WIDE);
 		expect(bar.querySelector('[class*="2xl:"]')).toBeNull();
-		expect((container.querySelector('#flow-name') as HTMLElement).closest('.w-40')).toBeTruthy();
+		expect((container.querySelector('#flow-name') as HTMLElement).closest('.w-32')).toBeTruthy();
 	});
 
 	it('keeps the problem count to its number on a narrow row, with the whole count as its name', () => {

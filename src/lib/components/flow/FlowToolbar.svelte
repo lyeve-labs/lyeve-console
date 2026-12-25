@@ -18,6 +18,7 @@
 	import Variable from '@lucide/svelte/icons/variable';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import type { ComponentProps } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { hasFlowCanvas } from '#lib/canvas/flow.ts';
 	import ProblemsMenu, { type ProblemItem } from '#lib/components/ProblemsMenu.svelte';
 	import { fromFlow } from '#lib/flow/back.ts';
@@ -109,12 +110,38 @@
 		const word = statusWord(status) || 'Draft';
 		return version > 0 ? `${word} v${version}` : word;
 	});
+
+	// Below 80rem of row the shortcuts, Run and the lifecycle leave the row
+	// for More actions, so a published flow with unsaved changes and problems
+	// keeps one row from a 1024px window up. The row hides them by container
+	// query, and the menu adds them from the measured width. Before the first
+	// measurement the menu keeps its own rows, which is also what a wide row
+	// shows, so the first paint never shifts.
+	const ROOMY = 1280;
+	let row = $state<DOMRectReadOnly>();
+	const narrow = $derived(!!row && row.width > 0 && row.width < ROOMY);
+	const menu = $derived.by(() => {
+		if (!narrow) return overflow;
+		const live = status === 'active' && can.activate;
+		return [
+			...(onrun && live ? [{ label: 'Run', icon: Play, onclick: onrun }] : []),
+			...(shortcuts
+				? [
+						{ label: 'Datasources', icon: Database, onclick: () => goto(fromFlow('/admin/flows/datasources', flowId)) },
+						{ label: 'Variables', icon: Variable, onclick: () => goto(fromFlow('/admin/flows/variables', flowId)) },
+					]
+				: []),
+			...overflow,
+			...(live ? [{ label: 'Disable flow', icon: Ban, variant: 'danger' as const, onclick: ondisable }] : []),
+			...(can.delete ? [{ label: 'Delete flow', icon: Trash2, variant: 'danger' as const, onclick: ondelete }] : []),
+		];
+	});
 </script>
 
 <!-- Every word on the row needs 1,760px of it, which the shell's sidebar
      leaves at no common window. The words follow the row's own width, so a
      published flow with unsaved changes and problems keeps one row. -->
-<div class="@container/flowbar shrink-0 border-b border-line px-3 py-2">
+<div class="@container/flowbar shrink-0 border-b border-line px-3 py-2" bind:contentRect={row}>
 	<Toolbar label="Flow editor">
 		<a
 			href={back.href}
@@ -131,23 +158,23 @@
 		     so both are a click from the canvas. The words show once the row
 		     has room for them. -->
 		{#if shortcuts}
-			<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
+			<Button variant="ghost" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
 				<Database size={ICON.sm} />
 				<span class="hidden @min-[110rem]/flowbar:inline">Datasources</span>
 			</Button>
-			<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
+			<Button variant="ghost" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
 				<Variable size={ICON.sm} />
 				<span class="hidden @min-[110rem]/flowbar:inline">Variables</span>
 			</Button>
 		{/if}
-		<Dropdown items={overflow} align="left">
+		<Dropdown items={menu} align="left">
 			{#snippet trigger({ open, toggle })}
 				<Button variant="ghost" size="sm" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
 					<Ellipsis size={ICON.sm} />
 				</Button>
 			{/snippet}
 		</Dropdown>
-		<Input id="flow-name" aria-label="Flow name" value={name} class="w-40 @min-[110rem]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
+		<Input id="flow-name" aria-label="Flow name" value={name} class="w-32 @min-[80rem]/flowbar:w-40 @min-[110rem]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
 		<Tooltip text={pillHint} position="bottom">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
@@ -155,7 +182,7 @@
 				{/if}
 				<Badge tone={statusTone(status)} dot>{statusLabel}</Badge>
 				{#if dirty}
-					<Badge tone="warn" dot>Unsaved changes</Badge>
+					<Badge tone="warn" dot>Unsaved<span class="hidden @min-[80rem]/flowbar:inline">{' '}changes</span></Badge>
 				{:else}
 					<Badge tone="success" dot>Saved</Badge>
 				{/if}
@@ -204,12 +231,12 @@
 			<!-- The flow's lifecycle, icon-only in the danger tone beside the
 			     primary actions, as the schema builder places its delete. -->
 			{#if status === 'active' && can.activate}
-				<Button variant="ghost" size="sm" class="text-danger" aria-label="Disable flow" hint="Stop serving the published version" onclick={ondisable}>
+				<Button variant="ghost" size="sm" class="hidden text-danger @min-[80rem]/flowbar:inline-flex" aria-label="Disable flow" hint="Stop serving the published version" onclick={ondisable}>
 					<Ban size={ICON.sm} />
 				</Button>
 			{/if}
 			{#if can.delete}
-				<Button variant="ghost" size="sm" class="text-danger" aria-label="Delete flow" hint="Delete the flow, its versions and its runs" onclick={ondelete}>
+				<Button variant="ghost" size="sm" class="hidden text-danger @min-[80rem]/flowbar:inline-flex" aria-label="Delete flow" hint="Delete the flow, its versions and its runs" onclick={ondelete}>
 					<Trash2 size={ICON.sm} />
 				</Button>
 			{/if}
@@ -218,7 +245,7 @@
 			     words on a wide row, so a published flow with unsaved changes keeps
 			     the toolbar on one row. -->
 			{#if onrun && status === 'active' && can.activate}
-				<Button variant="secondary" size="sm" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
+				<Button variant="secondary" size="sm" class="hidden @min-[80rem]/flowbar:inline-flex" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
 					<Play size={ICON.sm} />
 					<span class="hidden @min-[110rem]/flowbar:inline">Run</span>
 				</Button>
@@ -231,13 +258,13 @@
 			{/if}
 			{#if can.update}
 				<Button variant={writes.save.variant} size="sm" type="submit" form="flow-save" disabled={writes.save.disabled} hint={writes.save.hint} loading={saving}>
-					<Save size={ICON.sm} />
+					<Save size={ICON.sm} class="hidden @min-[80rem]/flowbar:block" />
 					Save
 				</Button>
 			{/if}
 			{#if can.activate}
 				<Button variant={writes.publish.variant} size="sm" type="submit" form="flow-publish" disabled={writes.publish.disabled} hint={writes.publish.hint} loading={publishing}>
-					<Rocket size={ICON.sm} />
+					<Rocket size={ICON.sm} class="hidden @min-[80rem]/flowbar:block" />
 					Publish
 				</Button>
 			{/if}
