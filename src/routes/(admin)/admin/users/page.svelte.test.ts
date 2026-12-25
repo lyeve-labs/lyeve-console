@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { tick } from 'svelte';
-import { render, cleanup, fireEvent, within } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
+import { rowAction, rowActions } from '#lib/test-row-menu.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({
@@ -177,7 +178,7 @@ describe('Users create', () => {
 		held[0].roles = ['editor', 'translator'];
 		const { container, getByRole } = render(UsersPage, { props: props({ users: held }) });
 
-		await fireEvent.click(getByRole('button', { name: /edit roles for/i }));
+		await rowAction('user0@b.co', 'Edit roles');
 
 		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
 		const ticked = [...dialog.querySelectorAll<HTMLInputElement>('input[name="roles"]')]
@@ -327,15 +328,17 @@ describe('Users set password', () => {
 		const rendered = render(UsersPage, {
 			props: { data: data({ users: accounts(1) }) as never, form: null as never },
 		});
-		await fireEvent.click(rendered.getByRole('button', { name: /set password for user0@b\.co/i }));
+		await rowAction('user0@b.co', 'Set password');
 		await rendered.rerender({ data: data({ users: accounts(1) }) as never, form: form as never });
 		return rendered;
 	}
 
-	it('offers the action on every row', () => {
-		const { getAllByRole } = render(UsersPage, { props: props({ users: accounts(3) }) });
+	it('offers the action on every row', async () => {
+		render(UsersPage, { props: props({ users: accounts(3) }) });
 
-		expect(getAllByRole('button', { name: /^set password for /i })).toHaveLength(3);
+		for (const email of ['user0@b.co', 'user1@b.co', 'user2@b.co']) {
+			expect(await rowActions(email)).toContain('Set password');
+		}
 	});
 
 	it('opens a drawer that names the account and posts to setPassword', async () => {
@@ -409,7 +412,7 @@ describe('Users failures stay with their own action', () => {
 		const { getByRole, container } = render(UsersPage, {
 			props: { data: data({ users: accounts(1) }) as never, form: failed as never },
 		});
-		await fireEvent.click(getByRole('button', { name: /edit roles for user0@b\.co/i }));
+		await rowAction('user0@b.co', 'Edit roles');
 		const dialog = container.ownerDocument.querySelector('[role="dialog"]');
 		expect(dialog?.textContent).not.toContain('Could not set the password. Try again.');
 	});
@@ -569,21 +572,21 @@ describe('accounts waiting for approval', () => {
 		expect(within(third).queryByText('Disabled')).toBeNull();
 	});
 
-	it('offers to approve a listed account and a disabled one with roles, and no other', () => {
+	it('offers to approve a listed account and a disabled one with roles, and no other', async () => {
 		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
-		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).not.toBeNull();
-		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).not.toBeNull();
-		expect(queryByRole('button', { name: 'Approve user2@b.co' })).toBeNull();
-		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+		expect(await rowActions('pat@acme.example')).toContain('Approve');
+		expect(await rowActions('lee@acme.example')).toContain('Approve');
+		expect(await rowActions('user2@b.co')).not.toContain('Approve');
+		expect(await rowActions('erased-u3@localhost')).not.toContain('Approve');
 	});
 
-	it('marks nothing and offers no approval to a roleless account when nothing is listed', () => {
+	it('marks nothing and offers no approval to a roleless account when nothing is listed', async () => {
 		const { queryByRole, queryByText } = render(UsersPage, { props: props({ users: rows, waiting: [] }) });
 
 		expect(queryByText('Waiting for approval')).toBeNull();
-		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).toBeNull();
-		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+		expect(await rowActions('pat@acme.example')).not.toContain('Approve');
+		expect(await rowActions('erased-u3@localhost')).not.toContain('Approve');
 	});
 
 	it('says when the list of waiting accounts could not be read', () => {
@@ -595,7 +598,7 @@ describe('accounts waiting for approval', () => {
 	it('puts a missing role on the Roles group as well as the top of the drawer', async () => {
 		const failed = { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: failed as never });
 
 		expect(dialog().textContent).toContain('Check the highlighted field.');
@@ -604,17 +607,17 @@ describe('accounts waiting for approval', () => {
 		expect(described.join(' ')).toContain('Choose at least one role.');
 	});
 
-	it('hides Edit roles on a waiting account and keeps it on a disabled one', () => {
+	it('hides Edit roles on a waiting account and keeps it on a disabled one', async () => {
 		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
-		expect(queryByRole('button', { name: 'Edit roles for pat@acme.example' })).toBeNull();
-		expect(queryByRole('button', { name: 'Edit roles for lee@acme.example' })).not.toBeNull();
+		expect(await rowActions('pat@acme.example')).not.toContain('Edit roles');
+		expect(await rowActions('lee@acme.example')).toContain('Edit roles');
 	});
 
 	it('opens the approval of a waiting account with no role chosen', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
 
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await tick();
 
 		expect(dialog().textContent).toContain('Approve pat@acme.example');
@@ -626,7 +629,7 @@ describe('accounts waiting for approval', () => {
 	it('only enables a disabled account that holds roles', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
 
-		await fireEvent.click(getByRole('button', { name: 'Approve lee@acme.example' }));
+		await rowAction('lee@acme.example', 'Approve');
 		await tick();
 
 		expect(userForm().getAttribute('action')).toBe('?/enable');
@@ -636,7 +639,7 @@ describe('accounts waiting for approval', () => {
 	it('sends only the enable again after a failed enable saved the roles', async () => {
 		const failed = { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: failed as never });
 
 		expect(dialog().textContent).toContain('Could not enable the account. Its roles were saved. Try again.');
@@ -647,7 +650,7 @@ describe('accounts waiting for approval', () => {
 	it('draws a seat refusal inside the approval drawer', async () => {
 		const refused = { kind: 'cap', cap: 'admin.seats', limit: 3, current: 3, upgradeUrl: 'https://shop.example.com/pricing?plan=basic&utm_source=admin&utm_medium=product&utm_campaign=admin.seats' };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: { action: 'approve', error: 'Every admin seat is taken.', refused } as never });
 
 		expect(within(dialog()).getByText(/You're using 3 of 3,/)).toBeTruthy();
@@ -656,7 +659,7 @@ describe('accounts waiting for approval', () => {
 
 	it('confirms an approval in a toast that names the account', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await tick();
 
 		type After = (opts: { result: { type: string }; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
@@ -682,5 +685,28 @@ describe('Users roles', () => {
 		expect(getAllByText('Super admin').some((el) => el.closest('tbody'))).toBe(true);
 		expect(getAllByText('reviewer').some((el) => el.closest('tbody'))).toBe(true);
 		expect(queryByText('super_admin')).toBeNull();
+	});
+});
+
+// Four bare icons with Delete red on every row read as a page of errors and
+// named nothing until hovered. A row's actions sit in one menu, in words.
+describe('Users row actions', () => {
+	it('offers each row its actions in a menu, in words', async () => {
+		render(UsersPage, { props: props({ users: accounts(1) }) });
+		expect(await rowActions('user0@b.co')).toEqual(['Edit roles', 'Set password', 'Delete']);
+		expect(screen.queryByRole('button', { name: 'Delete user0@b.co' })).toBeNull();
+	});
+
+	// The submit runs the row's own delete form, whose submit function asks
+	// first (see the delete confirmation tests).
+	it('submits the delete form of the row it was opened from', async () => {
+		const submitted = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		render(UsersPage, { props: props({ users: accounts(2) }) });
+		await rowAction('user1@b.co', 'Delete');
+		expect(submitted).toHaveBeenCalledTimes(1);
+		const form = submitted.mock.contexts[0] as HTMLFormElement;
+		expect(form.getAttribute('action')).toBe('?/delete');
+		expect(new FormData(form).get('id')).toBe('u1');
+		submitted.mockRestore();
 	});
 });

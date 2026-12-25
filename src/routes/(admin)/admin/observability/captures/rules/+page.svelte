@@ -241,7 +241,7 @@
 										>
 											<input type="hidden" name="id" value={r.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {r.route_pattern}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

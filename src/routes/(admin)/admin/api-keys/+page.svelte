@@ -421,7 +421,7 @@
 										type="submit"
 										aria-label="Delete {key.name}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>

@@ -282,7 +282,7 @@
 									<form method="POST" action="?/removeVariant" use:enhance={removeVariant(v)}>
 										<input type="hidden" name="vid" value={v.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Remove {v.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>
@@ -343,7 +343,7 @@
 									<form method="POST" action="?/removeMetric" use:enhance={removeMetric(m)}>
 										<input type="hidden" name="mid" value={m.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Remove {m.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

@@ -182,7 +182,7 @@
 											title="Delete"
 											aria-label="Delete {budget.name}"
 										>
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</td>

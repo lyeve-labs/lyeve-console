@@ -153,7 +153,7 @@
 												type="submit"
 												aria-label="Delete {q.operation_name || q.query_hash.slice(0, 12)}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

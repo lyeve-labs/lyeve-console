@@ -315,7 +315,7 @@
 													type="submit"
 													aria-label="Delete the policy covering {policyScope(p)}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>

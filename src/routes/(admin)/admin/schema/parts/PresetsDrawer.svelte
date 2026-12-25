@@ -208,7 +208,7 @@
 								{/if}
 								{#if canWrite}
 									<Button variant="ghost" size="sm" class="ms-auto" aria-label="Delete the preset {preset.name}" loading={presetDelete.pending && presetDeleteId === preset.id} onclick={() => void deletePreset(preset.id, preset.name)}>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								{/if}
 							</div>

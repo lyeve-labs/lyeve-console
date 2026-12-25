@@ -97,7 +97,7 @@
 									oninput={(e) => renameColumn(c, e.currentTarget.value)}
 								/>
 								<Button variant="ghost" size="sm" aria-label="Remove column {name || c + 1}" onclick={() => removeColumn(c)}>
-									<Trash2 size={ICON.sm} class="text-danger" />
+									<Trash2 size={ICON.sm} />
 								</Button>
 							</div>
 						</th>
@@ -121,7 +121,7 @@
 						{/each}
 						<td>
 							<Button variant="ghost" size="sm" aria-label="Remove row {r + 1}" onclick={() => removeRow(r)}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</td>
 					</tr>

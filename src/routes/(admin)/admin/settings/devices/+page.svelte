@@ -198,7 +198,7 @@
 												type="submit"
 												aria-label="Forget {deviceLabel(d)}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

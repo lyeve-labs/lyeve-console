@@ -47,7 +47,7 @@
 			aria-label="Remove rule for {role} on {schemaLabel(schema)}"
 			onclick={() => ondelete(perm)}
 		>
-			<Trash2 size={ICON.sm} class="text-danger" />
+			<Trash2 size={ICON.sm} />
 		</Button>
 	{/if}
 </div>

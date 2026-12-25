@@ -403,7 +403,7 @@
 									<form method="POST" action="?/delete" use:enhance={deleteDatasource(ds.name)}>
 										<input type="hidden" name="id" value={ds.id} />
 										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {ds.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>
@@ -552,7 +552,7 @@
 							<input type="hidden" name="header_secret" value={h.secret ? 'true' : 'false'} />
 							<Toggle id="ds-header-secret-{h.id}" label="Secret" size="sm" bind:checked={h.secret} />
 							<Button variant="ghost" size="sm" aria-label="Remove header {h.key || i + 1}" onclick={() => (headers = headers.filter((row) => row.id !== h.id))}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 					{/each}

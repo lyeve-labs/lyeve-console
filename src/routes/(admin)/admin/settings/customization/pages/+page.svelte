@@ -107,7 +107,7 @@
 										<form method="POST" action="?/deletePage" use:enhance={confirmed(`Delete ${p.title}?`, 'Its menu entry is removed too, and the dashboard stops showing it.', { confirmLabel: 'Delete' })}>
 											<input type="hidden" name="slug" value={p.slug} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {p.title}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

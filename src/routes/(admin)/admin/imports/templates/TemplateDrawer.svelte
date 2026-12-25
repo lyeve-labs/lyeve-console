@@ -175,7 +175,7 @@
 								aria-label="Remove column {r.source || i + 1}"
 								onclick={() => (rows = rows.filter((x) => x.id !== r.id))}
 							>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 						<TransformField

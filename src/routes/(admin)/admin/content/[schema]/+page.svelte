@@ -1401,7 +1401,7 @@
 										type="submit"
 										aria-label="Delete {title.label || shortId(item.id)}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</td>

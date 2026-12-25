@@ -198,7 +198,7 @@
 								<form method="POST" action="?/delete" use:enhance={confirmDelete(t)}>
 									<input type="hidden" name="id" value={t.id} />
 									<Button variant="ghost" size="sm" type="submit" aria-label="Delete {t.name}">
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>

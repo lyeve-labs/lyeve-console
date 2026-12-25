@@ -378,7 +378,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
 											<input type="hidden" name="id" value={flow.id} />
 											<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									{/if}

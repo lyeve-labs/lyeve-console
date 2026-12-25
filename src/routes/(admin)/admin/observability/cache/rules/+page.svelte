@@ -251,7 +251,7 @@
 											<form method="POST" action="?/deleteRule" use:enhance={removeRule(r)}>
 												<input type="hidden" name="id" value={r.id} />
 												<Button variant="ghost" size="sm" type="submit" aria-label="Delete {r.pattern}">
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>

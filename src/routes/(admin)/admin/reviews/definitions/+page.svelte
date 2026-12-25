@@ -185,7 +185,7 @@
 										title="Delete"
 										aria-label="Delete {row.definition.name}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</td>

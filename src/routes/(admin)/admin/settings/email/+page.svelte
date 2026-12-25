@@ -296,7 +296,7 @@
 									<form method="POST" action="?/delete" use:enhance={confirmDelete(p)}>
 										<input type="hidden" name="id" value={p.id} />
 										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {p.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>
@@ -433,7 +433,7 @@
 							<Input id="ep-header-key-{i}" name="api_header_key" label="Header" bind:value={h.key} class="min-w-0 flex-1" />
 							<Input id="ep-header-value-{i}" name="api_header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
 							<Button variant="ghost" size="sm" aria-label="Remove header {h.key || i + 1}" onclick={() => (apiHeaders = apiHeaders.filter((_, j) => j !== i))}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 					{/each}
@@ -473,7 +473,7 @@
 								<Select id="ep-event-value-{i}" name="event_map_value" label="Means" options={EVENT_OPTIONS} value={m.value || 'delivered'} onvaluechange={(v) => (m.value = v)} />
 							</div>
 							<Button variant="ghost" size="sm" aria-label="Remove mapping {m.key || i + 1}" onclick={() => (eventMap = eventMap.filter((_, j) => j !== i))}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 					{/each}

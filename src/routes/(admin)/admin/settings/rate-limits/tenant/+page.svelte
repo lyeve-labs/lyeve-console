@@ -166,7 +166,7 @@
 										<form method="POST" action="?/deleteAddress" use:enhance={removeAddress(e)}>
 											<input type="hidden" name="id" value={e.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {e.cidr}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

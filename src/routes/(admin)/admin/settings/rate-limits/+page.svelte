@@ -415,7 +415,7 @@
 													type="submit"
 													aria-label="Delete the rule for {r.endpoint}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										{/if}

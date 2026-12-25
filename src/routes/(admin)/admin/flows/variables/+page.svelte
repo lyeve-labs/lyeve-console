@@ -193,7 +193,7 @@
 									<form method="POST" action="?/delete" use:enhance={deleteVariable(v.key)}>
 										<input type="hidden" name="key" value={v.key} />
 										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {v.key}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

@@ -223,7 +223,7 @@
 														title="Delete permanently"
 														aria-label="Delete the dead letter from {dl.webhook_name} permanently"
 													>
-														<Trash2 size={ICON.sm} class="text-danger" />
+														<Trash2 size={ICON.sm} />
 													</Button>
 												</form>
 											</div>

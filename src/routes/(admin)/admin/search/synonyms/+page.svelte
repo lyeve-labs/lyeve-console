@@ -90,7 +90,7 @@
 						<form method="POST" action="?/deleteSynonym" use:enhance={confirmDelete(group.base_term)}>
 							<input type="hidden" name="id" value={group.id} />
 							<Button variant="ghost" size="sm" type="submit" aria-label="Delete the synonyms of {group.base_term}">
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</form>
 					</li>

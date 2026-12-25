@@ -311,7 +311,7 @@
 										<form method="post" action="?/revoke" use:enhance={revokeMember(m.email)}>
 											<input type="hidden" name="user_id" value={m.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Remove {m.email}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									{/if}

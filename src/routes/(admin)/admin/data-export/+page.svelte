@@ -496,7 +496,7 @@
 										<form method="post" action="?/deleteSchedule" use:enhance={removeSchedule(schedule)}>
 											<input type="hidden" name="id" value={schedule.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {schedule.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

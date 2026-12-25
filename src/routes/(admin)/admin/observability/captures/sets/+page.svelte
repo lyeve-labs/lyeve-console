@@ -160,7 +160,7 @@
 										>
 											<input type="hidden" name="id" value={s.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {s.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

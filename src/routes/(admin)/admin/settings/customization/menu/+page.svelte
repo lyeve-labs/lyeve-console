@@ -155,7 +155,7 @@
 								<form method="POST" action="?/removeLink" use:enhance={confirmed(`Delete ${link.label}?`, 'It is removed from the menu for everyone in this tenant.', { confirmLabel: 'Delete' })}>
 									<input type="hidden" name="index" value={i} />
 									<Button variant="ghost" size="sm" type="submit" aria-label="Delete {link.label}">
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</span>
