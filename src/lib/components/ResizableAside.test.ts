@@ -172,6 +172,13 @@ describe('ResizableAside', () => {
 		expect(stored().locked).toBe(false);
 	});
 
+	it('names the width lock in a hint, and leaves the fold controls without one', () => {
+		const { getByText, queryByText } = setup({ collapsible: true });
+		expect(getByText('Lock Things width')).toBeTruthy();
+		expect(queryByText('Collapse Things')).toBeNull();
+		expect(queryByText('Expand Things')).toBeNull();
+	});
+
 	it('offers no collapse unless asked, and folds to a strip that expands again when it is', async () => {
 		const plain = setup();
 		expect(plain.queryByRole('button', { name: 'Collapse Things' })).toBeNull();

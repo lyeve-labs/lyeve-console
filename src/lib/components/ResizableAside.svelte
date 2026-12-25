@@ -308,13 +308,17 @@
 	<div class="relative flex h-full min-h-0 flex-1 flex-col {enter} {folded ? at.hidden : ''}">
 		<div class="flex h-9 shrink-0 items-center justify-between border-b border-line pl-3 pr-1">
 			<SectionHeading level={2} variant="eyebrow" actions={meta}>{label}</SectionHeading>
+			<!-- The lock names itself on hover and focus, as an icon-only button does,
+			     or a padlock with no word reads as a lock on the pane's content. The
+			     fold controls stay silent: a fold moves focus to the control that
+			     undoes it, and a hint shown on that focus would stand over the pane
+			     after every fold. -->
 			<div bind:this={controls} class="hidden items-center {at.flex}">
 				<Button
 					variant="ghost"
 					size="sm"
 					aria-label={locked ? `Unlock ${label} width` : `Lock ${label} width`}
 					aria-pressed={locked}
-					hint={false}
 					onclick={toggleLock}
 				>
 					{#if locked}<Lock size={ICON.sm} />{:else}<LockOpen size={ICON.sm} />{/if}
