@@ -152,21 +152,40 @@ describe('content entry editor, layout', () => {
 		}
 	});
 
-	it('sets the side column beside the fields from the large breakpoint and under them below it', () => {
+	it('orders the row as the fields, then the side column', () => {
+		render(EntryPage, { props: { data: full(), form: null } });
+		const side = screen.getByTestId('entry-side');
+		const row = side.parentElement as HTMLElement;
+		const [main, last] = [row.firstElementChild as HTMLElement, row.lastElementChild];
+		expect(last).toBe(side);
+		expect(main.contains(screen.getByLabelText(/title/i))).toBe(true);
+		expect(main.contains(screen.getByRole('button', { name: 'Save' }))).toBe(true);
+		expect(side.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+	});
+
+	// From 1024 to 1279 the shell's sidebar leaves 752px, and a 340px column
+	// beside the fields left their inputs about as narrow as on a phone.
+	it('sets the side column beside the fields from xl and under them below it', () => {
 		render(EntryPage, { props: { data: full(), form: null } });
 		const side = screen.getByTestId('entry-side');
 		const row = side.parentElement as HTMLElement;
 		expect(row.classList).toContain('flex-col');
-		expect(row.classList).toContain('lg:flex-row');
-		expect(side.classList).toContain('lg:w-80');
-		expect(side.classList).not.toContain('w-80');
+		expect(row.classList).toContain('xl:flex-row');
+		expect(row.className).not.toMatch(/(^|\s)lg:/);
+		expect(side.classList).toContain('xl:w-80');
+		expect(side.className).not.toMatch(/(^|\s)(lg:)?w-80/);
 	});
 
-	it('keeps Save in a bar that sticks to the bottom of the view, so a long entry never hides it', () => {
+	// The toasts draw in the bottom right corner. From xl the side column
+	// holds that corner and Save sits left of it. Below xl Save sticks above
+	// the fields, where no toast covers it.
+	it('keeps Save in a bar that sticks clear of the toasts, under the fields from xl and above them below', () => {
 		render(EntryPage, { props: { data: full(), form: null } });
 		const bar = screen.getByRole('button', { name: 'Save' }).parentElement as HTMLElement;
-		expect(bar.classList).toContain('sticky');
-		expect(bar.classList).toContain('bottom-4');
+		const card = screen.getByLabelText(/title/i).closest('form') as HTMLFormElement;
+		expect(card.contains(bar)).toBe(true);
+		expect(follows(screen.getByLabelText(/title/i), bar)).toBe(true);
+		for (const c of ['sticky', 'xl:bottom-4', 'max-xl:order-first', 'max-xl:top-3']) expect(bar.classList).toContain(c);
 	});
 });
 
@@ -219,7 +238,7 @@ describe('content entry editor, revision history', () => {
 		expect(screen.getAllByTestId('refusal-notice')).toHaveLength(1);
 	});
 
-	it('stacks the history under the entry below the large breakpoint, so a phone keeps the form its width', () => {
+	it('stacks the history under the entry below xl, so a narrow window keeps the form its width', () => {
 		render(EntryPage, {
 			props: { data: data({ revisions: [revision(2)], revisionWindow: { hiddenOlder: 0, windowDays: null } }), form: { openedRevision: revision(1) } as never },
 		});
@@ -227,7 +246,7 @@ describe('content entry editor, revision history', () => {
 		const side = aside.parentElement as HTMLElement;
 		expect(side.dataset.testid).toBe('entry-side');
 		expect((side.parentElement as HTMLElement).classList).toContain('flex-col');
-		expect(side.classList).toContain('lg:w-80');
+		expect(side.classList).toContain('xl:w-80');
 		expect(side.classList).not.toContain('w-80');
 	});
 

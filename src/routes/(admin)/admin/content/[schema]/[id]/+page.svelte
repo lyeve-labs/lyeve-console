@@ -343,9 +343,10 @@
 	{/snippet}
 
 	<!-- The fields come first. Review, the API address, the release and the
-	     history sit in a side column from the large breakpoint and stack
-	     under the entry below it. -->
-	<div class="flex flex-col gap-5 lg:flex-row lg:items-start">
+	     history sit in a side column from xl and stack under the entry below
+	     it. From 1024 to 1279 the sidebar leaves 752px, and a 340px column
+	     beside the fields left their inputs about as narrow as on a phone. -->
+	<div class="flex flex-col gap-5 xl:flex-row xl:items-start">
 		<div class="min-w-0 flex-1">
 			{#if restored !== null}
 				<div class="mb-5">
@@ -407,10 +408,13 @@
 					</div>
 				</Card>
 
-				<!-- Save sticks to the bottom of the view, so a long entry never
-				     hides it. Only the button takes the pointer, so the fields
-				     beside it stay reachable. -->
-				<div class="pointer-events-none sticky bottom-4 z-10 flex justify-end">
+				<!-- Save sticks in view, so a long entry never hides it, and clear
+				     of the toasts in the bottom right corner. From xl the side
+				     column holds that corner, so Save sticks to the bottom under
+				     the fields. Below xl it sticks to the top, above them. Only the
+				     button takes the pointer, so the fields beside it stay
+				     reachable. -->
+				<div class="pointer-events-none sticky z-10 flex justify-end max-xl:order-first max-xl:top-3 xl:bottom-4">
 					<Button type="submit" loading={save.pending} class="pointer-events-auto shadow-card">Save</Button>
 				</div>
 			</form>
@@ -445,7 +449,7 @@
 			{/if}
 		</div>
 
-		<div data-testid="entry-side" class="flex min-w-0 flex-col gap-5 lg:w-80 lg:shrink-0">
+		<div data-testid="entry-side" class="flex min-w-0 flex-col gap-5 xl:w-80 xl:shrink-0">
 			<!-- The history stays mounted, so the toggle always has its target.
 			     It takes its size at once, because a width or rows that travel
 			     lay out the whole form again on every frame, and its card enters
@@ -457,7 +461,7 @@
 				class={showHistory ? '' : 'hidden'}
 			>
 				<div
-					class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 lg:starting:translate-x-2 lg:starting:translate-y-0"
+					class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 xl:starting:translate-x-2 xl:starting:translate-y-0"
 				>
 					<Card pad="none">
 						{#snippet header()}
