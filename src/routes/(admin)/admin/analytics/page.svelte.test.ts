@@ -175,3 +175,22 @@ describe('response mix', () => {
 		}
 	});
 });
+
+describe('server error tile', () => {
+	function serverErrorValue(container: HTMLElement): HTMLElement {
+		const label = [...container.querySelectorAll('p')].find((p) => p.textContent === 'Server errors');
+		return label?.nextElementSibling as HTMLElement;
+	}
+
+	it('colors the rate by the band the reader must act on', () => {
+		const at = (total_5xx: number) => {
+			const { container } = render(AnalyticsPage, { props: props({ summary: ok({ ...summary, total_5xx }) }) });
+			const value = serverErrorValue(container);
+			cleanup();
+			return value.className;
+		};
+		expect(at(0)).toContain('text-fg');
+		expect(at(2)).toContain('text-warn');
+		expect(at(40)).toContain('text-danger');
+	});
+});

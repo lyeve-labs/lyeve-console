@@ -73,9 +73,8 @@
 		return summary.total_requests > 0 ? summary.total_4xx / summary.total_requests : 0;
 	}
 
-	// Stat carries no danger or warn accent, so the summary tile states the band
-	// in words. The color signal stays on the per-endpoint badges, which are the
-	// rows a reader acts on.
+	// The summary tile states the band in words. The color signal stays on the
+	// per-endpoint badges, which are the rows a reader acts on.
 	function errorRateBand(rate: number): string {
 		if (rate >= 0.05) return 'critical';
 		if (rate >= 0.01) return 'elevated';
@@ -88,6 +87,13 @@
 		if (rate >= 0.01) return 'critical';
 		if (rate >= 0.001) return 'elevated';
 		return 'within threshold';
+	}
+
+	// The server error tile is colored only in a band the reader must act on.
+	function serverErrorTone(rate: number): StatusTone | undefined {
+		if (rate >= 0.01) return 'danger';
+		if (rate >= 0.001) return 'warn';
+		return undefined;
 	}
 
 	// The endpoints a reader should open first, by how much of the total error
@@ -137,19 +143,18 @@
 		{#if data.summary.ok}
 			{@const summary = data.summary.value}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-				<Stat size="sm" mono label="Total requests" value={formatCount(summary.total_requests)} />
+				<Stat size="sm" label="Total requests" value={formatCount(summary.total_requests)} />
 				<Stat
 					size="sm"
-					mono
 					label="Server errors"
 					value={formatPercent(serverErrorRate(summary))}
 					sub={serverErrorBand(serverErrorRate(summary))}
-					accent={serverErrorRate(summary) >= 0.001 ? 'neutral' : 'success'}
+					tone={serverErrorTone(serverErrorRate(summary))}
 				/>
-				<Stat size="sm" mono label="Client errors" value={formatPercent(clientErrorRate(summary))} sub="caused by callers" />
-				<Stat size="sm" mono label="P50 latency" value={formatMillis(summary.avg_latency_p50_ms)} />
-				<Stat size="sm" mono label="P95 latency" value={formatMillis(summary.avg_latency_p95_ms)} />
-				<Stat size="sm" mono label="P99 latency" value={formatMillis(summary.avg_latency_p99_ms)} />
+				<Stat size="sm" label="Client errors" value={formatPercent(clientErrorRate(summary))} sub="caused by callers" />
+				<Stat size="sm" label="P50 latency" value={formatMillis(summary.avg_latency_p50_ms)} />
+				<Stat size="sm" label="P95 latency" value={formatMillis(summary.avg_latency_p95_ms)} />
+				<Stat size="sm" label="P99 latency" value={formatMillis(summary.avg_latency_p99_ms)} />
 			</div>
 
 			<!-- 2xx, 4xx and 5xx sum to the total, so three tiles would restate a

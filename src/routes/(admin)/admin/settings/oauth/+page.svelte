@@ -153,8 +153,8 @@
 
 	{#if data.providers.ok}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={formatCount(providers.length)} />
-			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
+			<Stat size="sm" label="Providers" value={formatCount(providers.length)} />
+			<Stat size="sm" label="Enabled" value={formatCount(enabledCount)} />
 		</div>
 	{/if}
 

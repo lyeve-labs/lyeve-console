@@ -96,8 +96,6 @@
 					label="Volume (24h)"
 					value={volume ? formatCount(volume.total) : NO_VALUE}
 					sub={volume ? undefined : 'Could not load'}
-					accent="brand"
-					mono
 				/>
 				<Stat
 					label="Default level"
@@ -105,13 +103,11 @@
 					sub={overrideCount === null
 						? 'Could not load'
 						: `${formatCount(overrideCount)} tenant and plugin ${plural(overrideCount, 'override')}`}
-					accent="brand"
 				/>
 				<Stat
 					label="Sinks"
 					value={sinks === null ? NO_VALUE : sinks.length > 0 ? sinks.map((sink) => sink.driver).join(', ') : 'None'}
 					sub={sinks === null ? 'Could not load' : undefined}
-					accent="brand"
 				/>
 			</div>
 

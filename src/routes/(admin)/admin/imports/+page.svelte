@@ -205,13 +205,12 @@
 		</div>
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Imports" value={formatCount(data.total ?? data.jobs.length)} />
-			<Stat size="sm" mono label="Running" value={formatCount(running.length)} />
+			<Stat size="sm" label="Imports" value={formatCount(data.total ?? data.jobs.length)} />
+			<Stat size="sm" label="Running" value={formatCount(running.length)} />
 			<!-- A job completes having skipped every row it could not parse, so
 			     the status alone says nothing about whether the content arrived. -->
 			<Stat
 				size="sm"
-				mono
 				label="Finished with rows rejected"
 				value={formatCount(rejecting.length)}
 				tone={rejecting.length > 0 ? 'warn' : 'neutral'}

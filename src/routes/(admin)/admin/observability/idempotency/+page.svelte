@@ -90,11 +90,10 @@
 
 		{#if data.statsRead && data.stats}
 			<div class="grid gap-4 sm:grid-cols-3">
-				<Stat size="sm" mono label="Keys held" value={formatCount(data.stats.total)} />
-				<Stat size="sm" mono label="With a stored response" value={data.stats.completed} />
+				<Stat size="sm" label="Keys held" value={formatCount(data.stats.total)} />
+				<Stat size="sm" label="With a stored response" value={data.stats.completed} />
 				<Stat
 					size="sm"
-					mono
 					label="In flight"
 					value={data.stats.in_flight}
 					tone={data.stats.in_flight > 0 ? 'warn' : 'neutral'}

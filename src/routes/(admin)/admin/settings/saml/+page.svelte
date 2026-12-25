@@ -233,11 +233,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={formatCount(data.providers.length)} />
-			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
+			<Stat size="sm" label="Providers" value={formatCount(data.providers.length)} />
+			<Stat size="sm" label="Enabled" value={formatCount(enabledCount)} />
 			<Stat
 				size="sm"
-				mono
 				label="Certificates to renew"
 				value={needingAttention}
 				tone={needingAttention > 0 ? 'warn' : 'neutral'}

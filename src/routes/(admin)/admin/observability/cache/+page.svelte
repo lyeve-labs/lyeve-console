@@ -73,19 +73,17 @@
 			<div class="grid gap-4 sm:grid-cols-4">
 				<Stat
 					size="sm"
-					mono
 					label="Hit rate"
 					value={rate === null ? 'No requests yet' : `${rate}%`}
 				/>
-				<Stat size="sm" mono label="Entries" value={data.stats.entries} />
+				<Stat size="sm" label="Entries" value={data.stats.entries} />
 				<Stat
 					size="sm"
-					mono
 					label="Evicted"
 					value={data.stats.evictions}
 					tone={underPressure(data.stats) ? 'warn' : 'neutral'}
 				/>
-				<Stat size="sm" mono label="Misses" value={data.stats.misses} />
+				<Stat size="sm" label="Misses" value={data.stats.misses} />
 			</div>
 
 			{#if underPressure(data.stats)}

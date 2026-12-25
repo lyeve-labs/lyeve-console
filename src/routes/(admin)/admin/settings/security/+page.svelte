@@ -67,10 +67,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-4">
-			<Stat size="sm" mono label={STATUS_LABEL.PASS} value={formatCount(count('PASS'))} tone="success" />
-			<Stat size="sm" mono label={STATUS_LABEL.FAIL} value={formatCount(count('FAIL'))} tone={count('FAIL') ? 'danger' : 'neutral'} />
-			<Stat size="sm" mono label={STATUS_LABEL.WARN} value={formatCount(count('WARN'))} tone={count('WARN') ? 'warn' : 'neutral'} />
-			<Stat size="sm" mono label={STATUS_LABEL.SKIP} value={formatCount(count('SKIP'))} tone="neutral" />
+			<Stat size="sm" label={STATUS_LABEL.PASS} value={formatCount(count('PASS'))} tone="success" />
+			<Stat size="sm" label={STATUS_LABEL.FAIL} value={formatCount(count('FAIL'))} tone={count('FAIL') ? 'danger' : 'neutral'} />
+			<Stat size="sm" label={STATUS_LABEL.WARN} value={formatCount(count('WARN'))} tone={count('WARN') ? 'warn' : 'neutral'} />
+			<Stat size="sm" label={STATUS_LABEL.SKIP} value={formatCount(count('SKIP'))} tone="neutral" />
 		</div>
 
 		<section class="flex flex-col gap-4">

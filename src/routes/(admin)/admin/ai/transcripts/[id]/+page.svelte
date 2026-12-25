@@ -75,10 +75,10 @@
 		{/if}
 		{#if t}
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-				<Stat size="sm" mono label="Messages" value={formatCount(t.messages?.length ?? t.message_count)} />
-				<Stat size="sm" mono label="Tokens in" value={formatCount(totals.tokens_in)} />
-				<Stat size="sm" mono label="Tokens out" value={formatCount(totals.tokens_out)} />
-				<Stat size="sm" mono label="Cost" value={formatUsd(totals.cost)} sub="estimated from the price table" />
+				<Stat size="sm" label="Messages" value={formatCount(t.messages?.length ?? t.message_count)} />
+				<Stat size="sm" label="Tokens in" value={formatCount(totals.tokens_in)} />
+				<Stat size="sm" label="Tokens out" value={formatCount(totals.tokens_out)} />
+				<Stat size="sm" label="Cost" value={formatUsd(totals.cost)} sub="estimated from the price table" />
 			</div>
 
 			<DescriptionList items={facts} />

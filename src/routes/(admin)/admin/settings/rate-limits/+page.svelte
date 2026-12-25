@@ -160,10 +160,9 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Custom rules" value={formatCount(stored)} />
+			<Stat size="sm" label="Custom rules" value={formatCount(stored)} />
 			<Stat
 				size="sm"
-				mono
 				label="Enforced"
 				value={data.rules.filter((r) => r.enforced).length}
 				tone={unenforced.length > 0 ? 'warn' : 'neutral'}

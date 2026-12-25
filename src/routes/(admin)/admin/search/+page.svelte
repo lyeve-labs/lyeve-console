@@ -117,8 +117,8 @@
 				{:else}
 					{@const analytics = data.analytics.value}
 					<div class="grid grid-cols-2 gap-3">
-						<Stat size="sm" mono label="Searches" value={formatCount(analytics.total_searches)} />
-						<Stat size="sm" mono label="No results" value={formatPercent(analytics.zero_result_pct / 100)} />
+						<Stat size="sm" label="Searches" value={formatCount(analytics.total_searches)} />
+						<Stat size="sm" label="No results" value={formatPercent(analytics.zero_result_pct / 100)} />
 					</div>
 					{#if analytics.top_queries.length > 0}
 						<ul class="mt-3 space-y-1 text-xs">

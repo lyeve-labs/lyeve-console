@@ -279,16 +279,15 @@
 		<FormErrors message={formError || undefined} refused={pageRefusal} />
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
+			<Stat size="sm" label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
 			<Stat
 				size="sm"
-				mono
 				label="Failing"
 				value={failing}
 				sub={pageNote}
 				tone={failing > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="Paused" value={paused} sub={pageNote} />
+			<Stat size="sm" label="Paused" value={paused} sub={pageNote} />
 		</div>
 
 		{#if !data.alerts.ok}

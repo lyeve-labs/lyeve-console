@@ -79,15 +79,14 @@
 				<Stat
 					size="sm"
 					label="Ping latency"
-					mono
 					value={formatMillis(pool.latency_ms)}
 				/>
-				<Stat size="sm" label="Goroutines" mono value={data.goroutines ?? NO_VALUE} />
+				<Stat size="sm" label="Goroutines" value={data.goroutines ?? NO_VALUE} />
 				{#if measured}
-					<Stat size="sm" label="Open" mono value={pool.open_connections ?? NO_VALUE} />
-					<Stat size="sm" label="In use" mono value={pool.in_use ?? NO_VALUE} />
-					<Stat size="sm" label="Idle" mono value={pool.idle ?? NO_VALUE} />
-					<Stat size="sm" label="Wait count" mono value={formatCount(pool.wait_count)} />
+					<Stat size="sm" label="Open" value={pool.open_connections ?? NO_VALUE} />
+					<Stat size="sm" label="In use" value={pool.in_use ?? NO_VALUE} />
+					<Stat size="sm" label="Idle" value={pool.idle ?? NO_VALUE} />
+					<Stat size="sm" label="Wait count" value={formatCount(pool.wait_count)} />
 				{/if}
 			</div>
 			{#if pool.errors && pool.errors.length > 0}

@@ -184,9 +184,9 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
-			<Stat size="sm" mono label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
-			<Stat size="sm" mono label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
+			<Stat size="sm" label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
+			<Stat size="sm" label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
+			<Stat size="sm" label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
 		</div>
 
 		{#if results && results.variants.length > 0}

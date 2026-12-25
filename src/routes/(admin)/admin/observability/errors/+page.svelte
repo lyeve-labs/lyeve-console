@@ -158,16 +158,14 @@
 			     each is ten, and a count of events says the opposite. -->
 			<Stat
 				size="sm"
-				mono
 				label="Unacknowledged failures"
 				value={formatCount(open.length)}
 				sub={pageNote}
 				tone={open.length > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
+			<Stat size="sm" label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
 			<Stat
 				size="sm"
-				mono
 				label="Distinct failures tracked"
 				value={formatCount(data.total ?? data.alerts.length)}
 				sub={data.total === null ? pageNote : undefined}

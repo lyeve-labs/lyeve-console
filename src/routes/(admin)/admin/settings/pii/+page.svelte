@@ -183,12 +183,11 @@
 			     what masks a value. -->
 			<Stat
 				size="sm"
-				mono
 				label="Rules applied"
 				value={rules.filter((r) => !overridden.has(r.name.toUpperCase())).length + enabledCount}
 			/>
-			<Stat size="sm" mono label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
-			<Stat size="sm" mono label="Mask styles" value={formatCount(tags.length)} />
+			<Stat size="sm" label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
+			<Stat size="sm" label="Mask styles" value={formatCount(tags.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">

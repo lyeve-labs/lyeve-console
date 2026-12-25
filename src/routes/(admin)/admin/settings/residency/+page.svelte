@@ -165,12 +165,11 @@
 				/>
 			{:else if summary}
 				<div class="grid gap-4 sm:grid-cols-4">
-					<Stat size="sm" mono label="Regions" value={formatCount(summary.total_regions)} />
-					<Stat size="sm" mono label="Tenants" value={formatCount(summary.total_tenants)} />
-					<Stat size="sm" mono label="Replicated" value={formatCount(summary.replicating_count)} />
+					<Stat size="sm" label="Regions" value={formatCount(summary.total_regions)} />
+					<Stat size="sm" label="Tenants" value={formatCount(summary.total_tenants)} />
+					<Stat size="sm" label="Replicated" value={formatCount(summary.replicating_count)} />
 					<Stat
 						size="sm"
-						mono
 						label="Not placed"
 						value={stranded}
 						tone={stranded > 0 ? 'danger' : 'neutral'}

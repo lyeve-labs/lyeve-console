@@ -556,11 +556,10 @@
 			<Select id="import-key" label="Key field" searchable bind:value={key} options={keyOptions} />
 		{:else if step === 2 && checked}
 			<div class="grid gap-3 sm:grid-cols-3">
-				<Stat size="sm" mono label="Rows in the file" value={formatCount(checked.total_rows)} />
-				<Stat size="sm" mono label="Would import" value={formatCount(checked.valid_rows)} tone="success" />
+				<Stat size="sm" label="Rows in the file" value={formatCount(checked.total_rows)} />
+				<Stat size="sm" label="Would import" value={formatCount(checked.valid_rows)} tone="success" />
 				<Stat
 					size="sm"
-					mono
 					label="Would be rejected"
 					value={formatCount(checked.error_rows)}
 					tone={checked.error_rows > 0 ? 'danger' : undefined}

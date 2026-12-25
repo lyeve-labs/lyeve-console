@@ -178,7 +178,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Connections" value={formatCount(data.providers.length)} />
+			<Stat size="sm" label="Connections" value={formatCount(data.providers.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">

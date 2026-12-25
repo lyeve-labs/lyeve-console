@@ -278,7 +278,6 @@
 						<Stat
 							class="h-full"
 							label="Content types"
-							accent="neutral"
 							value={schemas ? formatCount(schemas.length) : NO_VALUE}
 							sub={collectionsSub}
 						/>
@@ -290,7 +289,6 @@
 					<a href="/admin/content" class="block h-full rounded-card outline-none transition-shadow hover:ring-1 hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-focus">
 						<Stat class="h-full"
 							label="Entries"
-							accent="neutral"
 							value={data.entryTotal === null ? NO_VALUE : formatCount(data.entryTotal)}
 							sub={data.entryTotal === null ? 'entries unavailable' : (entriesSub ?? 'across every content type')}
 						/>
@@ -309,7 +307,6 @@
 						<a href="/admin/analytics" class="block h-full rounded-card outline-none transition-shadow hover:ring-1 hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-focus">
 							<Stat class="h-full"
 								label="P95 latency, {data.window}"
-								accent="neutral"
 								value={data.requests ? ms(data.requests.p95) : NO_VALUE}
 								sub={data.requests ? 'average across endpoints' : 'analytics unavailable'}
 							/>
