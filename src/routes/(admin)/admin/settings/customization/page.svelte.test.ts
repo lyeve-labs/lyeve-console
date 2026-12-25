@@ -11,7 +11,7 @@ vi.mock('$app/forms', () => ({
 }));
 
 import CustomizationPage from './+page.svelte';
-import { outlineSkips } from '#lib/test-outline.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -81,11 +81,6 @@ describe('the brand tab', () => {
 		render(CustomizationPage, { props: props() });
 		expect(screen.getByRole('tab', { name: 'Brand' }).getAttribute('aria-selected')).toBe('true');
 	});
-
-	it('gives each top section a level 2 heading under the page title', () => {
-		render(CustomizationPage, { props: props() });
-		expect(screen.getByRole('heading', { name: 'Brand', level: 2 })).toBeTruthy();
-	});
 });
 
 /*
@@ -129,5 +124,14 @@ describe('the Beta mark', () => {
 	it('sits beside the title', () => {
 		render(CustomizationPage, { props: props() });
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(CustomizationPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

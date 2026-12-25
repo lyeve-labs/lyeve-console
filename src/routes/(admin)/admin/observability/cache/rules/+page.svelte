@@ -7,7 +7,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		Select,
 		Table,
 		Toggle,
@@ -147,12 +146,11 @@
 		<FormErrors message={fromDrawer ? undefined : formError} refused={fromDrawer ? null : refusal} />
 
 		<section class="flex flex-col gap-4" aria-label="Response cache rules">
-			<div class="flex flex-wrap items-center gap-2">
-				<SectionHeading level={2}>Response cache rules</SectionHeading>
-				{#if rules.gate.state === 'ok'}
+			{#if rules.gate.state === 'ok'}
+				<div class="flex flex-wrap items-center gap-2">
 					<Badge tone={rulesFull ? 'warn' : 'neutral'}>{ruleCount(rules.limit, rules.rows.length)}</Badge>
-				{/if}
-			</div>
+				</div>
+			{/if}
 			<p class="text-sm text-muted">
 				A rule serves one of this tenant's public read routes from the cache for its time to live. When
 				content changes, responses from rules tagged with its content type are purged. A rule with no tags
@@ -206,7 +204,7 @@
 				</div>
 
 				{#if rules.rows.length === 0}
-					<EmptyState
+					<EmptyState level={2}
 						title="No response cache rules yet"
 						description="Create a rule to serve a public read route from the cache. Until then, every public read is computed on each request."
 					>

@@ -117,7 +117,6 @@
 		{/if}
 
 		<section class="flex flex-col gap-4" aria-label="Replay sets">
-			<SectionHeading level={2}>Replay sets</SectionHeading>
 			{#if !data.setsRead}
 				{#if data.setsGate}
 					<GateNotice gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
@@ -176,7 +175,7 @@
 				<div class="grid" transition:motion.collapse|global>
 					<div class="min-h-0">
 						<div class="flex flex-col gap-3" data-testid="replay-results">
-							<SectionHeading level={3}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
+							<SectionHeading level={2}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
 							<p class="text-sm text-muted">
 								{replay.results.filter((r) => r.diff && !diffChanged(r.diff)).length} of {replay.results.length} returned
 								the same response as when captured.

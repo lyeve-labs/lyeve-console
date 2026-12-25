@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { Alert, Badge, Button, EmptyState, PageShell, SectionHeading, Table } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, PageShell, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ReviewTabs from '#lib/components/ReviewTabs.svelte';
@@ -102,15 +102,12 @@
 	<ReviewTabs active="definitions" operator />
 
 	<section class="flex flex-col gap-4" aria-label="Definitions">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<SectionHeading level={2}>Definitions</SectionHeading>
-			{#if workflows && workflows.limit !== null}
-				<span class="text-xs text-muted" data-testid="workflow-count">
-					{workflows.current} of {workflows.limit}
-					{plural(workflows.limit, 'workflow')}
-				</span>
-			{/if}
-		</div>
+		{#if workflows && workflows.limit !== null}
+			<span class="text-xs text-muted" data-testid="workflow-count">
+				{workflows.current} of {workflows.limit}
+				{plural(workflows.limit, 'workflow')}
+			</span>
+		{/if}
 		{#if ceilingRefusal}
 			<RefusalNotice refusal={ceilingRefusal} />
 		{/if}
@@ -121,7 +118,7 @@
 				absent="Review definitions are not included in this build."
 			/>
 		{:else if definitionRows.length === 0}
-			<EmptyState
+			<EmptyState level={2}
 				title="No definitions yet"
 				description="Create a definition to send content through review stages, each with a required role and an SLA."
 			>

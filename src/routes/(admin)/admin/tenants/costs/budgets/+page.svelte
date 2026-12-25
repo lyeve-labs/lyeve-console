@@ -8,7 +8,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		SegmentedControl,
 		Select,
 		Table,
@@ -142,7 +141,6 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-4" aria-label="Budgets">
-			<SectionHeading level={2}>Budgets</SectionHeading>
 			{#if listFailure}
 				<Alert tone={listFailure.locked ? 'warn' : 'danger'}>{listFailure.error}</Alert>
 			{:else if saved}
@@ -193,7 +191,7 @@
 					</tbody>
 				</Table>
 			{:else if budgets}
-				<EmptyState
+				<EmptyState level={2}
 					title="No budgets yet"
 					description="Create a budget to cap spend over a month, quarter or year, for one resource or all of them. An event is published when spend crosses a threshold."
 				>

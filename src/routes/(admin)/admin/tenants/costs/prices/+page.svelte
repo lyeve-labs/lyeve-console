@@ -106,7 +106,6 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-4" aria-label="Prices">
-			<SectionHeading level={2}>Prices</SectionHeading>
 			<p class="text-sm text-muted">
 				Set what a block of units costs for each resource type. The built-in figures are placeholders,
 				not real prices, so replace them. A price of zero for AI uses the AI plugin's own per-call estimate.
@@ -125,7 +124,7 @@
 					<Card>
 						{#snippet header()}
 							<div class="flex items-center justify-between gap-3">
-								<SectionHeading level={3}>{RESOURCE_LABEL[resource]}</SectionHeading>
+								<SectionHeading level={2}>{RESOURCE_LABEL[resource]}</SectionHeading>
 								<!-- The plugin answers every resource type, with its default
 								     where the tenant set none, so a read list has no gap. -->
 								<Badge tone={current?.source === 'tenant' ? 'brand' : 'neutral'} size="sm">

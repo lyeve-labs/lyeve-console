@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import PricesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -79,5 +80,14 @@ describe('the price cards on a narrow screen', () => {
 		expect(cards.className).not.toMatch(/(^|\s)lg:grid-cols-2/);
 		const row = document.querySelector('#price-storage-per')?.closest('.grid');
 		expect(row?.className).toContain('minmax(9rem,1.4fr)');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(PricesPage, { props: { data: data(), form: null } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

@@ -12,7 +12,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		Select,
 		Table,
 		Toggle,
@@ -150,7 +149,6 @@
 		{/if}
 
 		<section class="flex flex-col gap-4" aria-label="Capture rules">
-			<SectionHeading level={2}>Capture rules</SectionHeading>
 			<p class="text-sm text-muted">
 				{#if enabledRules > 0}
 					Only requests that match an enabled rule are kept, sampled at its rate and kept for its retention.
@@ -167,7 +165,7 @@
 					<Alert tone="danger">Could not load capture rules. Reload the page to try again.</Alert>
 				{/if}
 			{:else if data.rules.length === 0}
-				<EmptyState title="No capture rules yet" description="Every request this tenant sends is kept for a day.">
+				<EmptyState level={2} title="No capture rules yet" description="Every request this tenant sends is kept for a day.">
 					{#snippet iconSnippet()}
 						<History size={ICON.lg} />
 					{/snippet}

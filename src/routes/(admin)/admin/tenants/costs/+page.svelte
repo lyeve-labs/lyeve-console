@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, PageShell, SectionHeading, Stat } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, PageShell, Stat } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import type { ActionData, PageData } from './$types';
@@ -93,7 +93,6 @@
 			{/if}
 
 			<section class="flex flex-col gap-4" aria-label="This month">
-				<SectionHeading level={2}>This month</SectionHeading>
 				{#if summary || dashboard}
 					<Card>
 						<div class="grid gap-6 lg:grid-cols-2">

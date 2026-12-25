@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { EmptyState, PageShell, SectionHeading, SegmentedControl, Table } from '@lyeve-labs/ui-kit';
+	import { EmptyState, PageShell, SegmentedControl, Table } from '@lyeve-labs/ui-kit';
 	import ShieldBan from '@lucide/svelte/icons/shield-ban';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import RateLimitTabs from '#lib/components/RateLimitTabs.svelte';
@@ -38,8 +38,7 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-4" aria-label="Refusal history">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<SectionHeading level={2}>Refusal history</SectionHeading>
+			<div class="flex flex-wrap items-center gap-2">
 				<SegmentedControl label="Window" labelHidden value={String(data.hours)} options={windows} />
 			</div>
 			{#if !data.history.ok}
@@ -50,7 +49,7 @@
 				/>
 			{:else if history}
 				{#if totals.length === 0}
-					<EmptyState title="No refused requests" description="No rule or list entry refused a request in this window.">
+					<EmptyState level={2} title="No refused requests" description="No rule or list entry refused a request in this window.">
 						{#snippet iconSnippet()}
 							<ShieldBan size={ICON.lg} />
 						{/snippet}

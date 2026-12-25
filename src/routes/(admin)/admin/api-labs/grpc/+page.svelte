@@ -6,7 +6,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		Select,
 		Textarea,
 		confirm as confirmDialog,
@@ -80,7 +79,6 @@
 	<ApiLabsTabs active="grpc" {superAdmin} />
 
 	<section class="flex flex-col gap-4">
-		<SectionHeading level={2}>gRPC</SectionHeading>
 		{#if data.grpc.gate.state !== 'ok'}
 			<!-- Only a 404 says the plugin is not here. A role refusal says the
 			     role, and an outage offers a retry. -->
@@ -144,7 +142,7 @@
 				</div>
 			{/if}
 			{#if data.grpc.routes.length === 0}
-				<EmptyState
+				<EmptyState level={2}
 					title="No transcoded routes"
 					description="The listener is running and serves only the health check."
 				>

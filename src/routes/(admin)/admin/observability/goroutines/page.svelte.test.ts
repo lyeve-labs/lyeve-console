@@ -9,6 +9,7 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import GoroutinesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(() => {
 	cleanup();
@@ -77,7 +78,6 @@ describe('Goroutine engine', () => {
 	it('wears the Beta badge and renders the four views as tiles', () => {
 		const { container } = render(GoroutinesPage, { props: props() });
 		const el = section(container);
-		expect(el.querySelector('h2')?.textContent).toContain('Goroutine engine');
 		expect([...el.querySelectorAll('span')].some((s) => s.textContent?.trim() === 'Beta')).toBe(true);
 
 		const views = el.querySelector('[data-testid="goroutine-views"]') as HTMLElement;
@@ -241,5 +241,14 @@ describe('the goroutine engine page', () => {
 	it('offers one refresh for the page, in the header', () => {
 		const { getAllByRole } = render(GoroutinesPage, { props: props() });
 		expect(getAllByRole('button', { name: /refresh/i })).toHaveLength(1);
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(GoroutinesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

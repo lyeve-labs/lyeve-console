@@ -91,9 +91,6 @@
 		/>
 	{:else}
 		<Card pad="md">
-			{#snippet header()}
-				<SectionHeading level={2}>Menu</SectionHeading>
-			{/snippet}
 			<form method="POST" action="?/menu" class="flex flex-col gap-4" use:enhance={keep}>
 				{#if form?.menuError}
 					<Alert tone="danger">{form.menuError}</Alert>

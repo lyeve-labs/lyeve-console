@@ -18,6 +18,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import SetsPage from './+page.svelte';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -189,5 +190,14 @@ describe('replay results arriving', () => {
 		} finally {
 			watch.stop();
 		}
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(SetsPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

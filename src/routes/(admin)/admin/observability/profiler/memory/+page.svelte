@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, EmptyState, PageShell, SectionHeading, Stat, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, EmptyState, PageShell, Stat, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
@@ -74,7 +74,6 @@
 
 	<section class="flex flex-col gap-4" data-testid="profiler-memory">
 		<div class="flex flex-wrap items-center gap-2">
-			<SectionHeading level={2}>Memory</SectionHeading>
 			{#if memory}
 				{#if memory.leak_likely}
 					<Badge tone="danger"><AlertTriangle size={ICON.xs} /> Leak likely</Badge>
@@ -87,7 +86,7 @@
 		{#if !data.memory.ok}
 			<GateNotice gate={data.memory.gate} title="the memory trend" absent={ABSENT} />
 		{:else if !memory || !latest}
-			<EmptyState iconSnippet={noMemory} title="No snapshots yet" description="Snapshots are taken on a schedule, and the first one appears here." />
+			<EmptyState level={2} iconSnippet={noMemory} title="No snapshots yet" description="Snapshots are taken on a schedule, and the first one appears here." />
 		{:else}
 			<Card>
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="memory-stats">

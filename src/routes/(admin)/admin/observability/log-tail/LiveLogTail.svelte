@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, EmptyState, Input, ListToolbar, SectionHeading, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, Input, ListToolbar, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
 	import { onMount, tick } from 'svelte';
 	import Activity from '@lucide/svelte/icons/activity';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -192,7 +192,6 @@
 
 <section class="flex flex-col gap-4">
 	<div class="flex items-center gap-2">
-		<SectionHeading level={2}>Live log tail</SectionHeading>
 		{#if !logTail}
 			<Badge tone="neutral" dot>Not running</Badge>
 		{:else if logState === 'open'}
@@ -256,6 +255,7 @@
 				{#if logEntries.length === 0}
 					<EmptyState
 						class="h-full"
+						level={2}
 						iconSnippet={noLogEntries}
 						title="Waiting for log entries"
 						description="Entries at the selected level appear here as they are written."
