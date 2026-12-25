@@ -102,3 +102,21 @@ describe('FlowToolbar on a narrow row', () => {
 		expect(await menuItems(setup(0))).toEqual(['Export']);
 	});
 });
+
+describe('FlowToolbar back link', () => {
+	// The link is an arrow alone below 110rem of row, so its name shows on
+	// hover and on focus there, the way every icon button's hint does.
+	const bubble = (link: HTMLElement) =>
+		[...(link.parentElement?.children ?? [])].find((el) => el !== link && el.textContent?.trim() === 'Flows') as HTMLElement | undefined;
+
+	it('shows its name on hover and on focus', async () => {
+		const view = setup(934);
+		const link = view.getByRole('link', { name: 'Flows' });
+		expect(bubble(link)?.classList).toContain('invisible');
+		await fireEvent.mouseEnter(link.parentElement as HTMLElement);
+		expect(bubble(link)?.classList).not.toContain('invisible');
+		await fireEvent.mouseLeave(link.parentElement as HTMLElement);
+		await fireEvent.focusIn(link);
+		expect(bubble(link)?.classList).not.toContain('invisible');
+	});
+});

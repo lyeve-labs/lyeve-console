@@ -143,15 +143,18 @@
      published flow with unsaved changes and problems keeps one row. -->
 <div class="@container/flowbar shrink-0 border-b border-line px-3 py-2" bind:contentRect={row}>
 	<Toolbar label="Flow editor">
-		<a
-			href={back.href}
-			data-testid="page-back"
-			aria-label={back.label}
-			class="relative hit-area -ms-1 inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-1 text-xs text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
-		>
-			<ArrowLeft size={ICON.sm} aria-hidden="true" class="shrink-0" />
-			<span class="hidden @min-[110rem]/flowbar:inline">{back.label}</span>
-		</a>
+		<!-- The name shows on hover and focus while the link is an arrow alone. -->
+		<Tooltip text={back.label} position="bottom" describe={false} class="shrink-0 @min-[110rem]/flowbar:[&>span:last-child]:hidden">
+			<a
+				href={back.href}
+				data-testid="page-back"
+				aria-label={back.label}
+				class="relative hit-area -ms-1 inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-1 text-xs text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+			>
+				<ArrowLeft size={ICON.sm} aria-hidden="true" class="shrink-0" />
+				<span class="hidden @min-[110rem]/flowbar:inline">{back.label}</span>
+			</a>
+		</Tooltip>
 		<!-- The row reads as the schema builder's: the page's own tools on
 		     the left, then the thing being edited and its state. A datasource
 		     or a variable is what a node most often turns out to be missing,
