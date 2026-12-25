@@ -87,12 +87,15 @@
 	// A missing record is said once, in its own sentence. A title, the same
 	// sentence under it and a 404 badge said one thing three times.
 	const MISSING = 'That page or record does not exist.';
+	// A load that says what went away writes a sentence. The framework names
+	// an unknown route by its status text ("Not Found"), which is no sentence.
+	const sentence = $derived(/[.?!]$/.test(message.trim()) ? message : '');
 
 	const title = $derived(
 		{
 			'signed-out': 'Not signed in',
 			denied: 'No access',
-			missing: message || MISSING,
+			missing: sentence || MISSING,
 			busy: BUSY.title,
 			outage: OUTAGE.title,
 			server: 'Could not complete the request',

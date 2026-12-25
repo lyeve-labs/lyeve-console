@@ -49,6 +49,13 @@ describe('Admin error page', () => {
 		expect(queryByText('404')).toBeNull();
 	});
 
+	// SvelteKit names an unknown route by its status text, in title case.
+	it('says the console sentence for a 404 the framework named', () => {
+		const { getByRole, queryByText } = renderAt(404, 'Not Found');
+		expect(getByRole('heading', { level: 2, name: 'That page or record does not exist.' })).toBeTruthy();
+		expect(queryByText('Not Found')).toBeNull();
+	});
+
 	it('offers a sign-in link for 401', () => {
 		const { getByText, getByRole } = renderAt(401);
 		expect(getByText('Not signed in')).toBeTruthy();
