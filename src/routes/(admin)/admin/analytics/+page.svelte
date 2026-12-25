@@ -73,8 +73,8 @@
 		return summary.total_requests > 0 ? summary.total_4xx / summary.total_requests : 0;
 	}
 
-	// The summary tile states the band in words. The color signal stays on the
-	// per-endpoint badges, which are the rows a reader acts on.
+	// The band of the combined error rate, which the summary no longer shows.
+	// Nothing calls it since the summary split the rate into server and client.
 	function errorRateBand(rate: number): string {
 		if (rate >= 0.05) return 'critical';
 		if (rate >= 0.01) return 'elevated';
