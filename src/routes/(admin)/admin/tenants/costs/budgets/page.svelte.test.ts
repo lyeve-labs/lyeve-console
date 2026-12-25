@@ -137,4 +137,9 @@ describe('the open tab', () => {
 		expect(headingsRepeatingTab(container)).toEqual([]);
 		expect(outlineSkips(container)).toEqual([]);
 	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(BudgetsPage, { props: { data: data({ budgets: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null } });
+		expect(outlineSkips(container)).toEqual([]);
+	});
 });

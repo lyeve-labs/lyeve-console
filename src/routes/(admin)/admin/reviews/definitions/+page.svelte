@@ -114,6 +114,7 @@
 		{/if}
 		{#if !data.definitions.ok}
 			<GateNotice
+				level={2}
 				gate={data.definitions.gate}
 				title="Review definitions"
 				absent="Review definitions are not included in this build."

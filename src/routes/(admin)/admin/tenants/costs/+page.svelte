@@ -136,7 +136,7 @@
 									<p class="text-xs text-faint">From {summary.entry_count} cost {plural(summary.entry_count, 'line')} since the first of the month. Costs are updated every hour from the usage and AI meters.</p>
 								</div>
 							{:else if !data.summary.ok}
-								<GateNotice gate={data.summary.gate} title="the split by resource" absent="The split by resource is not included in this build." />
+								<GateNotice level={2} gate={data.summary.gate} title="the split by resource" absent="The split by resource is not included in this build." />
 							{/if}
 						</div>
 					</Card>
@@ -154,7 +154,7 @@
 						</ul>
 					{/if}
 				{:else if !data.dashboard.ok}
-					<GateNotice gate={data.dashboard.gate} title="this month's costs" absent="The cost ledger is not included in this build." />
+					<GateNotice level={2} gate={data.dashboard.gate} title="this month's costs" absent="The cost ledger is not included in this build." />
 				{/if}
 			</section>
 		</div>

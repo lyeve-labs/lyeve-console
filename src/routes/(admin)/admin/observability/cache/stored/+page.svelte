@@ -97,6 +97,7 @@
 				</p>
 			{:else if data.entriesGate}
 				<GateNotice
+					level={2}
 					gate={data.entriesGate}
 					title="the stored entries"
 					absent="Stored entries need a newer version of the cache plugin."

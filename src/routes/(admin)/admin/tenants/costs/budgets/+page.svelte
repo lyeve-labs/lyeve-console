@@ -204,7 +204,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else if !data.budgets.ok}
-				<GateNotice gate={data.budgets.gate} title="the budgets" absent="Cost budgets are not included in this build." />
+				<GateNotice level={2} gate={data.budgets.gate} title="the budgets" absent="Cost budgets are not included in this build." />
 			{/if}
 		</section>
 	{/if}

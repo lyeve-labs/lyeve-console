@@ -84,7 +84,7 @@
 			{/if}
 		</div>
 		{#if !data.memory.ok}
-			<GateNotice gate={data.memory.gate} title="the memory trend" absent={ABSENT} />
+			<GateNotice level={2} gate={data.memory.gate} title="the memory trend" absent={ABSENT} />
 		{:else if !memory || !latest}
 			<EmptyState level={2} iconSnippet={noMemory} title="No snapshots yet" description="Snapshots are taken on a schedule, and the first one appears here." />
 		{:else}

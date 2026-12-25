@@ -43,6 +43,7 @@
 			</div>
 			{#if !data.history.ok}
 				<GateNotice
+					level={2}
 					gate={data.history.gate}
 					title="Refusal history"
 					absent="Refusal history needs a newer version of the rate limit plugin."

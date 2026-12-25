@@ -101,7 +101,7 @@
 				client registered itself is marked automatic, and a disabled query is refused until you enable it again.
 			</p>
 			{#if !data.persisted.ok}
-				<GateNotice gate={data.persisted.gate} title="Persisted queries" absent="Persisted queries need a newer version of the GraphQL plugin." />
+				<GateNotice level={2} gate={data.persisted.gate} title="Persisted queries" absent="Persisted queries need a newer version of the GraphQL plugin." />
 			{:else if persisted.length === 0}
 				<EmptyState level={2} title="No persisted queries yet" description="Register a query to let clients call it by hash.">
 					{#snippet iconSnippet()}<Braces size={ICON.lg} />{/snippet}

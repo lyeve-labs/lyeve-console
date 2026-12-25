@@ -161,7 +161,7 @@
 			</p>
 			{#if !data.rulesRead}
 				{#if data.rulesGate}
-					<GateNotice gate={data.rulesGate} title="the capture rules" absent="Capture rules need a newer version of the request capture plugin." />
+					<GateNotice level={2} gate={data.rulesGate} title="the capture rules" absent="Capture rules need a newer version of the request capture plugin." />
 				{:else}
 					<Alert tone="danger">Could not load capture rules. Reload the page to try again.</Alert>
 				{/if}

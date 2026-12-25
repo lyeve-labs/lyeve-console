@@ -83,6 +83,7 @@
 			<!-- Only a 404 says the plugin is not here. A role refusal says the
 			     role, and an outage offers a retry. -->
 			<GateNotice
+				level={2}
 				gate={data.grpc.gate}
 				title="the gRPC listener"
 				absent="The gRPC listener is not included in this build, or it is turned off on this engine."

@@ -116,7 +116,7 @@
 				<Alert tone="success" autoDismiss>Price saved.</Alert>
 			{/if}
 			{#if !data.prices.ok}
-				<GateNotice gate={data.prices.gate} title="the prices" absent="Cost prices are not included in this build." />
+				<GateNotice level={2} gate={data.prices.gate} title="the prices" absent="Cost prices are not included in this build." />
 			{:else}
 			<div class="grid gap-3 xl:grid-cols-2" data-testid="cost-prices">
 				{#each RESOURCE_TYPES as resource (resource)}

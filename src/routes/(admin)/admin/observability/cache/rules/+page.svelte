@@ -159,6 +159,7 @@
 			</p>
 			{#if rules.gate.state !== 'ok'}
 				<GateNotice
+					level={2}
 					gate={rules.gate}
 					title="Response cache rules"
 					absent="Response cache rules need a newer version of the cache plugin."

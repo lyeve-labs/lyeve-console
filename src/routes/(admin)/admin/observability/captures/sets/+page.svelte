@@ -120,7 +120,7 @@
 		<section class="flex flex-col gap-4" aria-label="Replay sets">
 			{#if !data.setsRead}
 				{#if data.setsGate}
-					<GateNotice gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
+					<GateNotice level={2} gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
 				{:else}
 					<Alert tone="danger">Could not load replay sets. Reload the page to try again.</Alert>
 				{/if}

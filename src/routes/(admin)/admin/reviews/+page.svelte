@@ -119,6 +119,7 @@
 			</Alert>
 		{:else if !data.assignments.ok}
 			<GateNotice
+				level={2}
 				gate={data.assignments.gate}
 				title="Review assignments"
 				absent="Review assignments are not included in this build."
