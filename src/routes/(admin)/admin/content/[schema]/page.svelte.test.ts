@@ -250,18 +250,25 @@ describe('content listing layout', () => {
 	});
 
 	it('keeps the bulk forms out of the section rhythm, so they leave no gap', () => {
-		const { container } = render(ContentListPage, { props: { data: two(), form: null } });
+		const drafted = two();
+		drafted.schemaDef = { ...drafted.schemaDef, with_draft_publish: true } as typeof drafted.schemaDef;
+		const { container } = render(ContentListPage, { props: { data: drafted, form: null } });
 		for (const id of ['bulk-publish', 'bulk-unpublish', 'bulk-delete']) {
 			const form = container.querySelector(`#${id}`);
-			if (form) expect(form.classList, id).toContain('hidden');
+			expect(form, id).toBeTruthy();
+			expect(form?.classList, id).toContain('hidden');
 		}
-		expect(container.querySelector('#bulk-delete')).toBeTruthy();
 	});
 
-	it('offers the other content types without repeating the one in the title', () => {
+	it('offers the other content types without repeating the one in the title', async () => {
 		render(ContentListPage, { props: { data: two(), form: null } });
 		const picker = screen.getByRole('combobox', { name: 'Open another content type' }) as HTMLInputElement;
 		expect(picker.value).toBe('');
+		await fireEvent.focus(picker);
+		await fireEvent.keyDown(picker, { key: 'ArrowDown' });
+		const options = screen.getAllByRole('option').map((o) => o.textContent?.trim() ?? '');
+		expect(options.some((o) => o.includes('Pages'))).toBe(true);
+		expect(options.some((o) => o.includes('Posts') || o.includes('posts'))).toBe(false);
 	});
 });
 
