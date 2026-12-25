@@ -322,7 +322,7 @@
 						<th scope="col">Expires</th>
 						<th scope="col">Last used</th>
 						<th scope="col">Status</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

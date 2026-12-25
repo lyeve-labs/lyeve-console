@@ -169,7 +169,7 @@
 						<th scope="col">Output per 1K</th>
 						<th scope="col">Image per call</th>
 						<th scope="col">Updated</th>
-						{#if data.isSuperAdmin}<th scope="col" class="text-right">Actions</th>{/if}
+						{#if data.isSuperAdmin}<th scope="col">Actions</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -188,7 +188,7 @@
 								{/if}
 							</td>
 							{#if data.isSuperAdmin}
-								<td class="text-right">
+								<td>
 									<span class="inline-flex items-center gap-1">
 										<Button variant="ghost" size="sm" onclick={() => openEdit(p)} aria-label="Edit price for {p.model}">
 											<Pencil size={ICON.sm} aria-hidden="true" />

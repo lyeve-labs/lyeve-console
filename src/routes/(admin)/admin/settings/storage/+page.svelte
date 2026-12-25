@@ -306,7 +306,7 @@
 								<Badge tone={providerTone(p)} dot>{providerState(p)}</Badge>
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex items-center justify-end gap-1">
 									<form method="POST" action="?/test" use:enhance={test(p)}>
 										<input type="hidden" name="id" value={p.id} />

@@ -199,7 +199,7 @@
 									</Badge>
 								</td>
 								{#if data.superAdmin}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -266,7 +266,7 @@
 									{windowLabel(p.default_requests, p.default_window_seconds)}
 								</td>
 								{#if protectionActions}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											{#if canEditProtections}
 												<Button
@@ -381,7 +381,7 @@
 								<td data-cell="nowrap" class="text-xs">{audienceLabel(r)}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(r.rate)}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{formatCount(r.burst)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !canChange(r)}
 											<span class="text-xs text-muted">Only a super admin can change a rule for every tenant.</span>

@@ -128,7 +128,7 @@
 							<td data-cell="nowrap" class="text-xs">
 								{t.mode === 'upsert' ? `Update it, key ${t.upsert_key}` : 'Leave it alone'}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex items-center justify-end gap-1">
 									<Button variant="ghost" size="sm" aria-label="Edit {t.name}" onclick={() => openTemplate(t)}>
 										<Pencil size={ICON.sm} />

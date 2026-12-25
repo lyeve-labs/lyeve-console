@@ -89,7 +89,7 @@
 						<tr>
 							<th scope="col">Page</th>
 							<th scope="col">Seen by</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>

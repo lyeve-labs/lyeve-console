@@ -141,7 +141,7 @@
 						<th scope="col">Content type</th>
 						<th scope="col">Stages</th>
 						<th scope="col">On approval</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -178,7 +178,7 @@
 									{row.definition.publish_on_approve ? 'Publishes' : 'No change'}
 								</Badge>
 							</td>
-							<td data-cell="nowrap" class="text-right">
+							<td>
 								<form method="POST" action="?/delete" use:enhance={deleteDefinition(row.definition.name)}>
 									<input type="hidden" name="id" value={row.definition.id} />
 									<Button

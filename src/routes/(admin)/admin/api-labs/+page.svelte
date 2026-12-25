@@ -142,7 +142,7 @@
 								     by the summary, it stacked one character per line. -->
 								<td class="min-w-56 font-mono text-xs [overflow-wrap:anywhere]">{e.path}</td>
 								<td class="hidden max-w-sm truncate text-xs text-faint sm:table-cell">{e.summary}</td>
-								<td data-cell="nowrap">
+								<td>
 									<Button
 										variant={selectedId === e.id ? 'primary' : 'ghost'}
 										size="sm"

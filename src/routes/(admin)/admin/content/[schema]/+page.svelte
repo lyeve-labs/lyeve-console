@@ -1382,7 +1382,7 @@
 								<td class="text-xs whitespace-nowrap text-faint">{formatDate(item.updated_at)}</td>
 							{/if}
 							{#if canDelete}
-							<td class="text-right">
+							<td>
 								<form
 									method="POST"
 									action="?/delete"

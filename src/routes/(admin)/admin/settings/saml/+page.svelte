@@ -364,7 +364,7 @@
 									<div class="text-xs text-faint">{expiryLabel(p.idp_cert_expires_at)}</div>
 								</td>
 								{#if canWrite}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											{#if !p.sp_cert_next}
 												{@const prepare = tracked(() => {})}

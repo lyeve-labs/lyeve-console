@@ -413,7 +413,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{p.last_run_at ? formatDateTime(p.last_run_at) : 'Never'}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/run" use:enhance={runNow(p)}>
 											<input type="hidden" name="id" value={p.id} />

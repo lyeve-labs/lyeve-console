@@ -157,7 +157,7 @@
 								</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
 								{#if resettable}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											{#if data.superAdmin && circuitState(p) === 'open'}
 												<form method="POST" action="?/resetCircuit" use:enhance={reset(p)}>

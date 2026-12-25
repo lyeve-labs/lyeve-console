@@ -308,7 +308,7 @@
 					<th scope="col">Created</th>
 					<th scope="col">Expires</th>
 					<th scope="col">Usage (this month)</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>

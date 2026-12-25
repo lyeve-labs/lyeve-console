@@ -324,7 +324,7 @@
 									<td><Badge tone={it.action === 'publish' ? 'success' : 'warn'}>{it.action === 'publish' ? 'Publishes' : 'Unpublishes'}</Badge></td>
 									<td class="text-xs text-muted">{it.outcome ?? ''}</td>
 									{#if canEdit}
-										<td class="text-right">
+										<td>
 											<Button variant="ghost" size="sm" onclick={() => askRemove(it.entry_id)} loading={removing.pending && removeEntry === it.entry_id} aria-label="Remove {label?.title || it.entry_id}">
 												<X size={ICON.sm} />
 											</Button>

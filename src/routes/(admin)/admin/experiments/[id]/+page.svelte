@@ -277,7 +277,7 @@
 							<td class="max-w-sm truncate font-mono text-xs text-faint" title={v.config}>
 								{v.config || NO_VALUE}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeVariant" use:enhance={removeVariant(v)}>
 										<input type="hidden" name="vid" value={v.id} />
@@ -338,7 +338,7 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{m.event_name}</td>
 							<td data-cell="nowrap" class="text-xs text-faint">{m.metric_type}</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeMetric" use:enhance={removeMetric(m)}>
 										<input type="hidden" name="mid" value={m.id} />

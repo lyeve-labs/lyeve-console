@@ -97,7 +97,7 @@
 						<th scope="col">Model</th>
 						<th scope="col">Messages</th>
 						<th scope="col">Time</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -115,7 +115,7 @@
 							<td data-cell="nowrap" class="text-muted">{t.model || 'none'}</td>
 							<td data-cell="nowrap" class="text-muted">{t.message_count}</td>
 							<td data-cell="nowrap" class="text-muted">{formatDateTime(t.created_at)}</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/transcripts/{t.id}" variant="ghost" size="sm">
 									Open <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

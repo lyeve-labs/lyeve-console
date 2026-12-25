@@ -246,7 +246,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(a.last_seen)}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !a.acknowledged}
 											<form method="POST" action="?/acknowledge" use:enhance={ack()}>

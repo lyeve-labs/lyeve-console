@@ -159,7 +159,7 @@
 							<th scope="col">Spend</th>
 							<th scope="col">Window</th>
 							<th scope="col">Alerts at</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -174,7 +174,7 @@
 									{formatDate(budget.period_start)} to {formatDate(lastDay(budget.period_end))}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-muted">{budget.alert_thresholds.map((t) => `${t}%`).join(', ') || NO_VALUE}</td>
-								<td data-cell="nowrap" class="text-right">
+								<td>
 									<form method="POST" action="?/deleteBudget" use:enhance={deleteBudget(budget.name)}>
 										<input type="hidden" name="id" value={budget.id} />
 										<Button

@@ -97,7 +97,7 @@
 							<th scope="col">By</th>
 							<th scope="col">Text</th>
 							{#if restorable}
-								<th scope="col" class="text-right">Actions</th>
+								<th scope="col">Actions</th>
 							{/if}
 						</tr>
 					</thead>
@@ -116,7 +116,7 @@
 									</Collapsible>
 								</td>
 								{#if restorable}
-									<td class="text-right">
+									<td>
 										{#if v.version !== p.active_version}
 											{@const restore = tracked(() => {})}
 											<form method="POST" action="?/restore" use:enhance={restore.enhance} class="inline">
@@ -143,7 +143,7 @@
 								</Collapsible>
 							</td>
 							{#if restorable}
-								<td class="text-right">
+								<td>
 									{#if p.active_version !== 0}
 										<form method="POST" action="?/restore" use:enhance={restoreDefault.enhance} class="inline">
 											<input type="hidden" name="version" value="0" />

@@ -313,7 +313,7 @@
 								<th scope="col">Entries</th>
 								<th scope="col">Size</th>
 								{#if withActions}
-									<th scope="col" class="text-right">Actions</th>
+									<th scope="col">Actions</th>
 								{/if}
 							</tr>
 						</thead>
@@ -448,7 +448,7 @@
 							<th scope="col">State</th>
 							<th scope="col">Last run</th>
 							<th scope="col">Next run</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>

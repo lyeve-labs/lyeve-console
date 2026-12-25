@@ -297,7 +297,7 @@
 									<Badge tone={archivalTone(p)}>{archivalLabel(p)}</Badge>
 								</td>
 								{#if canWrite}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -387,7 +387,7 @@
 									{/if}
 								</td>
 								{#if canWrite}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											<form method="POST" action="?/releaseHold" use:enhance={release(h)}>
 												<input type="hidden" name="id" value={h.id} />

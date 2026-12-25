@@ -261,7 +261,7 @@
 									{formatDateTime(p.created_at)}
 								</td>
 								{#if canWrite}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											<Button
 												variant="ghost"

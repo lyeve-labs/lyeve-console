@@ -359,7 +359,7 @@
 								</td>
 								<td data-cell="nowrap"><Badge tone={status.tone} dot>{status.label}</Badge></td>
 								{#if anyApproved}
-									<td data-cell="nowrap">
+									<td>
 										{#if c.status === 'approved'}
 											<div class="flex justify-end">
 												<form method="POST" action="?/revoke" use:enhance={revokeOne(c)}>

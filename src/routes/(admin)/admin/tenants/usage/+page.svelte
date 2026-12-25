@@ -382,7 +382,7 @@
 									<Badge tone={enforcementTone(q)}>{enforcementLabel(q)}</Badge>
 								</td>
 								{#if isSuperAdmin}
-									<td class="text-right">
+									<td>
 										<Button variant="ghost" size="sm" onclick={() => openQuota(q)} aria-label="Edit the quota for {q.tenant_id}">
 											<Pencil size={ICON.sm} />
 										</Button>
@@ -460,7 +460,7 @@
 									{formatDateTime(r.created_at)}
 								</td>
 								{#if isSuperAdmin}
-									<td data-cell="nowrap">
+									<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/review" use:enhance={review(r, 'approve')}>
 											<input type="hidden" name="id" value={r.id} />

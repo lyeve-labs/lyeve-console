@@ -331,7 +331,7 @@
 									</div>
 								</td>
 								{#if anyCreatable}
-									<td class="text-right">
+									<td>
 										{#if f.creatable}
 											<Button
 												variant="ghost"

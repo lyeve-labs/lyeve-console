@@ -194,7 +194,7 @@
 									{ageLabel(ageSeconds(k))}
 								</td>
 								{#if releasable}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											{#if !k.completed}
 												<form method="POST" action="?/release" use:enhance={release(k)}>

@@ -131,6 +131,24 @@ function unsharedConditions(tag: string, body: string): string[] {
 	return problems;
 }
 
+/**
+ * The last heading and the last cell of each row that still align or size
+ * the pinned column by hand. The kit ends it, keeps it on one line and keeps
+ * it as narrow as its controls, and a width of its own fights that.
+ */
+function handAligned(body: string): string[] {
+	const found: string[] = [];
+	const lastCells = tokenize(body).filter((t, i, all) => {
+		if (t.kind !== 'open' || (t.name !== 'th' && t.name !== 'td') || /\scolspan\b/.test(t.text)) return false;
+		const next = all.slice(i + 1).find((n) => n.kind === 'open' && (n.name === 'td' || n.name === 'th' || n.name === 'tr'));
+		return !next || next.name === 'tr';
+	});
+	for (const t of lastCells) {
+		if (/class="[^"]*\b(text-right|text-end|w-\d+)\b|data-cell="nowrap"/.test(t.text)) found.push(t.text.replace(/\s+/g, ' '));
+	}
+	return found;
+}
+
 /** The opening tag of every Table in a file, with the text of its head's last heading. */
 function tables(src: string): { tag: string; body: string; last: string; line: number }[] {
 	const found: { tag: string; body: string; last: string; line: number }[] = [];
@@ -173,5 +191,16 @@ describe('row actions columns', () => {
 			}
 		}
 		expect(blank).toEqual([]);
+	});
+
+	it('leaves the alignment and width of the pinned column to the kit', () => {
+		const hand: string[] = [];
+		for (const file of globSync('src/**/*.svelte')) {
+			for (const t of tables(readFileSync(file, 'utf8'))) {
+				if (!/\sactions(\s|=|>|\/)/.test(t.tag.replace(/\{[^}]*\}/g, ''))) continue;
+				for (const cell of handAligned(t.body)) hand.push(`${file}:${t.line}: ${cell}`);
+			}
+		}
+		expect(hand).toEqual([]);
 	});
 });

@@ -346,7 +346,7 @@
 							<th scope="col" class="text-right">Exports</th>
 							<th scope="col" class="text-right">Failures</th>
 							<th scope="col">Last error</th>
-							<th scope="col" class="w-12"><span class="sr-only">Export now</span></th>
+							<th scope="col"><span class="sr-only">Export now</span></th>
 						</tr>
 					</thead>
 					<tbody>

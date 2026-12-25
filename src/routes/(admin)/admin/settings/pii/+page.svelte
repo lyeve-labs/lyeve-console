@@ -214,7 +214,7 @@
 							<th scope="col">Matches</th>
 							<th scope="col">Replaced with</th>
 							<th scope="col">State</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -236,7 +236,7 @@
 										<Badge tone="neutral">Off</Badge>
 									{/if}
 								</td>
-								<td data-cell="nowrap" class="text-right">
+								<td>
 									<Button variant="ghost" size="sm" aria-label={`Edit ${rule.name}`} onclick={() => edit(rule)}>
 										<Pencil size={ICON.sm} />
 									</Button>

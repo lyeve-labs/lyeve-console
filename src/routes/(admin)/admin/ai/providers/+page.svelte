@@ -118,7 +118,7 @@
 						<th scope="col">Modalities</th>
 						<th scope="col">Key</th>
 						<th scope="col">Status</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -154,7 +154,7 @@
 									<Badge tone="neutral" dot>Disabled</Badge>
 								{/if}
 							</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/providers/{p.id}" variant="ghost" size="sm">
 									{data.isSuperAdmin ? 'Manage' : 'View'} <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

@@ -146,7 +146,7 @@
 								<td class="font-medium text-fg">{s.name}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{s.capture_ids.length}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(s.created_at)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/replaySet" use:enhance={runSet(s, false)}>
 											<input type="hidden" name="id" value={s.id} />

@@ -305,7 +305,7 @@
 										{REGION_STATE_LABELS[regionState(r)]}
 									</Badge>
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<Button
 											variant="ghost"

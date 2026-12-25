@@ -257,7 +257,7 @@
 							<th scope="col">Skipped</th>
 							<th scope="col">Rejected</th>
 							{#if withActions}
-								<th scope="col" class="text-right">Actions</th>
+								<th scope="col">Actions</th>
 							{/if}
 						</tr>
 					</thead>
@@ -316,7 +316,7 @@
 									{/if}
 								</td>
 								{#if withActions}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											{#if !rowsSwept(j)}
 												<Button

@@ -35,7 +35,7 @@
 						<th scope="col">Current</th>
 						<th scope="col">Saved versions</th>
 						<th scope="col">Last saved</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -55,7 +55,7 @@
 							</td>
 							<td data-cell="nowrap" class="text-muted">{p.versions.length}</td>
 							<td data-cell="nowrap" class="text-muted">{latest ? formatDateTime(latest.created_at) : 'never'}</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/prompts/{p.use_case}" variant="ghost" size="sm">
 									Manage <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

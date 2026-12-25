@@ -152,7 +152,7 @@
 							<th scope="col">Status</th>
 							<th scope="col">Channels</th>
 							{#if data.superAdmin}
-								<th scope="col" class="text-right">Actions</th>
+								<th scope="col">Actions</th>
 							{/if}
 						</tr>
 					</thead>
@@ -168,7 +168,7 @@
 								</td>
 								<td class="text-xs text-muted" data-testid="rule-channels">{channelSummary(rule.channels)}</td>
 								{#if data.superAdmin}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-2">
 											<Button variant="ghost" size="sm" aria-label="Edit rule {i + 1}" onclick={() => openEdit(rule)}>
 												<Pencil size={ICON.sm} />

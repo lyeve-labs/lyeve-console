@@ -227,7 +227,7 @@
 					<th scope="col">Endpoint</th>
 					<th scope="col">Status</th>
 					<th scope="col">Last run</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>

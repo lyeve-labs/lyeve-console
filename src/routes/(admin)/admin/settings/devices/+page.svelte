@@ -188,7 +188,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(d.created_at)}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/untrust" use:enhance={forget(d)}>
 											<input type="hidden" name="id" value={d.id} />

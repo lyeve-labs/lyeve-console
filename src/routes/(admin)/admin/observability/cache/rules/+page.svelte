@@ -239,7 +239,7 @@
 									<td data-cell="nowrap">
 										<Badge tone={r.enabled ? 'success' : 'neutral'} dot>{r.enabled ? 'Serving' : 'Off'}</Badge>
 									</td>
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											<form method="POST" action="?/purge" use:enhance={purge(`what ${r.pattern} cached`)}>
 												<input type="hidden" name="rule" value={r.id} />

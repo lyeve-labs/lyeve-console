@@ -220,7 +220,7 @@
 									<span class="font-mono">{provider.roles_claim}</span>{#if shownRoles(provider)}, default
 										{shownRoles(provider)}{/if}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<Button
 											variant="ghost"

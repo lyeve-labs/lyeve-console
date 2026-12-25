@@ -271,7 +271,7 @@
 						<th scope="col">Account</th>
 						<th scope="col">Roles here</th>
 						<th scope="col">Access</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

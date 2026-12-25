@@ -268,7 +268,7 @@
 					<th scope="col">Plan</th>
 					<th scope="col">Status</th>
 					<th scope="col">Created</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
