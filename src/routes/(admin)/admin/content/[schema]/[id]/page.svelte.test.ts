@@ -159,8 +159,10 @@ describe('content entry editor, layout', () => {
 		const [main, last] = [row.firstElementChild as HTMLElement, row.lastElementChild];
 		expect(last).toBe(side);
 		expect(main.contains(screen.getByLabelText(/title/i))).toBe(true);
-		expect(main.contains(screen.getByRole('button', { name: 'Save' }))).toBe(true);
-		expect(side.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+		for (const save of screen.getAllByRole('button', { name: 'Save' })) {
+			expect(main.contains(save)).toBe(true);
+			expect(side.contains(save)).toBe(false);
+		}
 	});
 
 	// From 1024 to 1279 the shell's sidebar leaves 752px, and a 340px column
@@ -176,16 +178,19 @@ describe('content entry editor, layout', () => {
 		expect(side.className).not.toMatch(/(^|\s)(lg:)?w-80/);
 	});
 
-	// The toasts draw in the bottom right corner. From xl the side column
-	// holds that corner and Save sits left of it. Below xl Save sticks above
-	// the fields, where no toast covers it.
-	it('keeps Save in a bar that sticks clear of the toasts, under the fields from xl and above them below', () => {
+	// Save is drawn above the fields below xl and under them from xl, and Tab
+	// reaches it where it is drawn, so the form holds one before the fields
+	// and one after them. Which one a width draws, and that a focused field
+	// clears it, is measured in a browser.
+	it('holds a Save before the fields and one after them, inside the form', () => {
 		render(EntryPage, { props: { data: full(), form: null } });
-		const bar = screen.getByRole('button', { name: 'Save' }).parentElement as HTMLElement;
-		const card = screen.getByLabelText(/title/i).closest('form') as HTMLFormElement;
-		expect(card.contains(bar)).toBe(true);
-		expect(follows(screen.getByLabelText(/title/i), bar)).toBe(true);
-		for (const c of ['sticky', 'xl:bottom-4', 'max-xl:order-first', 'max-xl:top-3']) expect(bar.classList).toContain(c);
+		const title = screen.getByLabelText(/title/i);
+		const form = title.closest('form') as HTMLFormElement;
+		const saves = screen.getAllByRole('button', { name: 'Save' });
+		expect(saves).toHaveLength(2);
+		for (const save of saves) expect(form.contains(save)).toBe(true);
+		expect(follows(saves[0], title)).toBe(true);
+		expect(follows(title, saves[1])).toBe(true);
 	});
 });
 
@@ -486,7 +491,7 @@ describe('content entry editor under the reader\'s access rules', () => {
 		});
 
 		expect(screen.queryByText('Your role can view entries of Articles but cannot change them.')).toBeNull();
-		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+		expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0);
 		expect(screen.getByRole('button', { name: /Publish/ })).toBeTruthy();
 	});
 
@@ -503,7 +508,7 @@ describe('content entry editor under the reader\'s access rules', () => {
 			},
 		});
 
-		expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+		expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0);
 		expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
 		expect(screen.getByText('Only an admin or a super admin can publish entries.')).toBeTruthy();
 	});
