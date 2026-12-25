@@ -43,7 +43,9 @@
 		EXEMPT_ROLE,
 		RuleMatrix,
 		WILDCARD,
+		applies,
 		parentLabel,
+		parentOf,
 		schemaLabel,
 	} from './rules.svelte';
 
@@ -313,6 +315,7 @@
 											<Badge>{rules.ruleCount(role)} {plural(rules.ruleCount(role), 'rule')}</Badge>
 										{/if}
 									</button>
+									{@render phoneSummary(role)}
 								</td>
 								{#each ACTIONS as action}
 									<td data-cell="nowrap" class="text-center max-sm:hidden"><SummaryCell {rules} {role} {action} /></td>
@@ -342,7 +345,7 @@
 											<Asterisk size={ICON.sm} class="shrink-0 text-brand" aria-hidden="true" />
 											<Badge tone="brand">Every content type</Badge>
 										</span>
-										{@render phoneActions(role, WILDCARD)}
+										{@render phoneActions(role, WILDCARD, wildcard)}
 									</td>
 									{#each ACTIONS as action}
 										<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
@@ -367,9 +370,9 @@
 											{:else if !row.perm}
 												<span class="block pl-6 text-xs text-faint">no rule, denied</span>
 											{:else if row.perm.actions.length === 0}
-												<span class="block pl-6 text-xs text-faint">rule grants nothing</span>
+												<span class="block pl-6 text-xs text-faint">rule allows nothing</span>
 											{/if}
-											{@render phoneActions(role, row.schema)}
+											{@render phoneActions(role, row.schema, row.perm)}
 										</td>
 										{#each ACTIONS as action}
 											<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
@@ -407,10 +410,33 @@
 	{/if}
 </PageShell>
 
-<!-- Below the small breakpoint the action columns fold into this line, so a
-     phone reads every action of a row without scrolling the table. -->
-{#snippet phoneActions(role: string, schema: string)}
-	<span class="block pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-actions">{rules.allowedLine(role, schema)}</span>
+<!-- Below the small breakpoint the action columns fold into these lines, so a
+     phone reads every action of a row without scrolling the table. A rule's
+     row draws each action with the mark the key explains, and its field mask
+     when one applies. A role's row writes None, Some or All for each action. -->
+{#snippet phoneActions(role: string, schema: string, perm: Permission | undefined)}
+	<span class="flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-actions">
+		{#each ACTIONS.filter((action) => applies(action, schema)) as action (action)}
+			<span class="inline-flex items-center gap-1" data-action={action}>
+				<MarkCell {rules} {role} {schema} {action} />
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+			</span>
+		{/each}
+		{#if perm?.field_mask?.length || (parentOf(schema) === WILDCARD && rules.rule(role, WILDCARD)?.field_mask?.length)}
+			<span class="basis-full">Field mask: <FieldMaskCell {rules} {role} {schema} {perm} /></span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet phoneSummary(role: string)}
+	<span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-summary">
+		{#each ACTIONS as action (action)}
+			<span class="inline-flex items-center gap-1">
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+				<SummaryCell {rules} {role} {action} />
+			</span>
+		{/each}
+	</span>
 {/snippet}
 
 <RuleDrawer

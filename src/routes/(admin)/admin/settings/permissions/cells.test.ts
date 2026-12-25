@@ -38,7 +38,7 @@ describe('MarkCell', () => {
 	it('draws a stored grant as a filled dot and says which rule grants it', () => {
 		const c = mark('editor', 'article', 'create');
 		expect(c.querySelector('svg[data-mark="stored"] circle')?.getAttribute('fill')).toBe('currentColor');
-		expect(said(c)).toBe('editor is granted create on article by this rule.');
+		expect(said(c)).toBe('editor is allowed create on article by this rule.');
 	});
 
 	it('draws an inherited grant as a ring and names the parent rule', () => {

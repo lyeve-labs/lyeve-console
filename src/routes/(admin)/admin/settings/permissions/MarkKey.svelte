@@ -4,8 +4,8 @@
 
 	/** The key above the matrix: each mark with the word for it. */
 	const KEY: { mark: Mark; label: string }[] = [
-		{ mark: 'stored', label: 'Granted' },
-		{ mark: 'inherited', label: 'Inherited' },
+		{ mark: 'stored', label: 'Allowed by its own rule' },
+		{ mark: 'inherited', label: 'Allowed by an inherited rule' },
 		{ mark: 'default', label: 'Allowed by default' },
 		{ mark: 'none', label: 'Denied' },
 		{ mark: 'exempt', label: 'Exempt' },

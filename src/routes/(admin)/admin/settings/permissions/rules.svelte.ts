@@ -248,22 +248,15 @@ export class RuleMatrix {
 		return this.inheritedActions(role, schema).includes(action) ? 'inherited' : 'none';
 	}
 
-	/** The actions a role may take on a resource, as one line for a phone. */
-	allowedLine(role: string, schema: string): string {
-		const allowed = ACTIONS.filter((action) => applies(action, schema) && this.markFor(role, schema, action) !== 'none');
-		if (allowed.length === 0) return 'Allows nothing';
-		return `Allows ${new Intl.ListFormat('en-US', { type: 'conjunction' }).format(allowed.map((action) => ACTION_LABEL[action]))}`;
-	}
-
 	markText(role: string, schema: string, action: Action): string {
 		const where = schemaLabel(schema);
 		switch (this.markFor(role, schema, action)) {
 			case 'exempt':
 				return `${role} is always allowed ${action} on ${where}. The role is exempt from these rules.`;
 			case 'stored':
-				return `${role} is granted ${action} on ${where} by this rule.`;
+				return `${role} is allowed ${action} on ${where} by this rule.`;
 			case 'inherited':
-				return `${role} is granted ${action} on ${where} by the ${parentLabel(schema)}, because ${where} has no rule of its own.`;
+				return `${role} is allowed ${action} on ${where} by the ${parentLabel(schema)}, because ${where} has no rule of its own.`;
 			case 'default': {
 				const parent = parentOf(schema);
 				const rule = parent ? `a rule for ${role} on ${where} or on ${schemaLabel(parent)}` : `a rule for ${role} on ${where}`;
