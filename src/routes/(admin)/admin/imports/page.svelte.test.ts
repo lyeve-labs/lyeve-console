@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { tick } from 'svelte';
-import { render, cleanup, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ invalidate: vi.fn(async () => {}), goto: vi.fn(async () => {}) }));
@@ -237,5 +237,23 @@ describe('heading outline', () => {
 		const { container } = render(ImportsPage, { props: props({ gate: { state: 'locked', upgradeUrl: '' } }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);
+	});
+});
+
+// The explainer filled the first screen at 1280x720 and pushed the history
+// below it. It is open while there is nothing to show, and folded once there is.
+describe('the explainer', () => {
+	const toggle = () => screen.getByRole('button', { name: 'How an import works' });
+
+	it('is open before anything has run', () => {
+		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
+		expect(toggle().getAttribute('aria-expanded')).toBe('true');
+	});
+
+	it('is folded once the history has an import, and opens on request', async () => {
+		render(ImportsPage, { props: props() });
+		expect(toggle().getAttribute('aria-expanded')).toBe('false');
+		await fireEvent.click(toggle());
+		expect(toggle().getAttribute('aria-expanded')).toBe('true');
 	});
 });

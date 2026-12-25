@@ -3,6 +3,7 @@
 		Badge,
 		Button,
 		Card,
+		Collapsible,
 		EmptyState,
 		PageShell,
 		Pagination,
@@ -13,6 +14,7 @@
 		Table,
 		toast,
 	} from '@lyeve-labs/ui-kit';
+	import { untrack } from 'svelte';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { goto, invalidate } from '$app/navigation';
@@ -84,6 +86,7 @@
 	});
 
 	let wizardOpen = $state(false);
+	let explainerOpen = $state(untrack(() => data.jobs.length === 0));
 	async function started(job: ImportJob) {
 		toast.success(`Import of ${job.source_name} started`);
 		await invalidate('app:imports');
@@ -148,62 +151,66 @@
 		/>
 	{:else}
 
-		<div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
-			<Card>
-				<div class="flex flex-col gap-3">
-					<SectionHeading level={2}>How an import works</SectionHeading>
-					<p class="text-sm text-muted">
-						An import reads a file, matches its columns to the fields of one content type and saves each
-						row as an entry. These are ordinary entries with their history, which you can edit in the
-						content screens and export.
-					</p>
-					<p class="text-sm text-muted">
-						A dry run comes first. It checks every row against the content type, reports which rows would be
-						rejected and why, and writes nothing. A key field, such as the slug, matches a row to an entry
-						that already exists. Create only leaves that entry alone, and create and update overwrites it.
-					</p>
-					<p class="text-sm text-muted">
-						Every import stays in the history below with its counts. The rows it rejected can be downloaded
-						with their reasons, fixed and imported again, and the entries it created can be rolled back.
-					</p>
-				</div>
-			</Card>
-			<Card>
-				<div class="flex flex-col gap-3">
-					<SectionHeading level={2}>Sources</SectionHeading>
-					<ul class="flex flex-col gap-3">
-						<li class="flex gap-3">
-							<Upload size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
-							<div>
-								<div class="text-sm text-fg">File upload</div>
-								<div class="text-xs text-muted">
-									CSV with a header row, an Excel workbook (XLSX), JSON, NDJSON or YAML, up to 50 MB.
+		<!-- Open while the history is empty, where it is the page's subject. Once
+		     an import has run it filled the first screen at 1280x720 and put the
+		     history below it, so it starts folded. -->
+		<Collapsible label="How an import works" bind:open={explainerOpen}>
+			<div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
+				<Card>
+					<div class="flex flex-col gap-3">
+						<p class="text-sm text-muted">
+							An import reads a file, matches its columns to the fields of one content type and saves each
+							row as an entry. These are ordinary entries with their history, which you can edit in the
+							content screens and export.
+						</p>
+						<p class="text-sm text-muted">
+							A dry run comes first. It checks every row against the content type, reports which rows would be
+							rejected and why, and writes nothing. A key field, such as the slug, matches a row to an entry
+							that already exists. Create only leaves that entry alone, and create and update overwrites it.
+						</p>
+						<p class="text-sm text-muted">
+							Every import stays in the history below with its counts. The rows it rejected can be downloaded
+							with their reasons, fixed and imported again, and the entries it created can be rolled back.
+						</p>
+					</div>
+				</Card>
+				<Card>
+					<div class="flex flex-col gap-3">
+						<SectionHeading level={2}>Sources</SectionHeading>
+						<ul class="flex flex-col gap-3">
+							<li class="flex gap-3">
+								<Upload size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
+								<div>
+									<div class="text-sm text-fg">File upload</div>
+									<div class="text-xs text-muted">
+										CSV with a header row, an Excel workbook (XLSX), JSON, NDJSON or YAML, up to 50 MB.
+									</div>
 								</div>
-							</div>
-						</li>
-						<li class="flex gap-3">
-							<Link size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
-							<div>
-								<div class="text-sm text-fg">Web address</div>
-								<div class="text-xs text-muted">
-									An http or https link. Private and internal addresses are not allowed.
+							</li>
+							<li class="flex gap-3">
+								<Link size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
+								<div>
+									<div class="text-sm text-fg">Web address</div>
+									<div class="text-xs text-muted">
+										An http or https link. Private and internal addresses are not allowed.
+									</div>
 								</div>
-							</div>
-						</li>
-						<li class="flex gap-3">
-							<FileText size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
-							<div>
-								<div class="text-sm text-fg">Another LyEve engine</div>
-								<div class="text-xs text-muted">
-									Import its data export in JSON, NDJSON, YAML or CSV as it is, from a file or the signed
-									download link. Entries keep their slug, title and status.
+							</li>
+							<li class="flex gap-3">
+								<FileText size={ICON.md} class="mt-0.5 shrink-0 text-brand" />
+								<div>
+									<div class="text-sm text-fg">Another LyEve engine</div>
+									<div class="text-xs text-muted">
+										Import its data export in JSON, NDJSON, YAML or CSV as it is, from a file or the signed
+										download link. Entries keep their slug, title and status.
+									</div>
 								</div>
-							</div>
-						</li>
-					</ul>
-				</div>
-			</Card>
-		</div>
+							</li>
+						</ul>
+					</div>
+				</Card>
+			</div>
+		</Collapsible>
 
 		<div class="grid gap-4 sm:grid-cols-3">
 			<Stat class="tabular-nums" size="sm" label="Imports" value={formatCount(data.total ?? data.jobs.length)} />
