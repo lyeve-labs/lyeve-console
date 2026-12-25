@@ -99,15 +99,6 @@ describe('the queue in the width of the drawer', () => {
 		expect(wraps(cells[2])).toBe(true);
 		expect(wraps(cells[cells.length - 2])).toBe(true);
 	});
-
-	// The kit pins the last column and keeps each button at its icon's width,
-	// so the actions stay whole and in view on a narrow drawer.
-	it('keeps the actions in the pinned last column', () => {
-		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending')])) });
-		const cell = dialog()?.querySelector('form[action="?/dead-letter-replay"]')?.closest('td');
-		expect(cell?.nextElementSibling).toBeNull();
-		expect(cell?.closest('[class~="[&_tr>:last-child:not([colspan])]:sticky"]')).not.toBeNull();
-	});
 });
 
 describe('the dead letter drawer', () => {

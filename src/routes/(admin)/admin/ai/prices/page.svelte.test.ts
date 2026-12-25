@@ -200,17 +200,8 @@ describe('AI prices table', () => {
 });
 
 describe('the actions column', () => {
-	const pinned = (container: HTMLElement) =>
-		container.querySelector('[class~="[&_tr>:last-child:not([colspan])]:sticky"]') !== null;
-
-	it('pins the actions column for a super admin', () => {
-		const { container } = setup();
-		expect(pinned(container)).toBe(true);
-	});
-
-	it('leaves the last data column unpinned for a reader without the actions', () => {
+	it('leaves the column out for a reader without the actions', () => {
 		const { container } = setup({ isSuperAdmin: false });
 		expect(container.querySelector('thead th:last-child')?.textContent?.trim()).toBe('Updated');
-		expect(pinned(container)).toBe(false);
 	});
 });

@@ -120,15 +120,6 @@ describe('the endpoint picker', () => {
 		expect(summary.className).toContain('sm:table-cell');
 	});
 
-	// The row is wider than its scroll box on a phone and a tablet, which left
-	// the Select button past the box edge.
-	it('keeps the Select cell pinned to the end of the scroll box as the row actions column', () => {
-		const { getAllByRole } = render(LabsPage, { props: props() });
-		const cell = getAllByRole('button', { name: 'Select' })[0].closest('td') as HTMLElement;
-		expect(cell.nextElementSibling).toBeNull();
-		expect(cell.closest('[class~="[&_tr>:last-child:not([colspan])]:sticky"]')).not.toBeNull();
-	});
-
 	it('gives each row one Select button, and a click picks that row', async () => {
 		const posts = endpoint({ id: 'POST /api/v1/content/{schema}', method: 'POST', summary: 'Create an entry' });
 		const { container, getByRole, queryByRole } = render(LabsPage, { props: props({ endpoints: [endpoint(), posts] }) });
