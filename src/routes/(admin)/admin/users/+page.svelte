@@ -140,11 +140,6 @@
 	// one whose roles were saved by an approval that then failed to enable it.
 	const enableOnly = $derived(approving && ((editing?.roles.length ?? 0) > 0 || accountFailure?.rolesSaved === true));
 
-	/**
-	 * Deleting an account cannot be undone, so the row asks first and names the
-	 * account it is about to destroy. enhance awaits this before it sends
-	 * anything, so canceling here means the request is never made.
-	 */
 	// Each row's delete form, which the row menu submits.
 	const deleteForms: Record<string, HTMLFormElement | undefined> = $state({});
 
@@ -162,6 +157,11 @@
 		];
 	}
 
+	/**
+	 * Deleting an account cannot be undone, so the row asks first and names the
+	 * account it is about to destroy. enhance awaits this before it sends
+	 * anything, so canceling here means the request is never made.
+	 */
 	function deleteAccount(email: string): SubmitFunction {
 		return confirmed(
 			`Delete user ${email}?`,
