@@ -2,7 +2,7 @@
 	import { Collapsible, SearchInput, Tooltip } from '@lyeve-labs/ui-kit';
 	import Lock from '@lucide/svelte/icons/lock';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
-	import { isLocked, type NodeSpec } from '#lib/flow/types.ts';
+	import { isLocked, leadSentence, type NodeSpec } from '#lib/flow/types.ts';
 	import { CATEGORY_ORDER, categoryIcon, categoryLabel, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
@@ -68,7 +68,7 @@
 	// The row carries the name and the type. What the node does is one hover
 	// away, so the list reads as a list and not as a page of cards.
 	function hint(s: NodeSpec): string {
-		const text = s.description || s.label;
+		const text = s.description ? leadSentence(s.description) : s.label;
 		return isLocked(s) ? `${text} ${LOCKED}.` : text;
 	}
 </script>
@@ -111,14 +111,18 @@
 										}}
 									>
 										<Icon size={ICON.sm} class="shrink-0 {s.type === 'note' ? 'text-warn' : categoryText(s.category)}" />
-										<span class="truncate text-sm text-fg">{s.label}</span>
+										<!-- The name takes the row and wraps rather than cuts, and
+										     the type sits under it, where a cut costs less. -->
+										<span class="flex min-w-0 flex-1 flex-col">
+											<span class="text-sm break-words text-fg" data-testid="node-name">{s.label}</span>
+											<span class="truncate font-mono text-xs text-faint" data-testid="node-type">{s.type}</span>
+										</span>
 										{#if isLocked(s)}
 											<span class="inline-flex shrink-0 text-muted" data-testid="node-locked">
 												<Lock size={ICON.sm} aria-hidden="true" />
 												<span class="sr-only">{LOCKED}</span>
 											</span>
 										{/if}
-										<span class="ml-auto min-w-0 truncate font-mono text-xs text-faint">{s.type}</span>
 									</div>
 								</Tooltip>
 							</li>

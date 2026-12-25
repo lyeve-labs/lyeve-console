@@ -439,6 +439,37 @@ describe('flow editor page', () => {
 		expect(container.querySelector('form#flow-disable')?.getAttribute('action')).toBe('?/disable');
 	});
 
+	// A published flow with unsaved changes and problems carries the widest
+	// toolbar. Its words need a 1,760px row, which the sidebar leaves at no
+	// common window, so they follow the row's width and not the window's.
+	const WIDE = '@min-[110rem]/flowbar:inline';
+	const word = (el: Element, text: string) =>
+		[...el.querySelectorAll('span')].find((s) => s.textContent?.trim() === text && s.children.length === 0);
+
+	it('shows the toolbar words only on a row wide enough for all of them, named for a screen reader without them', () => {
+		const { container, getByRole, getByTestId } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+		const bar = container.querySelector('[role="toolbar"]') as HTMLElement;
+		expect(bar.closest('.\\@container\\/flowbar')).toBeTruthy();
+		for (const name of ['Run', 'Test', 'Datasources', 'Variables']) {
+			const control = getByRole(name === 'Run' || name === 'Test' ? 'button' : 'link', { name });
+			expect(control.getAttribute('aria-label')).toBe(name);
+			expect(word(control, name)?.classList).toContain('hidden');
+			expect(word(control, name)?.classList).toContain(WIDE);
+		}
+		const back = getByTestId('page-back');
+		expect(back.getAttribute('aria-label')).toBe('Flows');
+		expect(word(back, 'Flows')?.classList).toContain(WIDE);
+		expect(bar.querySelector('[class*="2xl:"]')).toBeNull();
+		expect((container.querySelector('#flow-name') as HTMLElement).closest('.w-40')).toBeTruthy();
+	});
+
+	it('keeps the problem count to its number on a narrow row, with the whole count as its name', () => {
+		const { getByRole } = setup({ errors: [{ path: '/settings/timeout', message: 'not a duration' }, { path: '/trigger', message: 'required' }] });
+		const count = getByRole('button', { name: '2 problems' });
+		expect(word(count, 'problems')?.classList).toContain(WIDE);
+		expect(count.textContent?.replace(/\s+/g, ' ').trim()).toBe('2 problems');
+	});
+
 	it('shows the problem count only while the draft is invalid, and opens the problems list from it', async () => {
 		const { getByRole, queryByRole, getByTestId, queryByTestId, container } = setup({
 			errors: [

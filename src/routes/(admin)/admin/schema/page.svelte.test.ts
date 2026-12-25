@@ -840,6 +840,13 @@ describe('the content type list beside the editor', () => {
 		expect(classes.some((c) => /^(md|lg|xl):w-\d+$/.test(c))).toBe(false);
 	});
 
+	it('gives a phone the whole height for the list until a content type is open', async () => {
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const empty = screen.getByText('No content type selected').closest('[data-testid="schema-editor"]') as HTMLElement;
+		expect(empty.classList).toContain('max-lg:hidden');
+		expect(screen.getByTestId('schema-list').classList).toContain('flex-1');
+	});
+
 	it('drags, locks and collapses like the flow editor\'s panels', () => {
 		aside();
 		expect(screen.getByTestId('schema-list-handle').getAttribute('aria-label')).toBe('Resize Content types');

@@ -257,3 +257,37 @@ describe('ReviewBar with no definitions to offer', () => {
 		expect(screen.queryByText(/could not be read/)).toBeNull();
 	});
 });
+
+// The bar sits in the entry editor's side column on a wide window and spans
+// the page on a narrow one, so its grids follow its own width. A window
+// breakpoint gave a review four columns of about 60px in a 320px column.
+describe('ReviewBar layout', () => {
+	const windowSplit = /(^|\s)(sm|md|lg|xl|2xl):grid-cols-/;
+
+	it('sets the review facts by the width of the bar, never the window', () => {
+		render(ReviewBar, { props: { entryId: 'e1', assignment: assignment(), stages, userId: USER } });
+		const bar = screen.getByTestId('review-bar');
+		expect(bar.classList).toContain('@container');
+		const facts = screen.getByTestId('review-facts');
+		expect(facts.className).not.toMatch(windowSplit);
+		expect(facts.className).toMatch(/@\w+:grid-cols-2/);
+		expect(screen.getByTestId('review-assignee').className).toContain('[overflow-wrap:anywhere]');
+	});
+
+	it('sets the start form by the width of the bar, never the window', () => {
+		render(ReviewBar, {
+			props: {
+				entryId: 'e1',
+				assignment: null,
+				stages: [],
+				userId: USER,
+				definitions: [
+					{ id: 'd1', name: 'Editorial', slug: 'editorial', content_schema: 'article', publish_on_approve: true, created_at: '', updated_at: '' },
+				],
+			},
+		});
+		const grid = screen.getByRole('form', { name: 'Start a review' }).querySelector('.grid') as HTMLElement;
+		expect(grid.className).not.toMatch(windowSplit);
+		expect(grid.className).toMatch(/@\w+:grid-cols-2/);
+	});
+});

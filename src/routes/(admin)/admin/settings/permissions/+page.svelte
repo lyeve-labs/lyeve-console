@@ -34,6 +34,7 @@
 	import RuleControls from './RuleControls.svelte';
 	import RuleDrawer from './RuleDrawer.svelte';
 	import RulesLegend from './RulesLegend.svelte';
+	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
 	import {
 		ACTIONS,
@@ -42,7 +43,9 @@
 		EXEMPT_ROLE,
 		RuleMatrix,
 		WILDCARD,
+		applies,
 		parentLabel,
+		parentOf,
 		schemaLabel,
 	} from './rules.svelte';
 
@@ -261,6 +264,8 @@
 				{/snippet}
 			</ListToolbar>
 
+			<MarkKey />
+
 			{#if !filterMatches}
 				<EmptyState
 					title="No resources match this search"
@@ -272,9 +277,9 @@
 						<tr>
 							<th scope="col">Role and resource</th>
 							{#each ACTIONS as action}
-								<th scope="col" class="text-center">{ACTION_LABEL[action]}</th>
+								<th scope="col" class="text-center max-sm:hidden">{ACTION_LABEL[action]}</th>
 							{/each}
-							<th scope="col">Field mask</th>
+							<th scope="col" class="max-sm:hidden">Field mask</th>
 							<th scope="col"><span class="sr-only">Rule controls</span></th>
 						</tr>
 					</thead>
@@ -299,7 +304,7 @@
 												? 'rotate-90'
 												: ''}"
 										/>
-										<span class="font-mono text-xs font-medium text-fg">{role}</span>
+										<span class="font-mono text-xs font-medium text-fg max-sm:break-all max-sm:whitespace-normal">{role}</span>
 										{#if role === EXEMPT_ROLE}
 											<Badge tone="violet">Exempt</Badge>
 										{:else if role === DEFAULT_ROLE && rules.ruleCount(role) === 0}
@@ -310,13 +315,14 @@
 											<Badge>{rules.ruleCount(role)} {plural(rules.ruleCount(role), 'rule')}</Badge>
 										{/if}
 									</button>
+									{@render phoneSummary(role)}
 								</td>
 								{#each ACTIONS as action}
-									<td data-cell="nowrap" class="text-center"><SummaryCell {rules} {role} {action} /></td>
+									<td data-cell="nowrap" class="text-center max-sm:hidden"><SummaryCell {rules} {role} {action} /></td>
 								{/each}
-								<td></td>
+								<td class="max-sm:hidden"></td>
 								<td>
-									<div class="flex justify-end">
+									<div class="flex min-w-max justify-end">
 										<Button
 											variant="ghost"
 											size="sm"
@@ -339,11 +345,12 @@
 											<Asterisk size={ICON.sm} class="shrink-0 text-brand" aria-hidden="true" />
 											<Badge tone="brand">Every content type</Badge>
 										</span>
+										{@render phoneActions(role, WILDCARD, wildcard)}
 									</td>
 									{#each ACTIONS as action}
-										<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
+										<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
 									{/each}
-									<td><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
+									<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
 									<td><RuleControls {role} schema={WILDCARD} perm={wildcard} onedit={openRule} ondelete={askDelete} /></td>
 								</tr>
 
@@ -351,7 +358,7 @@
 									<tr class={row.schema === ALL_FLOWS ? 'bg-brand/5' : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
-												<span class="font-mono text-xs text-fg">{row.schema}</span>
+												<span class="font-mono text-xs text-fg max-sm:break-all max-sm:whitespace-normal">{row.schema}</span>
 												{#if row.schema === ALL_FLOWS}
 													<Badge tone="brand">Every flow</Badge>
 												{:else if isFlowResource(row.schema)}
@@ -363,13 +370,14 @@
 											{:else if !row.perm}
 												<span class="block pl-6 text-xs text-faint">no rule, denied</span>
 											{:else if row.perm.actions.length === 0}
-												<span class="block pl-6 text-xs text-faint">rule grants nothing</span>
+												<span class="block pl-6 text-xs text-faint">rule allows nothing</span>
 											{/if}
+											{@render phoneActions(role, row.schema, row.perm)}
 										</td>
 										{#each ACTIONS as action}
-											<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
+											<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
 										{/each}
-										<td><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
+										<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
 										<td><RuleControls {role} schema={row.schema} perm={row.perm} onedit={openRule} ondelete={askDelete} /></td>
 									</tr>
 								{/each}
@@ -401,6 +409,35 @@
 		<RulesLegend />
 	{/if}
 </PageShell>
+
+<!-- Below the small breakpoint the action columns fold into these lines, so a
+     phone reads every action of a row without scrolling the table. A rule's
+     row draws each action with the mark the key explains, and its field mask
+     when one applies. A role's row writes None, Some or All for each action. -->
+{#snippet phoneActions(role: string, schema: string, perm: Permission | undefined)}
+	<span class="flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-actions">
+		{#each ACTIONS.filter((action) => applies(action, schema)) as action (action)}
+			<span class="inline-flex items-center gap-1" data-action={action}>
+				<MarkCell {rules} {role} {schema} {action} />
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+			</span>
+		{/each}
+		{#if perm?.field_mask?.length || (parentOf(schema) === WILDCARD && rules.rule(role, WILDCARD)?.field_mask?.length)}
+			<span class="basis-full">Field mask: <FieldMaskCell {rules} {role} {schema} {perm} /></span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet phoneSummary(role: string)}
+	<span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-summary">
+		{#each ACTIONS as action (action)}
+			<span class="inline-flex items-center gap-1">
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+				<SummaryCell {rules} {role} {action} />
+			</span>
+		{/each}
+	</span>
+{/snippet}
 
 <RuleDrawer
 	bind:this={ruleDrawer}

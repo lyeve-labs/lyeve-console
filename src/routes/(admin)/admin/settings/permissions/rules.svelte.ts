@@ -57,13 +57,6 @@ export type TriState = 'none' | 'some' | 'all';
 /** Where a single grant came from, which decides whether it can be cleared here. */
 export type Mark = 'none' | 'stored' | 'inherited' | 'default' | 'exempt';
 
-/** A role's summary fills its bar, out of 32: empty for none, half for some, full for all. */
-export const SUMMARY_FILL: Record<TriState, number> = {
-	none: 0,
-	some: 16,
-	all: 32,
-};
-
 /**
  * The rule a resource inherits from: the wildcard for a schema, the
  * all-flows rule for one flow, nothing for those two themselves.
@@ -261,9 +254,9 @@ export class RuleMatrix {
 			case 'exempt':
 				return `${role} is always allowed ${action} on ${where}. The role is exempt from these rules.`;
 			case 'stored':
-				return `${role} is granted ${action} on ${where} by this rule.`;
+				return `${role} is allowed ${action} on ${where} by this rule.`;
 			case 'inherited':
-				return `${role} is granted ${action} on ${where} by the ${parentLabel(schema)}, because ${where} has no rule of its own.`;
+				return `${role} is allowed ${action} on ${where} by the ${parentLabel(schema)}, because ${where} has no rule of its own.`;
 			case 'default': {
 				const parent = parentOf(schema);
 				const rule = parent ? `a rule for ${role} on ${where} or on ${schemaLabel(parent)}` : `a rule for ${role} on ${where}`;

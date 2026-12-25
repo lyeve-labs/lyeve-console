@@ -944,7 +944,13 @@
 					{/if}
 				</div>
 			{:else}
-				<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<!-- On a phone the list stacks above this region, so with nothing
+				     open it gives the list the whole height and draws no empty card
+				     under it. Opening a content type folds the list instead. -->
+				<div
+					class="flex min-h-0 min-w-0 flex-1 flex-col {!selected && schemas.length > 0 ? 'max-lg:hidden' : ''}"
+					data-testid="schema-editor"
+				>
 					{#if selected}
 						{@render editorBody()}
 					{:else if schemas.length === 0 && !data.loadGate}

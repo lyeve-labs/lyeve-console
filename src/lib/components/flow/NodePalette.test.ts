@@ -49,6 +49,18 @@ describe('NodePalette', () => {
 		expect(row.className).not.toContain('border');
 	});
 
+	it('gives the name the whole row and sets the type on the line under it', () => {
+		const { container } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
+		const row = container.querySelector('[data-node-type="data.join"]') as HTMLElement;
+		const name = row.querySelector('[data-testid="node-name"]') as HTMLElement;
+		const type = row.querySelector('[data-testid="node-type"]') as HTMLElement;
+		expect(name.textContent).toBe('Join');
+		expect(name.classList).not.toContain('truncate');
+		expect(type.textContent).toBe('data.join');
+		expect(name.parentElement).toBe(type.parentElement);
+		expect(name.parentElement?.classList).toContain('flex-col');
+	});
+
 	it('starts with the search and no heading above it', () => {
 		const { getByTestId } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
 		const top = getByTestId('node-palette').firstElementChild as HTMLElement;

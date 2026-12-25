@@ -108,7 +108,7 @@
 	 * labeled once.
 	 */
 	let schemaOptions = $derived(
-		(data.schemas.ok ? data.schemas.value : []).map((s: Schema) => ({
+		(data.schemas.ok ? data.schemas.value : []).filter((s: Schema) => s.name !== data.activeSchema).map((s: Schema) => ({
 			value: s.name,
 			label: s.display_name && s.display_name !== s.name ? `${s.display_name} (${s.name})` : s.name,
 		})),
@@ -926,14 +926,15 @@
 	{#if data.schemas.ok && data.schemas.value.length > 1}
 		<!-- A GET form, so submitting opens the collection without JavaScript.
 		     A search scales to any number of schemas, where a tab strip in one
-		     horizontal scroller stops being usable at a few dozen. -->
+		     horizontal scroller stops being usable at a few dozen. The title
+		     names the open content type, so the picker starts empty and offers
+		     only the others. -->
 		<form method="GET" action="/admin/content" class="max-w-sm">
 			<Autocomplete
 				id="collection-picker"
 				name="schema"
-				label="Content type"
+				label="Open another content type"
 				placeholder="Search content types"
-				value={data.activeSchema}
 				options={schemaOptions}
 				allowClear={false}
 				onchange={openCollection}
@@ -1252,14 +1253,16 @@
 				</EmptyState>
 			{/if}
 		{:else}
+			<!-- The bulk actions post through these by their ids. Hidden, they
+			     take no place in the section's gap. -->
 			{#if selectable}
-				<form id="bulk-publish" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
+				<form id="bulk-publish" class="hidden" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
-				<form id="bulk-unpublish" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
+				<form id="bulk-unpublish" class="hidden" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
-				<form id="bulk-delete" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
+				<form id="bulk-delete" class="hidden" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
 			{/if}
@@ -1306,7 +1309,9 @@
 							{@render sortHeader('updated_at', 'Updated')}
 						{/if}
 						{#if canDelete}
-							<th scope="col" class="text-right">Actions</th>
+							<!-- The table aligns every heading to the start, so the label ends
+							     the column inside its own block, over the icons below it. -->
+							<th scope="col"><span class="block text-end">Actions</span></th>
 						{/if}
 					</tr>
 				</thead>

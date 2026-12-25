@@ -342,51 +342,17 @@
 		</div>
 	{/snippet}
 
-	<!-- The history stays mounted, so the toggle always has its target. It
-	     stacks under the form below the large breakpoint and sits beside it
-	     above. It takes its size at once, because a width or rows that travel
-	     lay out the whole form again on every frame, and its card enters with
-	     transform and opacity. The space between the two is the history's own
-	     padding, so it goes with it. -->
-	<div class="flex flex-col lg:flex-row lg:items-start">
+	<!-- The fields come first. Review, the API address, the release and the
+	     history sit in a side column from xl and stack under the entry below
+	     it. From 1024 to 1279 the sidebar leaves 752px, and a 340px column
+	     beside the fields left their inputs about as narrow as on a phone. -->
+	<div class="flex flex-col gap-5 xl:flex-row xl:items-start">
 		<div class="min-w-0 flex-1">
 			{#if restored !== null}
 				<div class="mb-5">
 					<Alert tone="success" autoDismiss>Revision {restored} restored.</Alert>
 				</div>
 			{/if}
-			{#if data.review}
-				<div class="mb-5">
-					<ReviewBar
-						entryId={entryId}
-						assignment={data.review.assignment}
-						stages={data.review.stages}
-						definitions={data.review.definitions}
-						approvalsNeeded={data.review.approvalsNeeded}
-						userId={data.review.userId}
-						people={data.review.people}
-						named={data.review.named}
-						unavailable={data.review.unavailable}
-						forbidden={data.review.forbidden}
-						definitionsFailed={data.review.definitionsFailed}
-						error={reviewError?.message}
-						errorStatus={reviewError?.status}
-						{listQuery}
-					/>
-				</div>
-			{/if}
-
-			<!-- The console's origin routes the engine's API, so the address a
-			     reader copies here is one their client can call. -->
-			<div class="mb-5">
-				<CopyField
-					id="entry-api-address"
-					label="API address"
-					value="{page.url.origin}/api/v1/content/{schemaName}/{encodeURIComponent(entryId)}"
-					mono
-				/>
-			</div>
-
 			{#if !canUpdate}
 				<div class="flex flex-col gap-5" data-testid="entry-read-only">
 					<Alert tone="neutral">Your role can view entries of {schemaLabel} but cannot change them.</Alert>
@@ -442,23 +408,16 @@
 					</div>
 				</Card>
 
-				<div class="flex justify-end">
-					<Button type="submit" loading={save.pending}>Save</Button>
+				<!-- Save sticks in view, so a long entry never hides it, and clear
+				     of the toasts in the bottom right corner. From xl the side
+				     column holds that corner, so Save sticks to the bottom under
+				     the fields. Below xl it sticks to the top, above them. Only the
+				     button takes the pointer, so the fields beside it stay
+				     reachable. -->
+				<div class="pointer-events-none sticky z-10 flex justify-end max-xl:order-first max-xl:top-3 xl:bottom-4">
+					<Button type="submit" loading={save.pending} class="pointer-events-auto shadow-card">Save</Button>
 				</div>
 			</form>
-			{/if}
-
-			{#if data.releases && canUpdate}
-				<div class="mt-5">
-					<AddToRelease
-						releases={data.releases.open}
-						holding={data.releases.holding}
-						failed={data.releases.failed}
-						error={releaseError || undefined}
-						refused={releaseError ? sideRefusal : null}
-						added={!!form && 'addedToRelease' in form}
-					/>
-				</div>
 			{/if}
 
 			{#if data.comments}
@@ -490,90 +449,132 @@
 			{/if}
 		</div>
 
-		<aside
-			id="revision-history"
-			data-testid="revision-history"
-			inert={!showHistory}
-			class="pt-5 lg:w-69 lg:shrink-0 lg:pt-0 lg:pl-5 {showHistory ? '' : 'hidden'}"
-		>
-			<div
-				class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 lg:starting:translate-x-2 lg:starting:translate-y-0"
+		<div data-testid="entry-side" class="flex min-w-0 flex-col gap-5 xl:w-80 xl:shrink-0">
+			<!-- The history stays mounted, so the toggle always has its target.
+			     It takes its size at once, because a width or rows that travel
+			     lay out the whole form again on every frame, and its card enters
+			     with transform and opacity. -->
+			<aside
+				id="revision-history"
+				data-testid="revision-history"
+				inert={!showHistory}
+				class={showHistory ? '' : 'hidden'}
 			>
-				<Card pad="none">
-					{#snippet header()}
-						<SectionHeading level={3}>Revision history</SectionHeading>
-					{/snippet}
-					<ul class="max-h-96 divide-y divide-line overflow-y-auto">
-						{#each revisions as rev (rev.id)}
-							<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
-								<button
-									type="button"
-									class="w-full rounded text-left outline-none focus-visible:ring-2
-										focus-visible:ring-focus"
-									onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
-								>
-									<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
-									<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
-								</button>
-								{#if selectedRev === rev.id && canUpdate}
-									<div class="mt-2 grid" transition:motion.collapse>
-										<div class="min-h-0">
-											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
-												<input type="hidden" name="rev_num" value={rev.revision_num} />
+				<div
+					class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 xl:starting:translate-x-2 xl:starting:translate-y-0"
+				>
+					<Card pad="none">
+						{#snippet header()}
+							<SectionHeading level={3}>Revision history</SectionHeading>
+						{/snippet}
+						<ul class="max-h-96 divide-y divide-line overflow-y-auto">
+							{#each revisions as rev (rev.id)}
+								<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
+									<button
+										type="button"
+										class="w-full rounded text-left outline-none focus-visible:ring-2
+											focus-visible:ring-focus"
+										onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
+									>
+										<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
+										<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
+									</button>
+									{#if selectedRev === rev.id && canUpdate}
+										<div class="mt-2 grid" transition:motion.collapse>
+											<div class="min-h-0">
+												<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
+													<input type="hidden" name="rev_num" value={rev.revision_num} />
+													<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+														<RotateCcw size={ICON.sm} /> Restore
+													</Button>
+												</form>
+											</div>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{#if openedRevision}
+							<div class="grid" transition:motion.collapse>
+								<div class="min-h-0">
+									<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
+										<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
+										<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
+										<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
+										{#if canUpdate}
+											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
+												<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
 												<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
 													<RotateCcw size={ICON.sm} /> Restore
 												</Button>
 											</form>
-										</div>
+										{/if}
 									</div>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					{#if openedRevision}
-						<div class="grid" transition:motion.collapse>
-							<div class="min-h-0">
-								<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
-									<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
-									<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
-									<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
-									{#if canUpdate}
-										<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
-											<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
-											<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
-												<RotateCcw size={ICON.sm} /> Restore
-											</Button>
-										</form>
-									{/if}
 								</div>
 							</div>
-						</div>
-					{/if}
-					{#if olderHidden || olderUnlisted > 0 || revisionError}
-						<div class="flex flex-col gap-3 border-t border-line p-3">
-							{#if olderUnlisted > 0 && !olderHidden}
-								<p class="text-xs text-muted">
-									Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
-								</p>
-								{#if nextOlder > 0}
-									{@render revisionOpener()}
-								{/if}
-							{/if}
-							{#if olderHidden}
-								<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+						{/if}
+						{#if olderHidden || olderUnlisted > 0 || revisionError}
+							<div class="flex flex-col gap-3 border-t border-line p-3">
+								{#if olderUnlisted > 0 && !olderHidden}
+									<p class="text-xs text-muted">
+										Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
+									</p>
 									{#if nextOlder > 0}
 										{@render revisionOpener()}
 									{/if}
-								</OlderHidden>
-							{/if}
-							{#if revisionError}
-								<FormErrors message={revisionError} refused={revisionRefusal} />
-							{/if}
-						</div>
-					{/if}
-				</Card>
-			</div>
-		</aside>
+								{/if}
+								{#if olderHidden}
+									<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+										{#if nextOlder > 0}
+											{@render revisionOpener()}
+										{/if}
+									</OlderHidden>
+								{/if}
+								{#if revisionError}
+									<FormErrors message={revisionError} refused={revisionRefusal} />
+								{/if}
+							</div>
+						{/if}
+					</Card>
+				</div>
+			</aside>
+			{#if data.review}
+				<ReviewBar
+					entryId={entryId}
+					assignment={data.review.assignment}
+					stages={data.review.stages}
+					definitions={data.review.definitions}
+					approvalsNeeded={data.review.approvalsNeeded}
+					userId={data.review.userId}
+					people={data.review.people}
+					named={data.review.named}
+					unavailable={data.review.unavailable}
+					forbidden={data.review.forbidden}
+					definitionsFailed={data.review.definitionsFailed}
+					error={reviewError?.message}
+					errorStatus={reviewError?.status}
+					{listQuery}
+				/>
+			{/if}
+			<!-- The console's origin routes the engine's API, so the address a
+			     reader copies here is one their client can call. -->
+			<CopyField
+				id="entry-api-address"
+				label="API address"
+				value="{page.url.origin}/api/v1/content/{schemaName}/{encodeURIComponent(entryId)}"
+				mono
+			/>
+			{#if data.releases && canUpdate}
+				<AddToRelease
+					releases={data.releases.open}
+					holding={data.releases.holding}
+					failed={data.releases.failed}
+					error={releaseError || undefined}
+					refused={releaseError ? sideRefusal : null}
+					added={!!form && 'addedToRelease' in form}
+				/>
+			{/if}
+		</div>
 	</div>
 </PageShell>
 
