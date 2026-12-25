@@ -216,6 +216,8 @@ describe('content editor load, the entry read', () => {
 	it('answers 404 when the engine says the entry does not exist', async () => {
 		const thrown = await entryAnswering(404);
 		expect(isHttpError(thrown) && thrown.status).toBe(404);
+		// The error page shows the message only when it is a sentence.
+		expect(isHttpError(thrown) && thrown.body.message).toBe('This entry no longer exists.');
 	});
 
 	it('reports an outage as an outage, never as an entry that is not there', async () => {

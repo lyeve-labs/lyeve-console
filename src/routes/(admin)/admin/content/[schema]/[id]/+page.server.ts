@@ -222,7 +222,7 @@ export const load: PageServerLoad = async (event) => {
 	const own = tenantAccounts(client, people, tenant, runs(plugins, PLUGIN.multitenant));
 
 	const [schemaDef, item, typeAccess, entryLinks, revisionList, localization, review, comments, releases] = await Promise.all([
-		schema.catch((err: unknown): Schema => readError(err, `Content type "${params.schema}" not found`)),
+		schema.catch((err: unknown): Schema => readError(err, 'This content type no longer exists.')),
 		entry.catch(async (err: unknown) => {
 			// The rules refuse the entry's type, so the refusal names the type.
 			if (err instanceof ApiError && err.status === 403) {
@@ -230,7 +230,7 @@ export const load: PageServerLoad = async (event) => {
 				const subject = def?.display_name || params.schema;
 				error(403, forbiddenText(`entries of ${subject}`), { subject });
 			}
-			return readError(err, 'Entry not found');
+			return readError(err, 'This entry no longer exists.');
 		}),
 		// The entry's own report decides what this page shows. The type's is
 		// read beside it for an engine whose entries carry none, and its

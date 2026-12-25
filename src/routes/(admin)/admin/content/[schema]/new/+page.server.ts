@@ -45,7 +45,7 @@ export const load: PageServerLoad = async (event) => {
 	try {
 		[fullDef, access] = await Promise.all([getSchema(params.schema, client), readContentAccess(client, params.schema)]);
 	} catch (err) {
-		readError(err, `Content type "${params.schema}" not found`);
+		readError(err, 'This content type no longer exists.');
 	}
 	// Create is decided apart from read, so a role that may create entries
 	// it cannot read still gets the form.

@@ -106,7 +106,7 @@ export const load: PageServerLoad = async (event) => {
 	const [schemas, { def: fullDef, defs: related, access: probed }] = await Promise.all([
 		section<Schema[]>(getSchemas(client), SCHEMAS_FAILED),
 		readListDefinitions(event, params.schema).catch((err: unknown) =>
-			readError(err, `Content type "${params.schema}" not found`),
+			readError(err, 'This content type no longer exists.'),
 		),
 	]);
 	// What the reader may do with the type. A field the rules hide is no column, filter or sort, so a saved
