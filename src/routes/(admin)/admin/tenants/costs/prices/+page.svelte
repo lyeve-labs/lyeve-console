@@ -106,7 +106,6 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-4" aria-label="Prices">
-			<SectionHeading level={2}>Prices</SectionHeading>
 			<p class="text-sm text-muted">
 				Set what a block of units costs for each resource type. The built-in figures are placeholders,
 				not real prices, so replace them. A price of zero for AI uses the AI plugin's own per-call estimate.
@@ -117,7 +116,7 @@
 				<Alert tone="success" autoDismiss>Price saved.</Alert>
 			{/if}
 			{#if !data.prices.ok}
-				<GateNotice gate={data.prices.gate} title="the prices" absent="Cost prices are not included in this build." />
+				<GateNotice level={2} gate={data.prices.gate} title="the prices" absent="Cost prices are not included in this build." />
 			{:else}
 			<div class="grid gap-3 xl:grid-cols-2" data-testid="cost-prices">
 				{#each RESOURCE_TYPES as resource (resource)}
@@ -125,7 +124,7 @@
 					<Card>
 						{#snippet header()}
 							<div class="flex items-center justify-between gap-3">
-								<SectionHeading level={3}>{RESOURCE_LABEL[resource]}</SectionHeading>
+								<SectionHeading level={2}>{RESOURCE_LABEL[resource]}</SectionHeading>
 								<!-- The plugin answers every resource type, with its default
 								     where the tenant set none, so a read list has no gap. -->
 								<Badge tone={current?.source === 'tenant' ? 'brand' : 'neutral'} size="sm">

@@ -178,6 +178,8 @@ describe('content listing reads its collection', () => {
 		rest.getSchema.mockRejectedValueOnce(new ApiError(404, 'not found'));
 		const thrown = await runLoad('', { data: [] }).catch((err: unknown) => err);
 		expect(isHttpError(thrown) && thrown.status).toBe(404);
+		// The error page shows the message only when it is a sentence.
+		expect(isHttpError(thrown) && thrown.body.message).toBe('This content type no longer exists.');
 	});
 
 	it('reports an outage as an outage, not as a missing collection', async () => {

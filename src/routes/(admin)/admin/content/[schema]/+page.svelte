@@ -52,6 +52,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
 	import { hides, may } from '#lib/utils/content-access.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import {
 		FAMILY_OPS,
 		columnChoices,
@@ -1266,7 +1267,7 @@
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
 			{/if}
-			<Table actions={canDelete} label="Entries">
+			<Table actions={canDelete} label="Entries" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						{#if selectable}
@@ -1401,7 +1402,7 @@
 										type="submit"
 										aria-label="Delete {title.label || shortId(item.id)}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</td>

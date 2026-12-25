@@ -15,6 +15,7 @@
 	import { formatDateTime, formatUsd } from '#lib/format.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const drawerEdits = unsavedEdits();
@@ -160,7 +161,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions={data.isSuperAdmin} label="Prices">
+			<Table actions={data.isSuperAdmin} label="Prices" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Kind</th>
@@ -194,7 +195,7 @@
 											<Pencil size={ICON.sm} aria-hidden="true" />
 										</Button>
 										<Button variant="ghost" size="sm" onclick={() => askDelete(p)} loading={remove.pending && deleteTarget?.kind === p.kind && deleteTarget?.model === p.model} aria-label="Delete price for {p.model}">
-											<Trash2 size={ICON.sm} aria-hidden="true" class="text-danger" />
+											<Trash2 size={ICON.sm} aria-hidden="true" />
 										</Button>
 									</span>
 								</td>

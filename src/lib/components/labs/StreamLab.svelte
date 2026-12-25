@@ -78,7 +78,6 @@
 </script>
 
 <section class="flex flex-col gap-4">
-	<SectionHeading level={2}>Streams</SectionHeading>
 	<p class="text-sm text-muted">Subscribe to the realtime plugin's events as a client would.</p>
 	<ul class="flex flex-col gap-1 text-sm text-muted">
 		<li><span class="font-mono">content:&lt;schema&gt;</span> for writes to a content type</li>
@@ -125,7 +124,7 @@
 		</Alert>
 	{/if}
 
-	<SectionHeading level={3}>What arrives</SectionHeading>
+	<SectionHeading level={2}>What arrives</SectionHeading>
 	<p class="text-xs text-muted">
 		Each event has its topic, a per-topic id that a reconnecting client resumes from, and the payload. For a
 		content write, the payload is the record and the action.

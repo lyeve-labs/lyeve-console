@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import ReviewsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -187,5 +188,19 @@ describe('reviews page', () => {
 	it('says when the rules refuse the assignment list', () => {
 		render(ReviewsPage, { props: { data: data({ assignments: { ok: false, gate: { state: 'forbidden' } } }) } });
 		expect(screen.getByText('You cannot see reviews')).toBeTruthy();
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(ReviewsPage, { props: { data: data() } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(ReviewsPage, { props: { data: data({ assignments: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }) } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

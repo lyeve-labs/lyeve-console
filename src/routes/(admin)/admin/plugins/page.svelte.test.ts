@@ -169,3 +169,21 @@ describe('plugins page license link', () => {
 		expect(actions).toBeNull();
 	});
 });
+
+describe('plugins filter row and descriptions', () => {
+	it('puts the search and the filters in the kit list toolbar slots', () => {
+		const { container } = renderPage();
+		const bar = screen.getByRole('toolbar', { name: 'Filter the plugins' });
+		expect(bar.querySelector('[data-slot="search"] #plugin-search')).toBeTruthy();
+		expect(bar.querySelector('[data-slot="filters"] #plugin-category')).toBeTruthy();
+		expect(container.querySelectorAll('[data-slot="filters"] [role="group"], [data-slot="filters"] fieldset').length).toBeGreaterThan(0);
+	});
+
+	// Cut to one line, a phone showed a few words of every description.
+	it('lets a description run to a second line before it is cut', () => {
+		const { container } = renderPage();
+		const description = [...row(container, 'search').querySelectorAll('p')].find((p) => p.textContent === 'Ranked full-text search.');
+		expect(description?.classList).toContain('line-clamp-2');
+		expect(description?.classList).not.toContain('truncate');
+	});
+});

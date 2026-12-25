@@ -19,9 +19,10 @@
 		underPressure,
 		type CacheProvider,
 	} from '#lib/api/cache.ts';
-	import { plural } from '#lib/format.ts';
+	import { NO_VALUE, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -71,11 +72,12 @@
 		{/if}
 
 		{#if data.stats}
-			<div class="grid gap-4 sm:grid-cols-4">
+			<div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
 				<Stat
 					size="sm"
 					label="Hit rate"
-					value={rate === null ? 'No requests yet' : `${rate}%`}
+					value={rate === null ? NO_VALUE : `${rate}%`}
+					sub={rate === null ? 'No requests yet' : undefined}
 				/>
 				<Stat size="sm" label="Entries" value={data.stats.entries} />
 				<Stat
@@ -132,7 +134,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={resettable} label="Providers">
+				<Table actions={resettable} label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>

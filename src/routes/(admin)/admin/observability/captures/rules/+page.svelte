@@ -12,7 +12,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		Select,
 		Table,
 		Toggle,
@@ -37,6 +36,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -150,7 +150,6 @@
 		{/if}
 
 		<section class="flex flex-col gap-4" aria-label="Capture rules">
-			<SectionHeading level={2}>Capture rules</SectionHeading>
 			<p class="text-sm text-muted">
 				{#if enabledRules > 0}
 					Only requests that match an enabled rule are kept, sampled at its rate and kept for its retention.
@@ -162,12 +161,12 @@
 			</p>
 			{#if !data.rulesRead}
 				{#if data.rulesGate}
-					<GateNotice gate={data.rulesGate} title="the capture rules" absent="Capture rules need a newer version of the request capture plugin." />
+					<GateNotice level={2} gate={data.rulesGate} title="the capture rules" absent="Capture rules need a newer version of the request capture plugin." />
 				{:else}
 					<Alert tone="danger">Could not load capture rules. Reload the page to try again.</Alert>
 				{/if}
 			{:else if data.rules.length === 0}
-				<EmptyState title="No capture rules yet" description="Every request this tenant sends is kept for a day.">
+				<EmptyState level={2} title="No capture rules yet" description="Every request this tenant sends is kept for a day.">
 					{#snippet iconSnippet()}
 						<History size={ICON.lg} />
 					{/snippet}
@@ -178,7 +177,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Capture rules">
+				<Table actions label="Capture rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Route</th>
@@ -243,7 +242,7 @@
 										>
 											<input type="hidden" name="id" value={r.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {r.route_pattern}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

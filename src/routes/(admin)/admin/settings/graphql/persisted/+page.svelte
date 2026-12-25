@@ -9,7 +9,6 @@
 		Input,
 		PageShell,
 		Pagination,
-		SectionHeading,
 		Table,
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
@@ -28,6 +27,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -89,22 +89,21 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-3">
-			<div class="flex items-center justify-between gap-2">
-				<SectionHeading level={2}>Persisted queries</SectionHeading>
-				{#if data.persisted.ok}
+			{#if data.persisted.ok}
+				<div class="flex items-center justify-end gap-2">
 					<Button variant="secondary" size="sm" onclick={openRegister}>
 						<Plus size={ICON.sm} /> New persisted query
 					</Button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 			<p class="text-xs text-muted">
 				Clients can send the hash of a query instead of its text. Only queries on this list run by hash. A query a
 				client registered itself is marked automatic, and a disabled query is refused until you enable it again.
 			</p>
 			{#if !data.persisted.ok}
-				<GateNotice gate={data.persisted.gate} title="Persisted queries" absent="Persisted queries need a newer version of the GraphQL plugin." />
+				<GateNotice level={2} gate={data.persisted.gate} title="Persisted queries" absent="Persisted queries need a newer version of the GraphQL plugin." />
 			{:else if persisted.length === 0}
-				<EmptyState title="No persisted queries yet" description="Register a query to let clients call it by hash.">
+				<EmptyState level={2} title="No persisted queries yet" description="Register a query to let clients call it by hash.">
 					{#snippet iconSnippet()}<Braces size={ICON.lg} />{/snippet}
 					{#snippet action()}
 						<Button variant="secondary" onclick={openRegister}>
@@ -113,7 +112,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Persisted queries">
+				<Table actions label="Persisted queries" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Operation</th>
@@ -155,7 +154,7 @@
 												type="submit"
 												aria-label="Delete {q.operation_name || q.query_hash.slice(0, 12)}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

@@ -17,6 +17,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import TemplateDrawer from './TemplateDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -105,7 +106,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Mapping templates">
+			<Table actions label="Mapping templates" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Template</th>
@@ -136,7 +137,7 @@
 									<form method="POST" action="?/deleteTemplate" use:enhance={removeTemplate(t)}>
 										<input type="hidden" name="id" value={t.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Delete {t.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

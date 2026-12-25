@@ -60,6 +60,7 @@
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const probeEdits = unsavedEdits();
 	const channelEdits = unsavedEdits();
@@ -377,7 +378,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Probes">
+				<Table actions label="Probes" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Probe</th>
@@ -452,7 +453,7 @@
 												type="submit"
 												aria-label="Delete {p.name}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

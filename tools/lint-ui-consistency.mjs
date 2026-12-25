@@ -1200,7 +1200,8 @@ export const rules = [
      *   empty    inside EmptyState's action snippet: secondary, default size,
      *            icon and text
      *   row      inside a td or tr, or a Card repeated by an each block: ghost,
-     *            sm, icon only, aria-label, and a Trash2 painted text-danger
+     *            sm, icon only, aria-label, and a Trash2 neutral at rest: red
+     *            on every row read as a list of errors
      *   footer   inside a Modal or a footer snippet: text only, default size,
      *            secondary, primary or danger. The first of a pair is the
      *            secondary Cancel. One delete may lead a footer of three
@@ -1318,7 +1319,7 @@ export const rules = [
           if (variant !== 'ghost' || size !== 'sm') say('a row action is variant="ghost" size="sm"');
           if (TEXT(inner)) say('a row action is icon only, named by aria-label');
           if (!attr(el.attrs, 'aria-label')) say('a row action names its target in aria-label');
-          if (/<Trash2\b/.test(inner) && !/text-danger/.test(inner)) say('a row delete paints its Trash2 text-danger');
+          if (/<Trash2\b[^>]*text-danger/.test(inner)) say('a row delete keeps its Trash2 neutral at rest');
         } else if (where === 'footer') {
           if (ICON(inner)) say('a footer button is text only');
           if (size !== null) say('a footer button keeps the default size');

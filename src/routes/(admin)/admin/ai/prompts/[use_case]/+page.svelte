@@ -9,6 +9,7 @@
 	import { useCaseLabel } from '#lib/components/ai/use-case.ts';
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -89,7 +90,7 @@
 				{:else if form?.scope === 'restore' && 'version' in form}
 					<Alert tone="success" autoDismiss>Version {form.from} restored as version {form.version}.</Alert>
 				{/if}
-				<Table actions={restorable} label="Versions">
+				<Table actions={restorable} label="Versions" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Version</th>

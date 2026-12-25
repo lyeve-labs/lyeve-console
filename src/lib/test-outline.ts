@@ -22,3 +22,22 @@ export function outlineSkips(root: ParentNode = document.body): string[] {
 	}
 	return skips;
 }
+
+/**
+ * The headings that only repeat the open tab's name, for page tests.
+ *
+ * A tab strip already names the open view, so a heading under it with the same
+ * words reads the name twice within a few lines. The open tab is the selected
+ * one in a tab list, or the current page in a strip of links. Its count badge
+ * is not part of its name.
+ */
+export function headingsRepeatingTab(root: ParentNode = document.body): string[] {
+	const tab = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [data-tab][aria-current="page"]');
+	if (!tab) return [];
+	const own = [...tab.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE);
+	const name = own.map((n) => n.textContent ?? '').join('').trim().replace(/\s+/g, ' ').toLowerCase();
+	return [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
+		.filter((h) => !h.closest('[inert], [hidden], [aria-hidden="true"], dialog:not([open])'))
+		.map((h) => h.textContent?.trim().replace(/\s+/g, ' ') ?? '')
+		.filter((text) => text.toLowerCase() === name);
+}

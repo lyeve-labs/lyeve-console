@@ -45,6 +45,7 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const createEdits = unsavedEdits();
 	const rotateEdits = unsavedEdits();
@@ -312,7 +313,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table actions label="Admin tokens">
+			<Table actions label="Admin tokens" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name and prefix</th>

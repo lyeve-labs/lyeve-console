@@ -65,3 +65,25 @@ describe('the gate', () => {
 		expect(said(container)).not.toContain('No providers configured');
 	});
 });
+
+// A sentence in the value slot sat in the large figure's type and pushed the
+// row out of line, so an empty rate is a dash with the reason under it.
+describe('the hit rate before any lookup', () => {
+	it('is a dash with the sentence under it', () => {
+		const { container } = render(CachePage, {
+			props: props({ stats: { hits: 0, misses: 0, entries: 0, evictions: 0 } }),
+		});
+		const label = [...container.querySelectorAll('p')].find((p) => p.textContent?.trim() === 'Hit rate') as HTMLElement;
+		const value = label.nextElementSibling as HTMLElement;
+		expect(value.textContent?.trim()).toBe('-');
+		expect(value.nextElementSibling?.textContent?.trim()).toBe('No requests yet');
+	});
+
+	it('shows the rate once there is one', () => {
+		const { container } = render(CachePage, {
+			props: props({ stats: { hits: 3, misses: 1, entries: 2, evictions: 0 } }),
+		});
+		const label = [...container.querySelectorAll('p')].find((p) => p.textContent?.trim() === 'Hit rate') as HTMLElement;
+		expect(label.nextElementSibling?.textContent?.trim()).toBe('75%');
+	});
+});

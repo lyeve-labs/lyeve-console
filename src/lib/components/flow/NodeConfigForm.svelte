@@ -581,7 +581,7 @@
 							aria-label="Remove {k}"
 							onclick={() => mapRemove(field.key, field.schema, i)}
 						>
-							<Trash2 size={ICON.sm} class="text-danger" />
+							<Trash2 size={ICON.sm} />
 						</Button>
 					</div>
 				{/each}

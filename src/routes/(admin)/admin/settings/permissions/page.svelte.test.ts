@@ -141,7 +141,7 @@ describe('permissions page', () => {
 		await tick();
 		// A destructive confirmation has to say which object it means.
 		const [title, message, options] = kit.confirm.mock.calls[0] as unknown as [string, string, { confirmLabel: string }];
-		expect(title).toBe('Delete the rule for editor on article?');
+		expect(title).toBe('Delete the rule for Editor on article?');
 		// No parent rule grants anything once this one goes, so the title says it all.
 		expect(message).toBe('');
 		expect(options.confirmLabel).toBe('Delete');
@@ -468,7 +468,7 @@ describe('permissions page collapsed summary', () => {
 		await fireEvent.click(row.querySelector('button[aria-controls="rules-admin"]') as HTMLElement);
 		const body = container.querySelector('#rules-admin') as HTMLElement;
 		expect(body.textContent).toContain(
-			'admin can use every content type and flow by default. Once you save a rule for admin on a content type or on Every content type, that rule decides.',
+			'Admin can use every content type and flow by default. Once you save a rule for Admin on a content type or on Every content type, that rule decides.',
 		);
 		expect(childRow(container, 'admin', 'Every content type').querySelectorAll('td.text-center [data-mark="default"]')).toHaveLength(4);
 	});
@@ -614,7 +614,7 @@ describe('permissions page inherited grants', () => {
 
 		await tick();
 		const [, message] = kit.confirm.mock.calls[0] as unknown as [string, string];
-		expect(message).toContain('The wildcard rule for editor then applies to this content type and grants read.');
+		expect(message).toContain('The wildcard rule for Editor then applies to this content type and grants read.');
 		expect(message).not.toContain('does not revoke');
 	});
 });

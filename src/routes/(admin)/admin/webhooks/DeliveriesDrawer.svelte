@@ -17,6 +17,7 @@
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { eventTone } from '#lib/tones.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	interface Props {
 		/** The page's one action result, which carries each retry. */
@@ -78,7 +79,7 @@
 				{#if items.length >= deliveries.limit}
 					<p class="mb-2 text-xs text-muted">Showing the newest {deliveries.limit} attempts. Older attempts are stored but not shown here.</p>
 				{/if}
-				<Table actions={retryable} label="Delivery history">
+				<Table actions={retryable} label="Delivery history" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Time</th>

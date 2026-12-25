@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { Alert, Badge, Button, EmptyState, PageShell, SectionHeading, Table } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, PageShell, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ReviewTabs from '#lib/components/ReviewTabs.svelte';
@@ -17,6 +17,7 @@
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
 	import DefinitionDrawer from './DefinitionDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -102,26 +103,24 @@
 	<ReviewTabs active="definitions" operator />
 
 	<section class="flex flex-col gap-4" aria-label="Definitions">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<SectionHeading level={2}>Definitions</SectionHeading>
-			{#if workflows && workflows.limit !== null}
-				<span class="text-xs text-muted" data-testid="workflow-count">
-					{workflows.current} of {workflows.limit}
-					{plural(workflows.limit, 'workflow')}
-				</span>
-			{/if}
-		</div>
+		{#if workflows && workflows.limit !== null}
+			<span class="text-xs text-muted" data-testid="workflow-count">
+				{workflows.current} of {workflows.limit}
+				{plural(workflows.limit, 'workflow')}
+			</span>
+		{/if}
 		{#if ceilingRefusal}
 			<RefusalNotice refusal={ceilingRefusal} />
 		{/if}
 		{#if !data.definitions.ok}
 			<GateNotice
+				level={2}
 				gate={data.definitions.gate}
 				title="Review definitions"
 				absent="Review definitions are not included in this build."
 			/>
 		{:else if definitionRows.length === 0}
-			<EmptyState
+			<EmptyState level={2}
 				title="No definitions yet"
 				description="Create a definition to send content through review stages, each with a required role and an SLA."
 			>
@@ -134,7 +133,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Review definitions">
+			<Table actions label="Review definitions" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -188,7 +187,7 @@
 										title="Delete"
 										aria-label="Delete {row.definition.name}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</td>

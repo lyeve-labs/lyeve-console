@@ -379,13 +379,28 @@
 					</Card>
 				</div>
 			{:else}
+			<!-- Save sticks in view, so a long entry never hides it, and clear of
+			     the toasts in the bottom right corner. Below xl it sticks to the
+			     top, above the fields. From xl the side column holds that corner,
+			     so it sticks to the bottom under them. Each place has its own
+			     button, first or last in the form, so Tab reaches Save where it is
+			     drawn, and the other is not drawn. Only the button takes the
+			     pointer, so the fields beside it stay reachable. A focused field
+			     scrolls clear of the bar: each control keeps a margin the height
+			     of the bar on the side Save sticks to. -->
+			{#snippet saveBar(place: string)}
+				<div class="pointer-events-none sticky z-10 flex justify-end {place}">
+					<Button type="submit" loading={save.pending} class="pointer-events-auto shadow-card">Save</Button>
+				</div>
+			{/snippet}
 			<form
 				method="POST"
 				action={actionWithQuery('save', listQuery)}
 				use:enhance={save.enhance}
 				onsubmit={handleSubmit}
-				class="flex flex-col gap-5"
+				class="flex flex-col gap-5 max-xl:[&_*]:scroll-mt-16 xl:[&_*]:scroll-mb-16"
 			>
+				{@render saveBar('top-3 xl:hidden')}
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
 
@@ -408,15 +423,7 @@
 					</div>
 				</Card>
 
-				<!-- Save sticks in view, so a long entry never hides it, and clear
-				     of the toasts in the bottom right corner. From xl the side
-				     column holds that corner, so Save sticks to the bottom under
-				     the fields. Below xl it sticks to the top, above them. Only the
-				     button takes the pointer, so the fields beside it stay
-				     reachable. -->
-				<div class="pointer-events-none sticky z-10 flex justify-end max-xl:order-first max-xl:top-3 xl:bottom-4">
-					<Button type="submit" loading={save.pending} class="pointer-events-auto shadow-card">Save</Button>
-				</div>
+				{@render saveBar('bottom-4 max-xl:hidden')}
 			</form>
 			{/if}
 

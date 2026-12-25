@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import PagesPage from './+page.svelte';
-import { outlineSkips } from '#lib/test-outline.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -36,11 +36,6 @@ describe('the pages tab', () => {
 		expect(screen.getByRole('tab', { name: 'Pages' }).getAttribute('aria-selected')).toBe('true');
 	});
 
-	it('gives the section a level 2 heading under the page title', () => {
-		render(PagesPage, { props: props() });
-		expect(screen.getByRole('heading', { name: 'Pages', level: 2 })).toBeTruthy();
-	});
-
 	it('says the engine did not answer rather than that there are no pages', () => {
 		const { container } = render(PagesPage, { props: props({ gate: { state: 'unavailable' }, entitled: false }) });
 		expect(container.textContent).toContain('so customization did not load');
@@ -61,8 +56,8 @@ describe('the pages tab', () => {
 		const failed = 'Could not delete the page. Try again.';
 		render(PagesPage, { props: props({ pages: [welcome] }, { pageDeleteError: failed }) });
 		const alert = screen.getByText(failed);
-		const pagesHeading = screen.getByRole('heading', { name: 'Pages' });
-		expect(pagesHeading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const newPage = screen.getByRole('button', { name: /new page/i });
+		expect(newPage.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 });
 
@@ -101,5 +96,14 @@ describe('the Beta mark', () => {
 	it('sits beside the title', () => {
 		render(PagesPage, { props: props() });
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(PagesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

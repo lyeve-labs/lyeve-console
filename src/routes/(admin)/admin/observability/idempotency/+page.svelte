@@ -36,6 +36,7 @@
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -165,7 +166,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={releasable} label="Keys">
+				<Table actions={releasable} label="Keys" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Key</th>

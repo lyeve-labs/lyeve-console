@@ -46,7 +46,7 @@ export const load: PageServerLoad = async (event) => {
 		// The page has nothing to draw without the experiment, and a plugin this
 		// license does not include is not an experiment that is missing.
 		if (err instanceof ApiError && err.status === 402) error(402, notInLicenseText('A/B testing'));
-		readError(err, 'No such experiment');
+		readError(err, 'This experiment no longer exists.');
 	}
 
 	// Each panel is read on its own so one failure does not empty the page,

@@ -47,6 +47,7 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const assignEdits = unsavedEdits();
 
@@ -196,7 +197,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Failures">
+				<Table actions label="Failures" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Failure</th>

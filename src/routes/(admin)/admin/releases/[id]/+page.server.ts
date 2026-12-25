@@ -90,7 +90,7 @@ export const load: PageServerLoad = async (event) => {
 	try {
 		release = await getRelease(client, event.params.id);
 	} catch (err) {
-		if (err instanceof ApiError && err.status === 404) error(404, 'Release not found');
+		if (err instanceof ApiError && err.status === 404) error(404, 'This release no longer exists.');
 		const gate = gateOf(err, couldNotLoad('the release'));
 		return {
 			release: null,

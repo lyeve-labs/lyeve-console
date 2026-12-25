@@ -36,6 +36,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -206,7 +207,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Your own rules">
+				<Table actions label="Your own rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Order</th>
@@ -246,7 +247,7 @@
 									<form method="POST" action="?/delete" use:enhance={deleteRule(rule)} class="inline-block">
 										<input type="hidden" name="id" value={rule.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label={`Delete ${rule.name}`}>
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</td>

@@ -204,3 +204,38 @@ describe('row actions columns', () => {
 		expect(hand).toEqual([]);
 	});
 });
+
+/**
+ * The markup with each `{...}` expression replaced by a word, innermost first,
+ * so the `>` of an arrow function inside an attribute ends no tag.
+ */
+function withoutExpressions(markup: string): string {
+	let out = markup;
+	for (let prev = ''; prev !== out; ) {
+		prev = out;
+		out = out.replace(/\{[^{}]*\}/g, 'EXPR');
+	}
+	return out;
+}
+
+/** Whether a pinned table's body cells hold a menu or a control that shows a hint. */
+function opensOverRows(body: string): boolean {
+	const rows = withoutExpressions(body.slice(body.indexOf('</thead>') + 1));
+	return /<Dropdown\b|<Tooltip\b|<Popover\b|\shint=|<Button\b[^>]*\saria-label=/.test(rows);
+}
+
+describe('a pinned cell that opens over the rows', () => {
+	// Each pinned cell is sticky, so it paints over the rows before it and
+	// under the rows after it. A menu or a hint that opens from one would be
+	// drawn under the next row's cell without the raise.
+	it('raises its cell while it is hovered, focused or holds an open menu', () => {
+		const flat: string[] = [];
+		for (const file of globSync('src/**/*.svelte')) {
+			for (const t of tables(readFileSync(file, 'utf8'))) {
+				if (!/\sactions(\s|=|>|\/)/.test(t.tag.replace(/\{[^}]*\}/g, ''))) continue;
+				if (opensOverRows(t.body) && !/\sclass=\{RAISE_PINNED_CELL\}/.test(t.tag)) flat.push(`${file}:${t.line}`);
+			}
+		}
+		expect(flat).toEqual([]);
+	});
+});

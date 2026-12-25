@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, EmptyState, PageShell, SectionHeading, Table, Pagination } from '@lyeve-labs/ui-kit';
+	import { Alert, Button, EmptyState, PageShell, Table, Pagination } from '@lyeve-labs/ui-kit';
 	import CacheTabs from '#lib/components/CacheTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
@@ -74,7 +74,6 @@
 		<FormErrors message={formError} refused={refusal} />
 
 		<section class="flex flex-col gap-4">
-			<SectionHeading level={2}>Stored</SectionHeading>
 			<div class="flex flex-wrap items-center gap-2">
 				<form method="POST" action="?/flush" use:enhance={flushAll()}>
 					<Button variant="secondary" size="sm" type="submit">
@@ -98,6 +97,7 @@
 				</p>
 			{:else if data.entriesGate}
 				<GateNotice
+					level={2}
 					gate={data.entriesGate}
 					title="the stored entries"
 					absent="Stored entries need a newer version of the cache plugin."
@@ -108,7 +108,7 @@
 					include them.
 				</Alert>
 			{:else if data.entries.length === 0}
-				<EmptyState
+				<EmptyState level={2}
 					title="No cached entries yet"
 					description="Entries appear here after the first cached request."
 				>

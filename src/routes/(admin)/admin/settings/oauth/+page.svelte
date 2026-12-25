@@ -30,6 +30,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -190,7 +191,7 @@
 					description="The search covers each provider's name, issuer and client ID."
 				/>
 			{:else}
-				<Table actions label="Providers">
+				<Table actions label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
@@ -233,7 +234,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteProvider(provider.name)}>
 											<input type="hidden" name="id" value={provider.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {provider.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

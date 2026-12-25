@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROLES, ROLE_OPTIONS, accountRoleOptions, customRolesOf, roleTone, rolesInWords } from './roles';
+import { ROLES, ROLE_OPTIONS, accountRoleOptions, customRolesOf, roleName, rolesInWords } from './roles';
 
 const read = (rel: string) =>
 	readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -16,20 +16,20 @@ describe('the role list', () => {
 		expect(ROLE_OPTIONS.map((o) => o.value)).toContain('viewer');
 	});
 
-	it('submits the role name the engine stores', () => {
-		expect(ROLE_OPTIONS).toEqual(ROLES.map((role) => ({ value: role, label: role })));
+	it('submits the role name the engine stores, and shows it in words', () => {
+		expect(ROLE_OPTIONS).toEqual(ROLES.map((role) => ({ value: role, label: roleName(role) })));
 	});
 });
 
-describe('roleTone', () => {
-	it('rises with privilege', () => {
-		expect(ROLES.map(roleTone)).toEqual(['neutral', 'brand', 'warn', 'danger']);
+// A list of users printed super_admin where the account page said super
+// admin, so every badge takes its name from here.
+describe('roleName', () => {
+	it('names the four built-in roles in words', () => {
+		expect(ROLES.map(roleName)).toEqual(['Viewer', 'Editor', 'Admin', 'Super admin']);
 	});
 
-	// An unknown role is neutral on every page, so one badge means one thing.
-	it('leaves a role it does not know undecorated', () => {
-		expect(roleTone('reviewer')).toBe('neutral');
-		expect(roleTone('')).toBe('neutral');
+	it('keeps a custom role under its own name', () => {
+		expect(roleName('reviewer')).toBe('reviewer');
 	});
 });
 

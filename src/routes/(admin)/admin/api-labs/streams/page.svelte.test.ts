@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import StreamsLab from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -18,12 +19,20 @@ describe('the Streams lab', () => {
 	it('opens the stream lab under its own tab', () => {
 		const { getByRole } = render(StreamsLab, { props: props() });
 		expect(getByRole('tab', { name: 'Streams' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('heading', { level: 2, name: 'Streams' })).toBeTruthy();
 	});
 
 	// There is no sandbox on any lab, so every tab says so.
 	it('keeps the no-sandbox warning', () => {
 		const { container } = render(StreamsLab, { props: props() });
 		expect(said(container)).toContain('a write changes data and a delete removes it');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(StreamsLab, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

@@ -49,6 +49,7 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -171,7 +172,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Analytics destinations">
+				<Table actions label="Analytics destinations" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -198,7 +199,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteDestination(p)}>
 											<input type="hidden" name="id" value={p.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {p.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -242,7 +243,7 @@
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Deliveries owed">
+				<Table actions label="Deliveries owed" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Event</th>

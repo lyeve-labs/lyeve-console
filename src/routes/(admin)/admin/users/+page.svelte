@@ -6,6 +6,7 @@
 		Checkbox,
 		CheckboxGroup,
 		Drawer,
+		Dropdown,
 		ListToolbar,
 		Select,
 		EmptyState,
@@ -22,6 +23,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { refreshAll } from '$app/navigation';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -32,7 +34,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
+	import { ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
 	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -42,6 +44,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const userEdits = unsavedEdits();
 	const passwordEdits = unsavedEdits();
@@ -136,6 +139,23 @@
 	// A disabled account that holds roles is only enabled, and so is a waiting
 	// one whose roles were saved by an approval that then failed to enable it.
 	const enableOnly = $derived(approving && ((editing?.roles.length ?? 0) > 0 || accountFailure?.rolesSaved === true));
+
+	// Each row's delete form, which the row menu submits.
+	const deleteForms: Record<string, HTMLFormElement | undefined> = $state({});
+
+	/**
+	 * A row's actions in words, least destructive first. Saving roles alone
+	 * would keep a waiting account disabled and drop its badge, so a waiting
+	 * account is approved instead of edited.
+	 */
+	function rowActions(user: User) {
+		return [
+			...(offersApproval(user) ? [{ label: 'Approve', icon: UserCheck, onclick: () => openApprove(user) }] : []),
+			...(awaitsApproval(user) ? [] : [{ label: 'Edit roles', icon: Pencil, onclick: () => openEdit(user) }]),
+			{ label: 'Set password', icon: KeyRound, onclick: () => openSetPassword(user) },
+			{ label: 'Delete', icon: Trash2, variant: 'danger' as const, onclick: () => deleteForms[user.id]?.requestSubmit() },
+		];
+	}
 
 	/**
 	 * Deleting an account cannot be undone, so the row asks first and names the
@@ -312,7 +332,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table actions label="Users">
+			<Table actions label="Users" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Email</th>
@@ -337,7 +357,7 @@
 							<td data-cell="nowrap">
 								<div class="flex flex-wrap gap-1">
 									{#each user.roles as held (held)}
-										<Badge tone={roleTone(held)}>{held}</Badge>
+										<Badge>{roleName(held)}</Badge>
 									{/each}
 									{#if awaitsApproval(user)}
 										<Badge tone="warn">Waiting for approval</Badge>
@@ -351,52 +371,26 @@
 							</td>
 							<td data-cell="nowrap" class="text-xs text-faint">{formatDate(user.created_at, 'Unknown')}</td>
 							<td>
-								<div class="flex items-center justify-end gap-2">
-									{#if offersApproval(user)}
-										<Button
-											variant="ghost"
-											size="sm"
-											aria-label="Approve {user.email}"
-											onclick={() => openApprove(user)}
-										>
-											<UserCheck size={ICON.sm} />
-										</Button>
-									{/if}
-									<!-- Saving roles alone would keep a waiting account disabled
-									     and drop its badge, so it is approved instead. -->
-									{#if !awaitsApproval(user)}
-										<Button
-											variant="ghost"
-											size="sm"
-											aria-label="Edit roles for {user.email}"
-											onclick={() => openEdit(user)}
-										>
-											<Pencil size={ICON.sm} />
-										</Button>
-									{/if}
-									<Button
-										variant="ghost"
-										size="sm"
-										aria-label="Set password for {user.email}"
-										onclick={() => openSetPassword(user)}
-									>
-										<KeyRound size={ICON.sm} />
-									</Button>
+								<!-- One menu of actions in words. Four bare icons, Delete red on
+								     every row, read as a list of errors and named nothing until
+								     hovered. The delete form stays in the row, so its confirmation
+								     and its result are the row's own. -->
+								<div class="flex items-center justify-end">
+									<Dropdown items={rowActions(user)}>
+										{#snippet trigger({ toggle, attrs })}
+											<Button variant="ghost" size="sm" aria-label="Actions for {user.email}" {...attrs} onclick={toggle}>
+												<Ellipsis size={ICON.sm} />
+											</Button>
+										{/snippet}
+									</Dropdown>
 									<form
 										method="POST"
 										action="?/delete"
-										class="inline-flex"
+										class="hidden"
+										bind:this={deleteForms[user.id]}
 										use:enhance={deleteAccount(user.email)}
 									>
 										<input type="hidden" name="id" value={user.id} />
-										<Button
-											variant="ghost"
-											size="sm"
-											type="submit"
-											aria-label="Delete {user.email}"
-										>
-											<Trash2 size={ICON.sm} class="text-danger" />
-										</Button>
 									</form>
 								</div>
 							</td>

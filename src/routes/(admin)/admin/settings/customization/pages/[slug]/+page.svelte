@@ -204,7 +204,7 @@
 									<ArrowDown size={ICON.sm} />
 								</Button>
 								<Button variant="ghost" size="sm" type="button" aria-label="Remove block {i + 1}" onclick={() => remove(i)}>
-									<Trash2 size={ICON.sm} class="text-danger" />
+									<Trash2 size={ICON.sm} />
 								</Button>
 							</div>
 						</div>
@@ -244,7 +244,7 @@
 										<Input id="block-{i}-link-{j}-url" label="Address" mono bind:value={link.url} />
 										<div class="flex h-control items-center">
 											<Button variant="ghost" size="sm" type="button" aria-label="Remove link {j + 1}" onclick={() => removeLink(block, blockKeys[i], linkKeys, j)}>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</div>
 									</div>

@@ -44,6 +44,7 @@
 	import { relativeTime, formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const createEdits = unsavedEdits();
 	const importEdits = unsavedEdits();
@@ -329,7 +330,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions={anyDeletable} hoverable label="Flows">
+			<Table actions={anyDeletable} hoverable label="Flows" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -378,7 +379,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
 											<input type="hidden" name="id" value={flow.id} />
 											<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									{/if}

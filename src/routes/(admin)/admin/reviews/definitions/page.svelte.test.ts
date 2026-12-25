@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import DefinitionsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -175,5 +176,19 @@ describe('definition stages', () => {
 		for (const chip of screen.getAllByTestId('stage-chip')) {
 			expect(chip.className).toContain('whitespace-nowrap');
 		}
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(DefinitionsPage, { props: { data: data(), form: null } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(DefinitionsPage, { props: { data: data({ definitions: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

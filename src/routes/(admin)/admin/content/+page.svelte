@@ -35,6 +35,7 @@
 	import { may } from '#lib/utils/content-access.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -281,7 +282,7 @@
 					</p>
 				{/if}
 
-				<Table actions={anyCreatable} label="Content types" hoverable cell="truncate">
+				<Table actions={anyCreatable} label="Content types" hoverable cell="truncate" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							{@render sortHeader('name', 'Content type', 'left')}

@@ -19,6 +19,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 	
@@ -161,7 +162,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Variables">
+			<Table actions label="Variables" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Key</th>
@@ -193,7 +194,7 @@
 									<form method="POST" action="?/delete" use:enhance={deleteVariable(v.key)}>
 										<input type="hidden" name="key" value={v.key} />
 										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {v.key}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

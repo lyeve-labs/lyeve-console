@@ -62,6 +62,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const startEdits = unsavedEdits();
 	const scheduleEdits = unsavedEdits();
@@ -304,7 +305,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions={withActions} label="Exports">
+					<Table actions={withActions} label="Exports" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Name</th>
@@ -439,7 +440,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Schedules">
+				<Table actions label="Schedules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -496,7 +497,7 @@
 										<form method="post" action="?/deleteSchedule" use:enhance={removeSchedule(schedule)}>
 											<input type="hidden" name="id" value={schedule.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {schedule.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

@@ -22,6 +22,7 @@ vi.mock('@lyeve-labs/ui-kit', async (original) => ({
 }));
 
 import TenantsPage from './+page.svelte';
+import { rowAction, rowActions } from '#lib/test-row-menu.ts';
 const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/state', () => appState);
 
@@ -65,12 +66,13 @@ const ADD_ON = 'https://shop.example.com/pricing?skus=example-pro&utm_campaign=e
 const PLAN = 'https://shop.example.com/pricing?plan=larger&utm_campaign=tenants';
 
 describe('Tenants enable and disable', () => {
+	// A bare power icon beside a red trash read as nothing in particular, so the
+	// row's actions sit in one menu that names each in words.
 	it('offers a row action named for what it does, and shows it pending while the write runs', async () => {
-		const { container } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
+		const { container, getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
+		expect(await rowActions('Tenant 0')).toEqual(['Edit', 'Disable', 'Delete']);
 		const form = container.querySelector('form[action="?/toggle"]') as HTMLFormElement;
-		const button = form.querySelector('button') as HTMLButtonElement;
-		expect(button.getAttribute('aria-label')).toBe('Disable Tenant 0');
-		expect(form.querySelector('.lucide-toggle-right, .lucide-toggle-left')).toBeNull();
+		const button = getByRole('button', { name: 'Actions for Tenant 0' });
 
 		const after = (await forms.submits.get(form)?.({})) as (o: unknown) => Promise<void>;
 		await Promise.resolve();
@@ -82,9 +84,9 @@ describe('Tenants enable and disable', () => {
 	});
 
 	it('stops waiting when applying the result throws', async () => {
-		const { container } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
+		const { container, getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
 		const form = container.querySelector('form[action="?/toggle"]') as HTMLFormElement;
-		const button = form.querySelector('button') as HTMLButtonElement;
+		const button = getByRole('button', { name: 'Actions for Tenant 0' });
 		const after = (await forms.submits.get(form)?.({})) as (o: unknown) => Promise<void>;
 		await after({ result: { type: 'error' }, update: async () => { throw new Error('navigation failed'); } }).catch(() => {});
 		await Promise.resolve();
@@ -103,13 +105,11 @@ describe('Tenants provisioning gate', () => {
 		expect(container.textContent).toContain('tenant-0');
 	});
 
-	it('draws no create control where the license leaves out creating tenants, and keeps the row actions', () => {
+	it('draws no create control where the license leaves out creating tenants, and keeps the row actions', async () => {
 		const { container } = render(TenantsPage, { props: props({ canProvision: false }) });
 
 		expect(container.textContent).not.toContain('New tenant');
-		expect(container.querySelector('[aria-label^="Edit "]')).not.toBeNull();
-		expect(container.querySelector('[aria-label^="Disable "]')).not.toBeNull();
-		expect(container.querySelector('[aria-label^="Delete "]')).not.toBeNull();
+		expect(await rowActions('Tenant 0')).toEqual(['Edit', 'Disable', 'Delete']);
 	});
 
 	it('says the license leaves out creating tenants rather than leaving the refusal to the form', () => {
@@ -119,11 +119,11 @@ describe('Tenants provisioning gate', () => {
 		expect(getByTestId('not-enabled').textContent).toContain('Not included in your license.');
 	});
 
-	it('draws the create control where creating is enabled', () => {
+	it('draws the create control where creating is enabled', async () => {
 		const { container } = render(TenantsPage, { props: props() });
 
 		expect(container.textContent).toContain('New tenant');
-		expect(container.querySelector('[aria-label^="Edit "]')).not.toBeNull();
+		expect(await rowActions('Tenant 0')).toContain('Edit');
 	});
 
 	it('offers no create action from the empty state where the license leaves out creating tenants', () => {
@@ -270,8 +270,8 @@ describe('the tenant drawer and the failures of other actions', () => {
 
 describe('the tenant delete question', () => {
 	it('names the tenant, says what goes with it and asks the person to confirm it is them', async () => {
-		const { getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
-		await fireEvent.click(getByRole('button', { name: 'Delete Tenant 0' }));
+		render(TenantsPage, { props: props({ tenants: tenants(1) }) });
+		await rowAction('Tenant 0', 'Delete');
 		const dialog = document.body.querySelector('form#tenant-delete-form');
 		expect(dialog).not.toBeNull();
 		expect(document.body.textContent).toContain('Delete Tenant 0?');
@@ -282,8 +282,8 @@ describe('the tenant delete question', () => {
 	});
 
 	it('asks for the code when the account uses two-factor authentication', async () => {
-		const { getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1), mfaEnrolled: true }) });
-		await fireEvent.click(getByRole('button', { name: 'Delete Tenant 0' }));
+		render(TenantsPage, { props: props({ tenants: tenants(1), mfaEnrolled: true }) });
+		await rowAction('Tenant 0', 'Delete');
 		const dialog = document.body.querySelector('form#tenant-delete-form');
 		expect(dialog?.querySelector('input[name="mfa_code"]')).not.toBeNull();
 		expect(dialog?.querySelector('input[name="password"]')).toBeNull();
@@ -318,8 +318,8 @@ describe('the tenant drawer fields', () => {
 	});
 
 	it('says what an emptied plan is stored as', async () => {
-		const { getAllByRole } = render(TenantsPage, { props: props() });
-		await fireEvent.click(getAllByRole('button', { name: /^edit tenant-0|^edit tenant 0/i })[0]);
+		render(TenantsPage, { props: props() });
+		await rowAction('Tenant 0', 'Edit');
 		expect(document.body.textContent).toContain('Leave it empty to use free.');
 	});
 

@@ -23,6 +23,7 @@
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -117,10 +118,9 @@
 		{/if}
 
 		<section class="flex flex-col gap-4" aria-label="Replay sets">
-			<SectionHeading level={2}>Replay sets</SectionHeading>
 			{#if !data.setsRead}
 				{#if data.setsGate}
-					<GateNotice gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
+					<GateNotice level={2} gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
 				{:else}
 					<Alert tone="danger">Could not load replay sets. Reload the page to try again.</Alert>
 				{/if}
@@ -131,7 +131,7 @@
 					as a set to replay them together and compare each response with the original.
 				</p>
 			{:else}
-				<Table actions label="Replay sets">
+				<Table actions label="Replay sets" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Set</th>
@@ -161,7 +161,7 @@
 										>
 											<input type="hidden" name="id" value={s.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {s.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -176,7 +176,7 @@
 				<div class="grid" transition:motion.collapse|global>
 					<div class="min-h-0">
 						<div class="flex flex-col gap-3" data-testid="replay-results">
-							<SectionHeading level={3}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
+							<SectionHeading level={2}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
 							<p class="text-sm text-muted">
 								{replay.results.filter((r) => r.diff && !diffChanged(r.diff)).length} of {replay.results.length} returned
 								the same response as when captured.

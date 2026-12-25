@@ -20,6 +20,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 }));
 
 import PersistedPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -138,5 +139,14 @@ describe('the persisted queries tab', () => {
 		expect(getByRole('tab', { name: 'Persisted queries' }).getAttribute('aria-selected')).toBe('true');
 		expect(container.textContent).toContain('GraphQL is not included in this build.');
 		expect(queryByRole('button', { name: 'New persisted query' })).toBeNull();
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(PersistedPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

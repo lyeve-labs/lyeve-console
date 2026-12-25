@@ -7,7 +7,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		Select,
 		Table,
 		Toggle,
@@ -31,6 +30,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -147,12 +147,11 @@
 		<FormErrors message={fromDrawer ? undefined : formError} refused={fromDrawer ? null : refusal} />
 
 		<section class="flex flex-col gap-4" aria-label="Response cache rules">
-			<div class="flex flex-wrap items-center gap-2">
-				<SectionHeading level={2}>Response cache rules</SectionHeading>
-				{#if rules.gate.state === 'ok'}
+			{#if rules.gate.state === 'ok'}
+				<div class="flex flex-wrap items-center gap-2">
 					<Badge tone={rulesFull ? 'warn' : 'neutral'}>{ruleCount(rules.limit, rules.rows.length)}</Badge>
-				{/if}
-			</div>
+				</div>
+			{/if}
 			<p class="text-sm text-muted">
 				A rule serves one of this tenant's public read routes from the cache for its time to live. When
 				content changes, responses from rules tagged with its content type are purged. A rule with no tags
@@ -160,6 +159,7 @@
 			</p>
 			{#if rules.gate.state !== 'ok'}
 				<GateNotice
+					level={2}
 					gate={rules.gate}
 					title="Response cache rules"
 					absent="Response cache rules need a newer version of the cache plugin."
@@ -206,7 +206,7 @@
 				</div>
 
 				{#if rules.rows.length === 0}
-					<EmptyState
+					<EmptyState level={2}
 						title="No response cache rules yet"
 						description="Create a rule to serve a public read route from the cache. Until then, every public read is computed on each request."
 					>
@@ -220,7 +220,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions label="Response cache rules">
+					<Table actions label="Response cache rules" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Route</th>
@@ -253,7 +253,7 @@
 											<form method="POST" action="?/deleteRule" use:enhance={removeRule(r)}>
 												<input type="hidden" name="id" value={r.id} />
 												<Button variant="ghost" size="sm" type="submit" aria-label="Delete {r.pattern}">
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>

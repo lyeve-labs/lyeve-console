@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, CheckboxGroup, Drawer, EmptyState, Input, PageShell, SectionHeading, Table } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, CheckboxGroup, Drawer, EmptyState, Input, PageShell, Table } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -13,6 +13,7 @@
 	import { slugify, ROLE_CHOICES } from '#lib/api/customization.ts';
 	import type { PageData, ActionData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -65,8 +66,7 @@
 	{:else}
 		<Card pad="md">
 			{#snippet header()}
-				<div class="flex items-center justify-between gap-2">
-					<SectionHeading level={2}>Pages</SectionHeading>
+				<div class="flex items-center justify-end gap-2">
 					<Button variant="secondary" size="sm" onclick={openPage}>
 						<Plus size={ICON.sm} /> New page
 					</Button>
@@ -76,7 +76,7 @@
 				<Alert tone="danger">{form.pageDeleteError}</Alert>
 			{/if}
 			{#if data.pages.length === 0}
-				<EmptyState title="No pages yet" description="Create a page from text, callouts, content lists, counts and links. Each page gets its own menu entry.">
+				<EmptyState level={2} title="No pages yet" description="Create a page from text, callouts, content lists, counts and links. Each page gets its own menu entry.">
 					{#snippet action()}
 						<Button variant="secondary" onclick={openPage}>
 							<Plus size={ICON.sm} /> New page
@@ -84,7 +84,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Pages">
+				<Table actions label="Pages" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Page</th>
@@ -108,7 +108,7 @@
 										<form method="POST" action="?/deletePage" use:enhance={confirmed(`Delete ${p.title}?`, 'Its menu entry is removed too, and the dashboard stops showing it.', { confirmLabel: 'Delete' })}>
 											<input type="hidden" name="slug" value={p.slug} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {p.title}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

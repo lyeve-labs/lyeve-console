@@ -4,6 +4,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
 	import { rowKeys, withRow, withoutRow } from '#lib/row-keys.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	/**
 	 * A small table typed in place: editable column headers and cells, rows
@@ -83,7 +84,7 @@
 	{#if columns.length === 0}
 		<p class="text-sm text-muted">No columns yet. Add one to start the table.</p>
 	{:else}
-		<Table actions label="Inline table" cell="auto">
+		<Table actions label="Inline table" cell="auto" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					{#each head as { key, name }, c (key)}
@@ -97,7 +98,7 @@
 									oninput={(e) => renameColumn(c, e.currentTarget.value)}
 								/>
 								<Button variant="ghost" size="sm" aria-label="Remove column {name || c + 1}" onclick={() => removeColumn(c)}>
-									<Trash2 size={ICON.sm} class="text-danger" />
+									<Trash2 size={ICON.sm} />
 								</Button>
 							</div>
 						</th>
@@ -121,7 +122,7 @@
 						{/each}
 						<td>
 							<Button variant="ghost" size="sm" aria-label="Remove row {r + 1}" onclick={() => removeRow(r)}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</td>
 					</tr>

@@ -6,6 +6,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import RulesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -193,5 +194,14 @@ describe('the gate', () => {
 		const { container } = render(RulesPage, { props: props({ gate: { state: 'absent' }, rules: { gate: { state: 'absent' }, rows: [], licensed: null } }) });
 		expect(said(container)).toContain('The cache is not included in this build.');
 		expect(said(container)).not.toContain('No response cache rules yet');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(RulesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

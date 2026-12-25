@@ -22,7 +22,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { ICON } from '#lib/icon.ts';
-	import { roleTone } from '#lib/roles.ts';
+	import { roleName } from '#lib/roles.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { page } from '$app/state';
 	import { listBack } from '#lib/back.ts';
@@ -35,6 +35,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { PageData, ActionData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -265,7 +266,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions label="Members">
+			<Table actions label="Members" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Account</th>
@@ -286,7 +287,7 @@
 							<td>
 								<div class="flex flex-wrap gap-1">
 									{#each m.roles as role (role)}
-										<Badge tone={roleTone(role)} size="sm">{role}</Badge>
+										<Badge size="sm">{roleName(role)}</Badge>
 									{/each}
 								</div>
 							</td>
@@ -311,7 +312,7 @@
 										<form method="post" action="?/revoke" use:enhance={revokeMember(m.email)}>
 											<input type="hidden" name="user_id" value={m.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Remove {m.email}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									{/if}

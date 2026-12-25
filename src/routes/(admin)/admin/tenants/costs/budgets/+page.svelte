@@ -8,7 +8,6 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
 		SegmentedControl,
 		Select,
 		Table,
@@ -29,6 +28,7 @@
 	import { lastDay } from '#lib/cost/forms.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -142,14 +142,13 @@
 		/>
 	{:else}
 		<section class="flex flex-col gap-4" aria-label="Budgets">
-			<SectionHeading level={2}>Budgets</SectionHeading>
 			{#if listFailure}
 				<Alert tone={listFailure.locked ? 'warn' : 'danger'}>{listFailure.error}</Alert>
 			{:else if saved}
 				<Alert tone="success" autoDismiss>Budgets saved.</Alert>
 			{/if}
 			{#if budgets && budgets.length > 0}
-				<Table actions label="Budgets">
+				<Table actions label="Budgets" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -184,7 +183,7 @@
 											title="Delete"
 											aria-label="Delete {budget.name}"
 										>
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</td>
@@ -193,7 +192,7 @@
 					</tbody>
 				</Table>
 			{:else if budgets}
-				<EmptyState
+				<EmptyState level={2}
 					title="No budgets yet"
 					description="Create a budget to cap spend over a month, quarter or year, for one resource or all of them. An event is published when spend crosses a threshold."
 				>
@@ -205,7 +204,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else if !data.budgets.ok}
-				<GateNotice gate={data.budgets.gate} title="the budgets" absent="Cost budgets are not included in this build." />
+				<GateNotice level={2} gate={data.budgets.gate} title="the budgets" absent="Cost budgets are not included in this build." />
 			{/if}
 		</section>
 	{/if}
