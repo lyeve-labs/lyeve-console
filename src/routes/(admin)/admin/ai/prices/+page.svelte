@@ -15,6 +15,7 @@
 	import { formatDateTime, formatUsd } from '#lib/format.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const drawerEdits = unsavedEdits();
@@ -160,7 +161,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions={data.isSuperAdmin} label="Prices">
+			<Table actions={data.isSuperAdmin} label="Prices" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Kind</th>

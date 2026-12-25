@@ -318,7 +318,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions={isSuperAdmin} label="Quotas">
+				<Table actions={isSuperAdmin} label="Quotas" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>

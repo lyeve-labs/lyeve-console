@@ -42,6 +42,7 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const releaseEdits = unsavedEdits();
@@ -293,7 +294,7 @@
 						{#snippet iconSnippet()}<FileText size={ICON.lg} />{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions={canEdit} label="Entries in the release">
+					<Table actions={canEdit} label="Entries in the release" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Entry</th>
