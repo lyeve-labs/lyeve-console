@@ -162,7 +162,9 @@
 		</SectionHeading>
 	{/snippet}
 
-	<div class="flex flex-col gap-4" data-testid="review-bar">
+	<!-- The bar sits in the entry editor's side column on a wide window and
+	     spans the page on a narrow one, so its grids follow its own width. -->
+	<div class="@container flex flex-col gap-4" data-testid="review-bar">
 		{#if unavailable}
 			<Alert tone="warn" title="Could not load the review">
 				The review plugin is not running on this engine, so this review is not available.
@@ -189,7 +191,7 @@
 					aria-label="Start a review"
 				>
 					<input type="hidden" name="entry_id" value={entryId} />
-					<div class="grid gap-3 md:grid-cols-2">
+					<div class="grid gap-3 @md:grid-cols-2">
 						<Select
 							id="review-definition"
 							name="definition_id"
@@ -262,7 +264,7 @@
 				<Alert tone="danger">{error}</Alert>
 			{/if}
 		{:else}
-			<dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4" data-testid="review-facts">
+			<dl class="grid gap-3 text-sm @md:grid-cols-2 @3xl:grid-cols-4" data-testid="review-facts">
 				<div class="flex flex-col gap-1">
 					<dt class="text-xs text-faint">Stage</dt>
 					<dd class="text-fg" data-testid="review-stage">
@@ -280,7 +282,7 @@
 				</div>
 				<div class="flex flex-col gap-1">
 					<dt class="text-xs text-faint">{assignees.length > 1 ? 'Assignees' : 'Assignee'}</dt>
-					<dd class="font-mono text-fg" data-testid="review-assignee">{assignees.map((id) => assignee(id)).join(', ')}</dd>
+					<dd class="font-mono text-fg [overflow-wrap:anywhere]" data-testid="review-assignee">{assignees.map((id) => assignee(id)).join(', ')}</dd>
 					{#if assignment.escalated_role}
 						<dd data-testid="review-escalated">
 							<Badge tone="warn" size="sm">Escalated to {assignment.escalated_role}</Badge>
