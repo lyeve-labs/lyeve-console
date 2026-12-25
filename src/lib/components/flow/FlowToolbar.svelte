@@ -111,15 +111,19 @@
 	});
 </script>
 
-<div class="shrink-0 border-b border-line px-3 py-2">
+<!-- Every word on the row needs 1,760px of it, which the shell's sidebar
+     leaves at no common window. The words follow the row's own width, so a
+     published flow with unsaved changes and problems keeps one row. -->
+<div class="@container/flowbar shrink-0 border-b border-line px-3 py-2">
 	<Toolbar label="Flow editor">
 		<a
 			href={back.href}
 			data-testid="page-back"
+			aria-label={back.label}
 			class="relative hit-area -ms-1 inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-1 text-xs text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
 		>
 			<ArrowLeft size={ICON.sm} aria-hidden="true" class="shrink-0" />
-			{back.label}
+			<span class="hidden @min-[110rem]/flowbar:inline">{back.label}</span>
 		</a>
 		<!-- The row reads as the schema builder's: the page's own tools on
 		     the left, then the thing being edited and its state. A datasource
@@ -129,11 +133,11 @@
 		{#if shortcuts}
 			<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
 				<Database size={ICON.sm} />
-				<span class="hidden 2xl:inline">Datasources</span>
+				<span class="hidden @min-[110rem]/flowbar:inline">Datasources</span>
 			</Button>
 			<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
 				<Variable size={ICON.sm} />
-				<span class="hidden 2xl:inline">Variables</span>
+				<span class="hidden @min-[110rem]/flowbar:inline">Variables</span>
 			</Button>
 		{/if}
 		<Dropdown items={overflow} align="left">
@@ -143,11 +147,11 @@
 				</Button>
 			{/snippet}
 		</Dropdown>
-		<Input id="flow-name" aria-label="Flow name" value={name} class="w-40 2xl:w-56" oninput={(e) => onname(e.currentTarget.value)} />
+		<Input id="flow-name" aria-label="Flow name" value={name} class="w-40 @min-[110rem]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
 		<Tooltip text={pillHint} position="bottom">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
-					<code class="hidden truncate font-mono text-xs text-faint 2xl:inline">{slug}</code>
+					<code class="hidden truncate font-mono text-xs text-faint @min-[110rem]/flowbar:inline">{slug}</code>
 				{/if}
 				<Badge tone={statusTone(status)} dot>{statusLabel}</Badge>
 				{#if dirty}
@@ -157,7 +161,7 @@
 				{/if}
 			</span>
 		</Tooltip>
-		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} bind:open={showProblems} {onjump}>
+		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} wordClass="hidden @min-[110rem]/flowbar:inline" bind:open={showProblems} {onjump}>
 			{#snippet action(p)}
 				{#if onask}
 					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" onclick={() => onask(p)}>
@@ -211,18 +215,18 @@
 			{/if}
 			<!-- A published flow runs from here with the Test tab's trigger. A
 			     Manual trigger has no other way to start. Run and Test show their
-			     words from 2xl, so a published flow with unsaved changes keeps
-			     the toolbar on one row at 1280. -->
+			     words on a wide row, so a published flow with unsaved changes keeps
+			     the toolbar on one row. -->
 			{#if onrun && status === 'active' && can.activate}
 				<Button variant="secondary" size="sm" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
 					<Play size={ICON.sm} />
-					<span class="hidden 2xl:inline">Run</span>
+					<span class="hidden @min-[110rem]/flowbar:inline">Run</span>
 				</Button>
 			{/if}
 			{#if can.activate}
 				<Button variant="secondary" size="sm" onclick={ontest} loading={testing} aria-label="Test" hint="Test the draft with the input in the Test tab">
 					<FlaskConical size={ICON.sm} />
-					<span class="hidden 2xl:inline">Test</span>
+					<span class="hidden @min-[110rem]/flowbar:inline">Test</span>
 				</Button>
 			{/if}
 			{#if can.update}
