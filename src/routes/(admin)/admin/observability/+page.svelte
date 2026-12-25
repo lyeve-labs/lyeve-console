@@ -52,7 +52,8 @@
 
 	<!-- The pool's state is a badge on its card, not a banner over the page:
 	     an engine with no pool health provider answers this way every time, and a warning
-	     that greets every visit stops being read. The figures are one row. -->
+	     that greets every visit stops being read. The figures sit at most four
+	     across: seven in a row wrapped "Ping latency" and dropped its value. -->
 	<Card>
 		{#snippet header()}
 			<div class="flex flex-wrap items-center gap-2">
@@ -74,7 +75,7 @@
 				absent="Pool health is not included in this build."
 			/>
 		{:else if pool?.engine}
-			<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-7" data-testid="pool-stats">
+			<div class="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="pool-stats">
 				<Stat class="tabular-nums" size="sm" label="Engine" value={pool.engine} />
 				<Stat class="tabular-nums"
 					size="sm"
