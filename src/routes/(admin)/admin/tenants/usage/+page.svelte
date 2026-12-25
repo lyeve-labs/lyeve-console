@@ -317,7 +317,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Quotas">
+				<Table actions={isSuperAdmin} label="Quotas">
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
@@ -325,7 +325,9 @@
 							<th scope="col">Storage</th>
 							<th scope="col">Bandwidth</th>
 							<th scope="col">Enforcement</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if isSuperAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -379,13 +381,13 @@
 								<td data-cell="nowrap">
 									<Badge tone={enforcementTone(q)}>{enforcementLabel(q)}</Badge>
 								</td>
-								<td class="text-right">
-									{#if isSuperAdmin}
+								{#if isSuperAdmin}
+									<td class="text-right">
 										<Button variant="ghost" size="sm" onclick={() => openQuota(q)} aria-label="Edit the quota for {q.tenant_id}">
 											<Pencil size={ICON.sm} />
 										</Button>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -423,14 +425,16 @@
 				{#if isSuperAdmin && paidReason}
 					<p class="text-xs text-muted" data-testid="approve-held">{paidReason}</p>
 				{/if}
-				<Table actions label="Requests for more">
+				<Table actions={isSuperAdmin} label="Requests for more">
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
 							<th scope="col">Asking for</th>
 							<th scope="col">Because</th>
 							<th scope="col">Raised</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if isSuperAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -455,8 +459,8 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(r.created_at)}
 								</td>
-								<td data-cell="nowrap">
-									{#if isSuperAdmin}
+								{#if isSuperAdmin}
+									<td data-cell="nowrap">
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/review" use:enhance={review(r, 'approve')}>
 											<input type="hidden" name="id" value={r.id} />
@@ -484,8 +488,8 @@
 											</Button>
 										</form>
 									</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

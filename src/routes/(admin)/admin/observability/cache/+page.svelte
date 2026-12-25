@@ -29,6 +29,7 @@
 	const rate = $derived(hitRate(data.stats));
 	const full = $derived(fullness(data.stats));
 	const tripped = $derived(trippedProviders(data.providers));
+	const resettable = $derived(data.superAdmin && data.providers.some((p) => circuitState(p) === 'open'));
 	const refusal = $derived(formRefusal(form));
 
 	function reset(p: CacheProvider): SubmitFunction {
@@ -131,13 +132,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Providers">
+				<Table actions={resettable} label="Providers">
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
 							<th scope="col">Circuit</th>
 							<th scope="col">Priority</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if resettable}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -153,24 +156,26 @@
 									</Badge>
 								</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
-								<td data-cell="nowrap">
-									<div class="flex justify-end">
-										{#if data.superAdmin && circuitState(p) === 'open'}
-											<form method="POST" action="?/resetCircuit" use:enhance={reset(p)}>
-												<input type="hidden" name="name" value={p.name} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													aria-label="Reset the circuit for {p.name}"
-													title="Try this provider again"
-												>
-													<RotateCcw size={ICON.sm} />
-												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+								{#if resettable}
+									<td data-cell="nowrap">
+										<div class="flex justify-end">
+											{#if data.superAdmin && circuitState(p) === 'open'}
+												<form method="POST" action="?/resetCircuit" use:enhance={reset(p)}>
+													<input type="hidden" name="name" value={p.name} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														aria-label="Reset the circuit for {p.name}"
+														title="Try this provider again"
+													>
+														<RotateCcw size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

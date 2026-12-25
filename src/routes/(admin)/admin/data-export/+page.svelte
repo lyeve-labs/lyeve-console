@@ -75,6 +75,7 @@
 	const POLL_MS = 2000;
 
 	const running = $derived(data.jobs.filter(active));
+	const withActions = $derived(data.jobs.some((job) => downloadable(job) || active(job)));
 	const runningText = $derived(running.length === 1 ? 'One export is running.' : `${formatCount(running.length)} exports are running.`);
 	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const failed = $derived(data.jobs.filter((j) => j.status === 'failed').length);
@@ -303,7 +304,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions label="Exports">
+					<Table actions={withActions} label="Exports">
 						<thead>
 							<tr>
 								<th scope="col">Name</th>
@@ -311,7 +312,9 @@
 								<th scope="col">Status</th>
 								<th scope="col">Entries</th>
 								<th scope="col">Size</th>
-								<th scope="col" class="text-right">Actions</th>
+								{#if withActions}
+									<th scope="col" class="text-right">Actions</th>
+								{/if}
 							</tr>
 						</thead>
 						<tbody>
@@ -363,28 +366,30 @@
 									<td data-cell="nowrap" class="text-xs"
 										>{job.file_size > 0 ? formatBytes(job.file_size, 'GB') : NO_VALUE}</td
 									>
-									<td>
-										<div class="flex items-center justify-end gap-2">
-											{#if downloadable(job)}
-												<Button
-													variant="ghost"
-													size="sm"
-													href={downloadHref(job.id)}
-													aria-label="Download {job.name}"
-												>
-													<Download size={ICON.sm} />
-												</Button>
-											{/if}
-											{#if active(job)}
-												<form method="post" action="?/cancel" use:enhance={cancel.enhance}>
-													<input type="hidden" name="id" value={job.id} />
-													<Button variant="ghost" size="sm" type="submit" loading={cancel.pending} aria-label="Cancel {job.name}">
-														<X size={ICON.sm} />
+									{#if withActions}
+										<td>
+											<div class="flex items-center justify-end gap-2">
+												{#if downloadable(job)}
+													<Button
+														variant="ghost"
+														size="sm"
+														href={downloadHref(job.id)}
+														aria-label="Download {job.name}"
+													>
+														<Download size={ICON.sm} />
 													</Button>
-												</form>
-											{/if}
-										</div>
-									</td>
+												{/if}
+												{#if active(job)}
+													<form method="post" action="?/cancel" use:enhance={cancel.enhance}>
+														<input type="hidden" name="id" value={job.id} />
+														<Button variant="ghost" size="sm" type="submit" loading={cancel.pending} aria-label="Cancel {job.name}">
+															<X size={ICON.sm} />
+														</Button>
+													</form>
+												{/if}
+											</div>
+										</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>

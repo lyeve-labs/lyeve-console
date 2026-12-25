@@ -293,14 +293,16 @@
 						{#snippet iconSnippet()}<FileText size={ICON.lg} />{/snippet}
 					</EmptyState>
 				{:else}
-					<Table actions label="Entries in the release">
+					<Table actions={canEdit} label="Entries in the release">
 						<thead>
 							<tr>
 								<th scope="col">Entry</th>
 								<th scope="col">Content type</th>
 								<th scope="col">Does</th>
 								<th scope="col">Outcome</th>
-								<th scope="col"><span class="sr-only">Actions</span></th>
+								{#if canEdit}
+									<th scope="col"><span class="sr-only">Actions</span></th>
+								{/if}
 							</tr>
 						</thead>
 						<tbody>
@@ -321,13 +323,13 @@
 									<td class="text-xs text-muted">{label?.schema ?? ''}</td>
 									<td><Badge tone={it.action === 'publish' ? 'success' : 'warn'}>{it.action === 'publish' ? 'Publishes' : 'Unpublishes'}</Badge></td>
 									<td class="text-xs text-muted">{it.outcome ?? ''}</td>
-									<td class="text-right">
-										{#if canEdit}
+									{#if canEdit}
+										<td class="text-right">
 											<Button variant="ghost" size="sm" onclick={() => askRemove(it.entry_id)} loading={removing.pending && removeEntry === it.entry_id} aria-label="Remove {label?.title || it.entry_id}">
 												<X size={ICON.sm} />
 											</Button>
-										{/if}
-									</td>
+										</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>

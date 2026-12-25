@@ -67,6 +67,7 @@
 	// admin is not sent to a page that can only refuse them.
 	const isAdmin = $derived(data.user.roles.includes('admin') || data.user.roles.includes('super_admin'));
 	const canDelete = (flow: Flow) => flowGrants(flow.actions).delete;
+	const anyDeletable = $derived(data.flows.some(canDelete));
 
 	// The dialog asks for a name and derives the slug, and nothing else. A
 	// template is a question for a reader who has a canvas to put it on, so
@@ -326,7 +327,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table actions hoverable label="Flows">
+			<Table actions={anyDeletable} hoverable label="Flows">
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -335,7 +336,9 @@
 						<th scope="col">Trigger</th>
 						<th scope="col">Version</th>
 						<th scope="col">Last run</th>
-						<th scope="col">Actions</th>
+						{#if anyDeletable}
+							<th scope="col">Actions</th>
+						{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -367,16 +370,18 @@
 									<span class="text-xs text-faint">never</span>
 								{/if}
 							</td>
-							<td>
-								{#if canDelete(flow)}
-									<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
-										<input type="hidden" name="id" value={flow.id} />
-										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
-										</Button>
-									</form>
-								{/if}
-							</td>
+							{#if anyDeletable}
+								<td>
+									{#if canDelete(flow)}
+										<form method="POST" action="?/delete" use:enhance={deleteFlow(flow.name)}>
+											<input type="hidden" name="id" value={flow.id} />
+											<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {flow.name}">
+												<Trash2 size={ICON.sm} class="text-danger" />
+											</Button>
+										</form>
+									{/if}
+								</td>
+							{/if}
 						</tr>
 					{/each}
 				</tbody>

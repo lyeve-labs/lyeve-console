@@ -459,6 +459,13 @@ describe('flows list page role grants', () => {
 		expect(queryByLabelText(`Delete ${fixtureFlow.name}`)).toBeNull();
 	});
 
+	it('draws no actions column when no listed flow carries delete', () => {
+		const { container } = setup({ flows: [{ ...fixtureFlow, actions: ['read', 'update'] }] });
+		const headings = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(headings).not.toContain('Actions');
+		expect(headings.at(-1)).toBe('Last run');
+	});
+
 	it('draws everything when the engine carries no grants', () => {
 		const { getAllByText, getByTitle } = setup({ flows: [fixtureFlow] });
 		expect(getAllByText('New flow').length).toBeGreaterThan(0);

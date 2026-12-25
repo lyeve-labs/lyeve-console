@@ -318,14 +318,16 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Providers">
+				<Table actions={canWrite} label="Providers">
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
 							<th scope="col">Identity provider</th>
 							<th scope="col">Our certificate</th>
 							<th scope="col">Their certificate</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -361,8 +363,8 @@
 									</Badge>
 									<div class="text-xs text-faint">{expiryLabel(p.idp_cert_expires_at)}</div>
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td data-cell="nowrap">
 										<div class="flex items-center justify-end gap-1">
 											{#if !p.sp_cert_next}
 												{@const prepare = tracked(() => {})}
@@ -400,8 +402,8 @@
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

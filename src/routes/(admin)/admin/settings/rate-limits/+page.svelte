@@ -65,6 +65,9 @@
 	// states one, not from the rows on this page.
 	const stored = $derived(data.total ?? data.rules.length);
 	const canEditProtections = $derived(data.superAdmin && customEnabled === true);
+	const protectionActions = $derived(
+		canEditProtections || (data.superAdmin && (overview?.protections ?? []).some((p) => p.customized)),
+	);
 
 	/**
 	 * Whether this reader may change or delete a rule. A rule with no tenant
@@ -172,14 +175,16 @@
 		{#if overview}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Global limit</SectionHeading>
-				<Table actions label="Global limit">
+				<Table actions={data.superAdmin} label="Global limit">
 					<thead>
 						<tr>
 							<th scope="col">Applies to</th>
 							<th scope="col">Rate</th>
 							<th scope="col">Burst</th>
 							<th scope="col">State</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if data.superAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -193,8 +198,8 @@
 										{overview.global.enabled ? 'On' : 'Off'}
 									</Badge>
 								</td>
-								<td data-cell="nowrap">
-									{#if data.superAdmin}
+								{#if data.superAdmin}
+									<td data-cell="nowrap">
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -205,12 +210,12 @@
 												<Pencil size={ICON.sm} />
 											</Button>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{:else}
 							<tr>
-								<td colspan="5" class="text-xs text-muted">
+								<td colspan={data.superAdmin ? 5 : 4} class="text-xs text-muted">
 									The global limit is missing. It is created each time the engine starts.
 								</td>
 							</tr>
@@ -233,13 +238,15 @@
 						Your license does not include changing them.
 					{/if}
 				</p>
-				<Table actions label="Protections">
+				<Table actions={protectionActions} label="Protections">
 					<thead>
 						<tr>
 							<th scope="col">Protection</th>
 							<th scope="col">Limit</th>
 							<th scope="col">Shipped value</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if protectionActions}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -258,33 +265,35 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{windowLabel(p.default_requests, p.default_window_seconds)}
 								</td>
-								<td data-cell="nowrap">
-									<div class="flex items-center justify-end gap-1">
-										{#if canEditProtections}
-											<Button
-												variant="ghost"
-												size="sm"
-												aria-label="Edit {p.name}"
-												onclick={() => openProtection(p)}
-											>
-												<Pencil size={ICON.sm} />
-											</Button>
-										{/if}
-										{#if data.superAdmin && p.customized}
-											<form method="POST" action="?/resetProtection" use:enhance={resetOne(p)}>
-												<input type="hidden" name="name" value={p.name} />
+								{#if protectionActions}
+									<td data-cell="nowrap">
+										<div class="flex items-center justify-end gap-1">
+											{#if canEditProtections}
 												<Button
 													variant="ghost"
 													size="sm"
-													type="submit"
-													aria-label="Reset {p.name} to its shipped value"
+													aria-label="Edit {p.name}"
+													onclick={() => openProtection(p)}
 												>
-													<RotateCcw size={ICON.sm} />
+													<Pencil size={ICON.sm} />
 												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+											{/if}
+											{#if data.superAdmin && p.customized}
+												<form method="POST" action="?/resetProtection" use:enhance={resetOne(p)}>
+													<input type="hidden" name="name" value={p.name} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														aria-label="Reset {p.name} to its shipped value"
+													>
+														<RotateCcw size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

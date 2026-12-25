@@ -212,6 +212,7 @@
 		);
 	}
 
+	const anyApproved = $derived(data.connections.some((c) => c.status === 'approved'));
 	const anyActive = $derived(
 		data.connections.some((c) => c.status === 'approved') || (data.total ?? 0) > data.connections.length,
 	);
@@ -322,7 +323,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Builder connections">
+				<Table actions={anyApproved} label="Builder connections">
 					<thead>
 						<tr>
 							<th scope="col">Approved by</th>
@@ -331,7 +332,9 @@
 							<th scope="col">Last used</th>
 							<th scope="col">Expires</th>
 							<th scope="col">Status</th>
-							<th scope="col"><span class="sr-only">Revoke</span></th>
+							{#if anyApproved}
+								<th scope="col"><span class="sr-only">Revoke</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -355,25 +358,27 @@
 									{formatDate(c.expires_at)}
 								</td>
 								<td data-cell="nowrap"><Badge tone={status.tone} dot>{status.label}</Badge></td>
-								<td data-cell="nowrap">
-									{#if c.status === 'approved'}
-										<div class="flex justify-end">
-											<form method="POST" action="?/revoke" use:enhance={revokeOne(c)}>
-												<input type="hidden" name="id" value={c.id} />
-												<input type="hidden" name="person" value={personOf(c)} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													disabled={!online}
-													aria-label="Revoke {personOf(c)}'s connection"
-												>
-													Revoke
-												</Button>
-											</form>
-										</div>
-									{/if}
-								</td>
+								{#if anyApproved}
+									<td data-cell="nowrap">
+										{#if c.status === 'approved'}
+											<div class="flex justify-end">
+												<form method="POST" action="?/revoke" use:enhance={revokeOne(c)}>
+													<input type="hidden" name="id" value={c.id} />
+													<input type="hidden" name="person" value={personOf(c)} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														disabled={!online}
+														aria-label="Revoke {personOf(c)}'s connection"
+													>
+														Revoke
+													</Button>
+												</form>
+											</div>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

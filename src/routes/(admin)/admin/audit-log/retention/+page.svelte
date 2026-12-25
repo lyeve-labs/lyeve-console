@@ -265,13 +265,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Policies">
+				<Table actions={canWrite} label="Policies">
 					<thead>
 						<tr>
 							<th scope="col">Covers</th>
 							<th scope="col">Kept for</th>
 							<th scope="col">Then</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -294,8 +296,8 @@
 									     between a policy and a data loss incident. -->
 									<Badge tone={archivalTone(p)}>{archivalLabel(p)}</Badge>
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td data-cell="nowrap">
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -317,8 +319,8 @@
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -351,13 +353,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Legal holds">
+				<Table actions={canWrite} label="Legal holds">
 					<thead>
 						<tr>
 							<th scope="col">Hold</th>
 							<th scope="col">Protects</th>
 							<th scope="col">Raised</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -382,8 +386,8 @@
 										<div>by {h.created_by}</div>
 									{/if}
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td data-cell="nowrap">
 										<div class="flex justify-end">
 											<form method="POST" action="?/releaseHold" use:enhance={release(h)}>
 												<input type="hidden" name="id" value={h.id} />
@@ -397,8 +401,8 @@
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

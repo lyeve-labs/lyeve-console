@@ -70,6 +70,7 @@
 	// says why it offers none.
 	const schemaList = $derived(data.schemas.ok ? data.schemas.value : null);
 	const running = $derived(data.jobs.filter(cancelable));
+	const withActions = $derived(data.jobs.some((j) => !rowsSwept(j) || cancelable(j) || rollbackable(j)));
 	const runningText = $derived(running.length === 1 ? 'One import is running.' : `${formatCount(running.length)} imports are running.`);
 	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const rejecting = $derived(data.jobs.filter((j) => outcome(j) === 'partial' || outcome(j) === 'nothing'));
@@ -246,7 +247,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table actions label="Imports">
+				<Table actions={withActions} label="Imports">
 					<thead>
 						<tr>
 							<th scope="col">Source</th>
@@ -255,7 +256,9 @@
 							<th scope="col">Updated</th>
 							<th scope="col">Skipped</th>
 							<th scope="col">Rejected</th>
-							<th scope="col" class="text-right">Actions</th>
+							{#if withActions}
+								<th scope="col" class="text-right">Actions</th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -312,46 +315,48 @@
 										</div>
 									{/if}
 								</td>
-								<td data-cell="nowrap">
-									<div class="flex items-center justify-end gap-1">
-										{#if !rowsSwept(j)}
-											<Button
-												variant="ghost"
-												size="sm"
-												href={detailHref(j.id)}
-												aria-label="Rows of the import of {j.source_name}"
-											>
-												<ListChecks size={ICON.sm} />
-											</Button>
-										{/if}
-										{#if j.errored_rows > 0 && !rowsSwept(j)}
-											<Button
-												variant="ghost"
-												size="sm"
-												href={rejectedHref(j.id)}
-												aria-label="Download the rows rejected from {j.source_name}"
-											>
-												<Download size={ICON.sm} />
-											</Button>
-										{/if}
-										{#if cancelable(j)}
-											<form method="POST" action="?/cancel" use:enhance={cancel(j)}>
-												<input type="hidden" name="id" value={j.id} />
-												<Button variant="ghost" size="sm" type="submit" aria-label="Cancel the import of {j.source_name}">
-													<Ban size={ICON.sm} />
+								{#if withActions}
+									<td data-cell="nowrap">
+										<div class="flex items-center justify-end gap-1">
+											{#if !rowsSwept(j)}
+												<Button
+													variant="ghost"
+													size="sm"
+													href={detailHref(j.id)}
+													aria-label="Rows of the import of {j.source_name}"
+												>
+													<ListChecks size={ICON.sm} />
 												</Button>
-											</form>
-										{/if}
-										{#if rollbackable(j)}
-											<form method="POST" action="?/rollback" use:enhance={rollback(j)}>
-												<input type="hidden" name="id" value={j.id} />
-												<Button variant="ghost" size="sm" type="submit" aria-label="Roll back the import of {j.source_name}">
-													<Undo2 size={ICON.sm} class="text-danger" />
+											{/if}
+											{#if j.errored_rows > 0 && !rowsSwept(j)}
+												<Button
+													variant="ghost"
+													size="sm"
+													href={rejectedHref(j.id)}
+													aria-label="Download the rows rejected from {j.source_name}"
+												>
+													<Download size={ICON.sm} />
 												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+											{/if}
+											{#if cancelable(j)}
+												<form method="POST" action="?/cancel" use:enhance={cancel(j)}>
+													<input type="hidden" name="id" value={j.id} />
+													<Button variant="ghost" size="sm" type="submit" aria-label="Cancel the import of {j.source_name}">
+														<Ban size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+											{#if rollbackable(j)}
+												<form method="POST" action="?/rollback" use:enhance={rollback(j)}>
+													<input type="hidden" name="id" value={j.id} />
+													<Button variant="ghost" size="sm" type="submit" aria-label="Roll back the import of {j.source_name}">
+														<Undo2 size={ICON.sm} class="text-danger" />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

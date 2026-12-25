@@ -155,6 +155,22 @@ describe('content index access rules', () => {
 		expect(changed).toEqual([['0', '-']]);
 	});
 
+	it('draws no actions column when the role may create in no listed type', () => {
+		const { container } = render(ContentIndex, {
+			props: {
+				data: data({
+					access: {
+						post: { hidden: [], actions: ['read'] },
+						tag: { hidden: [], actions: ['read'] },
+					},
+				}),
+			},
+		});
+		const headings = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(headings).not.toContain('Actions');
+		expect(headings.at(-1)).toBe('Options');
+	});
+
 	it('names content types in the pager', () => {
 		const { container } = render(ContentIndex, { props: { data: data({ total: 60, hasMore: true }) } });
 
