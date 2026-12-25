@@ -193,4 +193,31 @@ describe('server error tile', () => {
 		expect(at(2)).toContain('text-warn');
 		expect(at(40)).toContain('text-danger');
 	});
+
+	// The tone and the words follow the figure the tile shows, so a reader
+	// never sees "0.1%" called within threshold or "1.0%" called elevated.
+	it('reads the band at the precision the figure is shown', () => {
+		const at = (total_5xx: number) => {
+			const { container } = render(AnalyticsPage, {
+				props: props({ summary: ok({ ...summary, total_requests: 100_000, total_5xx }) }),
+			});
+			const value = serverErrorValue(container);
+			const tone = ['text-danger', 'text-warn', 'text-fg'].find((c) => value.classList.contains(c));
+			const read = { shown: value.textContent?.trim(), tile: value.parentElement?.textContent ?? '', tone };
+			cleanup();
+			return read;
+		};
+		const expectRead = (total_5xx: number, shown: string, words: string, tone: string) => {
+			const read = at(total_5xx);
+			expect(read.shown).toBe(shown);
+			expect(read.tile).toContain(words);
+			expect(read.tone).toBe(tone);
+		};
+		expectRead(49, '0.0%', 'within threshold', 'text-fg');
+		expectRead(94, '0.1%', 'elevated', 'text-warn');
+		expectRead(100, '0.1%', 'elevated', 'text-warn');
+		expectRead(940, '0.9%', 'elevated', 'text-warn');
+		expectRead(960, '1.0%', 'critical', 'text-danger');
+		expectRead(1000, '1.0%', 'critical', 'text-danger');
+	});
 });

@@ -83,16 +83,18 @@
 
 	// A server error is ours and a much smaller number means much more. One in a
 	// thousand is worth a look, and the combined band would have called it fine.
-	function serverErrorBand(rate: number): string {
-		if (rate >= 0.01) return 'critical';
-		if (rate >= 0.001) return 'elevated';
+	// The band reads the percent the tile shows, so a figure of "0.1%" is never
+	// within threshold and "1.0%" is never only elevated.
+	function serverErrorBand(shown: number): string {
+		if (shown >= 1) return 'critical';
+		if (shown >= 0.1) return 'elevated';
 		return 'within threshold';
 	}
 
 	// The server error tile is colored only in a band the reader must act on.
-	function serverErrorTone(rate: number): StatusTone | undefined {
-		if (rate >= 0.01) return 'danger';
-		if (rate >= 0.001) return 'warn';
+	function serverErrorTone(shown: number): StatusTone | undefined {
+		if (shown >= 1) return 'danger';
+		if (shown >= 0.1) return 'warn';
 		return undefined;
 	}
 
@@ -142,14 +144,15 @@
 	{:else}
 		{#if data.summary.ok}
 			{@const summary = data.summary.value}
+			{@const serverShown = formatPercent(serverErrorRate(summary))}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
 				<Stat size="sm" label="Total requests" value={formatCount(summary.total_requests)} />
 				<Stat
 					size="sm"
 					label="Server errors"
-					value={formatPercent(serverErrorRate(summary))}
-					sub={serverErrorBand(serverErrorRate(summary))}
-					tone={serverErrorTone(serverErrorRate(summary))}
+					value={serverShown}
+					sub={serverErrorBand(Number.parseFloat(serverShown))}
+					tone={serverErrorTone(Number.parseFloat(serverShown))}
 				/>
 				<Stat size="sm" label="Client errors" value={formatPercent(clientErrorRate(summary))} sub="caused by callers" />
 				<Stat size="sm" label="P50 latency" value={formatMillis(summary.avg_latency_p50_ms)} />
