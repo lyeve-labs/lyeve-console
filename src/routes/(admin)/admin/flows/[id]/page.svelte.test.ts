@@ -442,7 +442,7 @@ describe('flow editor page', () => {
 	// A published flow with unsaved changes and problems carries the widest
 	// toolbar. Its words need a 1,760px row, which the sidebar leaves at no
 	// common window, so they follow the row's width and not the window's.
-	const WIDE = '@min-[110rem]/flowbar:inline';
+	const WIDE = '@min-[1760px]/flowbar:inline';
 	const word = (el: Element, text: string) =>
 		[...el.querySelectorAll('span')].find((s) => s.textContent?.trim() === text && s.children.length === 0);
 

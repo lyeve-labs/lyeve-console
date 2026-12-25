@@ -111,12 +111,13 @@
 		return version > 0 ? `${word} v${version}` : word;
 	});
 
-	// Below 80rem of row the shortcuts, Run and the lifecycle leave the row
+	// Below 1,280px of row the shortcuts, Run and the lifecycle leave the row
 	// for More actions, so a published flow with unsaved changes and problems
 	// keeps one row from a 1024px window up. The row hides them by container
-	// query, and the menu adds them from the measured width. Before the first
-	// measurement the menu keeps its own rows, which is also what a wide row
-	// shows, so the first paint never shifts.
+	// query, and the menu adds them from the measured width. Both read pixels,
+	// so a larger root font never hides a control the menu leaves out. Before
+	// the first measurement the menu keeps its own rows, which is also what a
+	// wide row shows, so the first paint never shifts.
 	const ROOMY = 1280;
 	let row = $state<DOMRectReadOnly>();
 	const narrow = $derived(!!row && row.width > 0 && row.width < ROOMY);
@@ -144,7 +145,7 @@
 <div class="@container/flowbar shrink-0 border-b border-line px-3 py-2" bind:contentRect={row}>
 	<Toolbar label="Flow editor">
 		<!-- The name shows on hover and focus while the link is an arrow alone. -->
-		<Tooltip text={back.label} position="bottom" describe={false} class="shrink-0 @min-[110rem]/flowbar:[&>span:last-child]:hidden">
+		<Tooltip text={back.label} position="bottom" describe={false} class="shrink-0 @min-[1760px]/flowbar:[&>span:last-child]:hidden">
 			<a
 				href={back.href}
 				data-testid="page-back"
@@ -152,7 +153,7 @@
 				class="relative hit-area -ms-1 inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-1 text-xs text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
 			>
 				<ArrowLeft size={ICON.sm} aria-hidden="true" class="shrink-0" />
-				<span class="hidden @min-[110rem]/flowbar:inline">{back.label}</span>
+				<span class="hidden @min-[1760px]/flowbar:inline">{back.label}</span>
 			</a>
 		</Tooltip>
 		<!-- The row reads as the schema builder's: the page's own tools on
@@ -163,14 +164,14 @@
 		<!-- Each button sits in its hint's wrapper, so the wrapper is what
 		     leaves the row, or an empty one would keep its gap. -->
 		{#if shortcuts}
-			<div class="contents @max-[80rem]/flowbar:hidden">
+			<div class="contents @max-[1280px]/flowbar:hidden">
 				<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/datasources', flowId)} aria-label="Datasources" data-testid="flow-datasources">
 					<Database size={ICON.sm} />
-					<span class="hidden @min-[110rem]/flowbar:inline">Datasources</span>
+					<span class="hidden @min-[1760px]/flowbar:inline">Datasources</span>
 				</Button>
 				<Button variant="ghost" size="sm" href={fromFlow('/admin/flows/variables', flowId)} aria-label="Variables" data-testid="flow-variables">
 					<Variable size={ICON.sm} />
-					<span class="hidden @min-[110rem]/flowbar:inline">Variables</span>
+					<span class="hidden @min-[1760px]/flowbar:inline">Variables</span>
 				</Button>
 			</div>
 		{/if}
@@ -181,21 +182,21 @@
 				</Button>
 			{/snippet}
 		</Dropdown>
-		<Input id="flow-name" aria-label="Flow name" value={name} class="w-32 @min-[80rem]/flowbar:w-40 @min-[110rem]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
+		<Input id="flow-name" aria-label="Flow name" value={name} class="w-32 @min-[1280px]/flowbar:w-40 @min-[1760px]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
 		<Tooltip text={pillHint} position="bottom">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
-					<code class="hidden truncate font-mono text-xs text-faint @min-[110rem]/flowbar:inline">{slug}</code>
+					<code class="hidden truncate font-mono text-xs text-faint @min-[1760px]/flowbar:inline">{slug}</code>
 				{/if}
 				<Badge tone={statusTone(status)} dot>{statusLabel}</Badge>
 				{#if dirty}
-					<Badge tone="warn" dot>Unsaved<span class="hidden @min-[80rem]/flowbar:inline">{' '}changes</span></Badge>
+					<Badge tone="warn" dot>Unsaved<span class="hidden @min-[1280px]/flowbar:inline">{' '}changes</span></Badge>
 				{:else}
 					<Badge tone="success" dot>Saved</Badge>
 				{/if}
 			</span>
 		</Tooltip>
-		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} wordClass="hidden @min-[110rem]/flowbar:inline" bind:open={showProblems} {onjump}>
+		<ProblemsMenu id="flow-problems" title="Fix these before publishing" {problems} wordClass="hidden @min-[1760px]/flowbar:inline" bind:open={showProblems} {onjump}>
 			{#snippet action(p)}
 				{#if onask}
 					<Button variant="ghost" size="sm" aria-label="Ask the assistant about this problem" onclick={() => onask(p)}>
@@ -237,7 +238,7 @@
 			</Button>
 			<!-- The flow's lifecycle, icon-only in the danger tone beside the
 			     primary actions, as the schema builder places its delete. -->
-			<div class="contents @max-[80rem]/flowbar:hidden">
+			<div class="contents @max-[1280px]/flowbar:hidden">
 				{#if status === 'active' && can.activate}
 					<Button variant="ghost" size="sm" class="text-danger" aria-label="Disable flow" hint="Stop serving the published version" onclick={ondisable}>
 						<Ban size={ICON.sm} />
@@ -254,28 +255,28 @@
 			     words on a wide row, so a published flow with unsaved changes keeps
 			     the toolbar on one row. -->
 			{#if onrun && status === 'active' && can.activate}
-				<div class="contents @max-[80rem]/flowbar:hidden">
+				<div class="contents @max-[1280px]/flowbar:hidden">
 					<Button variant="secondary" size="sm" onclick={onrun} loading={running} aria-label="Run" hint="Run the published version for real">
 						<Play size={ICON.sm} />
-						<span class="hidden @min-[110rem]/flowbar:inline">Run</span>
+						<span class="hidden @min-[1760px]/flowbar:inline">Run</span>
 					</Button>
 				</div>
 			{/if}
 			{#if can.activate}
 				<Button variant="secondary" size="sm" onclick={ontest} loading={testing} aria-label="Test" hint="Test the draft with the input in the Test tab">
 					<FlaskConical size={ICON.sm} />
-					<span class="hidden @min-[110rem]/flowbar:inline">Test</span>
+					<span class="hidden @min-[1760px]/flowbar:inline">Test</span>
 				</Button>
 			{/if}
 			{#if can.update}
 				<Button variant={writes.save.variant} size="sm" type="submit" form="flow-save" disabled={writes.save.disabled} hint={writes.save.hint} loading={saving}>
-					<Save size={ICON.sm} class="@max-[80rem]/flowbar:hidden" />
+					<Save size={ICON.sm} class="@max-[1280px]/flowbar:hidden" />
 					Save
 				</Button>
 			{/if}
 			{#if can.activate}
 				<Button variant={writes.publish.variant} size="sm" type="submit" form="flow-publish" disabled={writes.publish.disabled} hint={writes.publish.hint} loading={publishing}>
-					<Rocket size={ICON.sm} class="@max-[80rem]/flowbar:hidden" />
+					<Rocket size={ICON.sm} class="@max-[1280px]/flowbar:hidden" />
 					Publish
 				</Button>
 			{/if}

@@ -104,7 +104,7 @@ describe('FlowToolbar on a narrow row', () => {
 });
 
 describe('FlowToolbar back link', () => {
-	// The link is an arrow alone below 110rem of row, so its name shows on
+	// The link is an arrow alone below 1,760px of row, so its name shows on
 	// hover and on focus there, the way every icon button's hint does.
 	const bubble = (link: HTMLElement) =>
 		[...(link.parentElement?.children ?? [])].find((el) => el !== link && el.textContent?.trim() === 'Flows') as HTMLElement | undefined;
@@ -125,7 +125,7 @@ describe('FlowToolbar controls that leave a narrow row', () => {
 	// Each icon button sits in its hint's wrapper, a flex item of the row. A
 	// button hidden inside it leaves the empty wrapper and its gap on the row,
 	// 56px across the five, so the wrapper is what has to leave.
-	const NARROW_HIDE = '.\\@max-\\[80rem\\]\\/flowbar\\:hidden';
+	const NARROW_HIDE = '.\\@max-\\[1280px\\]\\/flowbar\\:hidden';
 
 	it('take their hint wrappers with them', () => {
 		const view = setup(1440);
