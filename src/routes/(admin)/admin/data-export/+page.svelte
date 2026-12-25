@@ -235,9 +235,9 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" label="Exports" value={formatCount(data.total)} />
-			<Stat size="sm" label={paged ? 'Running on this page' : 'Running'} value={formatCount(running.length)} />
-			<Stat
+			<Stat class="tabular-nums" size="sm" label="Exports" value={formatCount(data.total)} />
+			<Stat class="tabular-nums" size="sm" label={paged ? 'Running on this page' : 'Running'} value={formatCount(running.length)} />
+			<Stat class="tabular-nums"
 				size="sm"
 				label={paged ? 'Failed on this page' : 'Failed'}
 				value={formatCount(failed)}

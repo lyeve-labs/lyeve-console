@@ -181,13 +181,13 @@
 			<!-- What is running, which is the presets this tenant has not
 			     replaced plus its own enabled rules. The presets alone are not
 			     what masks a value. -->
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
 				label="Rules applied"
 				value={rules.filter((r) => !overridden.has(r.name.toUpperCase())).length + enabledCount}
 			/>
-			<Stat size="sm" label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
-			<Stat size="sm" label="Mask styles" value={formatCount(tags.length)} />
+			<Stat class="tabular-nums" size="sm" label="Your own rules" value={`${formatCount(enabledCount)} of ${maxEnabled}`} />
+			<Stat class="tabular-nums" size="sm" label="Mask styles" value={formatCount(tags.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">

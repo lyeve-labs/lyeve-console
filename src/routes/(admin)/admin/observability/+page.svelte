@@ -75,18 +75,18 @@
 			/>
 		{:else if pool?.engine}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-7" data-testid="pool-stats">
-				<Stat size="sm" label="Engine" value={pool.engine} />
-				<Stat
+				<Stat class="tabular-nums" size="sm" label="Engine" value={pool.engine} />
+				<Stat class="tabular-nums"
 					size="sm"
 					label="Ping latency"
 					value={formatMillis(pool.latency_ms)}
 				/>
-				<Stat size="sm" label="Goroutines" value={data.goroutines ?? NO_VALUE} />
+				<Stat class="tabular-nums" size="sm" label="Goroutines" value={data.goroutines ?? NO_VALUE} />
 				{#if measured}
-					<Stat size="sm" label="Open" value={pool.open_connections ?? NO_VALUE} />
-					<Stat size="sm" label="In use" value={pool.in_use ?? NO_VALUE} />
-					<Stat size="sm" label="Idle" value={pool.idle ?? NO_VALUE} />
-					<Stat size="sm" label="Wait count" value={formatCount(pool.wait_count)} />
+					<Stat class="tabular-nums" size="sm" label="Open" value={pool.open_connections ?? NO_VALUE} />
+					<Stat class="tabular-nums" size="sm" label="In use" value={pool.in_use ?? NO_VALUE} />
+					<Stat class="tabular-nums" size="sm" label="Idle" value={pool.idle ?? NO_VALUE} />
+					<Stat class="tabular-nums" size="sm" label="Wait count" value={formatCount(pool.wait_count)} />
 				{/if}
 			</div>
 			{#if pool.errors && pool.errors.length > 0}

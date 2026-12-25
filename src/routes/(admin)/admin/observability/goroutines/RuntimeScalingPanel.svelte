@@ -187,7 +187,7 @@
 </script>
 
 {#snippet inForce(key: keyof RuntimeSettingsMap, s: RuntimeSetting | undefined)}
-	<Stat size="sm" label="In force" value={formatSetting(key, s)} sub={sourceLabel(s) || undefined} />
+	<Stat class="tabular-nums" size="sm" label="In force" value={formatSetting(key, s)} sub={sourceLabel(s) || undefined} />
 {/snippet}
 
 {#snippet advice(key: 'cpu' | 'memory' | 'gc_percent' | 'database_max_connections', s: RuntimeSetting | undefined)}
@@ -448,9 +448,9 @@
 					<SectionHeading level={3}>Applied when the engine starts</SectionHeading>
 				{/snippet}
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="runtime-start-only">
-					<Stat size="sm" label="Replica database pool" value={formatSetting('replica_max_connections', read.settings.replica_max_connections)} sub={startOnlyText(read.settings.replica_max_connections)} />
-					<Stat size="sm" label="Backpressure" value={formatSetting('backpressure', read.settings.backpressure)} sub={startOnlyText(read.settings.backpressure)} />
-					<Stat size="sm" label="Connection pooler" value={formatSetting('pooler', read.settings.pooler)} sub={startOnlyText(read.settings.pooler)} />
+					<Stat class="tabular-nums" size="sm" label="Replica database pool" value={formatSetting('replica_max_connections', read.settings.replica_max_connections)} sub={startOnlyText(read.settings.replica_max_connections)} />
+					<Stat class="tabular-nums" size="sm" label="Backpressure" value={formatSetting('backpressure', read.settings.backpressure)} sub={startOnlyText(read.settings.backpressure)} />
+					<Stat class="tabular-nums" size="sm" label="Connection pooler" value={formatSetting('pooler', read.settings.pooler)} sub={startOnlyText(read.settings.pooler)} />
 				</div>
 			</Card>
 
@@ -462,7 +462,7 @@
 					{#each FACTS.filter((fact) => read.facts?.[fact.key]) as fact (fact.key)}
 						{@const f = read.facts[fact.key]}
 						{#if f?.known}
-							<Stat size="sm" label={fact.label} value={formatFact(fact.kind, f)} />
+							<Stat class="tabular-nums" size="sm" label={fact.label} value={formatFact(fact.kind, f)} />
 						{:else}
 							<!-- An unknown fact is a note, not a value: the Stat's large figure
 							     face broke "Not available" over two lines in a narrow cell. The

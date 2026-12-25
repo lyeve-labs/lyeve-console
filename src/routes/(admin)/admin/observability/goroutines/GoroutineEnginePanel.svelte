@@ -105,10 +105,10 @@
 				{/snippet}
 				{#if ge.snapshot}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-						<Stat size="sm" label="Tracked" value={formatCount(ge.snapshot.total)} />
-						<Stat size="sm" label="Runtime" value={formatCount(ge.snapshot.runtime_total)} />
-						<Stat size="sm" label="Ceiling" value={ge.snapshot.max_goroutines ?? NO_VALUE} />
-						<Stat size="sm" label="Leak threshold" value={formatGoDuration(ge.snapshot.leak_threshold)} />
+						<Stat class="tabular-nums" size="sm" label="Tracked" value={formatCount(ge.snapshot.total)} />
+						<Stat class="tabular-nums" size="sm" label="Runtime" value={formatCount(ge.snapshot.runtime_total)} />
+						<Stat class="tabular-nums" size="sm" label="Ceiling" value={ge.snapshot.max_goroutines ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Leak threshold" value={formatGoDuration(ge.snapshot.leak_threshold)} />
 					</div>
 				{:else}
 					<p class="text-xs text-muted">Could not load the tracker.</p>
@@ -121,14 +121,14 @@
 				{/snippet}
 				{#if ge.pool}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-						<Stat size="sm" label="Size" value={ge.pool.size} />
-						<Stat size="sm" label="Active" value={ge.pool.active} />
-						<Stat size="sm" label="Waiting" value={ge.pool.waiting ?? NO_VALUE} />
-						<Stat size="sm" label="Completed" value={ge.pool.completed} />
-						<Stat size="sm" label="Failed" value={ge.pool.failed} tone={ge.pool.failed > 0 ? 'warn' : undefined} />
-						<Stat size="sm" label="Dropped" value={ge.pool.dropped} tone={ge.pool.dropped > 0 ? 'danger' : undefined} />
-						<Stat size="sm" label="Avg latency" value={formatGoDuration(ge.pool.avg_latency)} />
-						<Stat size="sm" label="Task timeout" value={formatGoDuration(ge.pool.task_timeout)} />
+						<Stat class="tabular-nums" size="sm" label="Size" value={ge.pool.size} />
+						<Stat class="tabular-nums" size="sm" label="Active" value={ge.pool.active} />
+						<Stat class="tabular-nums" size="sm" label="Waiting" value={ge.pool.waiting ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Completed" value={ge.pool.completed} />
+						<Stat class="tabular-nums" size="sm" label="Failed" value={ge.pool.failed} tone={ge.pool.failed > 0 ? 'warn' : undefined} />
+						<Stat class="tabular-nums" size="sm" label="Dropped" value={ge.pool.dropped} tone={ge.pool.dropped > 0 ? 'danger' : undefined} />
+						<Stat class="tabular-nums" size="sm" label="Avg latency" value={formatGoDuration(ge.pool.avg_latency)} />
+						<Stat class="tabular-nums" size="sm" label="Task timeout" value={formatGoDuration(ge.pool.task_timeout)} />
 					</div>
 				{:else}
 					<p class="text-xs text-muted">This engine runs without a worker pool.</p>
@@ -141,8 +141,8 @@
 				{/snippet}
 				{#if ge.parallel}
 					<div class="grid grid-cols-2 gap-4">
-						<Stat size="sm" label="Max concurrent" value={ge.parallel.max_concurrent} />
-						<Stat size="sm" label="Timeout" value={formatGoDuration(ge.parallel.timeout)} />
+						<Stat class="tabular-nums" size="sm" label="Max concurrent" value={ge.parallel.max_concurrent} />
+						<Stat class="tabular-nums" size="sm" label="Timeout" value={formatGoDuration(ge.parallel.timeout)} />
 					</div>
 				{:else}
 					<p class="text-xs text-muted">This engine runs without a parallel engine.</p>
@@ -155,14 +155,14 @@
 				{/snippet}
 				{#if ge.asyncHooks}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-						<Stat size="sm" label="Enabled" value={onOff(ge.asyncHooks.enabled)} tone={ge.asyncHooks.enabled ? 'success' : undefined} />
-						<Stat size="sm" label="Workers" value={ge.asyncHooks.workers ?? NO_VALUE} />
-						<Stat size="sm" label="Queue size" value={ge.asyncHooks.queue_size ?? NO_VALUE} />
-						<Stat size="sm" label="Timeout" value={formatGoDuration(ge.asyncHooks.timeout)} />
-						<Stat size="sm" label="Queued" value={ge.asyncHooks.queued ?? NO_VALUE} />
-						<Stat size="sm" label="Running" value={ge.asyncHooks.running ?? NO_VALUE} />
-						<Stat size="sm" label="Overflow" value={ge.asyncHooks.overflow ?? NO_VALUE} tone={(ge.asyncHooks.overflow ?? 0) > 0 ? 'warn' : undefined} />
-						<Stat size="sm" label="Dropped" value={ge.asyncHooks.dropped ?? NO_VALUE} tone={(ge.asyncHooks.dropped ?? 0) > 0 ? 'danger' : undefined} />
+						<Stat class="tabular-nums" size="sm" label="Enabled" value={onOff(ge.asyncHooks.enabled)} tone={ge.asyncHooks.enabled ? 'success' : undefined} />
+						<Stat class="tabular-nums" size="sm" label="Workers" value={ge.asyncHooks.workers ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Queue size" value={ge.asyncHooks.queue_size ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Timeout" value={formatGoDuration(ge.asyncHooks.timeout)} />
+						<Stat class="tabular-nums" size="sm" label="Queued" value={ge.asyncHooks.queued ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Running" value={ge.asyncHooks.running ?? NO_VALUE} />
+						<Stat class="tabular-nums" size="sm" label="Overflow" value={ge.asyncHooks.overflow ?? NO_VALUE} tone={(ge.asyncHooks.overflow ?? 0) > 0 ? 'warn' : undefined} />
+						<Stat class="tabular-nums" size="sm" label="Dropped" value={ge.asyncHooks.dropped ?? NO_VALUE} tone={(ge.asyncHooks.dropped ?? 0) > 0 ? 'danger' : undefined} />
 					</div>
 				{:else}
 					<p class="text-xs text-muted">This engine runs without an async hook executor.</p>

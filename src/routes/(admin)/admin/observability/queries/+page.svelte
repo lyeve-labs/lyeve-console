@@ -116,14 +116,14 @@
 		/>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" label="Sampled" value={formatCount(data.total)} />
-			<Stat
+			<Stat class="tabular-nums" size="sm" label="Sampled" value={formatCount(data.total)} />
+			<Stat class="tabular-nums"
 				size="sm"
 				label="Slowest on this page"
 				value={slowest ? formatMillis(slowest) : NO_VALUE}
 				tone={slowest >= 1000 ? 'danger' : undefined}
 			/>
-			<Stat size="sm" label="Median on this page" value={median ? formatMillis(median) : NO_VALUE} />
+			<Stat class="tabular-nums" size="sm" label="Median on this page" value={median ? formatMillis(median) : NO_VALUE} />
 		</div>
 
 		<section class="flex flex-col gap-4">

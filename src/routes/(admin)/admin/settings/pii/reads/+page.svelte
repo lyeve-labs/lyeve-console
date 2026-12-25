@@ -41,7 +41,7 @@
 		/>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-4">
-			<Stat size="sm" label={data.q ? 'Matching reads' : 'Unmasked reads'} value={formatCount(data.total)} />
+			<Stat class="tabular-nums" size="sm" label={data.q ? 'Matching reads' : 'Unmasked reads'} value={formatCount(data.total)} />
 		</div>
 
 		{#if data.entries.length > 0 || data.q}

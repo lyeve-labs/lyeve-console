@@ -91,12 +91,12 @@
 		{:else}
 			<Card>
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="memory-stats">
-					<Stat size="sm" label="Heap in use" value={formatBytes(latest.heap_alloc)} />
-					<Stat size="sm" label="Heap objects" value={formatCount(latest.heap_objects)} />
-					<Stat size="sm" label="Allocated total" value={formatBytes(latest.total_alloc)} />
-					<Stat size="sm" label="GC cycles" value={formatCount(latest.num_gc)} />
-					<Stat size="sm" label="Goroutines" value={formatCount(latest.num_goroutine)} />
-					<Stat size="sm" label="Heap slope" value="{formatSignedBytes(memory.slope_bytes_per_sec)}/s" tone={memory.leak_likely ? 'danger' : undefined} />
+					<Stat class="tabular-nums" size="sm" label="Heap in use" value={formatBytes(latest.heap_alloc)} />
+					<Stat class="tabular-nums" size="sm" label="Heap objects" value={formatCount(latest.heap_objects)} />
+					<Stat class="tabular-nums" size="sm" label="Allocated total" value={formatBytes(latest.total_alloc)} />
+					<Stat class="tabular-nums" size="sm" label="GC cycles" value={formatCount(latest.num_gc)} />
+					<Stat class="tabular-nums" size="sm" label="Goroutines" value={formatCount(latest.num_goroutine)} />
+					<Stat class="tabular-nums" size="sm" label="Heap slope" value="{formatSignedBytes(memory.slope_bytes_per_sec)}/s" tone={memory.leak_likely ? 'danger' : undefined} />
 				</div>
 				<p class="mt-3 text-xs text-muted">
 					Last snapshot {formatDateTime(latest.timestamp, NO_VALUE)}.
