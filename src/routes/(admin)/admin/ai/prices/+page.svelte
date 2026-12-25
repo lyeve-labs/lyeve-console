@@ -117,20 +117,20 @@
 	});
 </script>
 
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={openCreate}>
+		<Plus size={ICON.sm} aria-hidden="true" /> New price
+	</Button>
+{/snippet}
+
 <PageShell
 	title="AI prices"
 	description="Set what tokens cost for each provider kind and model. Transcript cost estimates use these prices, which apply to the whole engine."
 	width="wide"
+	actions={canWrite ? headerActions : undefined}
 >
 	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-	{/snippet}
-	{#snippet actions()}
-		{#if canWrite}
-			<Button variant="primary" size="sm" onclick={openCreate}>
-				<Plus size={ICON.sm} aria-hidden="true" /> New price
-			</Button>
-		{/if}
 	{/snippet}
 
 	<!-- The row's "Saved." arrives with a new row, and a screen reader announces

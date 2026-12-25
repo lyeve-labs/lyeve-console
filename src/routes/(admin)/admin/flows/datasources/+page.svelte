@@ -255,28 +255,30 @@
 </script>
 
 {#if enabled}
+	{#snippet headerActions()}
+		<!-- Stored rows outlive the feature and fill the body, so the header
+		     says the feature is not enabled. An empty page says so in its body. -->
+		{#if !available && data.datasources.length > 0}
+			<NotEnabled compact title="Datasources" />
+		{/if}
+		{#if data.gate.state === 'ok'}
+			<Button variant="primary" size="sm" onclick={openCreate} disabled={!available} title={available ? undefined : NOT_IN_LICENSE}>
+				<Plus size={ICON.sm} />
+				New datasource
+			</Button>
+		{/if}
+	{/snippet}
+
 	<PageShell
 		title="Datasources"
 		documentTitle="Datasources - Flows"
 		description="Store the encrypted connections your flows use by name, such as an external database, an HTTP API or a Google service account."
 		width="wide"
 		back={flowBack(page.url)}
+		actions={(!available && data.datasources.length > 0) || data.gate.state === 'ok' ? headerActions : undefined}
 	>
 		{#snippet badge()}
 			<Badge tone="violet" size="sm">Beta</Badge>
-		{/snippet}
-		{#snippet actions()}
-			<!-- Stored rows outlive the feature and fill the body, so the header
-			     says the feature is not enabled. An empty page says so in its body. -->
-			{#if !available && data.datasources.length > 0}
-				<NotEnabled compact title="Datasources" />
-			{/if}
-			{#if data.gate.state === 'ok'}
-				<Button variant="primary" size="sm" onclick={openCreate} disabled={!available} title={available ? undefined : NOT_IN_LICENSE}>
-					<Plus size={ICON.sm} />
-					New datasource
-				</Button>
-			{/if}
 		{/snippet}
 
 		<!-- Chat lives here because a chat channel is a datasource and nothing

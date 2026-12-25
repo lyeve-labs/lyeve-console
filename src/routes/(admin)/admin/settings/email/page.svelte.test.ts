@@ -121,6 +121,7 @@ describe('email providers page', () => {
 		expect(container.textContent).toContain('so email providers did not load');
 		expect(queryByText('No providers yet')).toBeNull();
 		expect(queryByText('New provider')).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('tells a role the plugin refuses that it cannot open the providers', () => {

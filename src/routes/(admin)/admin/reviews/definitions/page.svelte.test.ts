@@ -70,6 +70,7 @@ describe('definitions page', () => {
 			},
 		});
 		expect(screen.getByText('The review definitions could not be read.')).toBeTruthy();
+		expect(screen.queryByTestId('page-actions')).toBeNull();
 		expect(screen.queryByText('No definitions yet')).toBeNull();
 		expect(screen.queryByRole('button', { name: /New definition/ })).toBeNull();
 	});

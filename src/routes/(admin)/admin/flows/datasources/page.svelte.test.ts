@@ -325,6 +325,7 @@ describe('datasources page and the role of the reader', () => {
 		expect(container.textContent).toContain('Your role cannot open datasources.');
 		expect(container.textContent).not.toContain('Reload');
 		expect(queryByText('New datasource')).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	// The plugin takes either grant from a super admin only.

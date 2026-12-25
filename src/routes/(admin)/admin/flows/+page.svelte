@@ -191,35 +191,37 @@
 </script>
 
 {#if enabled}
+	{#snippet headerActions()}
+		{#if isAdmin}
+			<Button variant="ghost" size="sm" href="/admin/flows/datasources">
+				<Database size={ICON.sm} />
+				Datasources
+			</Button>
+			<Button variant="ghost" size="sm" href="/admin/flows/variables">
+				<Variable size={ICON.sm} />
+				Variables
+			</Button>
+		{/if}
+		{#if canCreate}
+			<Button variant="secondary" size="sm" onclick={openImport}>
+				<Upload size={ICON.sm} />
+				Import
+			</Button>
+			<Button variant="primary" size="sm" onclick={() => openCreate()}>
+				<Plus size={ICON.sm} />
+				New flow
+			</Button>
+		{/if}
+	{/snippet}
+
 	<PageShell
 		title="Flows"
 		description="Build custom API endpoints and automations on a canvas."
 		width="wide"
+		actions={isAdmin || canCreate ? headerActions : undefined}
 	>
 		{#snippet badge()}
 			<Badge tone="violet" size="sm">Beta</Badge>
-		{/snippet}
-		{#snippet actions()}
-			{#if isAdmin}
-				<Button variant="ghost" size="sm" href="/admin/flows/datasources">
-					<Database size={ICON.sm} />
-					Datasources
-				</Button>
-				<Button variant="ghost" size="sm" href="/admin/flows/variables">
-					<Variable size={ICON.sm} />
-					Variables
-				</Button>
-			{/if}
-			{#if canCreate}
-				<Button variant="secondary" size="sm" onclick={openImport}>
-					<Upload size={ICON.sm} />
-					Import
-				</Button>
-				<Button variant="primary" size="sm" onclick={() => openCreate()}>
-					<Plus size={ICON.sm} />
-					New flow
-				</Button>
-			{/if}
 		{/snippet}
 
 		{#if data.gate.state !== 'ok'}

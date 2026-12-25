@@ -72,6 +72,7 @@ describe('AI providers page', () => {
 		cleanup();
 		const admin = setup({ isSuperAdmin: false });
 		expect(admin.queryByText('New provider')).toBeNull();
+		expect(admin.queryByTestId('page-actions')).toBeNull();
 		expect(admin.getByText(/until a super admin adds a provider/)).toBeTruthy();
 	});
 

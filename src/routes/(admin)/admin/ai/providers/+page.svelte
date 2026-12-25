@@ -58,16 +58,15 @@
 	const pageParams = $derived<Record<string, string>>(data.days === DEFAULT_DASHBOARD_DAYS ? {} : { days: String(data.days) });
 </script>
 
-<PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide">
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={() => (open = true)} disabled={ceiling !== null}>
+		<Plus size={ICON.sm} aria-hidden="true" /> New provider
+	</Button>
+{/snippet}
+
+<PageShell title="AI providers" description="Set up the models this tenant can call and the keys used to call them." width="wide" actions={canWrite ? headerActions : undefined}>
 	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-	{/snippet}
-	{#snippet actions()}
-		{#if canWrite}
-			<Button variant="primary" size="sm" onclick={() => (open = true)} disabled={ceiling !== null}>
-				<Plus size={ICON.sm} aria-hidden="true" /> New provider
-			</Button>
-		{/if}
 	{/snippet}
 
 	<AiSection level={2} tab="providers" gate={data.gate} layoutGate={data.aiLayoutGate} noun="providers">

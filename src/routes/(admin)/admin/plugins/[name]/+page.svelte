@@ -87,6 +87,14 @@
 	<Badge tone="violet" size="sm">Beta</Badge>
 {/snippet}
 
+<!-- The settings page is a super admin's alone. -->
+{#snippet headerActions()}
+	<Button variant="secondary" size="sm" href="/admin/settings/configuration?plugin={encodeURIComponent(pluginName)}">
+		<Settings size={ICON.sm} />
+		Settings
+	</Button>
+{/snippet}
+
 <PageShell
 	{title}
 	documentTitle={`${title} - Plugins`}
@@ -94,6 +102,7 @@
 	width="wide"
 	{back}
 	badge={plugin?.beta ? betaBadge : undefined}
+	actions={isSuperAdmin ? headerActions : undefined}
 >
 	{#snippet breadcrumb()}
 		<Breadcrumb
@@ -101,15 +110,6 @@
 		/>
 	{/snippet}
 
-	{#snippet actions()}
-		<!-- The settings page is a super admin's alone. -->
-		{#if isSuperAdmin}
-			<Button variant="secondary" size="sm" href="/admin/settings/configuration?plugin={encodeURIComponent(pluginName)}">
-				<Settings size={ICON.sm} />
-				Settings
-			</Button>
-		{/if}
-	{/snippet}
 
 	{#if data.statusGate}
 		<GateNotice level={2} gate={data.statusGate} {title} absent="" />

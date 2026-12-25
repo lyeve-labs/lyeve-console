@@ -155,6 +155,7 @@ describe('plugin detail page', () => {
 		renderPage(SEARCH, { roles: ['admin'], trafficRead: false });
 		expect(screen.queryByText('Requests')).toBeNull();
 		expect(screen.queryByText('Request statistics unavailable')).toBeNull();
+		expect(screen.queryByTestId('page-actions')).toBeNull();
 	});
 
 	it('reads only, with no form on the page', () => {

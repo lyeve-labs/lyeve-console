@@ -102,6 +102,7 @@ describe('AI prices page', () => {
 		expect(container.querySelector('tbody button')).toBeNull();
 		expect(container.querySelector('tbody tr')?.textContent).toContain('$0.0025');
 		expect(queryByRole('button', { name: /new price/i })).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('matches a saved result to its row', () => {

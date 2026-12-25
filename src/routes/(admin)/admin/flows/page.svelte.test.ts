@@ -209,6 +209,11 @@ describe('flows list page', () => {
 		expect(admin.container.querySelector('a[href="/admin/flows/datasources"]')).not.toBeNull();
 	});
 
+	it('draws no header actions for a reader who can neither open the admin routes nor create', () => {
+		const { container } = setup({ user: { roles: ['editor'] }, canCreate: false });
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
+	});
+
 	it('filters by status and search through query parameters', () => {
 		const { getByTestId, getByRole } = setup({ status: 'active', q: 'orders', flows: [fixtureFlow] });
 		const form = getByTestId('flow-filters') as HTMLFormElement;
