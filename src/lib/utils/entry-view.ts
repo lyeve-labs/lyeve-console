@@ -12,7 +12,8 @@ import type { ReadonlyURL } from '$app/state';
  * the list's own path remembers the last view of each content type, and the
  * load reads it only when the URL names no view. The grammar is the admin
  * list's: `filters[key]=v`, `filters[key][op]=v`, `match`, `q` and `sort`,
- * plus the console's own `limit`, `offset` and `columns`.
+ * plus the console's own `limit`, `offset`, `columns`, `layout`, `field` and
+ * `month`.
  *
  * A filter key may also be a dotted path through relations to a field of the
  * related type, such as `author.name` or `author.company.name`. Which paths
@@ -73,6 +74,12 @@ export interface Condition {
 
 export type Match = 'all' | 'any';
 
+/** A layout other than the table, and the field it arranges the entries by. */
+export interface Layout {
+	kind: 'board' | 'calendar';
+	field: string;
+}
+
 export interface View {
 	filters: Condition[];
 	match: Match;
@@ -82,6 +89,8 @@ export interface View {
 	columns: string[];
 	status: EntryStatus | null;
 	limit: number;
+	/** Left out for the table, the layout a list opens in. */
+	layout?: Layout;
 }
 
 /** Something a condition can be written on: a field or one of the entry's own keys. */
@@ -260,6 +269,13 @@ export function sortKeys(schema: Schema): Map<string, 'asc' | 'desc'> {
 	return keys;
 }
 
+/** The fields a layout can arrange the entries by. A type with none does not offer it. */
+export function layoutFields(schema: Schema, kind: Layout['kind']): SchemaField[] {
+	return userFields(schema).filter((f) =>
+		kind === 'board' ? !!f.options?.length : f.field_type === 'date' || f.field_type === 'datetime',
+	);
+}
+
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -292,8 +308,11 @@ export function isListOp(op: string): op is 'in' | 'nin' {
 
 const FILTER_PARAM = /^filters\[([^\]]+)\](?:\[([a-z]+)\])?$/;
 
-/** The parameters that make up a view. `q` and `offset` move within one and are not part of it. */
-const VIEW_PARAMS = ['match', 'sort', 'columns', 'limit', 'status'];
+/** The parameters that make up a view. */
+const VIEW_PARAMS = ['match', 'sort', 'columns', 'limit', 'status', 'layout', 'field'];
+
+/** The parameters that move within a view and are not part of it. */
+const POSITION_PARAMS = ['q', 'offset', 'month'];
 
 /** Whether a query names any part of a view. */
 export function hasViewParam(params: URLSearchParams): boolean {
@@ -353,7 +372,26 @@ export function readView(params: URLSearchParams, schema: Schema, limit: number,
 	const statusAsked = schema.with_draft_publish ? (params.get('status') ?? '') : '';
 	const status = (ENTRY_STATUSES as readonly string[]).includes(statusAsked) ? (statusAsked as EntryStatus) : null;
 
-	return { filters, match: params.get('match') === 'any' ? 'any' : 'all', sort, columns, status, limit };
+	const layout = readLayout(params, schema);
+	return {
+		filters,
+		match: params.get('match') === 'any' ? 'any' : 'all',
+		sort,
+		columns,
+		status,
+		limit,
+		...(layout ? { layout } : {}),
+	};
+}
+
+/** The layout a query asks for. One naming no field that fits takes the first that does. */
+function readLayout(params: URLSearchParams, schema: Schema): Layout | undefined {
+	const kind = params.get('layout');
+	if (kind !== 'board' && kind !== 'calendar') return undefined;
+	const names = layoutFields(schema, kind).map((f) => f.name);
+	if (names.length === 0) return undefined;
+	const asked = params.get('field') ?? '';
+	return { kind, field: names.includes(asked) ? asked : names[0] };
 }
 
 function appendFilters(params: URLSearchParams, filters: Condition[], match: Match): void {
@@ -376,7 +414,12 @@ function appendFilters(params: URLSearchParams, filters: Condition[], match: Mat
 export function viewQuery(
 	view: View,
 	schema: Schema,
-	{ explicit = false, q = '', offset = 0 }: { explicit?: boolean; q?: string; offset?: number } = {},
+	{
+		explicit = false,
+		q = '',
+		offset = 0,
+		month = null,
+	}: { explicit?: boolean; q?: string; offset?: number; month?: string | null } = {},
 ): string {
 	const params = new URLSearchParams();
 	if (explicit || view.limit !== DEFAULT_LIMIT || offset > 0) params.set('limit', String(view.limit));
@@ -385,8 +428,13 @@ export function viewQuery(
 	if (view.sort !== DEFAULT_SORT) params.set('sort', view.sort);
 	const all = columnChoices(schema).map((c) => c.key);
 	if (view.columns.join(',') !== all.join(',')) params.set('columns', view.columns.join(','));
+	if (view.layout) {
+		params.set('layout', view.layout.kind);
+		params.set('field', view.layout.field);
+	}
 	if (q) params.set('q', q);
 	if (offset > 0) params.set('offset', String(offset));
+	if (month && view.layout?.kind === 'calendar') params.set('month', month);
 	const query = params.toString();
 	return query ? `?${query}` : '';
 }
@@ -417,7 +465,7 @@ export function listPath(schemaName: string): string {
 export function listQueryFrom(url: ReadonlyURL): string {
 	const params = new URLSearchParams();
 	for (const [name, value] of url.searchParams) {
-		if (VIEW_PARAMS.includes(name) || name === 'q' || name === 'offset' || FILTER_PARAM.test(name)) {
+		if (VIEW_PARAMS.includes(name) || POSITION_PARAMS.includes(name) || FILTER_PARAM.test(name)) {
 			params.append(name, value);
 		}
 	}
