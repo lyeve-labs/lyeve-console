@@ -1,6 +1,6 @@
 import type { Schema, SchemaField } from '@lyeve-labs/client';
 import type { BoardCard, BoardColumn, CalendarRange } from '@lyeve-labs/ui-kit';
-import { humanizeFieldName } from './entry-identity';
+import { fieldPhrase, fieldPhraseStart } from './entry-identity';
 import type { Condition, View } from './entry-view';
 
 /** The board and the calendar of an entry list: what each reads, and where each puts an entry. */
@@ -95,12 +95,12 @@ const eitherOf = new Intl.ListFormat('en-US', { type: 'disjunction' });
  * here.
  */
 export function moveRefusal(field: SchemaField, from: string, to: string): string | null {
-	const label = humanizeFieldName(field.name);
+	const label = fieldPhraseStart(field.name);
 	const options = field.options ?? [];
 	if (from === to) return 'Cards follow the order of the list, so a card cannot change place within its column.';
 	if (field.read_only && from !== NO_VALUE) return `${label} cannot change once it is set.`;
 	if (to === NO_VALUE && field.required) return `${label} needs a value.`;
-	if (to !== NO_VALUE && !options.includes(to)) return `${to} is no longer an option of ${label}.`;
+	if (to !== NO_VALUE && !options.includes(to)) return `${to} is no longer an option of ${fieldPhrase(field.name)}.`;
 
 	const rule = field.validation?.find((r) => r.rule === 'transitions');
 	const allowed = movesOf(rule?.params?.allowed);

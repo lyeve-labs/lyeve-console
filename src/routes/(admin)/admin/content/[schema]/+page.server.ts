@@ -184,10 +184,20 @@ export const load: PageServerLoad = async (event) => {
 		filterTitles,
 	};
 	if (!listed.ok) {
-		return { ...base, items: listed as Section<ListedEntry[]>, total: 0 };
+		return { ...base, items: listed as Section<ListedEntry[]>, total: 0, anyMatch: null };
 	}
 
 	const rows = listed.value.data ?? [];
+	// A month with no entries asks once more without its days, so the page can
+	// tell a content type with no entries, and a view that matches none, from
+	// a quiet month. Null when it was not asked or got no answer.
+	const anyMatch =
+		month && rows.length === 0
+			? await client
+					.get<ListEnvelope<EntryRow>>(`/api/admin/content?${apiQuery(params.schema, { ...view, limit: 1 }, q, 0)}`)
+					.then((probe) => (probe.data ?? []).length > 0)
+					.catch(() => null)
+			: null;
 	// The table draws the chosen columns, the entry's name and its status. A
 	// board or a calendar draws the field it arranges the entries by instead.
 	const { layout } = view;
@@ -228,7 +238,7 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	const items: Section<ListedEntry[]> = { ok: true, value: entries };
-	return { ...base, items, total };
+	return { ...base, items, total, anyMatch };
 };
 
 /**

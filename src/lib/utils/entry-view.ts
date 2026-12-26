@@ -422,7 +422,9 @@ export function viewQuery(
 	}: { explicit?: boolean; q?: string; offset?: number; month?: string | null } = {},
 ): string {
 	const params = new URLSearchParams();
-	if (explicit || view.limit !== DEFAULT_LIMIT || offset > 0) params.set('limit', String(view.limit));
+	// A board and a calendar have no pages, so the table's page size stays out
+	// of their address.
+	if (!view.layout && (explicit || view.limit !== DEFAULT_LIMIT || offset > 0)) params.set('limit', String(view.limit));
 	if (view.status) params.set('status', view.status);
 	appendFilters(params, view.filters, view.match);
 	if (view.sort !== DEFAULT_SORT) params.set('sort', view.sort);

@@ -23,6 +23,7 @@ type Loaded = {
 	total: number;
 	offset: number;
 	month: string | null;
+	anyMatch: boolean | null;
 	view: { layout?: { kind: string; field: string } };
 };
 
@@ -35,10 +36,11 @@ const ROW = {
 	updated_at: '2026-01-02T00:00:00Z',
 };
 
-async function open(query: string, saved?: string) {
-	const fetch = vi.fn(async (_url: string) =>
-		new Response(JSON.stringify({ data: [ROW], total_count: 812 }), { status: 200, headers: { 'content-type': 'application/json' } }),
-	);
+const listOf = (rows: unknown[]) =>
+	new Response(JSON.stringify({ data: rows, total_count: rows.length ? 812 : 0 }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+async function open(query: string, saved?: string, answer: (url: URL) => Response = () => listOf([ROW])) {
+	const fetch = vi.fn(async (url: string) => answer(new URL(url, 'http://localhost')));
 	const jar: Record<string, string> = { '__Host-sys_session': 'tok', ...(saved ? { lyeve_entry_view: saved } : {}) };
 	const loaded = (await load({
 		fetch,
@@ -95,5 +97,23 @@ describe('the entries each layout reads', () => {
 			status: 307,
 			location: '/admin/content/posts?limit=100&sort=title',
 		});
+	});
+
+	it('asks whether the view holds any entry at all when the month has none', async () => {
+		const days = (url: URL) => url.searchParams.has('filters[due][gte]');
+		const { loaded, asked } = await open('?layout=calendar&field=due&filters[stage][eq]=draft', undefined, (url) => listOf(days(url) ? [] : [ROW]));
+		expect(loaded.anyMatch).toBe(true);
+		expect(asked.get('limit')).toBe('1');
+		expect(asked.get('filters[stage][eq]')).toBe('draft');
+		expect(asked.has('filters[due][gte]')).toBe(false);
+
+		const none = await open('?layout=calendar&field=due', undefined, () => listOf([]));
+		expect(none.loaded.anyMatch).toBe(false);
+	});
+
+	it('asks nothing more when the month has entries', async () => {
+		const { loaded, asked } = await open('?layout=calendar&field=due');
+		expect(loaded.anyMatch).toBeNull();
+		expect(asked.has('filters[due][gte]')).toBe(true);
 	});
 });

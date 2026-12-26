@@ -74,7 +74,7 @@ function arrive(address: string) {
 	for (const [after] of nav.afterNavigate.mock.calls) after({ from: null, to });
 }
 
-function show(query: string, rows: ReturnType<typeof row>[], { fields = [TITLE, STAGE, DUE] as unknown[], actions = null as string[] | null, total = rows.length, month = null as string | null } = {}) {
+function show(query: string, rows: ReturnType<typeof row>[], { fields = [TITLE, STAGE, DUE] as unknown[], actions = null as string[] | null, total = rows.length, month = null as string | null, anyMatch = null as boolean | null } = {}) {
 	const schemaDef = { name: 'posts', display_name: 'Posts', fields, with_draft_publish: false, with_updated_at: false } as unknown as Schema;
 	const data = {
 		user: { roles: ['editor'] },
@@ -89,6 +89,7 @@ function show(query: string, rows: ReturnType<typeof row>[], { fields = [TITLE, 
 		total,
 		q: '',
 		month,
+		anyMatch,
 		view: readView(new URLSearchParams(query), schemaDef, 100),
 	} as unknown as PageData;
 	return render(ContentListPage, { props: { data, form: null as never } });
@@ -134,7 +135,7 @@ describe('the layouts a content type offers', () => {
 	it('choose the field when more than one fits', async () => {
 		show('layout=board', [row('e1', { title: 'Launch', stage: 'draft' })], { fields: [TITLE, STAGE, KIND] });
 		await fireEvent.click(screen.getByRole('combobox', { name: 'Group by' }));
-		await fireEvent.click(await screen.findByRole('option', { name: 'By Kind' }));
+		await fireEvent.click(await screen.findByRole('option', { name: 'By kind' }));
 		expect(nav.goto).toHaveBeenCalledWith(expect.stringContaining('layout=board&field=kind'), expect.anything());
 	});
 });
@@ -191,9 +192,10 @@ describe('the board', () => {
 
 	it('moves nothing for a reader who may not update the entries', async () => {
 		show('layout=board', ENTRIES, { actions: ['read'] });
-		expect(screen.getByText('Your role cannot move these entries.')).toBeTruthy();
+		const refused = 'The access rules on Posts let you view its entries but not move them.';
+		expect(screen.getByText(refused)).toBeTruthy();
 		await fireEvent.keyDown(screen.getByRole('link', { name: 'Launch' }), { key: 'ArrowRight', altKey: true });
-		expect((await screen.findByRole('alert')).textContent).toContain('Your role cannot move these entries.');
+		expect((await screen.findByRole('alert')).textContent).toContain(refused);
 		expect(posted).toEqual([]);
 	});
 
@@ -226,7 +228,7 @@ describe('the calendar', () => {
 		const href = day('2026-12-24').getByRole('link', { name: 'Launch' }).getAttribute('href') ?? '';
 		expect(href).toContain('/admin/content/posts/e1?');
 		expect(new URLSearchParams(href.split('?')[1]).get('month')).toBe('2026-12');
-		expect(screen.getByText('Showing 1 entry whose Due Date falls on these days.')).toBeTruthy();
+		expect(screen.getByText('Showing 1 entry whose due date falls in December 2026.')).toBeTruthy();
 	});
 
 	// The edit page shows an instant in the reader's zone, and the calendar
@@ -254,7 +256,7 @@ describe('the calendar', () => {
 			row('e1', { title: 'In', starts_at: '2026-12-24T10:00:00Z' }),
 			row('e2', { title: 'Out', starts_at: '2026-11-28T10:00:00Z' }),
 		], { fields: [TITLE, STARTS], month: '2026-12' });
-		await waitFor(() => expect(screen.getByText('Showing 1 entry whose Starts At falls on these days.')).toBeTruthy());
+		await waitFor(() => expect(screen.getByText('Showing 1 entry whose starts at falls in December 2026.')).toBeTruthy());
 	});
 
 	it('opens the reader\'s own month when the server\'s month is another', async () => {
@@ -272,15 +274,20 @@ describe('the calendar', () => {
 		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
 		await fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
 		expect(nav.goto).toHaveBeenCalledWith(expect.stringContaining('layout=calendar&field=due_date&month=2027-01'), { reset: false });
+		// The page size is the table's, and a calendar has no pages.
+		expect(nav.goto.mock.lastCall?.[0]).not.toContain('limit=');
 		// The month on screen is the one whose entries are loaded.
 		expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
 	});
 
-	it('says a month is loading until its entries are here', () => {
+	// The window's progress bar says the page is loading, so the calendar adds
+	// no second message.
+	it('marks a month busy until its entries are here', () => {
 		const route = { route: { id: '/(admin)/admin/content/[schema]' } };
 		state.navigating = { to: route, from: route };
 		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
-		expect(screen.getByText('Loading entries')).toBeTruthy();
+		expect(screen.queryByText('Loading entries')).toBeNull();
+		expect(screen.getByText(/^Showing 1 entry/).classList.contains('invisible')).toBe(true);
 		expect(screen.getByRole('grid').closest('[aria-busy="true"]')).toBeTruthy();
 	});
 
@@ -313,13 +320,45 @@ describe('the calendar', () => {
 	it('still draws a month with no entries, so the reader can leave it', () => {
 		show('layout=calendar', [], { month: '2026-12' });
 		expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy();
-		expect(screen.getByText('Showing 0 entries whose Due Date falls on these days.')).toBeTruthy();
+		expect(screen.getByText('No entries this month.')).toBeTruthy();
 	});
 
 	it('says there may be more when it did not read them all', () => {
 		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12', total: 812 });
 		expect(
-			screen.getByText('Showing 1 entry whose Due Date falls on these days. There may be more. Add a filter to see the others.'),
+			screen.getByText('Showing 1 entry whose due date falls in December 2026. There may be more. Add a filter to see the others.'),
 		).toBeTruthy();
+	});
+
+	it('counts only the days of its month, not the days drawn from the months beside it', () => {
+		show('layout=calendar', [
+			row('e1', { title: 'In', due_date: '2026-12-24' }),
+			row('e2', { title: 'Before', due_date: '2026-11-30' }),
+		], { month: '2026-12' });
+		expect(day('2026-11-30').getByRole('link', { name: 'Before' })).toBeTruthy();
+		expect(screen.getByText('Showing 1 entry whose due date falls in December 2026.')).toBeTruthy();
+	});
+
+	it('shows the first-run state on a content type with no entries', () => {
+		show('layout=calendar', [], { month: '2026-12', anyMatch: false });
+		expect(screen.getByRole('heading', { name: 'No entries yet' })).toBeTruthy();
+		expect(screen.queryByRole('grid')).toBeNull();
+		expect(screen.queryByText(/this month/)).toBeNull();
+	});
+
+	it('keeps the month and offers a way out when the filters match nothing', () => {
+		show('layout=calendar&filters[stage][eq]=draft', [], { month: '2026-12', anyMatch: false });
+		expect(screen.getByRole('grid')).toBeTruthy();
+		expect(screen.getByText('No entries match these filters.')).toBeTruthy();
+		const note = screen.getByText('No entries match these filters.').parentElement as HTMLElement;
+		expect(within(note).getByRole('link', { name: 'Clear filters' }).getAttribute('href')).not.toContain('filters');
+		expect(screen.queryByText(/this month/)).toBeNull();
+	});
+
+	it('names a field in lower case inside the choice of field', () => {
+		show('layout=calendar', [], { fields: [TITLE, DUE, { name: 'ShipsOn', field_type: 'date' }], month: '2026-12' });
+		const options = [...document.querySelectorAll('#layout-field option, [role="option"]')].map((o) => o.textContent?.trim());
+		expect(document.body.textContent).toContain('By due date');
+		expect(options.join(' ')).not.toContain('By Due Date');
 	});
 });
