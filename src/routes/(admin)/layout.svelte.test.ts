@@ -343,37 +343,41 @@ describe('admin shell focus mode', () => {
 	// does not reflect to the attribute.
 	const headerAway = () => (document.querySelector('header')?.parentElement?.parentElement as HTMLElement | null)?.inert === true;
 
-	it('narrows the sidebar to the rail and puts the header away when the page asks, and restores the sidebar choice after', async () => {
+	const sidebarAway = () => (document.querySelector('aside') as HTMLElement | null)?.inert === true;
+
+	it('puts the sidebar and the header away when the page asks, and restores the sidebar choice after', async () => {
 		setViewport(false);
 		render(AdminLayout, { props: { data, children: FocusChild } as never });
 		await tick();
 		expect(headerAway()).toBe(false);
-		expect(document.querySelector('aside')).not.toBeNull();
-		expect(screen.queryByTestId('app-rail')).toBeNull();
+		expect(sidebarAway()).toBe(false);
 
 		await fireEvent.click(screen.getByTestId('ask-focus'));
 		expect(headerAway()).toBe(true);
-		// The sidebar stays, as the icon rail: every section is still one hover
-		// or one Tab away, and the labels stay in the accessible names.
-		const rail = screen.getByTestId('app-rail');
-		expect(rail.querySelector('aside')).not.toBeNull();
-		expect(rail.querySelector('a[href="/admin/content"]')?.textContent).toContain('Content');
+		// The editor has the whole window: no rail is left beside it to open
+		// over its toolbar and palette.
+		expect(sidebarAway()).toBe(true);
+		expect(screen.queryByTestId('app-rail')).toBeNull();
 		// The reader's own preference was never touched.
 		expect(document.cookie).not.toContain('lyeve-admin-sidebar-collapsed=1');
 
 		await fireEvent.click(screen.getByTestId('ask-focus'));
 		expect(headerAway()).toBe(false);
-		expect(screen.queryByTestId('app-rail')).toBeNull();
-		expect(document.querySelector('aside')).not.toBeNull();
+		expect(sidebarAway()).toBe(false);
 	});
 
 	it('names the home link on the rail, where the wordmark is gone', async () => {
-		setViewport(false);
+		// From md to lg the kit draws the sidebar as the rail by itself.
+		Object.defineProperty(window, 'matchMedia', {
+			writable: true,
+			value: (query: string) => ({
+				matches: query === '(min-width: 768px) and (max-width: 1023px)',
+				addEventListener() {},
+				removeEventListener() {},
+			}),
+		});
 		render(AdminLayout, { props: { data, children: FocusChild } as never });
 		await tick();
-		expect(screen.getByRole('link', { name: 'LyEve home' }).getAttribute('href')).toBe('/');
-
-		await fireEvent.click(screen.getByTestId('ask-focus'));
 		const rail = screen.getByTestId('app-rail');
 		expect(within(rail).getByRole('link', { name: 'LyEve home' }).getAttribute('href')).toBe('/');
 	});

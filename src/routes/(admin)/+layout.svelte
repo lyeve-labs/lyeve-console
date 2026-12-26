@@ -197,11 +197,12 @@
 	const DOCS_URL = 'https://lyeve.com/docs/';
 </script>
 
-<!-- Focus mode narrows the sidebar to the kit's icon rail and puts the header
-     away. It never touches the reader's own collapse choice, so leaving focus
-     mode brings back whatever the reader had. The rail keeps every section
-     one hover or one Tab away, where a hidden sidebar would leave only the
-     browser. -->
+<!-- Focus mode puts the sidebar and the header away, so the flow editor has the
+     whole window. A rail kept beside it opened over the editor's toolbar and
+     palette whenever the pointer rested at the window's edge. The way out stays
+     on screen: the editor's back link and its focus toggle, and Go to answers
+     Ctrl+K with the header away. Focus mode never writes the reader's own
+     collapse choice, so leaving it brings back whatever the reader had. -->
 <svelte:window onpageshow={reloadIfRestored} />
 <RouteProgress active={!!navigating.to} />
 
@@ -220,8 +221,7 @@
 	{section}
 	bind:navOpen
 	collapsible
-	bind:collapsed={sidebarCollapsed}
-	rail={shell.focus}
+	bind:collapsed={() => sidebarCollapsed || shell.focus, (value) => (sidebarCollapsed = value)}
 	headerHidden={shell.focus}
 	sidebarLabel="Console sidebar"
 	panel={hasAssistant ? assistantPanel : undefined}
