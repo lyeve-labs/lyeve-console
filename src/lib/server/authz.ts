@@ -77,16 +77,38 @@ export function authedClient(event: RequestEvent, extra: Record<string, string> 
  */
 const sources = new WeakMap<object, string>();
 
-/** A successful response parses as usual, and its text is kept beside the result. */
+/** The ETag each parsed response came with, keyed the same way. */
+const tags = new WeakMap<object, string>();
+
+/** A successful response parses as usual, and its text and ETag are kept beside the result. */
 function keepingSource(res: Response): Response {
 	if (!res.ok) return res;
+	const tag = res.headers.get('etag');
 	res.json = async () => {
 		const text = await res.text();
 		const value: unknown = JSON.parse(text);
-		if (value !== null && typeof value === 'object') sources.set(value, text);
+		if (value !== null && typeof value === 'object') {
+			sources.set(value, text);
+			if (tag) tags.set(value, tag);
+		}
 		return value;
 	};
 	return res;
+}
+
+/** The ETag the read of `value` came with, or undefined when it carried none. */
+export function etagOf(value: unknown): string | undefined {
+	return value !== null && typeof value === 'object' ? tags.get(value) : undefined;
+}
+
+/**
+ * A write that lands only while the entry is still at the revision `tag`
+ * names, or a plain write when there is no tag. An engine whose content
+ * plugin sends no tag gets no condition, and one that ignores it writes as
+ * before.
+ */
+export function onlyAt(tag: string | null | undefined): RequestInit | undefined {
+	return tag ? { headers: { 'If-Match': tag } } : undefined;
 }
 
 /**

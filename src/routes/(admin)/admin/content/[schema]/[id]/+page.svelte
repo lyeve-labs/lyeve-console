@@ -403,6 +403,7 @@
 				{@render saveBar('top-3 xl:hidden')}
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
+				{#if data.item.etag}<input type="hidden" name="etag" value={data.item.etag} />{/if}
 
 				<Card>
 					<div class="flex flex-col gap-5">

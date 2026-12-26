@@ -960,3 +960,13 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(forms.confirm).not.toHaveBeenCalled();
 	});
 });
+
+describe('the revision the form was opened on', () => {
+	it('travels with the save, and is left out when the read carried none', () => {
+		const { container } = render(EntryPage, { props: { data: data({ item: { ...data().item, etag: '"7"' } }), form: null } });
+		expect(container.querySelector<HTMLInputElement>('form[action="?/save"] input[name="etag"]')?.value).toBe('"7"');
+		cleanup();
+		const plain = render(EntryPage, { props: { data: data(), form: null } });
+		expect(plain.container.querySelector('form[action="?/save"] input[name="etag"]')).toBeNull();
+	});
+});

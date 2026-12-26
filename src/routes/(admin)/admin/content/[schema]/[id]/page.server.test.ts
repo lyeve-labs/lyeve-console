@@ -1396,3 +1396,71 @@ describe('content editor, an integer past 2^53', () => {
 		]);
 	});
 });
+
+describe('saving an entry someone changed since it was read', () => {
+	const CHANGED = 'Someone changed this entry after you opened it. Reload it to see the latest version.';
+
+	/** An engine that tags the entry's read with `tag`, answers each write with `write`, and logs the If-Match each write carries. */
+	function taggedEngine(tag: string | null, write = () => json({ ok: true })) {
+		const writes: (string | null)[] = [];
+		const fn = vi.fn(async (path: string, init?: RequestInit) => {
+			if ((init?.method ?? 'GET') !== 'GET') {
+				writes.push(new Headers(init?.headers).get('If-Match'));
+				return write();
+			}
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			const res = json(entry);
+			if (tag) res.headers.set('ETag', tag);
+			return res;
+		}) as unknown as typeof globalThis.fetch;
+		return { fn, writes };
+	}
+
+	function saveAt(fetchFn: typeof globalThis.fetch, etag?: string) {
+		const event = saveEvent(fetchFn, {}) as unknown as { request: { formData: () => Promise<FormData> } };
+		const sent = event.request.formData;
+		event.request.formData = async () => {
+			const fd = await sent();
+			if (etag !== undefined) fd.set('etag', etag);
+			return fd;
+		};
+		return event as never;
+	}
+
+	async function loaded(fetchFn: typeof globalThis.fetch) {
+		return (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { item: { etag?: string } };
+	}
+
+	it('carries the tag of the read from the load to the form', async () => {
+		expect((await loaded(taggedEngine('"7"').fn)).item.etag).toBe('"7"');
+		expect((await loaded(taggedEngine(null).fn)).item.etag).toBeUndefined();
+	});
+
+	it('writes only over the revision the form was opened on', async () => {
+		const engine = taggedEngine('"7"');
+		await runSave(saveAt(engine.fn, '"7"'));
+		expect(engine.writes).toEqual(['"7"']);
+	});
+
+	// An engine whose content plugin sends no tag saves as it always did.
+	it('sends no condition when the read carried no tag', async () => {
+		for (const etag of [undefined, '']) {
+			const engine = taggedEngine(null);
+			await runSave(saveAt(engine.fn, etag));
+			expect(engine.writes).toEqual([null]);
+		}
+	});
+
+	it('says someone changed the entry when the write is refused for it', async () => {
+		const engine = taggedEngine('"7"', () => json({ error: 'precondition failed' }, 412));
+		const out = (await actions.save(saveAt(engine.fn, '"7"'))) as { status?: number; data?: { error?: string } };
+		expect(out.status).toBe(412);
+		expect(out.data?.error).toBe(CHANGED);
+	});
+});
