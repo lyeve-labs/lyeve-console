@@ -192,7 +192,7 @@ describe('the board', () => {
 
 	it('moves nothing for a reader who may not update the entries', async () => {
 		show('layout=board', ENTRIES, { actions: ['read'] });
-		const refused = 'The access rules on Posts let you view its entries but not move them.';
+		const refused = 'You can view these entries but not move them.';
 		expect(screen.getByText(refused)).toBeTruthy();
 		await fireEvent.keyDown(screen.getByRole('link', { name: 'Launch' }), { key: 'ArrowRight', altKey: true });
 		expect((await screen.findByRole('alert')).textContent).toContain(refused);

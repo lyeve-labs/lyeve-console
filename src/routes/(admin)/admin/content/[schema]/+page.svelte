@@ -1425,7 +1425,6 @@
 					field={layoutField}
 					entries={boardEntries}
 					label="Entries of {typeLabel}"
-					{typeLabel}
 					canMove={may(data.access, 'update')}
 				/>
 			</div>

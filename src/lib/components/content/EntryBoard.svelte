@@ -22,12 +22,11 @@
 		field,
 		entries,
 		label,
-		typeLabel,
 		canMove,
-	}: { field: SchemaField; entries: BoardEntry[]; label: string; typeLabel: string; canMove: boolean } = $props();
+	}: { field: SchemaField; entries: BoardEntry[]; label: string; canMove: boolean } = $props();
 
-	// The type's access rules decide, not a fixed role, so the sentence names the rules.
-	const notAllowed = $derived(`The access rules on ${typeLabel} let you view its entries but not move them.`);
+	// The type's permissions decide, not a fixed role, so the sentence names no role.
+	const NOT_ALLOWED = 'You can view these entries but not move them.';
 
 	/**
 	 * How many cards a column draws, and how many more each request adds. Every
@@ -50,7 +49,7 @@
 	let form = $state<HTMLFormElement>();
 
 	async function onmove({ card, from, to }: BoardMove<BoardEntry>) {
-		const refusal = canMove ? moveRefusal(field, from, to) : notAllowed;
+		const refusal = canMove ? moveRefusal(field, from, to) : NOT_ALLOWED;
 		if (refusal) throw new Error(refusal);
 		const answered = new Promise<{ text: string } | undefined>((settle) => (post = { id: card.id, from, to, settle }));
 		await tick();
@@ -82,7 +81,7 @@
 </form>
 
 {#if !canMove}
-	<p class="text-sm text-muted">{notAllowed}</p>
+	<p class="text-sm text-muted">{NOT_ALLOWED}</p>
 {/if}
 
 <!-- The columns scroll inside a board no taller than the window, so its
