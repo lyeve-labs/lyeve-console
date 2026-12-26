@@ -15,6 +15,7 @@
 		applies,
 		conditionFor,
 		conditionOf,
+		conditionText,
 		keepsOwner,
 		limitsOf,
 		parentFields,
@@ -63,7 +64,7 @@
 	const storedLimits = $derived(limitsOf(storedCondition));
 	const limited = $derived(ruleTarget ? rules.limitable(ruleTarget.role, target) : undefined);
 	// A condition the choices cannot express, or on a rule that offers none, is
-	// shown and sent back as it is. Saving it as null would open every row.
+	// shown and sent back as it is. Saving it as null would open every entry.
 	const kept = $derived(storedCondition !== null && (!limited || !storedLimits) ? storedCondition : null);
 
 	// A stored limit stays on offer after its content type stops supporting it,
@@ -78,10 +79,10 @@
 			? [
 					{
 						value: 'own',
-						label: 'Only rows this person owns',
+						label: 'Only entries this person owns',
 						description: keepsOwner(limited)
-							? 'A person owns the rows they created.'
-							: 'This content type does not record who created a row, so this covers no rows.',
+							? 'A person owns the entries they created.'
+							: 'No entries match, because this content type does not record who created them.',
 					},
 				]
 			: []),
@@ -89,8 +90,8 @@
 			? [
 					{
 						value: 'parent',
-						label: 'Only rows whose parent they can read',
-						description: 'Covers reading only. On its own, it blocks create, update and delete.',
+						label: 'Only entries whose parent they can read',
+						description: 'This limit lets a person read entries, but not create, update or delete them.',
 					},
 				]
 			: []),
@@ -216,23 +217,18 @@
 			/>
 
 			{#if kept}
-				<Alert tone="info" title="This rule covers only some rows">
-					{#snippet children()}
-						You cannot change its condition here, and saving the rule does not remove it.
-						{#each Object.entries(kept) as [field, values] (field)}
-							<span class="block font-mono text-xs">{field}: {values.join(', ')}</span>
-						{/each}
-					{/snippet}
+				<Alert tone="info" title="You cannot change this rule's limit here">
+					Saving the rule keeps its limit to entries where {conditionText(role, kept)}.
 				</Alert>
 			{:else if limited && limitOptions.length > 0}
 				<CheckboxGroup
 					name="row_limits"
-					label="Rows this rule covers"
+					label="Entries this rule covers"
 					options={limitOptions}
 					bind:value={editLimits}
 					hint={limitOptions.length > 1
-						? 'Leave both clear to cover every row. If you choose both, the rule covers the rows that match either one.'
-						: 'Leave it clear to cover every row.'}
+						? 'Leave both clear to cover every entry. If you choose both, the rule covers the entries that match either one.'
+						: 'Leave it clear to cover every entry.'}
 				/>
 				{#if chosen('parent')}
 					<Select
@@ -240,7 +236,7 @@
 						label="Parent field"
 						options={parents.map((name) => ({ value: name, label: name }))}
 						bind:value={() => parent, (name) => (editParent = name ?? '')}
-						hint="The relation from a row to its parent."
+						hint="Choose the relation that links an entry to its parent."
 					/>
 				{/if}
 			{/if}

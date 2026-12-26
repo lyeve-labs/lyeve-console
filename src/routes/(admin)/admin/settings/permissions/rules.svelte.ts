@@ -92,6 +92,23 @@ export function conditionFor({ own, parent }: RowLimits): RowCondition | null {
 	return { ...(own ? { [OWNER_KEY]: [OWN_ROWS] } : {}), ...(parent ? { [parent]: [PARENT_ROWS] } : {}) };
 }
 
+/**
+ * A condition in words, for a rule whose condition the drawer cannot change.
+ * The fields of a visitor's rule all apply, and those of any other role's are
+ * alternatives.
+ */
+export function conditionText(role: string, condition: RowCondition): string {
+	const words = new Map([
+		[OWNER_KEY, 'the owner'],
+		[OWN_ROWS, 'this person'],
+		[PARENT_ROWS, 'a parent they can read'],
+	]);
+	const named = (name: string) => words.get(name) ?? name;
+	return Object.entries(condition)
+		.map(([field, values]) => `${named(field)} is ${values.map(named).join(' or ')}`)
+		.join(role === ANONYMOUS_ROLE ? ', and ' : ', or ');
+}
+
 /** The belongs_to fields of a content type. A relation that names no kind is one. */
 export function parentFields(schema: Schema | undefined): string[] {
 	return (schema?.fields ?? [])

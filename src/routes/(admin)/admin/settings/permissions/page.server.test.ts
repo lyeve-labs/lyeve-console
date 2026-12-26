@@ -282,6 +282,37 @@ describe('the rows a rule covers', () => {
 		expect(await save({ row_condition: posted })).toMatchObject({ status: 422, data: { action: 'rule' } });
 		expect(mockedUpsertPermission).not.toHaveBeenCalled();
 	});
+
+	// The plugin's sentences name the API's own key and values, so the drawer
+	// says what to do instead.
+	it.each([
+		[
+			'a form that posted no condition',
+			{},
+			'the stored rule has a row_condition and this one names none: send row_condition with it, or null to remove it',
+			'This form is missing the entries the rule covers. Reload the page and try again.',
+		],
+		[
+			'a limit chosen in the drawer that the plugin is too old for',
+			{ row_condition: '{"_owner":["@me"]}', row_limits: 'own' },
+			'row_condition is accepted only on the @anonymous role',
+			'Limiting a rule to some entries needs a newer version of the permissions plugin.',
+		],
+		[
+			'a stored condition no rule may hold',
+			{ row_condition: '{"title":["draft"]}' },
+			'row_condition on a role other than @anonymous needs a content type name, and holds _owner with the one value @me',
+			"This rule's limit on entries cannot be saved. Delete the rule and create it again.",
+		],
+	])('says what to do when the plugin refuses %s', async (_what, fields, refusal, said) => {
+		mockedUpsertPermission.mockRejectedValueOnce(new ApiError(422, refusal, { code: 'http_422', message: refusal }));
+		expect(await save(fields as Record<string, string>)).toMatchObject({ status: 422, data: { action: 'rule', error: said } });
+	});
+
+	it('passes on a refusal about anything else', async () => {
+		mockedUpsertPermission.mockRejectedValueOnce(new ApiError(422, 'invalid action: fly', { code: 'http_422' }));
+		expect(await save({ row_condition: 'null' })).toMatchObject({ data: { error: 'invalid action: fly' } });
+	});
 });
 
 describe('whether the engine has more than one tenant', () => {

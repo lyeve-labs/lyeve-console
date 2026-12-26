@@ -1,5 +1,5 @@
 import type { PageServerLoad, Actions } from './$types';
-import type { Permission, Schema } from '@lyeve-labs/client';
+import { ApiError, type Permission, type Schema } from '@lyeve-labs/client';
 import { getSchemas, listPermissions, listTenants, upsertPermission, deletePermission } from '@lyeve-labs/client-rest';
 import { refusalOf } from '#lib/api/refusal.ts';
 import { fail, error, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -89,6 +89,21 @@ function postedCondition(raw: string): RowCondition | null | undefined {
 	return listed ? (value as RowCondition) : undefined;
 }
 
+const MISSING_ENTRIES = 'This form is missing the entries the rule covers. Reload the page and try again.';
+
+/**
+ * What to do about a refused condition, or null for any other failure. The
+ * plugin's own sentence names the API's key and values, which mean nothing in
+ * the drawer. The drawer posts `row_limits` only for a limit chosen in it, and
+ * a plugin that supports limits accepts each of those.
+ */
+function conditionRefusal(err: unknown, form: FormData): string | null {
+	if (!(err instanceof ApiError) || err.status !== 422 || !err.message.includes('row_condition')) return null;
+	if (!form.has('row_condition')) return MISSING_ENTRIES;
+	if (form.has('row_limits')) return 'Limiting a rule to some entries needs a newer version of the permissions plugin.';
+	return "This rule's limit on entries cannot be saved. Delete the rule and create it again.";
+}
+
 export const actions: Actions = {
 	upsert: async (event) => {
 		await requireRole(event, ['super_admin']);
@@ -128,7 +143,7 @@ export const actions: Actions = {
 		if (raw !== null) {
 			const condition = postedCondition(String(raw));
 			if (condition === undefined) {
-				return fail(422, { action, error: 'This form is missing the rows the rule covers. Reload the page and try again.' });
+				return fail(422, { action, error: MISSING_ENTRIES });
 			}
 			rule.row_condition = condition;
 		}
@@ -140,6 +155,8 @@ export const actions: Actions = {
 				const refused = refusalOf(e);
 				return fail(402, { action, roleCapReached: true, refused });
 			}
+			const refusedCondition = conditionRefusal(e, form);
+			if (refusedCondition) return fail(422, { action, error: refusedCondition });
 			// Any other 402 is a license refusal, which the drawer renders with
 			// its numbers and its link rather than as the engine's sentence.
 			const failure = actionFailure(e, 'Could not save the rule. Try again.');

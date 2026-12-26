@@ -132,9 +132,9 @@ describe('RuleDrawer', () => {
 	});
 });
 
-describe('the rows a rule covers', () => {
-	const OWN = 'Only rows this person owns';
-	const PARENT = 'Only rows whose parent they can read';
+describe('the entries a rule covers', () => {
+	const OWN = 'Only entries this person owns';
+	const PARENT = 'Only entries whose parent they can read';
 	const schemas = [
 		{
 			name: 'task',
@@ -219,13 +219,14 @@ describe('the rows a rule covers', () => {
 	});
 
 	it.each([
-		['a rule for visitors', '@anonymous', 'task', { status: ['published', 'featured'] }],
-		['a content type this tenant does not have', 'editor', 'elsewhere', { _owner: ['@me'] }],
-		['a condition the form cannot express', 'editor', 'task', { title: ['draft'] }],
-	])('shows and keeps the condition of %s', (_what, role, schema, condition) => {
-		open(role, schema, condition);
-		const [field, values] = Object.entries(condition)[0];
-		expect(ruleForm()?.textContent).toContain(`${field}: ${values.join(', ')}`);
+		['a rule for visitors', '@anonymous', 'task', { status: ['published', 'featured'], lang: ['en'] }, 'status is published or featured, and lang is en'],
+		['a content type this tenant does not have', 'editor', 'elsewhere', { _owner: ['@me'], project: ['@parent'] }, 'the owner is this person, or project is a parent they can read'],
+		['a condition the form cannot express', 'editor', 'task', { title: ['draft'] }, 'title is draft'],
+	])('says in words and keeps the condition of %s', (_what, role, schema, condition, words) => {
+		open(role, schema, condition as unknown as Record<string, string[]>);
+		const text = ruleForm()?.textContent?.replace(/\s+/g, ' ');
+		expect(text).toContain(`Saving the rule keeps its limit to entries where ${words}.`);
+		expect(text).not.toMatch(/@me|@parent|_owner/);
 		expect(box(OWN)).toBeNull();
 		expect(posted()).toEqual(condition);
 	});
