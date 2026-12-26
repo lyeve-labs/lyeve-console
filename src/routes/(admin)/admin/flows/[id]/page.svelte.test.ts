@@ -595,27 +595,29 @@ describe('flow editor page', () => {
 			expect(getByTestId('focus-toggle').getAttribute('aria-pressed')).toBe('true');
 		});
 
-		it('opens in focus mode below 1536 pixels for a viewer who never chose, and remembers nothing', async () => {
-			const asked: string[] = [];
-			vi.stubGlobal('matchMedia', (query: string) => {
-				asked.push(query);
-				return { matches: true, media: query, addEventListener() {}, removeEventListener() {} };
-			});
+		// The window's width answers each min-width and max-width the editor asks about.
+		const windowOf = (px: number) => (query: string) => {
+			const min = /min-width:\s*([\d.]+)px/.exec(query);
+			const max = /max-width:\s*([\d.]+)px/.exec(query);
+			const matches = (!min || px >= Number(min[1])) && (!max || px <= Number(max[1]));
+			return { matches, media: query, addEventListener() {}, removeEventListener() {} };
+		};
+
+		it.each([1280, 1920])('opens in focus mode at %i pixels for a viewer who never chose, and remembers nothing', async (px) => {
+			vi.stubGlobal('matchMedia', windowOf(px));
 			try {
 				const { shell, context } = shellContext();
 				setup(null, {}, context);
 				await tick();
 				expect(shell.focus).toBe(true);
-				expect(asked).toContain('(min-width: 768px) and (max-width: 1535.98px)');
 				expect(localStorage.getItem(FOCUS_KEY)).toBeNull();
 			} finally {
 				vi.unstubAllGlobals();
 			}
 		});
 
-		it('leaves focus mode off on a phone, where the shell has no sidebar to narrow', async () => {
-			// A 390 pixel window answers the width alone.
-			vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('min-width'), media: query, addEventListener() {}, removeEventListener() {} }));
+		it('leaves focus mode off on a phone, where the header holds the way into the drawer', async () => {
+			vi.stubGlobal('matchMedia', windowOf(390));
 			try {
 				const { shell, context } = shellContext();
 				const { getByTestId } = setup(null, {}, context);
@@ -627,19 +629,7 @@ describe('flow editor page', () => {
 			}
 		});
 
-		it('keeps the frame on a wide window for a viewer who never chose', async () => {
-			vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
-			try {
-				const { shell, context } = shellContext();
-				setup(null, {}, context);
-				await tick();
-				expect(shell.focus).toBe(false);
-			} finally {
-				vi.unstubAllGlobals();
-			}
-		});
-
-		it('keeps a viewer who turned focus mode off out of it on a small window', async () => {
+		it('keeps a viewer who turned focus mode off out of it', async () => {
 			localStorage.setItem(FOCUS_KEY, '0');
 			vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
 			try {

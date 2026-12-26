@@ -1,6 +1,7 @@
 /**
- * Focus mode: the app's sidebar narrows to its icon rail and the header goes
- * while the editor is open, and the toolbar keeps the way back. The editor
+ * Focus mode: the app's sidebar and header are put away while the editor is
+ * open, so the editor has the whole window, and the toolbar keeps the way
+ * back. The editor
  * owns the toggle and its memory. The layout only hears the ask through the
  * shell context, and leaving the page withdraws it so the next page gets its
  * frame back.
