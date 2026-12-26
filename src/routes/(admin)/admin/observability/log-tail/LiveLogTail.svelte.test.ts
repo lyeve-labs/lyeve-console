@@ -265,6 +265,8 @@ describe('LiveLogTail rows arriving', () => {
 		expect(at.top).toBe(356);
 	});
 
+	// The browser's scroll anchoring holds this reader, so the box keeps it on.
+	// A reader scrolled up does not follow, so every scroll here is measured.
 	it('holds a scrolled-up reader while the oldest lines leave the top, and when the lines grow', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		for (let i = 0; i < 200; i++) last().emit('log', entry(`line ${i}`));
