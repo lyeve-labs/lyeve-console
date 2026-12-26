@@ -469,7 +469,15 @@
 		{#if session.flowTooLarge}
 			<p class="text-xs text-muted" data-testid="flow-too-large">This flow is too large for the assistant to read, so your message was sent without it.</p>
 		{/if}
-		<Textarea label="Message" rows={3} bind:value={session.composer} hint="Enter sends. Shift+Enter starts a new line." />
+		<!-- In the hint, so it stays in view through the conversation and a screen
+		     reader reads it when the box takes focus. EU AI Act Article 50(1) asks
+		     that people are told, and "Assistant" alone does not tell them. -->
+		<Textarea
+			label="Message"
+			rows={3}
+			bind:value={session.composer}
+			hint="This assistant is AI, not a person. Check its answers before you rely on them. Enter sends. Shift+Enter starts a new line."
+		/>
 		<div class="flex items-center justify-end gap-2">
 			{#if session.working}
 				<Button size="sm" variant="secondary" onclick={() => settle(() => session.stop())}>
