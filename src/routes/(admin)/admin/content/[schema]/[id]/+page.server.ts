@@ -2,8 +2,8 @@ import type { PageServerLoad, Actions, RequestEvent } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
+import { ENTRY_CHANGED, actionError, actionFailure } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { readRelationChoices } from '#lib/server/relation-choices.ts';
 import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
@@ -62,6 +62,8 @@ async function getEntry(client: HttpClient, id: string, fields: Promise<SchemaFi
 	);
 	return {
 		id: e.id,
+		// The revision the form is opened on, which a save names so it cannot overwrite a later one.
+		etag: etagOf(e),
 		access: accessOf(e),
 		tenant_id: e.tenant_id ?? '',
 		created_at: e.created_at,
@@ -333,6 +335,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const raw = form.get('data') as string;
 		const m2mRaw = form.get('m2m_relations') as string | null;
+		const etag = String(form.get('etag') ?? '');
 
 		let links: Record<string, string[]> | null = null;
 		try {
@@ -344,11 +347,13 @@ export const actions: Actions = {
 			// engine validates body against that schema, so a title only in the
 			// column fails the required check and the whole write is refused.
 			const { title } = data;
-			await client.put(`/api/admin/content/${encodeURIComponent(params.id)}`, {
-				...(typeof title === 'string' ? { title } : {}),
-				body: data,
-			});
+			await client.put(
+				`/api/admin/content/${encodeURIComponent(params.id)}`,
+				{ ...(typeof title === 'string' ? { title } : {}), body: data },
+				onlyAt(etag),
+			);
 		} catch (err) {
+			if (err instanceof ApiError && err.status === 412) return fail(412, { error: ENTRY_CHANGED });
 			// The fields the form shows are the schema's own, so a refusal names
 			// them against the schema rather than against what the form sent.
 			if (err instanceof ApiError && err.status === 422) {

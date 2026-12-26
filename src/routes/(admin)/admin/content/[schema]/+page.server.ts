@@ -3,8 +3,8 @@ import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
 import { calendarRange } from '@lyeve-labs/ui-kit';
-import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
+import { ENTRY_CHANGED, actionError, actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
 import { readError } from '#lib/server/read-error.ts';
@@ -474,8 +474,9 @@ const MOVED_SINCE = 'Someone changed this entry after you opened the board. Relo
 /**
  * Sets the field a board groups by on one entry. The engine replaces the
  * whole body on a write, so the entry is read first and goes back with that
- * one value changed. A failure with an empty sentence claims nothing, because
- * the write may have landed.
+ * one value changed, on the condition that it is still at the revision read.
+ * A failure with an empty sentence claims nothing, because the write may have
+ * landed.
  */
 async function moveEntry(event: RequestEvent) {
 	await requireUser(event);
@@ -499,9 +500,10 @@ async function moveEntry(event: RequestEvent) {
 		for (const f of def.fields) {
 			if (f.field_type === 'relation' && (f.relation_type ?? 'belongs_to') !== 'belongs_to') delete body[f.name];
 		}
-		await client.put(path, { body: { ...body, [name]: to || null } });
+		await client.put(path, { body: { ...body, [name]: to || null } }, onlyAt(etagOf(entry)));
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 404) return fail(404, { error: GONE });
+		if (err instanceof ApiError && err.status === 412) return fail(412, { error: ENTRY_CHANGED });
 		const refused = fieldRefusalOf(err, [name]);
 		if (refused) return fail(422, { error: refused.fieldErrors[name] ?? refused.error });
 		return actionFailure(err, '');

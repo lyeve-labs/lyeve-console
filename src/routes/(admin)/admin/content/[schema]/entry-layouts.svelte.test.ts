@@ -170,6 +170,15 @@ describe('the board', () => {
 		expect(update).not.toHaveBeenCalled();
 	});
 
+	it('puts the card back and says why when someone changed the entry first', async () => {
+		const changed = 'Someone changed this entry after you opened it. Reload it to see the latest version.';
+		answer = { type: 'failure', status: 412, data: { error: changed } };
+		show('layout=board', ENTRIES);
+		await moveTo('Launch', 'review');
+		expect((await screen.findByRole('alert')).textContent).toContain(changed);
+		expect(column(/^draft, 1 card$/).getByText('Launch')).toBeTruthy();
+	});
+
 	it.each([
 		['a failure that claims nothing', { type: 'failure', status: 400, data: { error: '' } }],
 		['a dropped connection', { type: 'error', error: new Error('fetch failed') }],

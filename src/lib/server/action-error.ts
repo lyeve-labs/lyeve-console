@@ -26,6 +26,9 @@ export function actionError(err: unknown, fallback: string): string {
 	return fallback;
 }
 
+/** What a write refused because the entry changed since it was read says. */
+export const ENTRY_CHANGED = 'Someone changed this entry after you opened it. Reload it to see the latest version.';
+
 /**
  * The failure a form action returns for a thrown request error. A 402 is a
  * license refusal and returns 402 with the refusal beside its sentence, so

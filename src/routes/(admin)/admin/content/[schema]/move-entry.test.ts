@@ -38,9 +38,11 @@ const STORED = '{"id":"e1","schema":"posts","title":"Launch","body":{"title":"La
 async function move(values: Record<string, string>, { stored = () => json(STORED), write = () => json({}) } = {}) {
 	const jar: Record<string, string> = { '__Host-sys_session': 'tok', '__Host-csrf': 'csrf' };
 	const writes: { path: string; body: unknown }[] = [];
+	const conditions: (string | null)[] = [];
 	const fetch = vi.fn(async (path: string, init?: RequestInit) => {
 		if ((init?.method ?? 'GET') === 'GET') return stored();
 		writes.push({ path: `${init?.method} ${path}`, body: JSON.parse(String(init?.body)) });
+		conditions.push(new Headers(init?.headers).get('If-Match'));
 		return write();
 	});
 	const form = new FormData();
@@ -52,7 +54,7 @@ async function move(values: Record<string, string>, { stored = () => json(STORED
 		url: new URL('http://localhost/admin/content/posts'),
 		request: { formData: async () => form },
 	} as never)) as { status?: number; data?: { error: string }; moved?: string };
-	return { out, writes };
+	return { out, writes, conditions };
 }
 
 const TO_REVIEW = { id: 'e1', field: 'stage', from: 'draft', to: 'review' };
@@ -96,6 +98,28 @@ describe('moving an entry on the board', () => {
 		const { out, writes } = await move({ ...TO_REVIEW, from: 'published' });
 		expect(writes).toEqual([]);
 		expect(out.data?.error).toBe('Someone changed this entry after you opened the board. Reload the page to see the latest version.');
+	});
+
+	it('writes only over the revision it read', async () => {
+		const tagged = () => {
+			const res = json(STORED);
+			res.headers.set('ETag', '"12"');
+			return res;
+		};
+		const { conditions } = await move(TO_REVIEW, { stored: tagged });
+		expect(conditions).toEqual(['"12"']);
+	});
+
+	// An engine whose content plugin sends no tag moves as it always did.
+	it('sends no condition when the read carried no tag', async () => {
+		const { conditions } = await move(TO_REVIEW);
+		expect(conditions).toEqual([null]);
+	});
+
+	it('says someone changed the entry when the write is refused for it', async () => {
+		const { out } = await move(TO_REVIEW, { write: () => json({ error: 'precondition failed' }, 412) });
+		expect(out.status).toBe(412);
+		expect(out.data?.error).toBe('Someone changed this entry after you opened it. Reload it to see the latest version.');
 	});
 
 	it('says an entry that is gone no longer exists', async () => {
