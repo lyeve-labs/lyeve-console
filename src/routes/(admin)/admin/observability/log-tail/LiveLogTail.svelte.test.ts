@@ -262,6 +262,27 @@ describe('LiveLogTail rows arriving', () => {
 		expect(at.top).toBe(220);
 	});
 
+	it('keeps following a reader who scrolled back to the bottom when the lines grow after', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
+
+		at.top = 100;
+		await fireEvent.scroll(box);
+		at.top = 200;
+		await fireEvent.scroll(box);
+		at.height = 308;
+
+		last().emit('log', entry('four'));
+		at.height = 328;
+		await tick();
+		await tick();
+		expect(at.top).toBe(228);
+	});
+
 	it('stays where the reader scrolled when a line arrives before their scroll reports', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
