@@ -39,6 +39,37 @@
 		boardColumns(field, entries).map((column) => ({ ...column, cards: column.cards.slice(0, drawn[column.id] ?? STEP) })),
 	);
 
+	/** The shortest the board gets, in pixels, and `max-h-80` below. Below it the page scrolls, because a shorter board shows too few cards. */
+	const FLOOR = 320;
+
+	/**
+	 * Sizes the board to the height its page has left, so the sideways
+	 * scrollbar and each column's Load more stay in the window and a column
+	 * scrolls while the page does not. The box is made taller than the window
+	 * for one read, so the space under it is measured whatever height it had,
+	 * and nothing is painted in between.
+	 */
+	function fitToPage(box: HTMLElement) {
+		let scroller = box.parentElement;
+		while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+		if (!scroller || typeof ResizeObserver === 'undefined') return;
+		const page = scroller;
+		const measure = () => {
+			box.style.maxHeight = 'none';
+			box.style.height = `${page.clientHeight * 2}px`;
+			const top = box.getBoundingClientRect().top - page.getBoundingClientRect().top - page.clientTop + page.scrollTop;
+			const below = page.scrollHeight - top - box.offsetHeight;
+			box.style.height = '';
+			box.style.maxHeight = `${Math.max(FLOOR, Math.floor(page.clientHeight - top - below))}px`;
+		};
+		measure();
+		// The window's height and the filters above the board both move the space it has.
+		const watch = new ResizeObserver(measure);
+		watch.observe(page);
+		if (page.firstElementChild) watch.observe(page.firstElementChild);
+		return () => watch.disconnect();
+	}
+
 	function onloadmore(column: string) {
 		drawn[column] = (drawn[column] ?? STEP) + STEP;
 	}
@@ -84,16 +115,20 @@
 	<p class="text-sm text-muted">{NOT_ALLOWED}</p>
 {/if}
 
-<!-- The columns scroll inside a board no taller than the window, so its
-     sideways scrollbar stays in reach. The board has no read-only form, so a
-     reader who may not move a card gets one with its handles taken out. -->
-<Board {columns} {label} {onmove} {onloadmore} level={3} class={['max-h-[80dvh]', !canMove && '[&_[data-handle]]:hidden'].filter(Boolean).join(' ')}>
-	{#snippet card(entry: BoardEntry)}
-		<a href={entry.href} class="relative hit-area font-medium text-fg transition-colors hover:text-brand">{entry.label}</a>
-		{#if entry.status}
-			<div class="mt-1">
-				<Badge tone={entry.status === 'published' ? 'success' : entry.status === 'archived' ? 'neutral' : 'warn'}>{entry.status}</Badge>
-			</div>
-		{/if}
-	{/snippet}
-</Board>
+<!-- The columns scroll inside a board sized to the space the page has left.
+     Until that is measured the board is drawn at its floor, so the page never
+     overflows and its scrollbar never comes and goes. The board has no
+     read-only form, so a reader who may not move a card gets one with its
+     handles taken out. -->
+<div class="flex max-h-80 min-h-0 flex-col" {@attach fitToPage}>
+	<Board {columns} {label} {onmove} {onloadmore} level={3} class={canMove ? '' : '[&_[data-handle]]:hidden'}>
+		{#snippet card(entry: BoardEntry)}
+			<a href={entry.href} class="relative hit-area font-medium text-fg transition-colors hover:text-brand">{entry.label}</a>
+			{#if entry.status}
+				<div class="mt-1">
+					<Badge tone={entry.status === 'published' ? 'success' : entry.status === 'archived' ? 'neutral' : 'warn'}>{entry.status}</Badge>
+				</div>
+			{/if}
+		{/snippet}
+	</Board>
+</div>
