@@ -139,8 +139,8 @@ describe('flow editor page', () => {
 	it('renders the palette grouped by category from the catalog, without the triggers', () => {
 		const { getByTestId } = setup();
 		const palette = getByTestId('node-palette');
-		const groups = [...palette.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
-		expect(groups).toEqual(['Data', 'Transform', 'Control', 'Output', 'Email plugin']);
+		const groups = [...palette.querySelectorAll<HTMLElement>('[data-category]')].map((s) => s.dataset.category);
+		expect(groups).toEqual(['data', 'transform', 'control', 'output', 'email']);
 		expect(palette.querySelector('[data-node-type="content.query"]')).toBeTruthy();
 		expect(palette.querySelector('[data-node-type="trigger.http"]')).toBeNull();
 		expect(palette.querySelector('[data-node-type="note"]')).toBeTruthy();
