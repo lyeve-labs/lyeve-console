@@ -104,8 +104,11 @@
 		kept ?? (limited ? conditionFor({ own: chosen('own'), parent: chosen('parent') ? parent : '' }) : null),
 	);
 
+	let opener: Element | null = null;
+
 	/** Open the drawer on a role's rule for a resource, or on a new resource for null. */
 	export function edit(role: string, schema: string | null) {
+		opener = document.activeElement;
 		const perm = schema ? rules.rule(role, schema) : undefined;
 		// A new rule starts from what applies now, its parent's actions,
 		// because saving it replaces them on this resource.
@@ -128,6 +131,12 @@
 	const saveRule = tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure') open = false;
 		await update({ reset: false });
+		if (result.type !== 'success') return;
+		// Applying a success moves the focus to the body. The button that added
+		// a rule is disabled once every resource has one, so the focus then goes
+		// to the filter above the rules.
+		if (opener instanceof HTMLElement) opener.focus();
+		if (document.activeElement !== opener) document.getElementById('schema-filter')?.focus();
 	});
 </script>
 

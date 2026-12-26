@@ -897,6 +897,59 @@ describe('after a rule is removed', () => {
 	});
 });
 
+describe('after a rule is saved', () => {
+	const open = async (view: ReturnType<typeof setup>, name: string) => {
+		const trigger = view.getByRole('button', { name }) as HTMLButtonElement;
+		trigger.focus();
+		await fireEvent.click(trigger);
+		return trigger;
+	};
+	// SvelteKit moves the focus to the body when it applies a success.
+	const save = async (type: EnhanceResult['type'], applied: () => Promise<void> = async () => {}) => {
+		const callback = (await forms.byAction.get('?/upsert')!({})) as EnhanceCallback;
+		await callback({
+			result: { type },
+			update: async () => {
+				await applied();
+				(document.activeElement as HTMLElement | null)?.blur();
+			},
+		});
+	};
+
+	it('says so in a message that clears itself', async () => {
+		const view = setup();
+		const props = { data: { permissions: [permission], schemas: [{ name: 'article' }], entitlements } };
+		expect(view.queryByText('Rule saved.')).toBeNull();
+		await view.rerender({ ...props, form: { success: true, saved: 'rule' } } as never);
+		const note = await view.findByText('Rule saved.');
+		expect(note.closest('[aria-live="polite"]')).toBeTruthy();
+		await view.rerender({ ...props, form: { success: true, saved: 'role' } } as never);
+		await vi.waitFor(() => expect(view.queryByText('Rule saved.')).toBeNull());
+	});
+
+	it('returns the focus to the button that opened the drawer', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Edit rule for editor on article');
+		await save('success');
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it('moves the focus to the filter when that button is disabled by the save', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Add a content type rule for editor');
+		await save('success', async () => {
+			trigger.disabled = true;
+		});
+		expect(document.activeElement).toBe(document.getElementById('schema-filter'));
+	});
+
+	it('leaves the focus in the drawer when the save is refused', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Edit rule for editor on article');
+		await save('failure');
+		expect(document.activeElement).not.toBe(trigger);
+	});
+});
 
 describe('a refusal shown on the page', () => {
 	const link = 'https://shop.example.com/pricing?plan=basic';
