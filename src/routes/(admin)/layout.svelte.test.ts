@@ -366,8 +366,8 @@ describe('admin shell focus mode', () => {
 		expect(sidebarAway()).toBe(false);
 	});
 
-	it('names the home link on the rail, where the wordmark is gone', async () => {
-		// From md to lg the kit draws the sidebar as the rail by itself.
+	// From md to lg the kit draws the sidebar as the rail by itself.
+	const bandViewport = () =>
 		Object.defineProperty(window, 'matchMedia', {
 			writable: true,
 			value: (query: string) => ({
@@ -376,6 +376,38 @@ describe('admin shell focus mode', () => {
 				removeEventListener() {},
 			}),
 		});
+
+	it('puts the rail the kit draws from md to lg away too, and brings it back after', async () => {
+		bandViewport();
+		render(AdminLayout, { props: { data, children: FocusChild } as never });
+		await tick();
+		expect(screen.getByTestId('app-rail')).toBeTruthy();
+
+		await fireEvent.click(screen.getByTestId('ask-focus'));
+		expect(sidebarAway()).toBe(true);
+		expect(screen.queryByTestId('app-rail')).toBeNull();
+
+		await fireEvent.click(screen.getByTestId('ask-focus'));
+		expect(sidebarAway()).toBe(false);
+		expect(screen.getByTestId('app-rail')).toBeTruthy();
+	});
+
+	it('leaves a sidebar the reader had collapsed collapsed after focus mode, and stores nothing', async () => {
+		document.cookie = 'lyeve-admin-sidebar-collapsed=; path=/; max-age=0';
+		setViewport(false);
+		render(AdminLayout, { props: { data: { ...data, sidebarCollapsed: true }, children: FocusChild } as never });
+		await tick();
+		const stored = document.cookie;
+
+		await fireEvent.click(screen.getByTestId('ask-focus'));
+		await fireEvent.click(screen.getByTestId('ask-focus'));
+		expect(sidebarAway()).toBe(true);
+		expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeTruthy();
+		expect(document.cookie).toBe(stored);
+	});
+
+	it('names the home link on the rail, where the wordmark is gone', async () => {
+		bandViewport();
 		render(AdminLayout, { props: { data, children: FocusChild } as never });
 		await tick();
 		const rail = screen.getByTestId('app-rail');
