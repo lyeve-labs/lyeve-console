@@ -1,11 +1,12 @@
 /**
  * The assistant's event stream, read into typed events.
  *
- * The AI plugin answers a prompt with server-sent events: message, plan,
- * step, proposal, usage, done and error. The console's own route passes the
- * stream through unchanged, and the panel reads it here. Every text in it is
- * shown as plain text, never as Markdown or HTML, so nothing in a reply can
- * load an image or open a link on its own.
+ * The AI plugin answers a prompt with server-sent events: delta, message,
+ * plan, step, proposal, usage, done and error. A delta is the next piece of a
+ * message, and the message that follows holds the whole text. The console's
+ * own route passes the stream through unchanged, and the panel reads it here.
+ * Every text in it is shown as plain text, never as Markdown or HTML, so
+ * nothing in a reply can load an image or open a link on its own.
  */
 
 export type PlanStatus = 'now' | 'next' | 'done';
@@ -74,6 +75,7 @@ export interface Usage {
 }
 
 export type AssistantEvent =
+	| { type: 'delta'; text: string }
 	| { type: 'message'; text: string }
 	| { type: 'plan'; entries: PlanEntry[] }
 	| { type: 'step'; step: Step }
@@ -89,8 +91,9 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export function readEvent(name: string, data: unknown): AssistantEvent | null {
 	if (!isObject(data)) return null;
 	switch (name) {
+		case 'delta':
 		case 'message':
-			return typeof data.text === 'string' ? { type: 'message', text: data.text } : null;
+			return typeof data.text === 'string' ? { type: name, text: data.text } : null;
 		case 'plan': {
 			if (!Array.isArray(data.entries)) return null;
 			const entries = data.entries.filter(isObject).map((e) => ({

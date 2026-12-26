@@ -21,9 +21,10 @@
 	import { ICON } from '#lib/icon.ts';
 	import { formatUsd, formatCount } from '#lib/format.ts';
 	import { methodTone } from '#lib/tones.ts';
-	import type { AssistantSession, PageContext } from '#lib/assistant/session.svelte.ts';
+	import type { AssistantSession, PageContext, Turn } from '#lib/assistant/session.svelte.ts';
 	import { refusalSentence, retryable } from '#lib/assistant/refusal.ts';
 	import type { ApiProposal, FlowProposal } from '#lib/assistant/events.ts';
+	import { untrack } from 'svelte';
 	import type { Action } from 'svelte/action';
 
 	let {
@@ -70,8 +71,8 @@
 	}
 
 	/**
-	 * Settles a draft, whose buttons then leave the card, and puts focus in
-	 * the message box rather than letting it fall to the page.
+	 * Runs an action whose button then leaves the panel, and puts focus in the
+	 * message box rather than letting it fall to the page.
 	 */
 	function settle(act: () => void) {
 		act();
@@ -132,6 +133,33 @@
 		}
 	}
 
+	/** What a screen reader hears of a turn once it is finished, or an empty string for one it does not. */
+	function spoken(turn: Turn): string {
+		switch (turn.kind) {
+			case 'message':
+				return turn.state === 'whole' ? turn.text : '';
+			case 'form':
+				return `Suggested values for ${turn.form || 'the form'}.`;
+			case 'flow':
+				return `${draftTitle(turn.proposal)}.`;
+			case 'proposal':
+				return `Request to review. ${effectWords(turn.proposal).label}. ${turn.proposal.method} ${turn.proposal.path}`;
+			default:
+				return '';
+		}
+	}
+
+	/** What became of a card once the reader decided on it, or an empty string before that. */
+	function outcome(turn: Turn): string {
+		if (turn.kind === 'flow' && turn.state === 'placed') return 'On the canvas. Save the flow to keep it.';
+		if (turn.kind === 'flow' && turn.state === 'discarded') return 'Discarded. The canvas did not change.';
+		if (turn.kind === 'proposal' && turn.state === 'rejected') return 'Rejected. Nothing was sent.';
+		return turn.kind === 'proposal' ? (turn.outcome ?? '') : '';
+	}
+
+	// The turns since the reader's last question.
+	const answer = $derived(session.turns.slice(session.turns.findLastIndex((t) => t.kind === 'person') + 1));
+
 	const json = (v: unknown) => JSON.stringify(v, null, 2);
 	const shown = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
 
@@ -144,6 +172,24 @@
 	);
 	const offerRetry = $derived(session.refusal === 'offline' || (session.refusal !== null && retryable(session.refusal)));
 	const offerSettings = $derived(administrator && (session.refusal === 'assistant_off' || session.refusal === 'ai_off'));
+
+	let list = $state<HTMLDivElement>();
+	let following = true;
+	const drawn = () => [session.turns, session.plan, session.steps, session.status];
+
+	// The list follows the answer only while the reader is at its end, which is
+	// read before each change is drawn. A pixel of slack covers a fractional
+	// scroll position, and any more would pull back a reader who scrolls up.
+	$effect.pre(() => {
+		drawn();
+		const el = untrack(() => list);
+		following = !el || el.scrollHeight - el.scrollTop - el.clientHeight <= 1;
+	});
+	$effect(() => {
+		drawn();
+		if (list && following) list.scrollTop = list.scrollHeight;
+	});
+
 	const stepsDone = $derived(session.steps.filter((s) => s.status !== 'running').length);
 </script>
 
@@ -168,7 +214,18 @@
 		{/if}
 	</div>
 
-	<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4" aria-live="polite" aria-busy={session.working}>
+	<!-- A tab stop, so the arrow keys scroll it in Safari too, which gives a
+	     scrolling box none of its own. -->
+	<!-- ui-consistency: allow nested-interactive - the box is a scrolling group, not a control, and pressing it does nothing. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div
+		bind:this={list}
+		role="group"
+		aria-label="Conversation"
+		tabindex="0"
+		class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+		data-testid="assistant-turns"
+	>
 		{#if session.turns.length === 0 && session.status !== 'refused'}
 			<EmptyState
 				title="Ask the assistant"
@@ -180,7 +237,12 @@
 			{#if turn.kind === 'person'}
 				<p class="ms-8 self-end whitespace-pre-wrap break-words rounded-lg bg-surface-2 px-3 py-2 text-sm text-fg" data-turn="person">{turn.text}</p>
 			{:else if turn.kind === 'message'}
-				<p class="whitespace-pre-wrap break-words text-sm text-fg" data-turn="message">{turn.text}</p>
+				<div>
+					<p class="whitespace-pre-wrap break-words text-sm text-fg" data-turn="message">{turn.text}</p>
+					{#if turn.state === 'stopped' || turn.state === 'interrupted'}
+						<div class="mt-1"><Badge tone="neutral" size="sm">{turn.state === 'stopped' ? 'Stopped' : 'Interrupted'}</Badge></div>
+					{/if}
+				</div>
 			{:else if turn.kind === 'failure'}
 				<Alert tone="danger">
 					<span>{turn.text}</span>
@@ -278,10 +340,8 @@
 						{#if turn.state === 'waiting'}
 							<Button size="sm" disabled={hold !== ''} onclick={() => putOnCanvas(turn.id)}>Put on canvas</Button>
 							<Button size="sm" variant="ghost" onclick={() => settle(() => session.discard(turn.id))}>Discard</Button>
-						{:else if turn.state === 'placed'}
-							<p class="text-xs text-muted">On the canvas. Save the flow to keep it.</p>
 						{:else}
-							<p class="text-xs text-muted">Discarded. The canvas did not change.</p>
+							<p class="text-xs text-muted">{outcome(turn)}</p>
 						{/if}
 					</div>
 				</section>
@@ -327,68 +387,70 @@
 								Run
 							</Button>
 							<Button size="sm" variant="ghost" disabled={turn.state === 'running'} onclick={() => session.reject(turn.id)}>Reject</Button>
-						{:else if turn.state === 'rejected'}
-							<p class="text-xs text-muted">Rejected. Nothing was sent.</p>
 						{:else}
-							<p class="text-xs {turn.state === 'failed' ? 'text-danger' : 'text-muted'}">{turn.outcome}</p>
+							<p class="text-xs {turn.state === 'failed' ? 'text-danger' : 'text-muted'}">{outcome(turn)}</p>
 						{/if}
 					</div>
 				</section>
 			{/if}
 		{/each}
 
-		{#if session.plan.length > 0}
-			<section class="rounded-lg border border-line" data-testid="assistant-plan">
-				<h3 class="border-b border-line px-3 py-2 text-sm font-semibold text-fg">To do</h3>
-				<ul class="flex flex-col gap-2 px-3 py-2 text-sm">
-					{#each session.plan as entry, i (i)}
-						<li class="flex items-start gap-2">
-							<span class="mt-0.5 shrink-0 {entry.status === 'done' ? 'text-success' : entry.status === 'now' ? 'text-brand' : 'text-faint'}" aria-hidden="true">
-								{#if entry.status === 'done'}
-									<Check size={ICON.sm} />
-								{:else if entry.status === 'now'}
-									<CircleDot size={ICON.sm} />
-								{:else}
-									<Circle size={ICON.sm} />
-								{/if}
-							</span>
-							<span class="min-w-0 flex-1">
-								<span class="block whitespace-pre-wrap break-words text-fg {entry.status === 'done' ? 'line-through decoration-faint' : ''}">{entry.title}</span>
-								{#if entry.detail}
-									<span class="block whitespace-pre-wrap break-words text-xs text-muted">{entry.detail}</span>
-								{/if}
-							</span>
-							<Badge tone={entry.status === 'done' ? 'success' : entry.status === 'now' ? 'brand' : 'neutral'} size="sm">
-								{entry.status === 'done' ? 'Done' : entry.status === 'now' ? 'Now' : 'Next'}
-							</Badge>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if session.working}
-			<p class="text-xs text-muted" data-testid="assistant-working">
-				Working{session.steps.length > 0 ? `, ${stepsDone} of ${formatCount(session.steps.length)} steps done: ${session.steps[session.steps.length - 1].title}` : ''}
-			</p>
-		{:else if session.status === 'stopped'}
-			<p class="text-xs text-muted">Stopped. Anything the assistant had not finished was not done.</p>
-		{:else if session.status === 'failed'}
-			<div>
-				<Button size="sm" variant="secondary" onclick={() => send(session.lastPrompt)}>Try again</Button>
-			</div>
-		{/if}
-
-		{#if session.status === 'refused'}
-			<Alert tone={offerRetry ? 'danger' : 'warn'}>
-				<span data-testid="assistant-refusal">{refusalText}</span>
-			</Alert>
-			{#if offerSettings}
-				<div><Button size="sm" variant="secondary" href="/admin/ai/settings">Open AI settings</Button></div>
-			{:else if offerRetry}
-				<div><Button size="sm" variant="secondary" onclick={() => send(session.lastPrompt)}>Try again</Button></div>
+		<!-- It stays mounted while empty, and the margin then takes back the gap
+		     the list would leave for it. -->
+		<div class="-mt-4 flex flex-col gap-4 has-[>*]:mt-0" aria-live="polite" data-testid="assistant-status">
+			{#if session.plan.length > 0}
+				<section class="rounded-lg border border-line" data-testid="assistant-plan">
+					<h3 class="border-b border-line px-3 py-2 text-sm font-semibold text-fg">To do</h3>
+					<ul class="flex flex-col gap-2 px-3 py-2 text-sm">
+						{#each session.plan as entry, i (i)}
+							<li class="flex items-start gap-2">
+								<span class="mt-0.5 shrink-0 {entry.status === 'done' ? 'text-success' : entry.status === 'now' ? 'text-brand' : 'text-faint'}" aria-hidden="true">
+									{#if entry.status === 'done'}
+										<Check size={ICON.sm} />
+									{:else if entry.status === 'now'}
+										<CircleDot size={ICON.sm} />
+									{:else}
+										<Circle size={ICON.sm} />
+									{/if}
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="block whitespace-pre-wrap break-words text-fg {entry.status === 'done' ? 'line-through decoration-faint' : ''}">{entry.title}</span>
+									{#if entry.detail}
+										<span class="block whitespace-pre-wrap break-words text-xs text-muted">{entry.detail}</span>
+									{/if}
+								</span>
+								<Badge tone={entry.status === 'done' ? 'success' : entry.status === 'now' ? 'brand' : 'neutral'} size="sm">
+									{entry.status === 'done' ? 'Done' : entry.status === 'now' ? 'Now' : 'Next'}
+								</Badge>
+							</li>
+						{/each}
+					</ul>
+				</section>
 			{/if}
-		{/if}
+
+			{#if session.working}
+				<p class="text-xs text-muted" data-testid="assistant-working">
+					Working{session.steps.length > 0 ? `, ${stepsDone} of ${formatCount(session.steps.length)} steps done: ${session.steps[session.steps.length - 1].title}` : ''}
+				</p>
+			{:else if session.status === 'stopped'}
+				<p class="text-xs text-muted">Stopped. Anything the assistant had not finished was not done.</p>
+			{:else if session.status === 'failed'}
+				<div>
+					<Button size="sm" variant="secondary" onclick={() => send(session.lastPrompt)}>Try again</Button>
+				</div>
+			{/if}
+
+			{#if session.status === 'refused'}
+				<Alert tone={offerRetry ? 'danger' : 'warn'}>
+					<span data-testid="assistant-refusal">{refusalText}</span>
+				</Alert>
+				{#if offerSettings}
+					<div><Button size="sm" variant="secondary" href="/admin/ai/settings">Open AI settings</Button></div>
+				{:else if offerRetry}
+					<div><Button size="sm" variant="secondary" onclick={() => send(session.lastPrompt)}>Try again</Button></div>
+				{/if}
+			{/if}
+		</div>
 
 		{#if session.usage && !session.working}
 			<p class="text-xs text-faint">{session.usage.model}, {session.usage.tokens_in + session.usage.tokens_out} tokens{session.usage.cost ? `, ${formatUsd(session.usage.cost)}` : ''}</p>
@@ -410,7 +472,7 @@
 		<Textarea label="Message" rows={3} bind:value={session.composer} hint="Enter sends. Shift+Enter starts a new line." />
 		<div class="flex items-center justify-end gap-2">
 			{#if session.working}
-				<Button size="sm" variant="secondary" onclick={() => session.stop()}>
+				<Button size="sm" variant="secondary" onclick={() => settle(() => session.stop())}>
 					<Square size={ICON.sm} aria-hidden="true" />
 					Stop
 				</Button>
@@ -422,4 +484,19 @@
 			{/if}
 		</div>
 	</form>
+
+	<!-- The list above is not a live region, because a screen reader would read
+	     every piece of a reply as it is written, and the buttons of a new card.
+	     Each finished turn is added here instead, and stays until the next
+	     question. The outcome of a card is added too, however old the card. -->
+	<div class="sr-only" aria-live="polite" data-testid="assistant-announced">
+		{#each answer as turn (turn.id)}
+			{@const words = spoken(turn)}
+			{#if words}<div>{words}</div>{/if}
+		{/each}
+		{#each session.turns as turn (turn.id)}
+			{@const result = outcome(turn)}
+			{#if result}<div>{result}</div>{/if}
+		{/each}
+	</div>
 </div>

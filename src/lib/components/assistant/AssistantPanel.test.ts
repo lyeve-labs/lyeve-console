@@ -4,12 +4,15 @@ import { flushSync, tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AssistantPanel from './AssistantPanel.svelte';
 import { AssistantSession } from '#lib/assistant/session.svelte.ts';
-import { fakeFetch, frame, refusedWith, sse } from '#lib/assistant/test-support.ts';
+import { fakeFetch, frame, liveAnswer, refusedWith, sse } from '#lib/assistant/test-support.ts';
 import { AssistantScreen } from '#lib/assistant/screen.svelte.ts';
 
 afterEach(cleanup);
 
 const page = () => ({ path: '/admin', title: 'Dashboard' });
+
+/** What the hidden live region holds, one entry for each announcement. */
+const announced = () => [...screen.getByTestId('assistant-announced').children].map((e) => e.textContent);
 
 async function answered(administrator: boolean, ...answer: (() => Response)[]) {
 	const session = new AssistantSession({ fetch: fakeFetch(...answer).fn });
@@ -50,6 +53,7 @@ describe('AssistantPanel', () => {
 		);
 		expect(container.textContent).toContain('m, 7 tokens, $0.01');
 		expect(container.textContent).not.toContain('$0.010000');
+		expect(screen.getByText('m, 7 tokens, $0.01').closest('[aria-live]')).toBeNull();
 	});
 
 	it('shows a proposed request in full before it runs', async () => {
@@ -117,6 +121,88 @@ describe('AssistantPanel', () => {
 		await answered(false, sse(frame('error', { message: 'The AI provider did not answer. Try again in a moment.' })));
 		expect(screen.getByText('The AI provider did not answer. Try again in a moment.')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+	});
+});
+
+describe('AssistantPanel as a reply is written', () => {
+	const delta = (text: string) => frame('delta', { text });
+
+	async function writing() {
+		const live = liveAnswer();
+		const session = new AssistantSession({ fetch: fakeFetch(live.answer).fn });
+		const { container } = render(AssistantPanel, { props: { session, administrator: false, page } });
+		const asking = session.ask('Help', page());
+		await live.read();
+		const list = screen.getByTestId('assistant-turns');
+		const reply = () => container.querySelector<HTMLElement>('[data-turn="message"]');
+		return { live, session, asking, list, reply };
+	}
+
+	it('announces a reply once it is whole, and none of its pieces', async () => {
+		const { live, asking, reply } = await writing();
+		await live.send(delta('Two new '));
+		await live.send(delta('fields cov'));
+		expect(reply()!.textContent).toBe('Two new fields cov');
+		expect(reply()!.closest('[aria-live]')).toBeNull();
+		expect(announced()).toEqual([]);
+		await live.send(frame('message', { text: 'Two new fields cover this.' }), frame('done', {}));
+		live.end();
+		await asking;
+		await live.read();
+		expect(reply()!.textContent).toBe('Two new fields cover this.');
+		expect(announced()).toEqual(['Two new fields cover this.']);
+	});
+
+	it('announces a proposed request by what it does, then its outcome, and none of its buttons', async () => {
+		const proposal = { id: 'c', kind: 'api', operation_id: 'del', method: 'DELETE', path: '/api/admin/webhooks/w1', effect: 'delete' };
+		const { container } = await answered(false, sse(frame('proposal', proposal), frame('done', {})));
+		const card = container.querySelector<HTMLElement>('[data-turn="proposal"]')!;
+		expect(announced()).toEqual(['Request to review. Deletes data. DELETE /api/admin/webhooks/w1']);
+		expect(card.closest('[aria-live]') ?? card.querySelector('[aria-live]')).toBeNull();
+		await fireEvent.click(within(card).getByRole('button', { name: 'Reject' }));
+		expect(within(card).getByText('Rejected. Nothing was sent.')).toBeTruthy();
+		expect(announced().slice(1)).toEqual(['Rejected. Nothing was sent.']);
+	});
+
+	it('keeps a stopped reply on screen, marked as stopped and not announced', async () => {
+		const { live, asking, reply } = await writing();
+		await live.send(delta('Two new fields cov'));
+		await fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+		live.fail();
+		await asking;
+		await live.read();
+		expect(reply()!.textContent).toBe('Two new fields cov');
+		expect(within(reply()!.parentElement!).getByText('Stopped')).toBeTruthy();
+		expect(announced()).toEqual([]);
+		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
+	});
+
+	it('marks a reply cut off partway as interrupted, above the failure and Try again', async () => {
+		const { container } = await answered(false, sse(delta('Two new fields cov')));
+		const kept = container.querySelector<HTMLElement>('[data-turn="message"]')!;
+		expect(kept.textContent).toBe('Two new fields cov');
+		expect(within(kept.parentElement!).getByText('Interrupted')).toBeTruthy();
+		expect(screen.queryByText('Stopped')).toBeNull();
+		const failure = screen.getByText('The answer stopped before it finished. Try again.');
+		expect(kept.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+		expect(announced()).toEqual([]);
+	});
+
+	it('follows the text at the end of the list, and stays put once the reader scrolls up', async () => {
+		const { live, list } = await writing();
+		// jsdom lays nothing out, so the list's height grows with its text here.
+		const height = () => 300 + 10 * (list.textContent ?? '').length;
+		Object.defineProperties(list, { clientHeight: { get: () => 200 }, scrollHeight: { get: height } });
+		list.scrollTop = height() - 200;
+		await live.send(delta('Two new '));
+		expect(list.scrollTop).toBe(height());
+		list.scrollTop = 120;
+		await live.send(delta('fields'));
+		expect(list.scrollTop).toBe(120);
+		list.scrollTop = height() - 200;
+		await live.send(delta(' cover this'));
+		expect(list.scrollTop).toBe(height());
 	});
 });
 
