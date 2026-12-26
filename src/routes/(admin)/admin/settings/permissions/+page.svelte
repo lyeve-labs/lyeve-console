@@ -196,10 +196,10 @@
 		if (result.type === 'success') document.getElementById('schema-filter')?.focus();
 	};
 
-	let roleOpen = $state(false);
+	let roleDrawer = $state<RoleDrawer>();
 	function openRole() {
 		failures.opened();
-		roleOpen = true;
+		roleDrawer?.create();
 	}
 </script>
 
@@ -245,10 +245,15 @@
 			{#snippet children()}{pageError}{/snippet}
 		</Alert>
 	{/if}
-	{#if form && 'saved' in form && form.saved === 'rule'}
-		<!-- A rule far down the matrix is saved with the top of the page out of
-		     view, so the message stays at the top of what is on screen. -->
-		<Alert tone="success" autoDismiss class="sticky top-4 z-10 rounded-lg bg-surface">Rule saved.</Alert>
+	{#if form && 'saved' in form}
+		<!-- A closed message stays closed, so each save draws a new one. A rule
+		     far down the matrix is saved with the top of the page out of view, so
+		     the message stays at the top of what is on screen. -->
+		{#key form}
+			<Alert tone="success" autoDismiss class="sticky top-4 z-10 rounded-lg bg-surface">
+				{form.saved === 'role' ? 'Role created.' : 'Rule saved.'}
+			</Alert>
+		{/key}
 	{/if}
 
 	{#if loadGate}
@@ -469,7 +474,7 @@
 </form>
 
 <RoleDrawer
-	bind:open={roleOpen}
+	bind:this={roleDrawer}
 	error={textOf(freshIn('role'))}
 	refused={formRefusal(freshIn('role'))}
 />

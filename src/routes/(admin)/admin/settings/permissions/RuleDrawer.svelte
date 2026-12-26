@@ -6,6 +6,7 @@
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { returnFocus } from './return-focus';
 
 	const drawerEdits = unsavedEdits();
 	import {
@@ -141,12 +142,7 @@
 	const saveRule = tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure') open = false;
 		await update({ reset: false });
-		if (result.type !== 'success') return;
-		// Applying a success moves the focus to the body. The button that added
-		// a rule is disabled once every resource has one, so the focus then goes
-		// to the filter above the rules.
-		if (opener instanceof HTMLElement) opener.focus();
-		if (document.activeElement !== opener) document.getElementById('schema-filter')?.focus();
+		if (result.type === 'success') returnFocus(opener);
 	});
 </script>
 

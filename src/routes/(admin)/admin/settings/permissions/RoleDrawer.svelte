@@ -5,6 +5,7 @@
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { returnFocus } from './return-focus';
 
 	const drawerEdits = unsavedEdits();
 
@@ -25,6 +26,13 @@
 	} = $props();
 
 	let newRoleName = $state('');
+	let opener: Element | null = null;
+
+	/** Open the drawer from the control that has the focus, which gets it back after a save. */
+	export function create() {
+		opener = document.activeElement;
+		open = true;
+	}
 
 	const saveRole = tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure') {
@@ -32,6 +40,7 @@
 			newRoleName = '';
 		}
 		await update({ reset: false });
+		if (result.type === 'success') returnFocus(opener);
 	});
 </script>
 

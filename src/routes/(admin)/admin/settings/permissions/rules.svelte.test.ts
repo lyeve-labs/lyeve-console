@@ -64,6 +64,38 @@ describe('rule matrix', () => {
 		expect(m.markFor('super_admin', 'article', 'read')).toBe('exempt');
 	});
 
+	it('marks a write action as having no effect where the role cannot write entries', () => {
+		const m = matrix([rule('reviewer', '*', ['read', 'delete']), rule('reviewer', 'article', ['create', 'read'])]);
+		expect(m.markFor('reviewer', 'article', 'create')).toBe('no-effect');
+		expect(m.markFor('reviewer', 'article', 'read')).toBe('stored');
+		expect(m.markFor('reviewer', 'article', 'update')).toBe('none');
+		expect(m.markFor('reviewer', '*', 'delete')).toBe('no-effect');
+		expect(m.markFor('reviewer', 'page', 'delete')).toBe('no-effect');
+		expect(m.markText('reviewer', 'article', 'create')).toBe(
+			'reviewer is denied create on article. The action has no effect in this rule. Only an editor, an admin or a super admin can create, update or delete entries.',
+		);
+		expect(m.markText('reviewer', 'page', 'delete')).toContain('The action has no effect in the wildcard rule.');
+		expect(m.markText('reviewer', 'article', 'delete')).toBe('reviewer is denied delete on article.');
+	});
+
+	it('counts no write action a role cannot use as granted in its summary', () => {
+		const m = matrix([rule('reviewer', '*', ['create', 'read'])]);
+		expect(m.summaryState('reviewer', 'create')).toBe('none');
+		expect(m.summaryText('reviewer', 'create')).toBe('reviewer is denied create on every content type. reviewer is denied create on every flow.');
+		expect(m.summaryText('reviewer', 'read')).toContain('reviewer is allowed read on every content type.');
+	});
+
+	it.each([
+		['editor', 'article'],
+		['admin', 'article'],
+		['@anonymous', 'article'],
+		['reviewer', 'flow:sync'],
+		['reviewer', 'reviews'],
+	])('draws a write action of %s on %s as allowed', (role, resource) => {
+		const m = matrix([rule(role, resource, ['create'])], ['article'], ['sync']);
+		expect(m.markFor(role, resource, 'create')).toBe('stored');
+	});
+
 	it('keeps the wildcard rule away from flows in the summary', () => {
 		const m = matrix([rule('editor', '*', ['read'])], ['article'], ['sync']);
 		expect(m.summaryState('editor', 'read')).toBe('some');
