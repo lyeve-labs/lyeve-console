@@ -150,10 +150,15 @@ export function datetimeInput(stored: unknown): string {
 	return dt ? formatLocalInput(dt) : String(stored);
 }
 
-/** The day a stored date or datetime falls on in UTC, as `YYYY-MM-DD`, or an empty string when it names none. */
-export function utcDay(stored: unknown): string {
+/**
+ * The day a stored value falls on, as `YYYY-MM-DD`, or an empty string when it
+ * names none. A date is its own day in every zone. A datetime falls on a day
+ * of the reader's zone, the one its form control shows.
+ */
+export function dayOf(f: SchemaField, stored: unknown): string {
 	const dt = toInstant(stored, 'utc');
-	return dt ? formatUtcInstant(dt).slice(0, 10) : '';
+	if (!dt) return '';
+	return (f.field_type === 'datetime' ? formatLocalInput(dt) : formatUtcInstant(dt)).slice(0, 10);
 }
 
 /** A local wall clock from the DateTimePicker as the UTC instant the API stores. */

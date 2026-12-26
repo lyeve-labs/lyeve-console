@@ -6,6 +6,9 @@ import type { SubmitFunction } from '$app/forms';
 const nav = vi.hoisted(() => ({ goto: vi.fn(async (_url: string, _opts?: unknown) => {}), afterNavigate: vi.fn(), beforeNavigate: vi.fn() }));
 vi.mock('$app/navigation', () => nav);
 
+const state = vi.hoisted(() => ({ navigating: { to: null as unknown, from: null as unknown } }));
+vi.mock('$app/state', () => state);
+
 const forms = vi.hoisted(() => ({ submits: new Map<string, SubmitFunction>() }));
 vi.mock('$app/forms', () => ({
 	enhance: (el: HTMLFormElement, fn?: SubmitFunction) => {
@@ -41,7 +44,10 @@ beforeEach(() => {
 	posted = [];
 	answer = { type: 'success', status: 200, data: {} };
 	update.mockClear();
-	nav.goto.mockClear();
+	nav.goto.mockReset();
+	nav.goto.mockImplementation(async () => {});
+	nav.afterNavigate.mockClear();
+	state.navigating = { to: null, from: null };
 	forms.submits.clear();
 	// The element posts to its own action, the way SvelteKit's enhance sends it.
 	vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement) {
@@ -58,7 +64,15 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+	vi.useRealTimers();
 });
+
+/** Runs what the page does after a navigation to `address`. */
+function arrive(address: string) {
+	const to = { url: new URL(`http://admin/admin/content/posts${address}`) };
+	for (const [after] of nav.afterNavigate.mock.calls) after({ from: null, to });
+}
 
 function show(query: string, rows: ReturnType<typeof row>[], { fields = [TITLE, STAGE, DUE] as unknown[], actions = null as string[] | null, total = rows.length, month = null as string | null } = {}) {
 	const schemaDef = { name: 'posts', display_name: 'Posts', fields, with_draft_publish: false, with_updated_at: false } as unknown as Schema;
@@ -215,16 +229,85 @@ describe('the calendar', () => {
 		expect(screen.getByText('Showing 1 entry whose Due Date falls on these days.')).toBeTruthy();
 	});
 
-	it('puts an instant on its day in UTC, the zone every time in the console is in', () => {
-		show('layout=calendar', [row('e1', { title: 'Late', starts_at: '2026-12-24T23:30:00-05:00' })], { fields: [TITLE, STARTS], month: '2026-12' });
-		expect(day('2026-12-25').getByRole('link', { name: 'Late' })).toBeTruthy();
+	// The edit page shows an instant in the reader's zone, and the calendar
+	// marks the reader's own today.
+	it.each([
+		['Europe/Berlin', '2026-12-25'],
+		['America/New_York', '2026-12-24'],
+	])('puts an instant on the day it falls on in %s, beside the same today', async (zone, on) => {
+		vi.stubEnv('TZ', zone);
+		vi.useFakeTimers({ now: new Date('2026-12-24T23:30:00Z'), toFake: ['Date'] });
+		show('layout=calendar', [row('e1', { title: 'Late', starts_at: '2026-12-24T23:30:00Z' })], { fields: [TITLE, STARTS], month: '2026-12' });
+		await waitFor(() => expect(day(on).getByRole('link', { name: 'Late' })).toBeTruthy());
+		expect(document.querySelector('[aria-current="date"]')?.getAttribute('data-day')).toBe(on);
+	});
+
+	it('keeps a date with no time on its own day in every zone', () => {
+		vi.stubEnv('TZ', 'America/New_York');
+		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
+		expect(day('2026-12-24').getByRole('link', { name: 'Launch' })).toBeTruthy();
+	});
+
+	it('does not count an entry the wider read brought from outside the days on screen', async () => {
+		vi.stubEnv('TZ', 'Europe/Berlin');
+		show('layout=calendar', [
+			row('e1', { title: 'In', starts_at: '2026-12-24T10:00:00Z' }),
+			row('e2', { title: 'Out', starts_at: '2026-11-28T10:00:00Z' }),
+		], { fields: [TITLE, STARTS], month: '2026-12' });
+		await waitFor(() => expect(screen.getByText('Showing 1 entry whose Starts At falls on these days.')).toBeTruthy());
+	});
+
+	it('opens the reader\'s own month when the server\'s month is another', async () => {
+		vi.stubEnv('TZ', 'Europe/Berlin');
+		vi.useFakeTimers({ now: new Date('2026-12-31T23:30:00Z'), toFake: ['Date'] });
+		show('layout=calendar', [], { month: '2026-12' });
+		arrive('?layout=calendar&field=due_date');
+		expect(nav.goto).toHaveBeenCalledWith(expect.stringContaining('month=2027-01'), { replace: true, reset: false });
+		nav.goto.mockClear();
+		arrive('?layout=calendar&field=due_date&month=2026-12');
+		expect(nav.goto).not.toHaveBeenCalled();
 	});
 
 	it('moves by month through the address', async () => {
 		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
 		await fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
-		expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
 		expect(nav.goto).toHaveBeenCalledWith(expect.stringContaining('layout=calendar&field=due_date&month=2027-01'), { reset: false });
+		// The month on screen is the one whose entries are loaded.
+		expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
+	});
+
+	it('says a month is loading until its entries are here', () => {
+		const route = { route: { id: '/(admin)/admin/content/[schema]' } };
+		state.navigating = { to: route, from: route };
+		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
+		expect(screen.getByText('Loading entries')).toBeTruthy();
+		expect(screen.getByRole('grid').closest('[aria-busy="true"]')).toBeTruthy();
+	});
+
+	it('stays on the month it shows and says so when the next one could not load', async () => {
+		const route = { route: { id: '/(admin)/admin/content/[schema]' } };
+		nav.goto.mockImplementation(async () => {
+			// A failed navigation never clears `navigating`.
+			state.navigating = { to: route, from: route };
+			throw new TypeError('Failed to fetch');
+		});
+		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12' });
+		await fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toContain('Could not load that month. Try again.');
+		expect(alert.textContent).not.toContain('Failed to fetch');
+		expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
+		expect(day('2026-12-24').getByRole('link', { name: 'Launch' })).toBeTruthy();
+		expect(screen.queryByText('Loading entries')).toBeNull();
+	});
+
+	it('remembers the view without its layout, so a plain address opens the table', () => {
+		const cookie = vi.spyOn(document, 'cookie', 'set');
+		show('sort=title&layout=calendar', [], { month: '2026-12' });
+		arrive('?sort=title&layout=calendar&field=due_date&month=2026-12');
+		const written = decodeURIComponent(cookie.mock.lastCall?.[0] ?? '');
+		expect(written).toContain('sort=title');
+		expect(written).not.toContain('layout');
 	});
 
 	it('still draws a month with no entries, so the reader can leave it', () => {
@@ -233,20 +316,10 @@ describe('the calendar', () => {
 		expect(screen.getByText('Showing 0 entries whose Due Date falls on these days.')).toBeTruthy();
 	});
 
-	it('says how many entries it read when there are more', () => {
+	it('says there may be more when it did not read them all', () => {
 		show('layout=calendar', [row('e1', { title: 'Launch', due_date: '2026-12-24' })], { month: '2026-12', total: 812 });
-		expect(screen.getByText('Showing 1 of 812 entries whose Due Date falls on these days. Add a filter to see the others.')).toBeTruthy();
-	});
-
-	// With "any filter" the days cannot narrow the read, so the total counts
-	// entries of every month.
-	it('does not count entries of other months as on these days', () => {
-		show('layout=calendar&match=any&filters[title][contains]=a&filters[stage][eq]=draft', [
-			row('e1', { title: 'Launch', due_date: '2026-12-24' }),
-			row('e2', { title: 'Old', due_date: '2020-01-01' }),
-		], { month: '2026-12', total: 812 });
 		expect(
-			screen.getByText('Showing 1 entry whose Due Date falls on these days, from the first 2 of 812 that match the filters. Add a filter to see the others.'),
+			screen.getByText('Showing 1 entry whose Due Date falls on these days. There may be more. Add a filter to see the others.'),
 		).toBeTruthy();
 	});
 });

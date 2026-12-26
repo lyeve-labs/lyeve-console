@@ -34,6 +34,7 @@
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
@@ -55,8 +56,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
 	import { hides, may } from '#lib/utils/content-access.ts';
-	import { utcDay } from '#lib/utils/content-form.ts';
-	import { narrowsToDays } from '#lib/utils/entry-layouts.ts';
+	import { datetimeInput, dayOf } from '#lib/utils/content-form.ts';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import {
 		FAMILY_OPS,
@@ -381,13 +381,40 @@
 		if (layout) void goto(viewHref({ ...view, layout: { ...layout, field } }), { reset: false });
 	}
 
-	// The month moves as soon as the reader turns it, and its entries follow
-	// with the load the turn asks for.
-	let month = $derived(data.month ?? undefined);
+	// The calendar draws the month whose entries are loaded, so a month never
+	// looks empty while its entries are on their way or after they failed.
+	let turnFailed = $state(false);
+	let calendarBox = $state<HTMLElement>();
+	// A navigation that fails never clears `navigating`.
+	const turning = $derived(
+		layout?.kind === 'calendar' && !turnFailed && !!navigating.to && navigating.to.route.id === navigating.from?.route.id,
+	);
 
-	function openMonth() {
-		void goto(viewHref(view, { month }), { reset: false });
+	async function openMonth(month: string, replace = false) {
+		const inGrid = () => !!document.activeElement?.closest('[role="grid"]');
+		const byKey = inGrid();
+		turnFailed = false;
+		try {
+			await goto(viewHref(view, { month }), { ...(replace ? { replace } : {}), reset: false });
+		} catch {
+			turnFailed = true;
+			return;
+		}
+		// The arrow keys asked for a day of a month that was not drawn yet. The
+		// calendar keeps that day as its one tab stop.
+		await tick();
+		// A link inside the day it left is gone, and the focus with it.
+		if (byKey && (inGrid() || document.activeElement === document.body)) calendarBox?.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus();
 	}
+
+	// A datetime falls on a day of the reader's zone, which only the browser
+	// knows, so those entries are placed once the page is in it. The grid keeps
+	// its size, and a date has no zone and is placed from the start.
+	let inBrowser = $state(false);
+	$effect(() => {
+		inBrowser = true;
+	});
+	const placed = $derived(inBrowser || layoutField?.field_type !== 'datetime');
 
 	const entryHref = $derived((id: string) => `${path}/${id}${rowQuery}`);
 	const boardEntries = $derived(
@@ -399,25 +426,27 @@
 			status: data.schemaDef.with_draft_publish ? String(e.data._status ?? 'published') : undefined,
 		})),
 	);
-	const calendarItems = $derived(
-		entries.map((e) => ({ id: e.id, label: nameOf(e), date: utcDay(e.data[layout?.field ?? '']), href: entryHref(e.id) })),
-	);
+	const calendarItems = $derived.by(() => {
+		if (!placed || !layoutField || !data.month) return [];
+		const days = calendarRange(data.month);
+		return entries
+			.map((e) => ({ id: e.id, label: nameOf(e), date: dayOf(layoutField, e.data[layoutField.name]), href: entryHref(e.id) }))
+			.filter((item) => item.date >= days.start && item.date <= days.end);
+	});
 
 	/** How much of the content type a board or a calendar shows, or nothing for a board that shows all of it. */
 	const layoutNote = $derived.by(() => {
-		const read = formatCount(entries.length);
 		const more = data.total > entries.length;
-		const of = more ? ` of ${formatCount(data.total)}` : '';
-		const others = more ? ' Add a filter to see the others.' : '';
-		if (layout?.kind === 'board') return more ? `Showing ${read}${of} entries.${others}` : '';
-		if (layout?.kind !== 'calendar' || !data.month) return '';
-		const falls = `whose ${humanizeFieldName(layout.field)} falls on these days`;
-		if (narrowsToDays(view)) return `Showing ${read}${of} ${plural(data.total, 'entry', 'entries')} ${falls}.${others}`;
-		// The read holds entries of every month, so only the ones drawn count.
-		const days = calendarRange(data.month);
-		const n = calendarItems.filter((i) => i.date >= days.start && i.date <= days.end).length;
-		const from = more ? `, from the first ${read}${of} that match the filters` : '';
-		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} ${falls}${from}.${others}`;
+		if (layout?.kind === 'board') {
+			return more
+				? `Showing ${formatCount(entries.length)} of ${formatCount(data.total)} entries. Add a filter to see the others.`
+				: '';
+		}
+		if (layout?.kind !== 'calendar') return '';
+		// The read can hold entries of other days, so only the ones drawn count.
+		const n = calendarItems.length;
+		const others = more ? ' There may be more. Add a filter to see the others.' : '';
+		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} whose ${humanizeFieldName(layout.field)} falls on these days.${others}`;
 	});
 
 	// An offset need not sit on a page boundary: it arrives in the URL and a
@@ -845,6 +874,9 @@
 			bulkFailure = null;
 		}
 		if (from?.url.pathname === to.url.pathname) void announce();
+		turnFailed = false;
+		const today = datetimeInput(new Date().toISOString()).slice(0, 7);
+		if (data.month && data.month !== today && !to.url.searchParams.has('month')) void openMonth(today, true);
 		if (!hasViewParam(to.url.searchParams) || !data.items.ok) return;
 		// A plain address opens the table, so the layout is not remembered.
 		rememberView(data.activeSchema, viewQuery({ ...data.view, layout: undefined }, data.schemaDef, { explicit: true }));
@@ -1298,7 +1330,11 @@
 		{/if}
 
 		{#if data.items.ok && layoutNote}
-			<p class="text-sm text-muted">{layoutNote}</p>
+			<!-- Both sentences share one place, so neither moves the calendar. -->
+			<div class="grid text-sm text-muted">
+				<p class="col-start-1 row-start-1 {turning || !placed ? 'invisible' : ''}">{layoutNote}</p>
+				{#if turning}<p class="col-start-1 row-start-1">Loading entries</p>{/if}
+			</div>
 		{/if}
 
 		{#if !data.items.ok}
@@ -1310,8 +1346,18 @@
 		{:else if layout?.kind === 'calendar'}
 			<!-- A month with no entries is drawn too, or the reader could not
 			     leave it. A link loads its entry when pressed, as a row does. -->
-			<div data-sveltekit-preload-data="tap">
-				<Calendar label="Entries of {typeLabel}" items={calendarItems} bind:month onrangechange={openMonth} level={3} />
+			{#if turnFailed}
+				<Alert tone="danger" dismissible ondismiss={() => (turnFailed = false)}>Could not load that month. Try again.</Alert>
+			{/if}
+			<div data-sveltekit-preload-data="tap" aria-busy={turning} bind:this={calendarBox}>
+				<!-- The calendar would keep a month of its own without the pair, and
+				     show it before its entries are here. -->
+				<Calendar
+					label="Entries of {typeLabel}"
+					items={calendarItems}
+					bind:month={() => data.month ?? undefined, (month) => month && void openMonth(month)}
+					level={3}
+				/>
 			</div>
 		{:else if entries.length === 0 && (view.filters.length > 0 || data.q)}
 			<EmptyState title="No entries match these filters">

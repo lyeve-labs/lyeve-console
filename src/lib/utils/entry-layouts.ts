@@ -7,32 +7,37 @@ import type { Condition, View } from './entry-view';
 
 const MONTH = /^(?!0000|9999)\d{4}-(0[1-9]|1[0-2])$/;
 
-/** The month a calendar opens on: the one asked for, or the current one in UTC, the zone the console shows. */
+/**
+ * The month a calendar opens on: the one asked for, or the current one in UTC.
+ * The server cannot know the reader's zone, so the page moves to the reader's
+ * own month when it is another.
+ */
 export function monthOf(asked: string | null, now = new Date()): string {
 	return asked && MONTH.test(asked) ? asked : now.toISOString().slice(0, 7);
 }
 
-/** Whether the days on screen can narrow the read. "Any filter" would join them to the others with or. */
-export function narrowsToDays(view: View): boolean {
-	return view.match === 'all' || view.filters.length < 2;
-}
-
 /**
  * The view a calendar reads: the reader's own, earliest first, narrowed to
- * the days on screen. The list takes each condition once, so where the reader
- * already bounds the field the tighter bound is sent.
+ * the days on screen. A datetime is read a day more on each side, because a
+ * day of the reader's zone starts and ends up to 14 hours off the same day in
+ * UTC. The list takes each condition once, so where the reader already bounds
+ * the field the tighter bound is sent. "Any filter" would join the days to
+ * the other conditions with or, so there the days do not narrow the read.
  */
 export function calendarView(view: View, schema: Schema, days: CalendarRange): View {
 	const field = schema.fields.find((f) => f.name === view.layout?.field);
 	if (!field) return view;
 	const read: View = { ...view, sort: field.name };
-	if (!narrowsToDays(view)) return read;
+	if (view.match === 'any' && view.filters.length > 1) return read;
 
-	const at = (day: string) => (field.field_type === 'datetime' ? `${day}T00:00:00Z` : day);
-	const after = new Date(Date.parse(days.end) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+	const timed = field.field_type === 'datetime';
+	const at = (day: string, by: number) => {
+		const moved = new Date(Date.parse(day) + by * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+		return timed ? `${moved}T00:00:00Z` : moved;
+	};
 	const bounds: Condition[] = [
-		{ key: field.name, op: 'gte', values: [at(days.start)] },
-		{ key: field.name, op: 'lt', values: [at(after)] },
+		{ key: field.name, op: 'gte', values: [at(days.start, timed ? -1 : 0)] },
+		{ key: field.name, op: 'lt', values: [at(days.end, timed ? 2 : 1)] },
 	];
 	const same = (a: Condition, b: Condition) => a.key === b.key && a.op === b.op;
 	const tightest = bounds.map((bound) => {

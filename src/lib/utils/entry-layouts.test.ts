@@ -72,10 +72,12 @@ describe('what a calendar asks the list for', () => {
 		expect(asked.get('sort')).toBe('due_date');
 	});
 
-	it('narrows a datetime field to the instants of those days in UTC', () => {
+	// The server does not know the reader's zone, and a day starts up to 14
+	// hours before the same day in UTC and ends up to 12 hours after it.
+	it('reads a day more on each side of a datetime field, for the zone the reader is in', () => {
 		const asked = ask('layout=calendar&field=starts_at');
-		expect(asked.get('filters[starts_at][gte]')).toBe('2026-11-29T00:00:00Z');
-		expect(asked.get('filters[starts_at][lt]')).toBe('2027-01-10T00:00:00Z');
+		expect(asked.get('filters[starts_at][gte]')).toBe('2026-11-28T00:00:00Z');
+		expect(asked.get('filters[starts_at][lt]')).toBe('2027-01-11T00:00:00Z');
 	});
 
 	it('keeps the reader\'s own bound when it is the tighter one, and sends each bound once', () => {
