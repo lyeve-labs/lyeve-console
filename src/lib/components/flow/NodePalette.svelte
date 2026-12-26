@@ -82,8 +82,11 @@
 		{#each groups as group (group.category)}
 			<!-- A contributed section wears the word "plugin" where a built-in
 			     wears its count: the mark is what says these rows come from a
-			     plugin and go when it does, and the count reads off the rows. -->
-			<section aria-label={group.plugin ? `${group.label} plugin` : group.label} data-plugin={group.plugin ? group.category : undefined}>
+			     plugin and go when it does, and the count reads off the rows.
+			     The collapsible is the section's one region, named by its
+			     heading. A label here made a second region around it, under
+			     the same name for every plugin. -->
+			<div data-category={group.category} data-plugin={group.plugin ? group.category : undefined}>
 				<Collapsible
 					label={group.label}
 					icon={categoryIcon(group.category)}
@@ -129,7 +132,7 @@
 						{/each}
 					</ul>
 				</Collapsible>
-			</section>
+			</div>
 		{/each}
 		{#if unread}
 			<p class="p-2 text-sm text-muted">Could not load node types.</p>
