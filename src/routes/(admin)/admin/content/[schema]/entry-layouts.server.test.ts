@@ -87,10 +87,13 @@ describe('the entries each layout reads', () => {
 		expect(asked.get('filters[due][gte]')).toBe('2026-03-01');
 	});
 
-	it('opens the remembered layout on a plain address', async () => {
-		await expect(open('', 'limit=100&layout=board&field=stage')).rejects.toMatchObject({
+	it('opens the table on a plain address, whatever the remembered view was', async () => {
+		const { loaded, asked } = await open('', 'limit=100&layout=board&field=stage');
+		expect(loaded.view.layout).toBeUndefined();
+		expect(asked.get('limit')).toBe('100');
+		await expect(open('', 'limit=100&sort=title&layout=board&field=stage')).rejects.toMatchObject({
 			status: 307,
-			location: '/admin/content/posts?limit=100&layout=board&field=stage',
+			location: '/admin/content/posts?limit=100&sort=title',
 		});
 	});
 });

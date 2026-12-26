@@ -846,7 +846,8 @@
 		}
 		if (from?.url.pathname === to.url.pathname) void announce();
 		if (!hasViewParam(to.url.searchParams) || !data.items.ok) return;
-		rememberView(data.activeSchema, viewQuery(data.view, data.schemaDef, { explicit: true }));
+		// A plain address opens the table, so the layout is not remembered.
+		rememberView(data.activeSchema, viewQuery({ ...data.view, layout: undefined }, data.schemaDef, { explicit: true }));
 	});
 
 	async function resetView() {

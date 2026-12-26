@@ -129,12 +129,16 @@ export const load: PageServerLoad = async (event) => {
 		if (saved && event.request.method === 'GET') {
 			const savedUrl = new URL(url);
 			savedUrl.search = saved;
-			const view = readView(
-				savedUrl.searchParams,
-				schemaDef,
-				pageWindow(savedUrl, DEFAULT_LIMIT, MAX_LIMIT).limit,
-				related,
-			);
+			// A plain address opens the table, so only the address chooses a layout.
+			const view = {
+				...readView(
+					savedUrl.searchParams,
+					schemaDef,
+					pageWindow(savedUrl, DEFAULT_LIMIT, MAX_LIMIT).limit,
+					related,
+				),
+				layout: undefined,
+			};
 			// A saved view that is the default one, or that no longer applies to
 			// this content type, opens the plain list.
 			if (viewQuery(view, schemaDef)) {
