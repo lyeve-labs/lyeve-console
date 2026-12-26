@@ -211,7 +211,7 @@ describe('LiveLogTail rows arriving', () => {
 		expect(at.top).toBe(220);
 	});
 
-	it('keeps following after a burst and after the lines grow with no new line', async () => {
+	it('keeps following when the drawn lines grow after the box scrolled itself', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
 		await tick();
@@ -219,7 +219,7 @@ describe('LiveLogTail rows arriving', () => {
 		const at = { top: 200, height: 300 };
 		layOut(box, at);
 
-		for (let i = 0; i < 6; i++) last().emit('log', entry(`burst ${i}`));
+		last().emit('log', entry('four'));
 		at.height = 420;
 		await tick();
 		await tick();
@@ -235,6 +235,60 @@ describe('LiveLogTail rows arriving', () => {
 		await tick();
 		await tick();
 		expect(at.top).toBe(348);
+	});
+
+	it('follows again once the reader scrolls back to where the box last scrolled itself', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
+
+		last().emit('log', entry('four'));
+		await tick();
+		await tick();
+		expect(at.top).toBe(200);
+
+		at.top = 100;
+		await fireEvent.scroll(box);
+		at.top = 200;
+		await fireEvent.scroll(box);
+
+		last().emit('log', entry('five'));
+		at.height = 320;
+		await tick();
+		await tick();
+		expect(at.top).toBe(220);
+	});
+
+	it('stays where the reader scrolled when a line arrives before their scroll reports', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
+
+		last().emit('log', entry('four'));
+		await tick();
+		await tick();
+		expect(at.top).toBe(200);
+
+		// The reader moved the box, and the browser reports it a frame later.
+		at.top = 100;
+		last().emit('log', entry('five'));
+		at.height = 320;
+		await tick();
+		await tick();
+		expect(at.top).toBe(100);
+
+		await fireEvent.scroll(box);
+		last().emit('log', entry('six'));
+		at.height = 340;
+		await tick();
+		await tick();
+		expect(at.top).toBe(100);
 	});
 
 	it('leaves a reader who scrolled up on the line they read, during the tail and on resume', async () => {

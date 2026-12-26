@@ -128,7 +128,9 @@
 	// box again on each line fails once the drawn lines grow after the box
 	// scrolled, because a reader still at the bottom then reads as scrolled
 	// away. The box's own scroll lands where it scrolled to, so it changes
-	// nothing, and only a scroll by the reader does.
+	// nothing, and only a scroll by the reader does. The browser reports a
+	// scroll a frame late, so each batch reads the box first, or a line that
+	// arrives in that frame would pull the reader back down.
 	let following = true;
 	let scrolledTo = 0;
 
@@ -136,9 +138,14 @@
 		const box = scroller;
 		if (!box || box.scrollTop === scrolledTo) return;
 		following = box.scrollHeight - box.scrollTop - box.clientHeight < 2;
+		// A reader who scrolled up can come back to the place the box last
+		// scrolled to, so that place is forgotten. A reader back at the bottom
+		// is held there like the box's own scroll.
+		scrolledTo = following ? box.scrollTop : NaN;
 	}
 
 	async function addLines(next: LogEntry[]) {
+		readScroll();
 		// An empty box has no line to stay on, so its first lines are followed.
 		if (logEntries.length === 0) following = true;
 		logEntries = [...logEntries, ...next].slice(-MAX_LOG_ENTRIES);
