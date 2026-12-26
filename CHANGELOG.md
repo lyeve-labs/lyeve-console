@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The console runs on version 0.73.1 of its component kit. A file field shows the file you chose with a Remove button, a file dropped on it is sent with its form, and a drop of a file type the field does not accept says which file was left out. The import wizard's hint shows the chosen file's size against the 50 MB limit, and the configuration sync no longer lists the bundle's file name a second time.
+- The flow editor opens in focus mode on a screen narrower than 1536 pixels unless you chose otherwise, so the graph has room on a laptop.
+- The media library has one Upload button, and the library itself takes dropped files: its empty state, or an outline over the grid while files are dragged in.
+- Each control on the security page shows its description with the fix under it, and no longer prints the engine's diagnostic line.
 
 ### Fixed
 
@@ -20,6 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A PII masking rule's dry run keeps the sample, so you can change the pattern and run it again without pasting the sample again.
 - The docs links in the What's new panel are underlined, so they can be found without telling their color from the text around them.
 - The webhook delivery history and the dead letter queue fit their drawers on a laptop screen. Long errors, webhook names and times wrap, the dead letter queue shows the whole last error, and the attempt count sits under each entry's status. The queue's Replay, Dismiss and Delete buttons show their icons, which a squeezed column had drawn a pixel wide.
+- Counts print with a thousands separator on the audit log, logs, captures, profiler, memory, rate limits, live counters and experiments pages.
+- Links inside a sentence are underlined at rest, so color alone no longer marks them.
+- The log tail adds each new line at the bottom of a box of fixed height, so the page no longer shifts, and a reader who scrolled up stays on the line they read.
+- On a phone, a dashboard attention message wraps instead of being cut off, and the whole row is the link.
+- The example calls on the recommendations page scroll with a keyboard.
+- A media thumbnail of an image nobody described carries an empty alt, so a screen reader no longer announces it by its address.
 
 ## [0.35.2] - 2026-12-24
 
