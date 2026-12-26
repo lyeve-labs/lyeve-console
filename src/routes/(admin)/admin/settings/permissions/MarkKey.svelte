@@ -8,6 +8,7 @@
 		{ mark: 'inherited', label: 'Allowed by an inherited rule' },
 		{ mark: 'default', label: 'Allowed by default' },
 		{ mark: 'none', label: 'Denied' },
+		{ mark: 'no-effect', label: 'No effect for this role' },
 		{ mark: 'exempt', label: 'Exempt' },
 	];
 </script>

@@ -53,6 +53,16 @@ describe('MarkCell', () => {
 		expect(said(c)).toContain('editor is denied read on article.');
 	});
 
+	it('draws a write action the role cannot use as a circle with a slash, and says so', () => {
+		const custom = matrix([rule('reviewer', 'article', ['create'])]);
+		const c = render(MarkCell, { props: { rules: custom, role: 'reviewer', schema: 'article', action: 'create' } }).container;
+		const svg = c.querySelector('svg[data-mark="no-effect"]');
+		expect(svg?.classList.contains('lucide-ban')).toBe(true);
+		expect(svg?.getAttribute('aria-hidden')).toBe('true');
+		expect(said(c)).toContain('The action has no effect in this rule.');
+		expect(said(c)).not.toContain('allowed');
+	});
+
 	it('draws the exempt role as a shield that screen readers skip', () => {
 		const c = mark('super_admin', 'article', 'delete');
 		const svg = c.querySelector('svg[data-mark="exempt"]');
