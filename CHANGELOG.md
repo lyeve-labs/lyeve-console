@@ -30,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A PII masking rule's dry run keeps the sample, so you can change the pattern and run it again without pasting the sample again.
 - The docs links in the What's new panel are underlined, so they can be found without telling their color from the text around them.
 - The webhook delivery history and the dead letter queue fit their drawers on a laptop screen. Long errors, webhook names and times wrap, the dead letter queue shows the whole last error, and the attempt count sits under each entry's status. The queue's Replay, Dismiss and Delete buttons show their icons, which a squeezed column had drawn a pixel wide.
-- Counts print with a thousands separator on the audit log, logs, captures, profiler, memory, rate limits, live counters and experiments pages.
+- Counts in the lists, totals and tables of the audit log, logs, captures, profiler, memory, rate limits, live counters and experiments pages print with a thousands separator.
 - Links inside a sentence are underlined at rest, so color alone no longer marks them.
 - The log tail adds each new line at the bottom of a box of fixed height, so the page no longer shifts, and a reader who scrolled up stays on the line they read.
 - On a phone, a dashboard attention message wraps instead of being cut off, and the whole row is the link.
