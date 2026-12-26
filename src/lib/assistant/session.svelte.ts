@@ -26,7 +26,13 @@ export const RUN_URL = '/admin/assistant/run';
 
 export type Turn =
 	| { kind: 'person'; id: number; text: string }
-	| { kind: 'message'; id: number; text: string }
+	| {
+			kind: 'message';
+			id: number;
+			text: string;
+			/** writing: its pieces are still arriving. stopped: the answer ended before the rest came. */
+			state: 'writing' | 'whole' | 'stopped';
+	  }
 	| {
 			kind: 'proposal';
 			id: number;
@@ -51,6 +57,9 @@ export type Turn =
 			state: 'waiting' | 'placed' | 'discarded';
 	  }
 	| { kind: 'failure'; id: number; text: string };
+
+/** Whether a turn is the reply being written, until its whole text arrives. */
+const beingWritten = (t: Turn): t is Extract<Turn, { kind: 'message' }> => t.kind === 'message' && t.state === 'writing';
 
 /** A turn before it has an id, one shape per kind. */
 type NewTurn = Turn extends infer T ? (T extends Turn ? Omit<T, 'id'> : never) : never;
@@ -139,6 +148,23 @@ export class AssistantSession {
 		this.#abort.abort();
 		this.#abort = null;
 		this.status = 'stopped';
+		this.#cut();
+	}
+
+	/** Writes a reply's text into the turn its pieces are in, or into a new turn. */
+	#write(text: string, state: 'writing' | 'whole'): void {
+		if (this.turns.some(beingWritten)) this.turns = this.turns.map((t) => (beingWritten(t) ? { ...t, text, state } : t));
+		else this.#push({ kind: 'message', text, state });
+	}
+
+	/** Drops the pieces of a reply whose call failed. Its message never comes. */
+	#drop(): void {
+		this.turns = this.turns.filter((t) => !beingWritten(t));
+	}
+
+	/** Keeps the pieces of a reply that ended early, marked as stopped. */
+	#cut(): void {
+		this.turns = this.turns.map((t) => (beingWritten(t) ? { ...t, state: 'stopped' } : t));
 	}
 
 	/** Sends a prompt with the page and the form open on it, and reads the answer as it streams. */
@@ -202,13 +228,17 @@ export class AssistantSession {
 				if (done) break;
 				for (const event of events.push(decoder.decode(value, { stream: true }))) {
 					switch (event.type) {
+						case 'delta':
+							this.#write((this.turns.find(beingWritten)?.text ?? '') + event.text, 'writing');
+							break;
 						case 'message':
-							this.#push({ kind: 'message', text: event.text });
+							this.#write(event.text, 'whole');
 							break;
 						case 'plan':
 							this.plan = event.entries;
 							break;
 						case 'step': {
+							this.#drop();
 							const at = this.steps.findIndex((s) => s.id === event.step.id);
 							this.steps = at === -1 ? [...this.steps, event.step] : this.steps.map((s, i) => (i === at ? event.step : s));
 							break;
@@ -226,6 +256,7 @@ export class AssistantSession {
 							break;
 						case 'error':
 							failed = true;
+							this.#drop();
 							this.#push({ kind: 'failure', text: event.message || 'The assistant could not answer. Try again in a moment.' });
 							break;
 					}
@@ -240,6 +271,7 @@ export class AssistantSession {
 			});
 		}
 		if (abort.signal.aborted) return;
+		this.#cut();
 		this.#abort = null;
 		this.status = failed ? 'failed' : 'idle';
 	}

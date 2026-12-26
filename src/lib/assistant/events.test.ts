@@ -7,6 +7,7 @@ describe('EventReader', () => {
 	it('reads every kind the plugin sends, across chunks split anywhere', () => {
 		const stream =
 			frame('step', { id: 'c1', title: 'Look up what the engine can do', status: 'running' }) +
+			frame('delta', { text: 'Two new ' }) +
 			frame('message', { text: 'Two new fields cover this.' }) +
 			frame('plan', { entries: [{ status: 'now', title: 'Add the fields', detail: 'The proposal below' }, { status: 'next', title: 'Fill them' }] }) +
 			frame('proposal', { id: 'c2', kind: 'api', operation_id: 'putSchema', method: 'put', path: '/api/admin/schemas/articles', query: { dry_run: true }, body: { name: 'articles' }, effect: 'write' }) +
@@ -16,13 +17,13 @@ describe('EventReader', () => {
 		const reader = new EventReader();
 		const events = [];
 		for (let i = 0; i < stream.length; i += 7) events.push(...reader.push(stream.slice(i, i + 7)));
-		expect(events.map((e) => e.type)).toEqual(['step', 'message', 'plan', 'proposal', 'proposal', 'usage', 'done']);
-		expect(events[3]).toEqual({
+		expect(events.map((e) => e.type)).toEqual(['step', 'delta', 'message', 'plan', 'proposal', 'proposal', 'usage', 'done']);
+		expect(events[4]).toEqual({
 			type: 'proposal',
 			proposal: { id: 'c2', kind: 'api', operation_id: 'putSchema', method: 'PUT', path: '/api/admin/schemas/articles', query: { dry_run: true }, body: { name: 'articles' }, effect: 'write' },
 		});
-		expect(events[4]).toEqual({ type: 'proposal', proposal: { id: 'c3', kind: 'form', values: [{ name: 'title', value: 'Hello', reason: 'From the body' }] } });
-		expect(events[6]).toEqual({ type: 'done', conversationId: '7f0c4f53-8e0a-4a3c-9df4-6c2c2f1e3a10' });
+		expect(events[5]).toEqual({ type: 'proposal', proposal: { id: 'c3', kind: 'form', values: [{ name: 'title', value: 'Hello', reason: 'From the body' }] } });
+		expect(events[7]).toEqual({ type: 'done', conversationId: '7f0c4f53-8e0a-4a3c-9df4-6c2c2f1e3a10' });
 	});
 
 	it('reads CRLF line ends and data spread over several lines', () => {

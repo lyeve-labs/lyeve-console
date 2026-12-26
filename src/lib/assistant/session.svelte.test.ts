@@ -6,7 +6,7 @@ import { activeAssistForm } from '@lyeve-labs/ui-kit';
 import type { FieldType, SchemaField } from '@lyeve-labs/client';
 import ContentForm from '#lib/components/ContentForm.svelte';
 import { ASK_URL, AssistantSession, RUN_URL, pageContext } from './session.svelte';
-import { fakeFetch, frame, refusedWith, sse } from './test-support';
+import { fakeFetch, frame, liveAnswer, refusedWith, sse } from './test-support';
 import type { FlowScreen } from './screen.svelte';
 
 afterEach(cleanup);
@@ -151,6 +151,81 @@ describe('AssistantSession', () => {
 		expect(sent).toHaveLength(2);
 		expect(sent[1]).toEqual({ url: RUN_URL, body: { method: 'DELETE', path: '/api/admin/webhooks/w1' } });
 		expect(session.turns.filter((t) => t.kind === 'proposal').map((t) => (t.kind === 'proposal' ? t.state : ''))).toEqual(['done', 'rejected']);
+	});
+});
+
+describe('AssistantSession as a reply is written', () => {
+	const delta = (text: string) => frame('delta', { text });
+	const replies = (s: AssistantSession) => s.turns.filter((t) => t.kind === 'message').map((t) => t.kind === 'message' && [t.text, t.state]);
+
+	it('shows the pieces joined, then exactly the whole text in the same turn', async () => {
+		const live = liveAnswer();
+		const session = new AssistantSession({ fetch: fakeFetch(live.answer).fn });
+		const asking = session.ask('Hi', page);
+		await live.send(delta('Two new '), delta('fields cov'));
+		expect(replies(session)).toEqual([['Two new fields cov', 'writing']]);
+		const id = session.turns.at(-1)!.id;
+		await live.send(frame('message', { text: 'Two new fields cover this.' }));
+		expect(replies(session)).toEqual([['Two new fields cover this.', 'whole']]);
+		expect(session.turns.at(-1)!.id).toBe(id);
+		await live.send(delta('Next'), frame('message', { text: 'Next one.' }), frame('done', {}));
+		live.end();
+		await asking;
+		expect(replies(session)).toEqual([
+			['Two new fields cover this.', 'whole'],
+			['Next one.', 'whole'],
+		]);
+		expect(session.status).toBe('idle');
+	});
+
+	it('drops the pieces of a call that failed, and shows the message that comes after', async () => {
+		const live = liveAnswer();
+		const session = new AssistantSession({ fetch: fakeFetch(live.answer).fn });
+		const asking = session.ask('Hi', page);
+		await live.send(delta('Lost'), frame('step', { id: 'c1', title: 'Read the entry', status: 'failed' }));
+		expect(replies(session)).toEqual([]);
+		await live.send(delta('Kept'), frame('message', { text: 'Kept.' }), frame('done', {}));
+		live.end();
+		await asking;
+		expect(replies(session)).toEqual([['Kept.', 'whole']]);
+	});
+
+	it('drops the pieces an error follows, and keeps the messages before them', async () => {
+		const session = new AssistantSession({
+			fetch: fakeFetch(sse(delta('First'), frame('message', { text: 'First.' }), delta('Lost'), frame('error', { message: 'Your AI budget for this billing period is spent.' }))).fn,
+		});
+		await session.ask('Hi', page);
+		expect(replies(session)).toEqual([['First.', 'whole']]);
+		expect(session.turns.at(-1)).toMatchObject({ kind: 'failure' });
+		expect(session.status).toBe('failed');
+	});
+
+	it('keeps the text received so far when the person stops, marked as stopped', async () => {
+		const live = liveAnswer();
+		const session = new AssistantSession({ fetch: fakeFetch(live.answer, sse(delta('Whole'), frame('message', { text: 'Whole.' }), frame('done', {}))).fn });
+		const asking = session.ask('Hi', page);
+		await live.send(delta('Two new fields cov'));
+		session.stop();
+		live.fail();
+		await asking;
+		expect(replies(session)).toEqual([['Two new fields cov', 'stopped']]);
+		expect(session.status).toBe('stopped');
+		await session.ask('Again', page);
+		expect(replies(session)).toEqual([
+			['Two new fields cov', 'stopped'],
+			['Whole.', 'whole'],
+		]);
+	});
+
+	it('keeps the text received so far when the connection breaks, above the failure', async () => {
+		const live = liveAnswer();
+		const session = new AssistantSession({ fetch: fakeFetch(live.answer).fn, online: () => true });
+		const asking = session.ask('Hi', page);
+		await live.send(delta('Two new fields cov'));
+		live.fail();
+		await asking;
+		expect(replies(session)).toEqual([['Two new fields cov', 'stopped']]);
+		expect(session.turns.at(-1)).toMatchObject({ kind: 'failure', text: 'The answer stopped before it finished. Try again.' });
 	});
 });
 

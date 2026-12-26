@@ -39,6 +39,18 @@ describe('assistant route', () => {
 		expect(await res.text()).toBe('event: done\ndata: {}\n\n');
 	});
 
+	it('hands on each piece as it arrives, before the engine has finished', async () => {
+		let engineBody!: ReadableStreamDefaultController<Uint8Array>;
+		const stream = new ReadableStream<Uint8Array>({ start: (c) => void (engineBody = c) });
+		const fetch = vi.fn(async () => new Response(stream, { status: 200 })) as unknown as typeof globalThis.fetch;
+		const res = await POST(event(fetch, { prompt: 'Hi' }));
+		const reader = res.body!.getReader();
+		const piece = 'event: delta\ndata: {"text":"Two "}\n\n';
+		engineBody.enqueue(new TextEncoder().encode(piece));
+		expect(new TextDecoder().decode((await reader.read()).value)).toBe(piece);
+		await reader.cancel();
+	});
+
 	it('refuses a post from another origin before asking the engine', async () => {
 		const fetch = vi.fn() as unknown as typeof globalThis.fetch;
 		const res = await POST(event(fetch, { prompt: 'Hi' }, 'https://elsewhere.example'));
