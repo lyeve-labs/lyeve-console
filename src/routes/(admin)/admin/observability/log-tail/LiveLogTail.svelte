@@ -137,6 +137,16 @@
 	function readScroll() {
 		const box = scroller;
 		if (!box || box.scrollTop === scrolledTo) return;
+		// A box that scrolled itself down to the bottom cannot be scrolled
+		// further down by the reader. Lines that grow a frame later above the
+		// one the browser holds in view move it down short of the bottom, and
+		// that is the browser's scroll, so the reader still follows. A box at
+		// its top has nothing above for the browser to hold.
+		if (following && scrolledTo > 0 && box.scrollTop > scrolledTo) {
+			box.scrollTop = box.scrollHeight;
+			scrolledTo = box.scrollTop;
+			return;
+		}
 		following = box.scrollHeight - box.scrollTop - box.clientHeight < 2;
 		// A reader who scrolled up can come back to the place the box last
 		// scrolled to, so that place is forgotten. A reader back at the bottom

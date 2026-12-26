@@ -237,6 +237,65 @@ describe('LiveLogTail rows arriving', () => {
 		expect(at.top).toBe(348);
 	});
 
+	it('keeps following when the browser moves the box down as the lines grow after it scrolled itself', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
+
+		last().emit('log', entry('four'));
+		at.height = 420;
+		await tick();
+		await tick();
+		expect(at.top).toBe(320);
+
+		// Lines above the one the browser holds in view grow a frame later, and
+		// the browser moves the box down with them, short of the bottom.
+		at.height = 436;
+		at.top = 328;
+		await fireEvent.scroll(box);
+		expect(at.top).toBe(336);
+
+		last().emit('log', entry('after'));
+		at.height = 456;
+		await tick();
+		await tick();
+		expect(at.top).toBe(356);
+	});
+
+	it('holds a scrolled-up reader while the oldest lines leave the top, and when the lines grow', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (let i = 0; i < 200; i++) last().emit('log', entry(`line ${i}`));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 3000, height: 9000 };
+		layOut(box, at);
+		await fireEvent.scroll(box);
+
+		// The cap takes the oldest lines off the top, and the browser moves the
+		// box up by their height to keep the reader's line in place.
+		for (const m of ['new 1', 'new 2']) last().emit('log', entry(m));
+		await tick();
+		await tick();
+		expect(container.querySelectorAll('tbody tr')).toHaveLength(200);
+		expect(container.querySelector('tbody tr')?.textContent).toContain('line 2');
+		expect(at.top).toBe(3000);
+		at.top = 2910;
+		await fireEvent.scroll(box);
+
+		// Lines above the reader's grow, and the browser moves the box down.
+		at.top = 2918;
+		at.height = 9016;
+		await fireEvent.scroll(box);
+
+		last().emit('log', entry('new 3'));
+		await tick();
+		await tick();
+		expect(at.top).toBe(2918);
+	});
+
 	it('follows again once the reader scrolls back to where the box last scrolled itself', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
