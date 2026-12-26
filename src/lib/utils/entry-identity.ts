@@ -123,6 +123,17 @@ export function humanizeFieldName(name: string): string {
 		.join(' ');
 }
 
+/** A field's name as words inside a sentence or an option, such as "due date". */
+export function fieldPhrase(name: string): string {
+	return humanizeFieldName(name).toLowerCase();
+}
+
+/** A field's name as words that open a sentence, such as "Due date". */
+export function fieldPhraseStart(name: string): string {
+	const words = fieldPhrase(name);
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * The name to show for an entry whose schema is not to hand, such as an option
  * in a relation picker.

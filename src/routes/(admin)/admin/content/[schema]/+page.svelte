@@ -51,7 +51,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import FieldCell from '#lib/components/FieldCell.svelte';
-	import { ENTRY_ID, ENTRY_ID_REFUSED, entryTitle, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
+	import { ENTRY_ID, ENTRY_ID_REFUSED, entryTitle, fieldPhrase, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
@@ -434,6 +434,17 @@
 			.filter((item) => item.date >= days.start && item.date <= days.end);
 	});
 
+	// A month with no entries was read once more without its days, so a
+	// content type with no entries and a view that matches none are told apart
+	// from a quiet month.
+	const filtered = $derived(view.filters.length > 0 || !!data.q || !!view.status);
+	const matchesNone = $derived(layout?.kind === 'calendar' && data.anyMatch === false);
+	const monthName = $derived(
+		data.month
+			? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${data.month}-01T00:00:00Z`))
+			: '',
+	);
+
 	/** How much of the content type a board or a calendar shows, or nothing for a board that shows all of it. */
 	const layoutNote = $derived.by(() => {
 		const more = data.total > entries.length;
@@ -442,11 +453,12 @@
 				? `Showing ${formatCount(entries.length)} of ${formatCount(data.total)} entries. Add a filter to see the others.`
 				: '';
 		}
-		if (layout?.kind !== 'calendar') return '';
-		// The read can hold entries of other days, so only the ones drawn count.
-		const n = calendarItems.length;
+		if (layout?.kind !== 'calendar' || matchesNone) return '';
+		// The grid also draws days of the months beside this one, which the count leaves out.
+		const n = calendarItems.filter((item) => item.date.startsWith(data.month ?? '')).length;
+		if (n === 0 && !more) return 'No entries this month.';
 		const others = more ? ' There may be more. Add a filter to see the others.' : '';
-		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} whose ${humanizeFieldName(layout.field)} falls on these days.${others}`;
+		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} whose ${fieldPhrase(layout.field)} falls in ${monthName}.${others}`;
 	});
 
 	// An offset need not sit on a page boundary: it arrives in the URL and a
@@ -845,7 +857,7 @@
 		await tick();
 		if (!data.items.ok) {
 			announcement = 'Could not load entries.';
-		} else if (layout?.kind === 'calendar') {
+		} else if (layout?.kind === 'calendar' && layoutNote) {
 			announcement = layoutNote;
 		} else if (data.total === 0) {
 			// The same words the empty state on screen uses.
@@ -1122,7 +1134,7 @@
 							<Select
 								id="layout-field"
 								value={layout?.field}
-								options={fieldChoices.map((f) => ({ value: f.name, label: `By ${humanizeFieldName(f.name)}` }))}
+								options={fieldChoices.map((f) => ({ value: f.name, label: `By ${fieldPhrase(f.name)}` }))}
 								onvaluechange={arrangeBy}
 								class="w-44"
 							/>
@@ -1329,12 +1341,20 @@
 			</form>
 		{/if}
 
-		{#if data.items.ok && layoutNote}
-			<!-- Both sentences share one place, so neither moves the calendar. -->
-			<div class="grid text-sm text-muted">
-				<p class="col-start-1 row-start-1 {turning || !placed ? 'invisible' : ''}">{layoutNote}</p>
-				{#if turning}<p class="col-start-1 row-start-1">Loading entries</p>{/if}
+		<!-- A month on its way keeps the sentence's place, and the window's
+		     progress bar is the one message that it is loading. -->
+		{#if data.items.ok && matchesNone && filtered}
+			<div class="flex flex-wrap items-center gap-3 text-sm text-muted {turning ? 'invisible' : ''}">
+				{#if view.filters.length > 0 || data.q}
+					<p>No entries match these filters.</p>
+					<Button href={clearEverythingHref} variant="secondary" size="sm" onclick={() => (rows = [])}>Clear filters</Button>
+				{:else if view.status}
+					<p>No {STATUS_LABELS[view.status].toLowerCase()} entries.</p>
+					<Button href={statusHref('all')} variant="secondary" size="sm">Show every entry</Button>
+				{/if}
 			</div>
+		{:else if data.items.ok && layoutNote}
+			<p class="text-sm text-muted {turning || !placed ? 'invisible' : ''}">{layoutNote}</p>
 		{/if}
 
 		{#if !data.items.ok}
@@ -1343,7 +1363,7 @@
 				title="Entries of {typeLabel}"
 				absent="Content entries are not included in this build."
 			/>
-		{:else if layout?.kind === 'calendar'}
+		{:else if layout?.kind === 'calendar' && !(matchesNone && !filtered)}
 			<!-- A month with no entries is drawn too, or the reader could not
 			     leave it. A link loads its entry when pressed, as a row does. -->
 			{#if turnFailed}

@@ -135,9 +135,10 @@ describe('a move the board refuses before writing', () => {
 
 	it('refuses an empty required field, a removed option and a read-only value', () => {
 		expect(moveRefusal(stage({ required: true }), 'draft', '')).toBe('Stage needs a value.');
-		expect(moveRefusal(stage(), 'draft', 'legal')).toBe('legal is no longer an option of Stage.');
+		expect(moveRefusal(stage(), 'draft', 'legal')).toBe('legal is no longer an option of stage.');
 		expect(moveRefusal(stage({ read_only: true }), 'draft', 'review')).toBe('Stage cannot change once it is set.');
 		expect(moveRefusal(stage({ read_only: true }), '', 'review')).toBeNull();
+		expect(moveRefusal({ ...stage(), name: 'reviewStage', required: true }, 'draft', '')).toBe('Review stage needs a value.');
 	});
 
 	it('follows the moves the content type allows', () => {
