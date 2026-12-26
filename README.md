@@ -57,8 +57,8 @@ The console needs a running engine. The
 [Docker Compose guide](https://lyeve.com/docs/deploy/docker-compose/) runs
 both on one host.
 
-The image used to be `ghcr.io/lyeve-labs/lyeve-admin`. Each release is still
-published under that name too, with the same tags.
+The image used to be `ghcr.io/lyeve-labs/lyeve-admin`. That name gets no new
+releases, and its published tags stay. Pull `ghcr.io/lyeve-labs/lyeve-console`.
 
 To run the console from source against an engine on this machine (admin API
 on `3001`, content API on `3002`):
@@ -99,7 +99,7 @@ on `3001`, content API on `3002`):
 | `ORIGIN` | yes | The console's public URL. Sign-in cookies and form protection depend on it. |
 | `CORE_INTERNAL_URL` | no | Where the console's server reaches the engine. Set it when the console and the engine run on different hosts. It sends both `/api/admin` and `/api/v1` calls here, so point it at the proxy in front of the engine. |
 | `CORE_API_INTERNAL_URL` | yes | Where the API reference page sends the calls you try, the engine's content API or the proxy in front of it. The console refuses to start without it. |
-| `LYEVE_CONSOLE_KEY` | no | The same secret as `LYEVE_CONSOLE_KEY` on the engine, 32 characters or more. The old name `ADMIN_CONSOLE_KEY` still works, and an engine from before the rename reads only the old name. With it, sign-in limits count each person rather than the console. Behind a proxy, also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH` to the number of proxies. |
+| `LYEVE_CONSOLE_KEY` | no | The same secret as `LYEVE_CONSOLE_KEY` on the engine, 32 characters or more. With it, sign-in limits count each person rather than the console. Behind a proxy, also set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH` to the number of proxies. |
 | `ADDRESS_HEADER` | behind a proxy | The header that carries the browser's address, usually `x-forwarded-for`, with `XFF_DEPTH` set to the number of proxies. Without it every visitor shares the proxy's address, and a few failed sign-ins lock everyone out. The console refuses to start without it when `ORIGIN` is https. |
 | `SIGN_IN_ORGANIZATION` | no | Set to `true` to show the Organization field on the sign-in, password reset and email link pages. Turn it on when the console serves more than one organization on an address that names none, so an account an identity provider created, or one with a membership in another organization, can name where it signs in. Off by default. |
 | `PORT` | no | The port the console listens on. The image sets `3002`. |
