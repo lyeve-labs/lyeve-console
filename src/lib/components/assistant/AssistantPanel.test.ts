@@ -37,6 +37,25 @@ describe('AssistantPanel', () => {
 		expect(screen.getByLabelText('Message')).toBeTruthy();
 	});
 
+	it('says it is AI beside the message box, before the first message and after an answer', async () => {
+		const sentence = 'This assistant is AI, not a person. Check its answers before you rely on them.';
+		const says = () => {
+			const ids = screen.getByLabelText('Message').getAttribute('aria-describedby')?.split(' ') ?? [];
+			return ids.map((id) => document.getElementById(id)).find((e) => e?.textContent?.includes(sentence));
+		};
+		const session = new AssistantSession({ fetch: fakeFetch(sse(frame('message', { text: 'Done.' }), frame('done', {}))).fn });
+		render(AssistantPanel, { props: { session, administrator: false, page } });
+		expect(says()).toBeTruthy();
+		expect(says()!.closest('[aria-live], [role="status"], [role="alert"], .sr-only')).toBeNull();
+
+		await session.ask('Help', page());
+		flushSync();
+		await tick();
+		expect(screen.queryByText('Ask the assistant')).toBeNull();
+		expect(says()).toBeTruthy();
+		expect(announced().join(' ')).not.toContain(sentence);
+	});
+
 	it('draws a reply holding Markdown, HTML and an image link as plain text', async () => {
 		const text = '# Done\n**Saved** [docs](https://example.com) ![x](https://tracker.example/p.png) <img src="https://tracker.example/q.png">';
 		const { container } = await answered(false, sse(frame('message', { text }), frame('done', {})));
