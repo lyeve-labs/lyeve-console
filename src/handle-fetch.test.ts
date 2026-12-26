@@ -129,20 +129,18 @@ describe('handleFetch key names', () => {
 
 	const OTHER = 'fedcba9876543210fedcba9876543210';
 
-	it('signs with LYEVE_CONSOLE_KEY when only it is set', async () => {
-		const { req, sign } = await signedWith({ LYEVE_CONSOLE_KEY: OTHER, ADMIN_CONSOLE_KEY: '' });
+	it('signs with LYEVE_CONSOLE_KEY', async () => {
+		const { req, sign } = await signedWith({ LYEVE_CONSOLE_KEY: OTHER });
 		const stamp = req.headers.get(CONSOLE_TIME_HEADER) ?? '';
 		expect(req.headers.get(CONSOLE_SIGNATURE_HEADER)).toBe(
 			sign(OTHER, stamp, 'GET', '/api/admin/users', '', '203.0.113.9', '')
 		);
 	});
 
-	it('signs with ADMIN_CONSOLE_KEY when only the old name is set', async () => {
-		const { req, sign } = await signedWith({ LYEVE_CONSOLE_KEY: '', ADMIN_CONSOLE_KEY: OTHER });
-		const stamp = req.headers.get(CONSOLE_TIME_HEADER) ?? '';
-		expect(req.headers.get(CONSOLE_SIGNATURE_HEADER)).toBe(
-			sign(OTHER, stamp, 'GET', '/api/admin/users', '', '203.0.113.9', '')
-		);
+	it('signs nothing when only the old key name is set', async () => {
+		const { req } = await signedWith({ LYEVE_CONSOLE_KEY: '', ADMIN_CONSOLE_KEY: OTHER });
+		expect(req.headers.get(CONSOLE_SIGNATURE_HEADER)).toBeNull();
+		expect(req.headers.get(CONSOLE_TIME_HEADER)).toBeNull();
 	});
 });
 
