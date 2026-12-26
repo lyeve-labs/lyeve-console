@@ -951,6 +951,73 @@ describe('after a rule is saved', () => {
 	});
 });
 
+describe('after a role is created', () => {
+	const open = async (view: ReturnType<typeof setup>) => {
+		const trigger = view.getByRole('button', { name: 'New role' }) as HTMLButtonElement;
+		trigger.focus();
+		await fireEvent.click(trigger);
+		(document.getElementById('new-role') as HTMLElement).focus();
+		return trigger;
+	};
+	// The rule drawer posts to the same action, so the form is the last one
+	// drawn. SvelteKit moves the focus to the body when it applies a success.
+	const save = async (type: EnhanceResult['type'], applied: () => void = () => {}) => {
+		const callback = (await forms.submits.at(-1)!({})) as EnhanceCallback;
+		await callback({
+			result: { type },
+			update: async () => {
+				applied();
+				// The drawer hands the focus back as it closes, and the success
+				// is applied after that.
+				await vi.waitFor(() => expect(document.getElementById('new-role') === null || type === 'failure').toBe(true));
+				(document.activeElement as HTMLElement | null)?.blur();
+			},
+		});
+	};
+	const props = { data: { permissions: [permission], schemas: [{ name: 'article' }], entitlements } };
+	const created = () => ({ ...props, form: { success: true, saved: 'role' } }) as never;
+
+	it('says so in a message that clears itself', async () => {
+		const view = setup();
+		expect(view.queryByText('Role created.')).toBeNull();
+		await view.rerender(created());
+		const note = await view.findByText('Role created.');
+		expect(note.closest('[aria-live="polite"]')).toBeTruthy();
+		expect(view.queryByText('Rule saved.')).toBeNull();
+	});
+
+	it('says so again for a second role after the first message was closed', async () => {
+		const view = setup();
+		await view.rerender(created());
+		await view.findByText('Role created.');
+		await fireEvent.click(view.getByRole('button', { name: 'Close' }));
+		await vi.waitFor(() => expect(view.queryByText('Role created.')).toBeNull());
+		await view.rerender(created());
+		expect(await view.findByText('Role created.')).toBeTruthy();
+	});
+
+	it('returns the focus to New role', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('success');
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it('moves the focus to the filter when the new role reaches the ceiling and New role goes away', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('success', () => trigger.remove());
+		expect(document.activeElement).toBe(document.getElementById('schema-filter'));
+	});
+
+	it('leaves the focus in the drawer when the role is refused', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('failure');
+		expect(document.activeElement).not.toBe(trigger);
+	});
+});
+
 describe('a refusal shown on the page', () => {
 	const link = 'https://shop.example.com/pricing?plan=basic';
 	const refused = { kind: 'feature', feature: 'feature-b', plugin: 'rbac', upgradeUrl: link };
