@@ -169,9 +169,12 @@ describe('LiveLogTail', () => {
 	});
 });
 
-/** jsdom lays nothing out, so the box is given a height, a content height and an offset to scroll. */
+/**
+ * jsdom lays nothing out, so the box is given a height, a content height and
+ * an offset to scroll, which stops at the bottom as a browser's does.
+ */
 function layOut(box: HTMLElement, at: { top: number; height: number }) {
-	Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => at.top, set: (v: number) => (at.top = v) });
+	Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => at.top, set: (v: number) => (at.top = Math.min(v, at.height - 100)) });
 	Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => at.height });
 	Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 100 });
 }
@@ -205,7 +208,33 @@ describe('LiveLogTail rows arriving', () => {
 		at.height = 320;
 		await tick();
 		await tick();
+		expect(at.top).toBe(220);
+	});
+
+	it('keeps following after a burst and after the lines grow with no new line', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
+
+		for (let i = 0; i < 6; i++) last().emit('log', entry(`burst ${i}`));
+		at.height = 420;
+		await tick();
+		await tick();
 		expect(at.top).toBe(320);
+
+		// The drawn lines grow after the box scrolled, and the box's own scroll
+		// reports only then.
+		at.height = 428;
+		await fireEvent.scroll(box);
+
+		last().emit('log', entry('after'));
+		at.height = 448;
+		await tick();
+		await tick();
+		expect(at.top).toBe(348);
 	});
 
 	it('leaves a reader who scrolled up on the line they read, during the tail and on resume', async () => {
@@ -215,6 +244,7 @@ describe('LiveLogTail rows arriving', () => {
 		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
 		const at = { top: 30, height: 300 };
 		layOut(box, at);
+		await fireEvent.scroll(box);
 
 		last().emit('log', entry('four'));
 		await tick();

@@ -123,13 +123,31 @@
 	// reader at the bottom follows the tail as the box scrolls itself. A reader
 	// scrolled up stays on the line they read: new lines arrive below it, and
 	// the browser's scroll anchoring holds it when the oldest leave the top.
-	async function addLines(next: LogEntry[]) {
+	//
+	// Whether the reader follows is set by their own scrolling. Measuring the
+	// box again on each line fails once the drawn lines grow after the box
+	// scrolled, because a reader still at the bottom then reads as scrolled
+	// away. The box's own scroll lands where it scrolled to, so it changes
+	// nothing, and only a scroll by the reader does.
+	let following = true;
+	let scrolledTo = 0;
+
+	function readScroll() {
 		const box = scroller;
-		const following = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 2;
+		if (!box || box.scrollTop === scrolledTo) return;
+		following = box.scrollHeight - box.scrollTop - box.clientHeight < 2;
+	}
+
+	async function addLines(next: LogEntry[]) {
+		// An empty box has no line to stay on, so its first lines are followed.
+		if (logEntries.length === 0) following = true;
 		logEntries = [...logEntries, ...next].slice(-MAX_LOG_ENTRIES);
-		if (!box || !following) return;
+		if (!following) return;
 		await tick();
+		const box = scroller;
+		if (!box) return;
 		box.scrollTop = box.scrollHeight;
+		scrolledTo = box.scrollTop;
 	}
 
 	function togglePause() {
@@ -251,7 +269,7 @@
 		<!-- One box of a fixed height holds the wait and then the lines, and
 		     scrolls itself, so lines arriving never move the page below it. -->
 		{#if logEntries.length > 0 || logState !== 'refused'}
-			<div bind:this={scroller} class="h-96 overflow-y-auto overscroll-contain rounded-xl">
+			<div bind:this={scroller} onscroll={readScroll} class="h-96 overflow-y-auto overscroll-contain rounded-xl">
 				{#if logEntries.length === 0}
 					<EmptyState
 						class="h-full"
