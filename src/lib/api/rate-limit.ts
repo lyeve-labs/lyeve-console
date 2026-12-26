@@ -23,6 +23,7 @@ import type { StatusTone } from '@lyeve-labs/ui-kit';
 import type { HttpClient } from '@lyeve-labs/client';
 import type { ListEnvelope } from './list';
 import { limitOf, type Limit } from './limits';
+import { formatCount } from '#lib/format.ts';
 
 const RULES_URL = '/api/admin/rate-limits';
 const STATUS_URL = '/api/admin/rate-limits/status';
@@ -186,7 +187,7 @@ export function scopeTone(rule: RateRule): StatusTone {
 export function rateLabel(rate: number): string {
 	if (!Number.isFinite(rate) || rate <= 0) return 'Blocked';
 	if (rate >= 1) {
-		const n = Number.isInteger(rate) ? rate : Number(rate.toFixed(2));
+		const n = Number.isInteger(rate) ? formatCount(rate) : Number(rate.toFixed(2));
 		return `${n}/second`;
 	}
 	const perMinute = rate * 60;
@@ -265,7 +266,7 @@ export function roleIsSound(role: string): boolean {
  * A count per window in the unit a person thinks in: "5 per 15 minutes".
  */
 export function windowLabel(requests: number, windowSeconds: number): string {
-	if (!Number.isFinite(windowSeconds) || windowSeconds <= 0) return `${requests}`;
+	if (!Number.isFinite(windowSeconds) || windowSeconds <= 0) return formatCount(requests);
 	const units: [number, string][] = [
 		[86400, 'day'],
 		[3600, 'hour'],
@@ -275,10 +276,10 @@ export function windowLabel(requests: number, windowSeconds: number): string {
 	for (const [size, unit] of units) {
 		if (windowSeconds % size === 0) {
 			const n = windowSeconds / size;
-			return `${requests} per ${n === 1 ? unit : `${n} ${unit}s`}`;
+			return `${formatCount(requests)} per ${n === 1 ? unit : `${n} ${unit}s`}`;
 		}
 	}
-	return `${requests} per ${windowSeconds} seconds`;
+	return `${formatCount(requests)} per ${formatCount(windowSeconds)} seconds`;
 }
 
 const TENANT_GLOBAL_URL = '/api/admin/rate-limits/tenant-global';

@@ -38,7 +38,7 @@
 		signInPath,
 		type SamlProvider,
 	} from '#lib/api/saml.ts';
-	import { NO_VALUE, formatDate } from '#lib/format.ts';
+	import { NO_VALUE, formatDate, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
@@ -233,8 +233,8 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={data.providers.length} />
-			<Stat size="sm" mono label="Enabled" value={enabledCount} />
+			<Stat size="sm" mono label="Providers" value={formatCount(data.providers.length)} />
+			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
 			<Stat
 				size="sm"
 				mono

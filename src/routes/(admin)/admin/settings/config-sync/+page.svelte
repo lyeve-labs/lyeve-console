@@ -75,7 +75,6 @@
 	// works the same as a chosen one and the bundle stays loaded between a
 	// compare, a dry run and an apply.
 	let bundleText = $state('');
-	let bundleName = $state('');
 	let bundleError = $state('');
 	let loaded = $state<ConfigBundle | null>(null);
 	let syncPass = $state('');
@@ -88,7 +87,6 @@
 		bundleError = '';
 		loaded = null;
 		bundleText = '';
-		bundleName = file?.name ?? '';
 		if (!file) return;
 		const text = await file.text();
 		const parsed = parseBundle(text);
@@ -103,7 +101,6 @@
 	const loadedItems = $derived(
 		loaded
 			? [
-					{ term: 'File', value: bundleName },
 					{ term: 'Exported from', value: loaded.source || 'Not named' },
 					{ term: 'Exported', value: loaded.exported_at ? formatDateTime(loaded.exported_at) : 'Not dated' },
 					{ term: 'Sections', value: sectionOrder(Object.keys(loaded.sections)).map(sectionLabel).join(', ') || 'None' },

@@ -44,6 +44,17 @@
 @source './lib/canvas/editors';
 
 /*
+ * A link inside a sentence, drawn as the kit's Prose draws one: underlined at
+ * rest, because color alone does not mark a link among words (WCAG 1.4.1). A
+ * link on a line of its own keeps its own style.
+ */
+@utility link-inline {
+  color: var(--color-brand);
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+
+/*
  * No palette overrides. A palette change belongs in the kit, so every app
  * built on it renders the same values.
  */

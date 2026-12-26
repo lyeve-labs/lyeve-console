@@ -860,7 +860,8 @@ export const rules = [
   {
     id: 'raw-count',
     // Numbers are formatted in the API wrappers too, and ALL is Svelte only.
-    files: globSync('src/{routes,lib}/**/*.{ts,svelte}'),
+    // The visual editors are another package placed in the tree for a build.
+    files: globSync('src/{routes,lib}/**/*.{ts,svelte}').filter((f) => !f.includes('canvas/editors/')),
     /**
      * A number grouped by hand instead of by the one formatter.
      *
@@ -869,13 +870,18 @@ export const rules = [
      * call site fixes that one number and leaves the next one to remember.
      * `#lib/format.ts` holds the formatter, built once.
      */
-    test: (src) =>
+    test: (src, file = '') => [
       // A call carrying an options object is formatting a date or a currency
       // and has chosen its shape on purpose. The subject here is a bare number
       // grouped at the call site, with a locale or without one.
-      [...src.matchAll(/\.toLocaleString\(\s*(?:'[^']*'|"[^"]*")?\s*\)/g)].map(
+      ...[...src.matchAll(/\.toLocaleString\(\s*(?:'[^']*'|"[^"]*")?\s*\)/g)].map(
         () => 'toLocaleString groups a number by hand; use formatCount from #lib/format',
       ),
+      // A count printed as it arrived is not grouped at all, so 25673 reads
+      // where the next page reads 25,673. A fixture builds the text a test
+      // expects and is not read.
+      ...(/\.test\.ts$|test-support/.test(file) ? [] : ungroupedCounts(src)),
+    ],
   },
   {
     id: 'raw-date',
@@ -1431,6 +1437,67 @@ export const rules = [
  */
 const allows = (src, id) =>
   new RegExp(`ui-consistency:\\s*allow\\s+${id}\\s+-\\s+(?!-->)\\S`).test(src);
+
+/**
+ * The last name of a member chain that holds a count: `rows.length`,
+ * `data.total`, `prunedCount`, `stats.total_users`, `latest.num_gc`. A name
+ * is read rather than a type, so a chain named for anything else is left
+ * alone: `pool.engine` is a word, and `summary.total_amount` is never a
+ * count because the rule cannot tell an amount from one.
+ */
+const MEMBER_CHAIN = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*$/;
+const COUNT_NAME = /^(?:length|total|count)$|(?:Count|Total|_count|_total)$|^(?:total|num)_(?!amount|cost)/;
+const lastName = (chain) => chain.split(/\??\./).at(-1);
+
+/**
+ * Whether an expression prints a count nothing formatted: a chain named as a
+ * count, alone, behind a `??` fallback or in a branch of a conditional. A
+ * call is never read, because `formatCount(n)` and a page's own
+ * `count(n)` that words a number both return text.
+ */
+const rawCount = (expr) => {
+  let e = expr.trim();
+  while (/^\(.*\)$/.test(e) && !/\)\s*\(/.test(e)) e = e.slice(1, -1).trim();
+  const fallback = /^(.+?)\s*\?\?\s*(.+)$/.exec(e);
+  if (fallback) return rawCount(fallback[1]) || rawCount(fallback[2]);
+  const branch = /^[^?'"`]+\?\s*([^:'"`]+?|'[^']*'|"[^"]*")\s*:\s*(.+)$/.exec(e);
+  if (branch) return rawCount(branch[1]) || rawCount(branch[2]);
+  return MEMBER_CHAIN.test(e) && COUNT_NAME.test(lastName(e));
+};
+
+/** The expression of an element's `value` attribute, braces matched, or the quoted text. */
+const valueAttr = (attrs) => {
+  const at = /\bvalue=/.exec(attrs);
+  if (!at) return null;
+  const from = at.index + at[0].length;
+  if (attrs[from] === '{') return { expr: attrs.slice(from + 1, closingBrace(attrs, from)) };
+  const quoted = /^(?:"([^"]*)"|'([^']*)')/.exec(attrs.slice(from));
+  return quoted ? { text: quoted[1] ?? quoted[2] } : null;
+};
+
+/**
+ * Counts printed with no formatter: a count interpolated into a template
+ * string, and a count a Stat shows as its value. audit-log's description
+ * printed `${data.total}` and three pages passed `value={data.total}`, so
+ * 25673 read where the next screen read 25,673, and the rule that read only
+ * toLocaleString passed all four.
+ */
+const ungroupedCounts = (src) => {
+  const hits = [];
+  for (const m of src.matchAll(/\$\{([^{}]*)\}/g)) {
+    if (rawCount(m[1])) hits.push(`\${${m[1].trim()}} prints a count ungrouped; use formatCount from #lib/format`);
+  }
+  for (const el of elements(markup(src))) {
+    if (el.name !== 'Stat') continue;
+    const value = valueAttr(el.attrs);
+    if (!value) continue;
+    const parts = value.expr !== undefined ? [value.expr] : [...value.text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);
+    for (const expr of parts) {
+      if (rawCount(expr)) hits.push(`Stat value={${expr.trim()}} shows a count ungrouped; use formatCount from #lib/format`);
+    }
+  }
+  return hits;
+};
 
 /** Run every rule over the files it selects. */
 export function scan() {

@@ -12,7 +12,7 @@
 	} from '#lib/api/goroutine-engine.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { NO_VALUE, formatGoDuration } from '#lib/format.ts';
+	import { NO_VALUE, formatGoDuration, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import type { TunableForm } from './+page.server';
 	import { ICON } from '#lib/icon.ts';
@@ -105,8 +105,8 @@
 				{/snippet}
 				{#if ge.snapshot}
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-						<Stat size="sm" label="Tracked" mono value={ge.snapshot.total} />
-						<Stat size="sm" label="Runtime" mono value={ge.snapshot.runtime_total ?? NO_VALUE} />
+						<Stat size="sm" label="Tracked" mono value={formatCount(ge.snapshot.total)} />
+						<Stat size="sm" label="Runtime" mono value={formatCount(ge.snapshot.runtime_total)} />
 						<Stat size="sm" label="Ceiling" mono value={ge.snapshot.max_goroutines ?? NO_VALUE} />
 						<Stat size="sm" label="Leak threshold" mono value={formatGoDuration(ge.snapshot.leak_threshold)} />
 					</div>

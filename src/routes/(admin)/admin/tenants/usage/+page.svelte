@@ -215,19 +215,19 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Quotas set" value={data.quotas.length} />
+			<Stat size="sm" mono label="Quotas set" value={formatCount(data.quotas.length)} />
 			<Stat
 				size="sm"
 				mono
 				label="Tenants blocked"
-				value={stopped.length}
+				value={formatCount(stopped.length)}
 				tone={stopped.length > 0 ? 'danger' : 'neutral'}
 			/>
 			<Stat
 				size="sm"
 				mono
 				label="Requests waiting"
-				value={data.requests.ok ? waiting.length : '?'}
+				value={data.requests.ok ? formatCount(waiting.length) : '?'}
 				tone={waiting.length > 0 ? 'warn' : 'neutral'}
 			/>
 		</div>

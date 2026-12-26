@@ -36,9 +36,12 @@ export const actions: Actions = {
 					issuer_url: (form.get('issuer_url') as string) ?? '',
 					scopes: scopesRaw ? scopesRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['openid', 'email', 'profile'],
 					roles_claim: (form.get('roles_claim') as string) || 'roles',
-					default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['editor'],
+					// An empty field sends no list, so no role is chosen for the
+					// people who sign in through the provider. The client's type
+					// still requires one, which the engine does not.
+					default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
 					enabled: form.get('enabled') === 'true',
-				},
+				} as Parameters<typeof createOAuthProvider>[0],
 				client,
 			);
 		} catch (e: unknown) {
@@ -55,7 +58,9 @@ export const actions: Actions = {
 		const id = form.get('id') as string;
 
 		const scopesRaw = form.get('scopes') as string;
-		const defaultRolesRaw = form.get('default_roles') as string;
+		// The form posts the default roles only when an edit changed them, so
+		// a posted empty field clears them and an absent one leaves them alone.
+		const defaultRolesRaw = form.get('default_roles') as string | null;
 		const secret = form.get('client_secret') as string;
 
 		const payload: Record<string, unknown> = {
@@ -64,7 +69,7 @@ export const actions: Actions = {
 			issuer_url: form.get('issuer_url'),
 			scopes: scopesRaw ? scopesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
 			roles_claim: (form.get('roles_claim') as string) || 'roles',
-			default_roles: defaultRolesRaw ? defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+			default_roles: defaultRolesRaw === null ? undefined : defaultRolesRaw.split(',').map((s) => s.trim()).filter(Boolean),
 			enabled: form.get('enabled') === 'true',
 		};
 		if (secret) payload['client_secret'] = secret;

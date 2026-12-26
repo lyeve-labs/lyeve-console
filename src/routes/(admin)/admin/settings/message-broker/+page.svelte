@@ -267,7 +267,7 @@
 					? 'Set them as environment variables or in the configuration file'
 					: 'Set it as an environment variable or in the configuration file'}, and see what each
 				setting does on
-				<a href="/admin/settings/configuration" class="text-brand hover:underline">Configuration</a>. TLS is on
+				<a href="/admin/settings/configuration" class="link-inline">Configuration</a>. TLS is on
 				by default and a broker's certificate is always verified.
 			</p>
 		</section>

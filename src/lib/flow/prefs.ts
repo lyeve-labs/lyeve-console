@@ -27,11 +27,20 @@ export const PANEL: Record<PanelName, { width: number; min: number; max: number 
 type Reader = Pick<Storage, 'getItem'> | null | undefined;
 type Writer = Pick<Storage, 'setItem'> | null | undefined;
 
-export function readFocus(storage: Reader): boolean {
+/**
+ * Where focus mode starts for a viewer who never chose: on from md, where the
+ * shell draws a sidebar, and below 1536 pixels. At 1280 by 720 the shell's sidebar, its header and the toolbar's second row
+ * left the canvas 496 by 275, and the graph fitted at 17%.
+ */
+export const FOCUS_UNCHOSEN = '(min-width: 768px) and (max-width: 1535.98px)';
+
+/** The viewer's own choice, or null when they never made one or storage refused. */
+export function readFocus(storage: Reader): boolean | null {
 	try {
-		return storage?.getItem(FOCUS_KEY) === '1';
+		const stored = storage?.getItem(FOCUS_KEY);
+		return stored === '1' ? true : stored === '0' ? false : null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 

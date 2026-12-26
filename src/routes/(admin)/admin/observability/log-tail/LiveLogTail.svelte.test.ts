@@ -63,16 +63,27 @@ describe('LiveLogTail', () => {
 		expect(badge(container)).toBe('Connected');
 	});
 
-	it('puts the newest entry first and counts them', async () => {
+	it('puts the newest entry last, as a tail does, and counts them', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		last().emit('log', entry('first'));
 		last().emit('log', entry('second', 8));
 		await tick();
 		const rows = [...container.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
-		expect(rows[0]).toContain('second');
-		expect(rows[0]).toContain('ERROR');
-		expect(rows[1]).toContain('first');
+		expect(rows[1]).toContain('second');
+		expect(rows[1]).toContain('ERROR');
+		expect(rows[0]).toContain('first');
 		expect(container.textContent).toContain('2 entries');
+	});
+
+	it('adds lines inside the box that held the wait, at a height reserved before they arrive', async () => {
+		const { container, getByText } = render(LiveLogTail, { props: { running: true } });
+		const box = getByText('Waiting for log entries').closest('.overflow-y-auto') as HTMLElement;
+		expect(box.classList.contains('h-96'), 'the box reserves its height').toBe(true);
+
+		last().emit('log', entry('first'));
+		await tick();
+		expect(container.querySelector('tbody')?.closest('.overflow-y-auto')).toBe(box);
+		expect(box.classList.contains('h-96')).toBe(true);
 	});
 
 	it('cuts a long message when it arrives, so the table holds a bounded amount', async () => {
@@ -158,8 +169,15 @@ describe('LiveLogTail', () => {
 	});
 });
 
+/** jsdom lays nothing out, so the box is given a height, a content height and an offset to scroll. */
+function layOut(box: HTMLElement, at: { top: number; height: number }) {
+	Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => at.top, set: (v: number) => (at.top = v) });
+	Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => at.height });
+	Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 100 });
+}
+
 describe('LiveLogTail rows arriving', () => {
-	it('fades a new row in at the top', async () => {
+	it('fades a new row in at the bottom', async () => {
 		const { container } = render(LiveLogTail, { props: { running: true } });
 		last().emit('log', entry('first'));
 		await tick();
@@ -167,71 +185,50 @@ describe('LiveLogTail rows arriving', () => {
 		try {
 			last().emit('log', entry('second'));
 			await tick();
-			const top = container.querySelector('tbody tr') as HTMLElement;
-			expect(top.textContent).toContain('second');
-			expect(watch.entered).toContain(top);
+			const bottom = [...container.querySelectorAll('tbody tr')].at(-1) as HTMLElement;
+			expect(bottom.textContent).toContain('second');
+			expect(watch.entered).toContain(bottom);
 		} finally {
 			watch.stop();
 		}
 	});
 
-	it('keeps the row a reader scrolled to in place as rows arrive above it', async () => {
-		// jsdom lays nothing out, so a row stands at 20px a row and the box keeps the offset it is given.
-		const rowTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-			return this instanceof HTMLTableRowElement ? this.sectionRowIndex * 20 : 0;
-		});
-		try {
-			const { container } = render(LiveLogTail, { props: { running: true } });
-			for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
-			await tick();
-			const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
-			let top = 30;
-			Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+	it('follows the newest line while the reader is at the bottom', async () => {
+		const { container } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 200, height: 300 };
+		layOut(box, at);
 
-			last().emit('log', entry('four'));
-			await tick();
-			await tick();
-			expect(top).toBe(50);
-
-			top = 0;
-			last().emit('log', entry('five'));
-			await tick();
-			await tick();
-			expect(top, 'a reader at the top sees the newest row arrive').toBe(0);
-		} finally {
-			rowTop.mockRestore();
-		}
+		last().emit('log', entry('four'));
+		at.height = 320;
+		await tick();
+		await tick();
+		expect(at.top).toBe(320);
 	});
-});
 
-describe('LiveLogTail resume', () => {
-	it('leaves the scroll alone when the held rows push the row read out of the table', async () => {
-		const rowTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-			return this instanceof HTMLTableRowElement ? this.sectionRowIndex * 20 : 0;
-		});
-		// An animation that never finishes, so a row that fades out stays in the
-		// table, inert, as it does in a browser for the length of its fade.
-		const animate = Element.prototype.animate;
-		Element.prototype.animate = () => ({ cancel() {}, onfinish: null, currentTime: 0, playState: 'running', effect: null }) as unknown as Animation;
-		try {
-			const { container, getByRole } = render(LiveLogTail, { props: { running: true } });
-			for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
-			await tick();
-			const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
-			let top = 30;
-			Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
-			const pause = getByRole('button', { name: 'Pause' });
-			await fireEvent.click(pause);
-			for (let i = 0; i < 200; i++) last().emit('log', entry(`held ${i}`));
-			await fireEvent.click(pause);
-			await tick();
-			await tick();
-			// The row read is fading out below two hundred new ones, so it marks no place.
-			expect(top).toBe(30);
-		} finally {
-			Element.prototype.animate = animate;
-			rowTop.mockRestore();
-		}
+	it('leaves a reader who scrolled up on the line they read, during the tail and on resume', async () => {
+		const { container, getByRole } = render(LiveLogTail, { props: { running: true } });
+		for (const m of ['one', 'two', 'three']) last().emit('log', entry(m));
+		await tick();
+		const box = container.querySelector('tbody')!.closest('.overflow-y-auto') as HTMLElement;
+		const at = { top: 30, height: 300 };
+		layOut(box, at);
+
+		last().emit('log', entry('four'));
+		await tick();
+		await tick();
+		expect(at.top).toBe(30);
+
+		const pause = getByRole('button', { name: 'Pause' });
+		await fireEvent.click(pause);
+		for (let i = 0; i < 20; i++) last().emit('log', entry(`held ${i}`));
+		await fireEvent.click(pause);
+		await tick();
+		await tick();
+		expect(at.top).toBe(30);
+		expect([...container.querySelectorAll('tbody tr')].at(-1)?.textContent).toContain('held 19');
 	});
 });
 

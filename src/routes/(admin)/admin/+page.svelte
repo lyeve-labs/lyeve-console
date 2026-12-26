@@ -233,18 +233,23 @@
 					{:else}
 						<ul class="divide-y divide-line">
 							{#each data.attention as item (item.text)}
-								<li class="flex items-center justify-between gap-3 px-card py-card-sm">
-									<span class="flex min-w-0 items-center gap-2 text-sm text-fg">
+								<!-- The whole row is the link, so the message can wrap on a phone
+								     rather than give its width to a button beside it. -->
+								<li>
+									<a
+										href={item.href}
+										class="flex items-start gap-2 px-card py-card-sm text-sm text-fg transition-colors hover:bg-surface-2"
+									>
 										{#if item.tone === 'danger'}
-											<OctagonAlert size={ICON.md} class="shrink-0 text-danger" aria-label="Failing" />
+											<OctagonAlert size={ICON.md} class="mt-0.5 shrink-0 text-danger" aria-label="Failing" />
 										{:else}
-											<TriangleAlert size={ICON.md} class="shrink-0 text-warn" aria-label="Warning" />
+											<TriangleAlert size={ICON.md} class="mt-0.5 shrink-0 text-warn" aria-label="Warning" />
 										{/if}
-										<span class="truncate">{item.text}</span>
-									</span>
-									<Button size="sm" variant="ghost" href={item.href} class="shrink-0">
-										{item.action} <ArrowRight size={ICON.sm} />
-									</Button>
+										<span class="min-w-0 flex-1">{item.text}</span>
+										<span class="ms-1 inline-flex shrink-0 items-center gap-1 text-muted">
+											{item.action} <ArrowRight size={ICON.sm} aria-hidden="true" />
+										</span>
+									</a>
 								</li>
 							{/each}
 						</ul>

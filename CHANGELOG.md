@@ -4,6 +4,32 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [0.36.0] - 2026-12-28
+
+### Added
+
+- The Users page marks an account that is waiting for approval: one created by a first sign-in through an identity provider that granted it no role. Approve opens the roles drawer, saves the roles you choose and then enables the account, so an account is never enabled without a role. The page reads every waiting account, past the first 200. Marking needs the sign-in plugin release that lists held accounts. Until the engine carries it, no account is marked and an account with no role offers no approval.
+
+### Changed
+
+- The console runs on version 0.73.1 of its component kit. A file field shows the file you chose with a Remove button, a file dropped on it is sent with its form, and a drop of a file type the field does not accept says which file was left out. The import wizard's hint shows the chosen file's size against the 50 MB limit, and the configuration sync no longer lists the bundle's file name a second time.
+- The flow editor opens in focus mode on a screen narrower than 1536 pixels unless you chose otherwise, so the graph has room on a laptop.
+- The media library has one Upload button, and the library itself takes dropped files: its empty state, or an outline over the grid while files are dragged in.
+- Each control on the security page shows its description with the fix under it, and no longer prints the engine's diagnostic line.
+
+### Fixed
+
+- An OAuth provider form sends default roles only when an administrator sets them. A new provider no longer sends the editor role when the field is left empty, an edit sends the roles only when they change, and a cleared field sends an empty list. Storing a provider with no default roles, removing the saved roles on an empty list and showing an empty field for them need the sign-in plugin's next release, which no engine carries yet.
+- A PII masking rule's dry run keeps the sample, so you can change the pattern and run it again without pasting the sample again.
+- The docs links in the What's new panel are underlined, so they can be found without telling their color from the text around them.
+- The webhook delivery history and the dead letter queue fit their drawers on a laptop screen. Long errors, webhook names and times wrap, the dead letter queue shows the whole last error, and the attempt count sits under each entry's status. The queue's Replay, Dismiss and Delete buttons show their icons, which a squeezed column had drawn a pixel wide.
+- Counts print with a thousands separator on the audit log, logs, captures, profiler, memory, rate limits, live counters and experiments pages.
+- Links inside a sentence are underlined at rest, so color alone no longer marks them.
+- The log tail adds each new line at the bottom of a box of fixed height, so the page no longer shifts, and a reader who scrolled up stays on the line they read.
+- On a phone, a dashboard attention message wraps instead of being cut off, and the whole row is the link.
+- The example calls on the recommendations page scroll with a keyboard.
+- A media thumbnail of an image nobody described carries an empty alt, so a screen reader no longer announces it by its address.
+
 ## [0.35.2] - 2026-12-24
 
 ### Changed

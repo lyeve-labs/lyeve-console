@@ -20,16 +20,16 @@ const refusing = {
 };
 
 describe('focus mode preference', () => {
-	it('defaults off, reads back what was written, and survives a refusing storage', () => {
+	it('reads no choice until one is written, reads back what was written, and survives a refusing storage', () => {
 		const s = memory();
-		expect(readFocus(s)).toBe(false);
+		expect(readFocus(s)).toBeNull();
 		writeFocus(s, true);
 		expect(s.map.get(FOCUS_KEY)).toBe('1');
 		expect(readFocus(s)).toBe(true);
 		writeFocus(s, false);
 		expect(readFocus(s)).toBe(false);
-		expect(readFocus(refusing)).toBe(false);
+		expect(readFocus(refusing)).toBeNull();
 		expect(() => writeFocus(refusing, true)).not.toThrow();
-		expect(readFocus(null)).toBe(false);
+		expect(readFocus(null)).toBeNull();
 	});
 });
