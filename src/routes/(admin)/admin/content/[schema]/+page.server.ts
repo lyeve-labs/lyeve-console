@@ -39,6 +39,8 @@ import { ENTRY_ID, NAME_FIELDS } from '#lib/utils/entry-identity.ts';
 /** One row of the admin content listing, before it is reshaped for the table. */
 type EntryRow = {
 	id: string;
+	/** The content type the entry belongs to. */
+	schema?: string;
 	title?: string;
 	body?: Record<string, unknown>;
 	status?: string;
@@ -473,6 +475,9 @@ async function moveEntry(event: RequestEvent) {
 			return fail(400, { error: 'This content type changed after you opened the board. Reload the page and try again.' });
 		}
 		const entry = await client.get<EntryRow>(path);
+		if (entry.schema !== event.params.schema) {
+			return fail(400, { error: 'This entry belongs to another content type. Reload the page and try again.' });
+		}
 		const exact = exactParse(entry) as EntryRow | undefined;
 		const body = stripProtectedFields(withExactIntegers(def.fields, entry.body ?? {}, exact?.body));
 		if (String(body[name] ?? '') !== from) return fail(409, { error: MOVED_SINCE });

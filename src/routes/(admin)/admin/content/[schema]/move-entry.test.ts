@@ -32,7 +32,7 @@ function json(body: string | object, status = 200): Response {
 	});
 }
 
-const STORED = '{"id":"e1","title":"Launch","body":{"title":"Launch","stage":"draft","views":9007199254740993,"tags":["t1"],"author_id":"p1"}}';
+const STORED = '{"id":"e1","schema":"posts","title":"Launch","body":{"title":"Launch","stage":"draft","views":9007199254740993,"tags":["t1"],"author_id":"p1"}}';
 
 /** Posts one move, with the entry read as `stored` and the write answered by `write`. */
 async function move(values: Record<string, string>, { stored = () => json(STORED), write = () => json({}) } = {}) {
@@ -108,6 +108,13 @@ describe('moving an entry on the board', () => {
 	it('claims nothing about a write that got no clear answer', async () => {
 		const { out } = await move(TO_REVIEW, { write: () => json({ error: 'pq: connection refused' }, 503) });
 		expect(out.data?.error).toBe('');
+	});
+
+	it('refuses an entry of another content type', async () => {
+		const { out, writes } = await move(TO_REVIEW, { stored: () => json({ id: 'e1', schema: 'pages', body: { stage: 'draft' } }) });
+		expect(out.status).toBe(400);
+		expect(out.data?.error).toBe('This entry belongs to another content type. Reload the page and try again.');
+		expect(writes).toEqual([]);
 	});
 
 	it('refuses a field that cannot make a board', async () => {
