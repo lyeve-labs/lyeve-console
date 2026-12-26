@@ -1056,6 +1056,7 @@ describe('permissions page key and phone layout', () => {
 			['inherited', 'Allowed by an inherited rule'],
 			['default', 'Allowed by default'],
 			['none', 'Denied'],
+			['no-effect', 'No effect for this role'],
 			['exempt', 'Exempt'],
 		]);
 	});

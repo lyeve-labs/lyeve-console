@@ -20,6 +20,14 @@ describe('RulesLegend', () => {
 		expect(text).toContain('A content type rule replaces the wildcard rule on that content type.');
 	});
 
+	it('says which roles can write entries', () => {
+		const { container } = render(RulesLegend);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain(
+			'Only an editor, an admin or a super admin can create, update or delete entries. Those actions have no effect in a rule for any other role.',
+		);
+	});
+
 	it('states the admin default in the first rule a reader meets', () => {
 		const { container } = render(RulesLegend);
 		const first = (container.querySelector('li')?.textContent ?? '').replace(/\s+/g, ' ');

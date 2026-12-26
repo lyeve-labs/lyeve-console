@@ -149,7 +149,7 @@ export function sharedByTenants(role: string, resource: string): boolean {
 export type TriState = 'none' | 'some' | 'all';
 
 /** Where a single grant came from, which decides whether it can be cleared here. */
-export type Mark = 'none' | 'stored' | 'inherited' | 'default' | 'exempt';
+export type Mark = 'none' | 'stored' | 'inherited' | 'default' | 'exempt' | 'no-effect';
 
 /**
  * The rule a resource inherits from: the wildcard for a schema, the
@@ -281,12 +281,12 @@ export class RuleMatrix {
 	 * The actions the engine allows a role on a resource. A resource's own rule
 	 * replaces its parent's, so the parent's actions count only where the
 	 * resource has no rule of its own, and the default grant only where
-	 * neither names the role.
+	 * neither names the role. An action the role cannot use never counts.
 	 */
 	effectiveActions(role: string, resource: string): string[] {
 		if (this.byDefault(role, resource)) return ACTIONS.filter((action) => applies(action, resource));
-		const own = this.rule(role, resource);
-		return own ? own.actions : this.inheritedActions(role, resource);
+		const actions = this.rule(role, resource)?.actions ?? this.inheritedActions(role, resource);
+		return actions.filter((action) => !refusedByRole(role, action as Action, resource));
 	}
 
 	ruleCount(role: string): number {
@@ -348,8 +348,9 @@ export class RuleMatrix {
 		// shows only on a resource without one. The wildcard row and the
 		// all-flows row are the parents, so they inherit nothing.
 		const own = this.rule(role, schema);
-		if (own) return own.actions.includes(action) ? 'stored' : 'none';
-		return this.inheritedActions(role, schema).includes(action) ? 'inherited' : 'none';
+		if (!(own?.actions ?? this.inheritedActions(role, schema)).includes(action)) return 'none';
+		if (refusedByRole(role, action, schema)) return 'no-effect';
+		return own ? 'stored' : 'inherited';
 	}
 
 	markText(role: string, schema: string, action: Action): string {
@@ -366,8 +367,12 @@ export class RuleMatrix {
 				const rule = parent ? `a rule for ${role} on ${where} or on ${schemaLabel(parent)}` : `a rule for ${role} on ${where}`;
 				return `${role} is allowed ${action} on ${where} by default, until ${rule} is saved.`;
 			}
+			case 'no-effect': {
+				const rule = this.rule(role, schema) ? 'this rule' : `the ${parentLabel(schema)}`;
+				return `${role} is denied ${action} on ${where}. The action has no effect in ${rule}. ${ENTRY_WRITERS_ONLY}`;
+			}
 			default:
-				if (this.rule(role, schema) && this.inheritedActions(role, schema).includes(action)) {
+				if (!refusedByRole(role, action, schema) && this.rule(role, schema) && this.inheritedActions(role, schema).includes(action)) {
 					return `${role} is denied ${action} on ${where}. This rule replaces the ${parentLabel(schema)}, which grants it.`;
 				}
 				return `${role} is denied ${action} on ${where}.`;
