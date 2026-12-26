@@ -217,6 +217,21 @@ describe('AssistantSession as a reply is written', () => {
 		]);
 	});
 
+	const failure = { kind: 'failure', text: 'The answer stopped before it finished. Try again.' };
+
+	it.each([
+		['partway through a reply', [delta('Two new fields cov')], [['Two new fields cov', 'interrupted']]],
+		['after a whole message, before the engine ended the answer', [delta('First'), frame('message', { text: 'First.' })], [['First.', 'whole']]],
+		['with done but without the message', [delta('Two new'), frame('done', {})], [['Two new', 'interrupted']]],
+		['before anything arrived', [], []],
+	])('reports a stream that closes %s as a failure', async (_, frames, kept) => {
+		const session = new AssistantSession({ fetch: fakeFetch(sse(...frames)).fn, online: () => true });
+		await session.ask('Hi', page);
+		expect(replies(session)).toEqual(kept);
+		expect(session.turns.at(-1)).toMatchObject(failure);
+		expect(session.status).toBe('failed');
+	});
+
 	it('keeps the text received so far when the connection breaks, above the failure', async () => {
 		const live = liveAnswer();
 		const session = new AssistantSession({ fetch: fakeFetch(live.answer).fn, online: () => true });
@@ -224,8 +239,9 @@ describe('AssistantSession as a reply is written', () => {
 		await live.send(delta('Two new fields cov'));
 		live.fail();
 		await asking;
-		expect(replies(session)).toEqual([['Two new fields cov', 'stopped']]);
-		expect(session.turns.at(-1)).toMatchObject({ kind: 'failure', text: 'The answer stopped before it finished. Try again.' });
+		expect(replies(session)).toEqual([['Two new fields cov', 'interrupted']]);
+		expect(session.turns.at(-1)).toMatchObject(failure);
+		expect(session.status).toBe('failed');
 	});
 });
 

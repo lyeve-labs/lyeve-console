@@ -177,6 +177,18 @@ describe('AssistantPanel as a reply is written', () => {
 		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
 	});
 
+	it('marks a reply cut off partway as interrupted, above the failure and Try again', async () => {
+		const { container } = await answered(false, sse(delta('Two new fields cov')));
+		const kept = container.querySelector<HTMLElement>('[data-turn="message"]')!;
+		expect(kept.textContent).toBe('Two new fields cov');
+		expect(within(kept.parentElement!).getByText('Interrupted')).toBeTruthy();
+		expect(screen.queryByText('Stopped')).toBeNull();
+		const failure = screen.getByText('The answer stopped before it finished. Try again.');
+		expect(kept.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+		expect(announced()).toEqual([]);
+	});
+
 	it('follows the text at the end of the list, and stays put once the reader scrolls up', async () => {
 		const { live, list } = await writing();
 		// jsdom lays nothing out, so the list's height grows with its text here.

@@ -30,8 +30,8 @@ export type Turn =
 			kind: 'message';
 			id: number;
 			text: string;
-			/** writing: its pieces are still arriving. stopped: the answer ended before the rest came. */
-			state: 'writing' | 'whole' | 'stopped';
+			/** writing: its pieces are still arriving. stopped: the person stopped it. interrupted: the stream ended before the rest came. */
+			state: 'writing' | 'whole' | 'stopped' | 'interrupted';
 	  }
 	| {
 			kind: 'proposal';
@@ -148,7 +148,7 @@ export class AssistantSession {
 		this.#abort.abort();
 		this.#abort = null;
 		this.status = 'stopped';
-		this.#cut();
+		this.#cut('stopped');
 	}
 
 	/** Writes a reply's text into the turn its pieces are in, or into a new turn. */
@@ -162,9 +162,9 @@ export class AssistantSession {
 		this.turns = this.turns.filter((t) => !beingWritten(t));
 	}
 
-	/** Keeps the pieces of a reply that ended early, marked as stopped. */
-	#cut(): void {
-		this.turns = this.turns.map((t) => (beingWritten(t) ? { ...t, state: 'stopped' } : t));
+	/** Keeps the pieces of a reply that ended early, marked with why. */
+	#cut(state: 'stopped' | 'interrupted'): void {
+		this.turns = this.turns.map((t) => (beingWritten(t) ? { ...t, state } : t));
 	}
 
 	/** Sends a prompt with the page and the form open on it, and reads the answer as it streams. */
@@ -222,6 +222,8 @@ export class AssistantSession {
 		const decoder = new TextDecoder();
 		const events = new EventReader();
 		let failed = false;
+		// The engine closes every answer with done or error.
+		let ended = false;
 		try {
 			for (;;) {
 				const { value, done } = await reader.read();
@@ -252,9 +254,11 @@ export class AssistantSession {
 							this.usage = event.usage;
 							break;
 						case 'done':
+							ended = true;
 							if (event.conversationId) this.#conversation = event.conversationId;
 							break;
 						case 'error':
+							ended = true;
 							failed = true;
 							this.#drop();
 							this.#push({ kind: 'failure', text: event.message || 'The assistant could not answer. Try again in a moment.' });
@@ -263,15 +267,17 @@ export class AssistantSession {
 				}
 			}
 		} catch {
-			if (abort.signal.aborted) return;
+			// A lost connection leaves the answer without its end, as a stream that closes partway does.
+		}
+		if (abort.signal.aborted) return;
+		if (!ended || this.turns.some(beingWritten)) {
 			failed = true;
+			this.#cut('interrupted');
 			this.#push({
 				kind: 'failure',
 				text: this.#online() ? 'The answer stopped before it finished. Try again.' : "You're offline. Ask again once you reconnect.",
 			});
 		}
-		if (abort.signal.aborted) return;
-		this.#cut();
 		this.#abort = null;
 		this.status = failed ? 'failed' : 'idle';
 	}

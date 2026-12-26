@@ -239,8 +239,8 @@
 			{:else if turn.kind === 'message'}
 				<div>
 					<p class="whitespace-pre-wrap break-words text-sm text-fg" data-turn="message">{turn.text}</p>
-					{#if turn.state === 'stopped'}
-						<div class="mt-1"><Badge tone="neutral" size="sm">Stopped</Badge></div>
+					{#if turn.state === 'stopped' || turn.state === 'interrupted'}
+						<div class="mt-1"><Badge tone="neutral" size="sm">{turn.state === 'stopped' ? 'Stopped' : 'Interrupted'}</Badge></div>
 					{/if}
 				</div>
 			{:else if turn.kind === 'failure'}
