@@ -81,7 +81,10 @@
 
 	let allowedForm = $state<HTMLFormElement | null>(null);
 	const saveAllowed = tracked(() => {});
-	const saveLimits = tracked(() => {});
+	// Without a reset the fields stay on the saved values. A reset would put each one back
+	// to the value it was first drawn with, and the page draws nothing again when the
+	// stored settings match its own state.
+	const saveLimits = tracked(() => async ({ update }) => update({ reset: false }));
 
 	// The switch applies at once, so it sits in a card of its own. Everything
 	// else in the settings saves together under one Save.

@@ -4,10 +4,14 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Each form's submit handler, by its action, so a test can play an outcome through it.
-const forms = vi.hoisted(() => ({ submits: new Map<string, (input: unknown) => Promise<unknown>>() }));
+const forms = vi.hoisted(() => ({
+	submits: new Map<string, (input: unknown) => Promise<unknown>>(),
+	byForm: new Map<HTMLFormElement, (input: unknown) => Promise<unknown>>(),
+}));
 vi.mock('$app/forms', () => ({
 	enhance: (el: HTMLFormElement, submit: (input: unknown) => Promise<unknown>) => {
 		forms.submits.set(el.getAttribute('action') ?? '', submit);
+		forms.byForm.set(el, submit);
 		return { destroy() {} };
 	},
 }));
@@ -215,6 +219,46 @@ describe('the settings card', () => {
 	it('says a setting saved, and lets the words clear themselves', async () => {
 		render(Page, { props: props({}, { saved: { field: 'limits', settings: SETTINGS } }) });
 		await vi.waitFor(() => expect(said()).toContain('Settings saved.'));
+	});
+
+	/**
+	 * Posts a form through its handler the way SvelteKit applies a success: it
+	 * resets the form unless told not to, then the page takes the data the load
+	 * reads again and the action's answer.
+	 */
+	async function saveThrough(form: HTMLFormElement, rerender: (p: ReturnType<typeof props>) => Promise<void>, stored: typeof SETTINGS, answer: unknown) {
+		const submit = forms.byForm.get(form);
+		const after = (await submit?.({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as (opts: unknown) => Promise<void>;
+		const update = async ({ reset = true }: { reset?: boolean } = {}) => {
+			if (reset) HTMLFormElement.prototype.reset.call(form);
+			await Promise.resolve();
+			await rerender(props({ settings: { ok: true, value: { ...stored } } }, answer));
+		};
+		await after({ result: { type: 'success', status: 200, data: answer }, formElement: form, update });
+		await tick();
+	}
+
+	const limitsForm = () => document.querySelector('input[name="field"][value="limits"]')?.closest('form') as HTMLFormElement;
+	const allowedForm = () => document.querySelector('input[name="field"][value="allowed"]')?.closest('form') as HTMLFormElement;
+
+	it('keeps a ticked content type ticked after Save', async () => {
+		const before = { ...SETTINGS, show_schemas: [] };
+		const { rerender } = render(Page, { props: props({ settings: { ok: true, value: before } }) });
+		const box = () => document.querySelector('input[type="checkbox"][value="products"]') as HTMLInputElement;
+		await fireEvent.click(box());
+		expect(box().checked).toBe(true);
+		const stored = { ...SETTINGS, show_schemas: ['products'] };
+		await saveThrough(limitsForm(), rerender, stored, { saved: { field: 'limits', settings: stored } });
+		expect(box().checked).toBe(true);
+	});
+
+	it('keeps the write limit after Save once the builder was turned on in place', async () => {
+		const off = { ...SETTINGS, allowed: false };
+		const { rerender } = render(Page, { props: props({ settings: { ok: true, value: off } }) });
+		const on = { ...SETTINGS, allowed: true };
+		await saveThrough(allowedForm(), rerender, on, { saved: { field: 'allowed', settings: on } });
+		await saveThrough(limitsForm(), rerender, on, { saved: { field: 'limits', settings: on } });
+		expect((document.querySelector('#writes-per-minute') as HTMLInputElement).value).toBe('120');
 	});
 
 	it('lands a refused value on its field', () => {
