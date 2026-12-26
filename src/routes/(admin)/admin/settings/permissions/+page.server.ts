@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import type { Permission, Schema } from '@lyeve-labs/client';
-import { getSchemas, listPermissions, upsertPermission, deletePermission } from '@lyeve-labs/client-rest';
+import { getSchemas, listPermissions, listTenants, upsertPermission, deletePermission } from '@lyeve-labs/client-rest';
 import { refusalOf } from '#lib/api/refusal.ts';
 import { fail, error, isHttpError, isRedirect } from '@sveltejs/kit';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
@@ -10,6 +10,7 @@ import { isFlowResource } from '#lib/flow/permissions.ts';
 import { getRoleLimits, type RoleLimits } from '#lib/api/permissions.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { gateOf, section, type Gate } from '#lib/api/gate.ts';
+import type { RowCondition } from './rules.svelte';
 
 // Static text. The engine's own message can carry driver or upstream detail
 // that has no place in a page, and the operator's next step is the same
@@ -34,14 +35,20 @@ export const load: PageServerLoad = async (event) => {
 		// flow plugin answers 404 for the list, which is an empty picker, not
 		// a failed read of the rules. Any other failure is said in the rule
 		// form, which then offers the schemas alone.
-		const [permissions, schemas, flowRead] = await Promise.all([
+		const [permissions, schemas, flowRead, tenantRead] = await Promise.all([
 			listPermissions(client),
 			getSchemas(client),
 			section(listAllFlows(client), 'Could not load flows.'),
+			// Two are enough to know there is more than one.
+			section(listTenants(client, 2, 0), 'Could not load tenants.'),
 		]);
+		// The rule form warns that a rule applies in every tenant. That stays
+		// true when the tenants cannot be read, so only an engine without the
+		// tenant plugin or with one tenant leaves the warning out.
+		const manyTenants = tenantRead.ok ? (tenantRead.value?.items?.length ?? 0) > 1 : tenantRead.gate.state !== 'absent';
 		const flows: FlowOption[] = flowRead.ok ? flowRead.value : [];
 		const flowsFailed = !flowRead.ok && flowRead.gate.state !== 'absent';
-		return { permissions, schemas, flows, flowsFailed, roleCap, roleCount, loadGate: null as Gate | null };
+		return { permissions, schemas, flows, flowsFailed, manyTenants, roleCap, roleCount, loadGate: null as Gate | null };
 	} catch (err) {
 		if (isRedirect(err) || isHttpError(err)) throw err;
 		// An empty list alone draws exactly the matrix an instance with no rules
@@ -54,6 +61,7 @@ export const load: PageServerLoad = async (event) => {
 			schemas: [] as Schema[],
 			flows: [] as FlowOption[],
 			flowsFailed: false,
+			manyTenants: false,
 			roleCap,
 			roleCount,
 			loadGate: gateOf(err, LOAD_FAILED) as Gate | null,
@@ -65,6 +73,20 @@ export const load: PageServerLoad = async (event) => {
 // cap and both numbers, which the page prints.
 function isRoleCapRefusal(e: unknown): boolean {
 	return refusalOf(e)?.kind === 'cap';
+}
+
+/** The condition a form posted as JSON, null for none, or undefined when the text is neither. */
+function postedCondition(raw: string): RowCondition | null | undefined {
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+	if (value === null) return null;
+	if (typeof value !== 'object' || Array.isArray(value)) return undefined;
+	const listed = Object.values(value).every((v) => Array.isArray(v) && v.every((one) => typeof one === 'string'));
+	return listed ? (value as RowCondition) : undefined;
 }
 
 export const actions: Actions = {
@@ -93,16 +115,26 @@ export const actions: Actions = {
 			return fail(422, { action, error: 'Activate applies only to flows.' });
 		}
 
+		const rule: Parameters<typeof upsertPermission>[0] & { row_condition?: RowCondition | null } = {
+			role,
+			schema_name: schemaName,
+			actions,
+			field_mask: fieldMaskRaw ? fieldMaskRaw.split(',').map((s) => s.trim()).filter(Boolean) : [],
+		};
+		// A form that posted no condition leaves it out of the write, which the
+		// plugin refuses while the stored rule has one. Null would remove it and
+		// open every row.
+		const raw = form.get('row_condition');
+		if (raw !== null) {
+			const condition = postedCondition(String(raw));
+			if (condition === undefined) {
+				return fail(422, { action, error: 'This form is missing the rows the rule covers. Reload the page and try again.' });
+			}
+			rule.row_condition = condition;
+		}
+
 		try {
-			await upsertPermission(
-				{
-					role,
-					schema_name: schemaName,
-					actions,
-					field_mask: fieldMaskRaw ? fieldMaskRaw.split(',').map((s) => s.trim()).filter(Boolean) : [],
-				},
-				client,
-			);
+			await upsertPermission(rule, client);
 		} catch (e: unknown) {
 			if (isRoleCapRefusal(e)) {
 				const refused = refusalOf(e);

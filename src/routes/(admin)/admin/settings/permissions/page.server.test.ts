@@ -17,6 +17,7 @@ vi.mock('@lyeve-labs/client', () => ({
 vi.mock('@lyeve-labs/client-rest', () => ({
 	listPermissions: vi.fn(),
 	getSchemas: vi.fn(),
+	listTenants: vi.fn(async () => ({ items: [], total: 0 })),
 	upsertPermission: vi.fn(),
 	deletePermission: vi.fn(),
 }));
@@ -35,7 +36,7 @@ vi.mock('#lib/server/authz.ts', () => ({
 }));
 
 import { load, actions } from './+page.server';
-import { listPermissions, getSchemas, upsertPermission } from '@lyeve-labs/client-rest';
+import { listPermissions, getSchemas, listTenants, upsertPermission } from '@lyeve-labs/client-rest';
 import { ApiError } from '@lyeve-labs/client';
 
 const mockedListPermissions = vi.mocked(listPermissions);
@@ -254,6 +255,55 @@ describe('saving a rule', () => {
 
 		expect(result).toMatchObject({ status: 422 });
 		expect(mockedUpsertPermission).not.toHaveBeenCalled();
+	});
+});
+
+describe('the rows a rule covers', () => {
+	const save = (fields: Record<string, string>) => actions.upsert(upsertEvent({ role: 'editor', schema_name: 'article', ...fields }));
+
+	it.each([
+		['the condition the drawer posts', '{"_owner":["@me"],"project":["@parent"]}', { _owner: ['@me'], project: ['@parent'] }],
+		['null for a rule that covers every row', 'null', null],
+	])('sends %s', async (_what, posted, sent) => {
+		mockedUpsertPermission.mockResolvedValue(permission as never);
+		expect(await save({ row_condition: posted })).toEqual({ success: true });
+		expect(mockedUpsertPermission.mock.calls[0][0]).toHaveProperty('row_condition', sent);
+	});
+
+	// The plugin refuses a write that names no condition while the stored rule
+	// has one, so a form that posted none must not turn into one that removes it.
+	it('names no condition when the form posted none', async () => {
+		mockedUpsertPermission.mockResolvedValue(permission as never);
+		await save({});
+		expect(mockedUpsertPermission.mock.calls[0][0]).not.toHaveProperty('row_condition');
+	});
+
+	it.each(['', '{', '[]', '"x"', '{"_owner":"@me"}', '{"_owner":[1]}'])('refuses %j without calling the engine', async (posted) => {
+		expect(await save({ row_condition: posted })).toMatchObject({ status: 422, data: { action: 'rule' } });
+		expect(mockedUpsertPermission).not.toHaveBeenCalled();
+	});
+});
+
+describe('whether the engine has more than one tenant', () => {
+	const read = async () => {
+		mockedListPermissions.mockResolvedValue([permission] as never);
+		mockedGetSchemas.mockResolvedValue([] as never);
+		return ((await load(loadEvent())) as unknown as { manyTenants: boolean }).manyTenants;
+	};
+
+	it.each([
+		[1, false],
+		[2, true],
+	])('reads %i tenants as %s', async (count, many) => {
+		vi.mocked(listTenants).mockResolvedValueOnce({ items: Array.from({ length: count }, () => ({})), total: count } as never);
+		expect(await read()).toBe(many);
+	});
+
+	it('reads an engine without tenants as one, and a failed read as many', async () => {
+		vi.mocked(listTenants).mockRejectedValueOnce(new ApiError(404, 'not found'));
+		expect(await read()).toBe(false);
+		vi.mocked(listTenants).mockRejectedValueOnce(new ApiError(503, 'down'));
+		expect(await read()).toBe(true);
 	});
 });
 

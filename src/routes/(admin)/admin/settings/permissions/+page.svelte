@@ -453,6 +453,7 @@
 	bind:this={ruleDrawer}
 	{rules}
 	flowsFailed={data.flowsFailed}
+	manyTenants={data.manyTenants}
 	error={textOf(freshIn('rule'))}
 	refused={formRefusal(freshIn('rule'))}
 	ondelete={(perm) => void askDelete(perm)}

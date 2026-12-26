@@ -131,3 +131,114 @@ describe('RuleDrawer', () => {
 		await vi.waitFor(() => expect(ruleForm()).toBeNull());
 	});
 });
+
+describe('the rows a rule covers', () => {
+	const OWN = 'Only rows this person owns';
+	const PARENT = 'Only rows whose parent they can read';
+	const schemas = [
+		{
+			name: 'task',
+			with_owner: true,
+			fields: [
+				{ name: 'title', field_type: 'text' },
+				{ name: 'project', field_type: 'relation', relation_type: 'belongs_to', relation_to: 'project' },
+				{ name: 'milestone', field_type: 'relation', relation_to: 'milestone' },
+				{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+			],
+		},
+		{ name: 'page', fields: [{ name: 'title', field_type: 'text' }] },
+	] as unknown as Schema[];
+
+	function open(role: string, schema: string, row_condition?: Record<string, string[]> | null, props: Record<string, unknown> = {}) {
+		const stored = { ...rule(role, schema, ['read']), row_condition } as Permission;
+		const matrix = new RuleMatrix(() => ({
+			permissions: row_condition === undefined ? [] : [stored],
+			schemas,
+			flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }],
+		}));
+		const view = setup({ rules: matrix, ...props });
+		flushSync(() => view.component.edit(role, schema));
+	}
+	const posted = () => JSON.parse(String(new FormData(ruleForm() as HTMLFormElement).get('row_condition')));
+	const box = (name: string) => screen.queryByRole('checkbox', { name: new RegExp(name) }) as HTMLInputElement | null;
+
+	it.each([
+		['the owner', { _owner: ['@me'] }, true, false],
+		['the parent', { milestone: ['@parent'] }, false, true],
+		['both', { _owner: ['@me'], project: ['@parent'] }, true, true],
+		['none', null, false, false],
+	])('shows a stored condition on %s and sends it back unchanged', (_what, condition, own, parent) => {
+		open('editor', 'task', condition);
+		expect(box(OWN)?.checked).toBe(own);
+		expect(box(PARENT)?.checked).toBe(parent);
+		expect(posted()).toEqual(condition);
+	});
+
+	it('sets a condition on a new rule and removes it again', async () => {
+		open('editor', 'task');
+		expect(posted()).toBeNull();
+		await fireEvent.click(box(OWN) as HTMLInputElement);
+		expect(posted()).toEqual({ _owner: ['@me'] });
+		await fireEvent.click(box(PARENT) as HTMLInputElement);
+		expect(posted()).toEqual({ _owner: ['@me'], project: ['@parent'] });
+		await fireEvent.click(box(OWN) as HTMLInputElement);
+		await fireEvent.click(box(PARENT) as HTMLInputElement);
+		expect(posted()).toBeNull();
+	});
+
+	it('follows only a belongs_to field', async () => {
+		open('editor', 'task', { milestone: ['@parent'] });
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Parent field' }));
+		expect(screen.getAllByRole('option').map((o) => o.textContent?.trim())).toEqual(['project', 'milestone']);
+	});
+
+	it('offers each limit only where the content type can have it', () => {
+		open('editor', 'page', null);
+		expect(box(OWN)).toBeNull();
+		expect(box(PARENT)).toBeNull();
+	});
+
+	it('keeps a limit the content type no longer supports in sight, so it can be removed', async () => {
+		open('editor', 'page', { _owner: ['@me'], gone: ['@parent'] });
+		expect(posted()).toEqual({ _owner: ['@me'], gone: ['@parent'] });
+		await fireEvent.click(box(OWN) as HTMLInputElement);
+		await fireEvent.click(box(PARENT) as HTMLInputElement);
+		expect(posted()).toBeNull();
+	});
+
+	it.each([
+		['admin', 'task'],
+		['@anonymous', 'task'],
+		['editor', '*'],
+		['editor', 'flow:sync'],
+	])('offers no limit to %s on %s', (role, schema) => {
+		open(role, schema, null);
+		expect(box(OWN)).toBeNull();
+		expect(box(PARENT)).toBeNull();
+		expect(posted()).toBeNull();
+	});
+
+	it.each([
+		['a rule for visitors', '@anonymous', 'task', { status: ['published', 'featured'] }],
+		['a content type this tenant does not have', 'editor', 'elsewhere', { _owner: ['@me'] }],
+		['a condition the form cannot express', 'editor', 'task', { title: ['draft'] }],
+	])('shows and keeps the condition of %s', (_what, role, schema, condition) => {
+		open(role, schema, condition);
+		const [field, values] = Object.entries(condition)[0];
+		expect(ruleForm()?.textContent).toContain(`${field}: ${values.join(', ')}`);
+		expect(box(OWN)).toBeNull();
+		expect(posted()).toEqual(condition);
+	});
+
+	const SHARED = 'This rule applies in every tenant';
+	it.each([
+		['editor', 'task', true, true],
+		['editor', '*', true, true],
+		['editor', 'task', false, false],
+		['@anonymous', 'task', true, false],
+		['editor', 'flow:sync', true, false],
+	])('for %s on %s with several tenants %s, says it applies in every tenant: %s', (role, schema, manyTenants, said) => {
+		open(role, schema, null, { manyTenants });
+		expect(ruleForm()?.textContent?.includes(SHARED)).toBe(said);
+	});
+});

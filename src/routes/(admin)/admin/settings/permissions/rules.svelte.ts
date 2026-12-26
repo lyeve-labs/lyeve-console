@@ -51,6 +51,65 @@ export const EXEMPT_ROLE = 'super_admin';
  */
 export const DEFAULT_ROLE = 'admin';
 
+/** The role a visitor holds. Its rules belong to one tenant and only read. */
+const ANONYMOUS_ROLE = '@anonymous';
+
+/** The rows a rule covers: a field name to the values it may hold. */
+export type RowCondition = Record<string, string[]>;
+
+const OWNER_KEY = '_owner';
+const OWN_ROWS = '@me';
+const PARENT_ROWS = '@parent';
+
+/** What the drawer can choose: the rows a person owns, and the belongs_to field whose parent they can read. */
+export interface RowLimits {
+	own: boolean;
+	/** Empty for no parent. */
+	parent: string;
+}
+
+/** The condition a stored rule has, or null when it covers every row. */
+export function conditionOf(perm: Permission | undefined): RowCondition | null {
+	const condition = (perm as { row_condition?: RowCondition | null } | undefined)?.row_condition;
+	return condition && Object.keys(condition).length > 0 ? condition : null;
+}
+
+/** A stored condition as the drawer's choices, or null when they cannot express it. */
+export function limitsOf(condition: RowCondition | null): RowLimits | null {
+	const limits: RowLimits = { own: false, parent: '' };
+	for (const [field, values] of Object.entries(condition ?? {})) {
+		if (values.length !== 1) return null;
+		if (field === OWNER_KEY && values[0] === OWN_ROWS) limits.own = true;
+		else if (field !== OWNER_KEY && values[0] === PARENT_ROWS && limits.parent === '') limits.parent = field;
+		else return null;
+	}
+	return limits;
+}
+
+/** The condition to store for the drawer's choices. */
+export function conditionFor({ own, parent }: RowLimits): RowCondition | null {
+	if (!own && parent === '') return null;
+	return { ...(own ? { [OWNER_KEY]: [OWN_ROWS] } : {}), ...(parent ? { [parent]: [PARENT_ROWS] } : {}) };
+}
+
+/** The belongs_to fields of a content type. A relation that names no kind is one. */
+export function parentFields(schema: Schema | undefined): string[] {
+	return (schema?.fields ?? [])
+		.filter((f) => f.field_type === 'relation' && (f.relation_type || 'belongs_to') === 'belongs_to')
+		.map((f) => f.name);
+}
+
+/** Whether a content type records the account that created each entry. */
+export function keepsOwner(schema: Schema | undefined): boolean {
+	return (schema as { with_owner?: boolean } | undefined)?.with_owner === true;
+}
+
+/** Whether a rule is one row that every tenant shares. A visitor's rule and a rule on a flow or a review belong to one tenant. */
+export function sharedByTenants(role: string, resource: string): boolean {
+	const ofPlugin = isFlowResource(resource) || resource === 'reviews' || resource.startsWith('review:');
+	return role !== ANONYMOUS_ROLE && resource !== '' && !ofPlugin;
+}
+
 /** What a role's column summary reports across the schemas beneath it. */
 export type TriState = 'none' | 'some' | 'all';
 
@@ -153,6 +212,16 @@ export class RuleMatrix {
 
 	rule(role: string, schema: string): Permission | undefined {
 		return this.permIndex[role]?.[schema];
+	}
+
+	/**
+	 * The content type whose rows a rule can be limited to, or undefined where
+	 * a rule takes no such limit: a role above row rules, a visitor, the
+	 * wildcard, a flow, and a type this tenant does not define.
+	 */
+	limitable(role: string, resource: string): Schema | undefined {
+		if (role === EXEMPT_ROLE || role === DEFAULT_ROLE || role === ANONYMOUS_ROLE) return undefined;
+		return this.#source().schemas.find((s) => s.name === resource);
 	}
 
 	/** Actions the parent rule grants, which the resource inherits. The wildcard's for a schema, the all-flows rule's for a flow. */
