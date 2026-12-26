@@ -1,5 +1,6 @@
 import type { Permission, Schema } from '@lyeve-labs/client';
 import type { FlowOption } from '#lib/flow/types.ts';
+import { rolesInWords } from '#lib/roles.ts';
 import { ALL_FLOWS, flowResource, flowResourceLabel, isFlowResource } from '#lib/flow/permissions.ts';
 
 /*
@@ -53,6 +54,19 @@ export const DEFAULT_ROLE = 'admin';
 
 /** The role a visitor holds. Its rules belong to one tenant and only read. */
 const ANONYMOUS_ROLE = '@anonymous';
+
+/**
+ * The roles the engine lets create, update and delete entries. It checks them
+ * before it reads any rule, so those actions on any other role's rule grant
+ * nothing.
+ */
+const ENTRY_WRITERS = ['editor', 'admin', 'super_admin'];
+export const ENTRY_WRITERS_ONLY = `Only ${rolesInWords(ENTRY_WRITERS)} can create, update or delete entries.`;
+
+/** Whether the engine refuses a role this action on a resource whatever its rule says. */
+export function refusedByRole(role: string, action: Action, resource: string): boolean {
+	return action !== 'read' && action !== 'activate' && isContent(resource) && role !== ANONYMOUS_ROLE && !ENTRY_WRITERS.includes(role);
+}
 
 /** The rows a rule covers: a field name to the values it may hold. */
 export type RowCondition = Record<string, string[]>;
@@ -121,10 +135,14 @@ export function keepsOwner(schema: Schema | undefined): boolean {
 	return (schema as { with_owner?: boolean } | undefined)?.with_owner === true;
 }
 
+/** Whether a rule on this resource is about content: one content type or all of them, not a flow or a review. */
+function isContent(resource: string): boolean {
+	return resource !== '' && !isFlowResource(resource) && resource !== 'reviews' && !resource.startsWith('review:');
+}
+
 /** Whether a rule is one row that every tenant shares. A visitor's rule and a rule on a flow or a review belong to one tenant. */
 export function sharedByTenants(role: string, resource: string): boolean {
-	const ofPlugin = isFlowResource(resource) || resource === 'reviews' || resource.startsWith('review:');
-	return role !== ANONYMOUS_ROLE && resource !== '' && !ofPlugin;
+	return role !== ANONYMOUS_ROLE && isContent(resource);
 }
 
 /** What a role's column summary reports across the schemas beneath it. */

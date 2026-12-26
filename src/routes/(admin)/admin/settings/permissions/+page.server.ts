@@ -162,7 +162,7 @@ export const actions: Actions = {
 			const failure = actionFailure(e, 'Could not save the rule. Try again.');
 			return fail(failure.status, { ...failure.data, action });
 		}
-		return { success: true };
+		return { success: true, saved: action };
 	},
 
 	delete: async (event) => {

@@ -11,6 +11,7 @@
 	import {
 		ACTIONS,
 		ACTION_LABEL,
+		ENTRY_WRITERS_ONLY,
 		EXEMPT_ROLE,
 		applies,
 		conditionFor,
@@ -20,8 +21,10 @@
 		limitsOf,
 		parentFields,
 		parentLabel,
+		refusedByRole,
 		schemaLabel,
 		sharedByTenants,
+		type Action,
 		type RuleMatrix,
 	} from './rules.svelte';
 
@@ -60,7 +63,14 @@
 	let editParent = $state('');
 
 	const target = $derived(ruleTarget ? (ruleTarget.schema ?? editSchema) : '');
-	const storedCondition = $derived(conditionOf(ruleTarget ? rules.rule(ruleTarget.role, target) : undefined));
+	const storedRule = $derived(ruleTarget ? rules.rule(ruleTarget.role, target) : undefined);
+	const noEffect = (action: Action) => ruleTarget !== null && refusedByRole(ruleTarget.role, action, target);
+	// A stored action the role cannot use stays on offer, so it can be seen and
+	// removed.
+	const offered = $derived(
+		ACTIONS.filter((action) => applies(action, target) && (!noEffect(action) || storedRule?.actions.includes(action))),
+	);
+	const storedCondition = $derived(conditionOf(storedRule));
 	const storedLimits = $derived(limitsOf(storedCondition));
 	const limited = $derived(ruleTarget ? rules.limitable(ruleTarget.role, target) : undefined);
 	// A condition the choices cannot express, or on a rule that offers none, is
@@ -104,8 +114,11 @@
 		kept ?? (limited ? conditionFor({ own: chosen('own'), parent: chosen('parent') ? parent : '' }) : null),
 	);
 
+	let opener: Element | null = null;
+
 	/** Open the drawer on a role's rule for a resource, or on a new resource for null. */
 	export function edit(role: string, schema: string | null) {
+		opener = document.activeElement;
 		const perm = schema ? rules.rule(role, schema) : undefined;
 		// A new rule starts from what applies now, its parent's actions,
 		// because saving it replaces them on this resource.
@@ -128,6 +141,12 @@
 	const saveRule = tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure') open = false;
 		await update({ reset: false });
+		if (result.type !== 'success') return;
+		// Applying a success moves the focus to the body. The button that added
+		// a rule is disabled once every resource has one, so the focus then goes
+		// to the filter above the rules.
+		if (opener instanceof HTMLElement) opener.focus();
+		if (document.activeElement !== opener) document.getElementById('schema-filter')?.focus();
 	});
 </script>
 
@@ -136,8 +155,8 @@
 	{@const schema = ruleTarget.schema}
 	{@const stored = schema ? rules.rule(role, schema) : undefined}
 	{@const resource = schema ?? editSchema}
-	{@const inherited = rules.inheritedActions(role, resource)}
-	{@const noGrant = editActions.length === 0 && editFieldMask.trim() === ''}
+	{@const inherited = rules.inheritedActions(role, resource).filter((action) => !noEffect(action as Action))}
+	{@const noGrant = !offered.some((action) => editActions.includes(action)) && editFieldMask.trim() === ''}
 	{@const emptyWrite = noGrant && !rules.replacesAGrant(role, resource)}
 	<Drawer dirty={drawerEdits.dirty}
 		bind:open
@@ -204,11 +223,13 @@
 				name="actions"
 				label="Actions allowed for {role} on {schema === null ? 'the chosen resource' : schemaLabel(schema)}"
 				orientation="horizontal"
-				options={ACTIONS.filter((action) => applies(action, resource)).map((action) => ({
+				hint={noEffect('create') ? ENTRY_WRITERS_ONLY : undefined}
+				options={offered.map((action) => ({
 					value: action,
 					label: ACTION_LABEL[action],
-					description:
-						inherited.includes(action)
+					description: noEffect(action)
+						? 'It has no effect for this role. Clear it to remove it.'
+						: inherited.includes(action)
 							? `The ${parentLabel(resource)} grants it. If you leave it clear, it is denied here.`
 							: undefined
 				}))}

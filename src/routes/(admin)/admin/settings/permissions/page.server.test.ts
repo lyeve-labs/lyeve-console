@@ -216,7 +216,7 @@ describe('flows as resources', () => {
 	it('writes activate on a flow resource', async () => {
 		mockedUpsertPermission.mockResolvedValue(permission as never);
 		const result = await actions.upsert(upsertEvent({ role: 'publisher', schema_name: 'flow:send-receipt', actions: ['read', 'activate'] }));
-		expect(result).toEqual({ success: true });
+		expect(result).toEqual({ success: true, saved: 'rule' });
 		expect(mockedUpsertPermission).toHaveBeenCalledWith(
 			{ role: 'publisher', schema_name: 'flow:send-receipt', actions: ['read', 'activate'], field_mask: [] },
 			expect.anything(),
@@ -230,7 +230,7 @@ describe('saving a rule', () => {
 
 		const result = await actions.upsert(upsertEvent({ role: 'reviewer', schema_name: '*' }));
 
-		expect(result).toEqual({ success: true });
+		expect(result).toEqual({ success: true, saved: 'rule' });
 		expect(mockedUpsertPermission).toHaveBeenCalledWith(
 			{ role: 'reviewer', schema_name: '*', actions: [], field_mask: [] },
 			expect.anything(),
@@ -266,7 +266,7 @@ describe('the rows a rule covers', () => {
 		['null for a rule that covers every row', 'null', null],
 	])('sends %s', async (_what, posted, sent) => {
 		mockedUpsertPermission.mockResolvedValue(permission as never);
-		expect(await save({ row_condition: posted })).toEqual({ success: true });
+		expect(await save({ row_condition: posted })).toEqual({ success: true, saved: 'rule' });
 		expect(mockedUpsertPermission.mock.calls[0][0]).toHaveProperty('row_condition', sent);
 	});
 

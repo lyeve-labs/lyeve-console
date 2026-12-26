@@ -245,6 +245,11 @@
 			{#snippet children()}{pageError}{/snippet}
 		</Alert>
 	{/if}
+	{#if form && 'saved' in form && form.saved === 'rule'}
+		<!-- A rule far down the matrix is saved with the top of the page out of
+		     view, so the message stays at the top of what is on screen. -->
+		<Alert tone="success" autoDismiss class="sticky top-4 z-10 rounded-lg bg-surface">Rule saved.</Alert>
+	{/if}
 
 	{#if loadGate}
 		<GateNotice

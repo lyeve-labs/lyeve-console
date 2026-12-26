@@ -132,6 +132,83 @@ describe('RuleDrawer', () => {
 	});
 });
 
+describe('the actions a rule offers', () => {
+	const WHY = 'Only an editor, an admin or a super admin can create, update or delete entries.';
+	const ALL = ['Create', 'Read', 'Update', 'Delete'];
+	const offered = () => ALL.filter((name) => screen.queryByRole('checkbox', { name: new RegExp(`^${name}`) }));
+	const sent = () => new FormData(ruleForm() as HTMLFormElement).getAll('actions');
+
+	function open(role: string, schema: string | null, permissions: Permission[] = []) {
+		const matrix = new RuleMatrix(() => ({
+			permissions,
+			schemas: [{ name: 'article' }] as Schema[],
+			flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }],
+		}));
+		const view = setup({ rules: matrix });
+		flushSync(() => view.component.edit(role, schema));
+		return view;
+	}
+
+	it.each([
+		['reviewer', 'article'],
+		['reviewer', '*'],
+		['viewer', 'article'],
+	])('offers %s only read on %s and says why', (role, schema) => {
+		open(role, schema);
+		expect(offered()).toEqual(['Read']);
+		expect(ruleForm()?.textContent).toContain(WHY);
+	});
+
+	it.each([
+		['editor', 'article'],
+		['admin', 'article'],
+		['super_admin', 'article'],
+		['@anonymous', 'article'],
+		['reviewer', 'flow:sync'],
+		['reviewer', 'flows'],
+		['reviewer', 'reviews'],
+		['reviewer', 'review:legal'],
+	])('offers %s every action on %s', (role, schema) => {
+		open(role, schema);
+		expect(offered()).toEqual(ALL);
+		expect(ruleForm()?.textContent).not.toContain(WHY);
+	});
+
+	it('shows a stored write action the role cannot use and lets it be removed', async () => {
+		open('reviewer', 'article', [rule('reviewer', 'article', ['read', 'update'])]);
+		expect(offered()).toEqual(['Read', 'Update']);
+		expect(ruleForm()?.textContent).toContain(WHY);
+		expect(sent()).toEqual(['read', 'update']);
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^Update/ }));
+		expect(sent()).toEqual(['read']);
+	});
+
+	it('offers to delete a rule left with nothing once its write action is cleared', async () => {
+		open('reviewer', 'article', [rule('reviewer', 'article', ['update'])]);
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^Update/ }));
+		expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+	});
+
+	it('leaves out of a new rule the write actions its wildcard rule holds', () => {
+		open('reviewer', 'article', [rule('reviewer', '*', ['read', 'update'])]);
+		expect(offered()).toEqual(['Read']);
+		expect(sent()).toEqual(['read']);
+		expect(ruleForm()?.textContent?.replace(/\s+/g, ' ')).toContain('The wildcard rule grants reviewer read.');
+	});
+
+	it('counts only the actions on offer when the chosen resource changes', async () => {
+		open('reviewer', null, [rule('reviewer', 'flows', ['read'])]);
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^Create/ }));
+		const picker = screen.getByRole('combobox', { name: /Resource/ });
+		await fireEvent.focus(picker);
+		await fireEvent.input(picker, { target: { value: 'article' } });
+		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.trim() === 'article') as HTMLElement);
+		expect(sent()).toEqual([]);
+		expect(ruleForm()?.textContent).toContain('This rule would do nothing');
+		expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(true);
+	});
+});
+
 describe('the entries a rule covers', () => {
 	const OWN = 'Only entries this person owns';
 	const PARENT = 'Only entries whose parent they can read';
