@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Removed
+
+- Releases are no longer published as `ghcr.io/lyeve-labs/lyeve-admin`. The tags already published under that name stay, but no new ones arrive. Pull `ghcr.io/lyeve-labs/lyeve-console` to keep updating.
+- The console no longer reads `ADMIN_CONSOLE_KEY`. Set `LYEVE_CONSOLE_KEY` to the same value as `LYEVE_CONSOLE_KEY` on the engine. A console with only the old name set signs no engine requests, so the engine counts sign-in attempts against the console rather than each person.
+
 ## [0.36.0] - 2026-12-28
 
 ### Added
