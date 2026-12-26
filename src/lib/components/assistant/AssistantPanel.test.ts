@@ -11,6 +11,9 @@ afterEach(cleanup);
 
 const page = () => ({ path: '/admin', title: 'Dashboard' });
 
+/** What the hidden live region holds, one entry for each announcement. */
+const announced = () => [...screen.getByTestId('assistant-announced').children].map((e) => e.textContent);
+
 async function answered(administrator: boolean, ...answer: (() => Response)[]) {
 	const session = new AssistantSession({ fetch: fakeFetch(...answer).fn });
 	const view = render(AssistantPanel, { props: { session, administrator, page } });
@@ -141,21 +144,24 @@ describe('AssistantPanel as a reply is written', () => {
 		await live.send(delta('fields cov'));
 		expect(reply()!.textContent).toBe('Two new fields cov');
 		expect(reply()!.closest('[aria-live]')).toBeNull();
-		expect(screen.getByTestId('assistant-announced').textContent).toBe('');
+		expect(announced()).toEqual([]);
 		await live.send(frame('message', { text: 'Two new fields cover this.' }), frame('done', {}));
 		live.end();
 		await asking;
 		await live.read();
 		expect(reply()!.textContent).toBe('Two new fields cover this.');
-		expect(screen.getByTestId('assistant-announced').textContent).toBe('Two new fields cover this.');
+		expect(announced()).toEqual(['Two new fields cover this.']);
 	});
 
-	it('announces a proposed request by what it does, and its outcome from the card', async () => {
+	it('announces a proposed request by what it does, then its outcome, and none of its buttons', async () => {
 		const proposal = { id: 'c', kind: 'api', operation_id: 'del', method: 'DELETE', path: '/api/admin/webhooks/w1', effect: 'delete' };
 		const { container } = await answered(false, sse(frame('proposal', proposal), frame('done', {})));
-		expect(screen.getByTestId('assistant-announced').textContent).toBe('Request to review. Deletes data. DELETE /api/admin/webhooks/w1');
-		await fireEvent.click(within(container.querySelector<HTMLElement>('[data-turn="proposal"]')!).getByRole('button', { name: 'Reject' }));
-		expect(screen.getByText('Rejected. Nothing was sent.').closest('[aria-live]')!.getAttribute('aria-live')).toBe('polite');
+		const card = container.querySelector<HTMLElement>('[data-turn="proposal"]')!;
+		expect(announced()).toEqual(['Request to review. Deletes data. DELETE /api/admin/webhooks/w1']);
+		expect(card.closest('[aria-live]') ?? card.querySelector('[aria-live]')).toBeNull();
+		await fireEvent.click(within(card).getByRole('button', { name: 'Reject' }));
+		expect(within(card).getByText('Rejected. Nothing was sent.')).toBeTruthy();
+		expect(announced().slice(1)).toEqual(['Rejected. Nothing was sent.']);
 	});
 
 	it('keeps a stopped reply on screen, marked as stopped and not announced', async () => {
@@ -167,7 +173,7 @@ describe('AssistantPanel as a reply is written', () => {
 		await live.read();
 		expect(reply()!.textContent).toBe('Two new fields cov');
 		expect(within(reply()!.parentElement!).getByText('Stopped')).toBeTruthy();
-		expect(screen.getByTestId('assistant-announced').textContent).toBe('');
+		expect(announced()).toEqual([]);
 		expect(document.activeElement).toBe(screen.getByLabelText('Message'));
 	});
 

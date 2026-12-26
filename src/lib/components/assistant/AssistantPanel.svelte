@@ -149,6 +149,14 @@
 		}
 	}
 
+	/** What became of a card once the reader decided on it, or an empty string before that. */
+	function outcome(turn: Turn): string {
+		if (turn.kind === 'flow' && turn.state === 'placed') return 'On the canvas. Save the flow to keep it.';
+		if (turn.kind === 'flow' && turn.state === 'discarded') return 'Discarded. The canvas did not change.';
+		if (turn.kind === 'proposal' && turn.state === 'rejected') return 'Rejected. Nothing was sent.';
+		return turn.kind === 'proposal' ? (turn.outcome ?? '') : '';
+	}
+
 	// The turns since the reader's last question.
 	const answer = $derived(session.turns.slice(session.turns.findLastIndex((t) => t.kind === 'person') + 1));
 
@@ -328,14 +336,12 @@
 							{hold || 'Putting the draft on the canvas replaces the flow there. Undo with Ctrl+Z, and save to keep it.'}
 						</p>
 					{/if}
-					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2" aria-live="polite">
+					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
 						{#if turn.state === 'waiting'}
 							<Button size="sm" disabled={hold !== ''} onclick={() => putOnCanvas(turn.id)}>Put on canvas</Button>
 							<Button size="sm" variant="ghost" onclick={() => settle(() => session.discard(turn.id))}>Discard</Button>
-						{:else if turn.state === 'placed'}
-							<p class="text-xs text-muted">On the canvas. Save the flow to keep it.</p>
 						{:else}
-							<p class="text-xs text-muted">Discarded. The canvas did not change.</p>
+							<p class="text-xs text-muted">{outcome(turn)}</p>
 						{/if}
 					</div>
 				</section>
@@ -370,7 +376,7 @@
 							<p class="text-xs text-warn">This sends data outside the engine.</p>
 						{/if}
 					</div>
-					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2" aria-live="polite">
+					<div class="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
 						{#if turn.state === 'waiting' || turn.state === 'running'}
 							<Button
 								size="sm"
@@ -381,17 +387,17 @@
 								Run
 							</Button>
 							<Button size="sm" variant="ghost" disabled={turn.state === 'running'} onclick={() => session.reject(turn.id)}>Reject</Button>
-						{:else if turn.state === 'rejected'}
-							<p class="text-xs text-muted">Rejected. Nothing was sent.</p>
 						{:else}
-							<p class="text-xs {turn.state === 'failed' ? 'text-danger' : 'text-muted'}">{turn.outcome}</p>
+							<p class="text-xs {turn.state === 'failed' ? 'text-danger' : 'text-muted'}">{outcome(turn)}</p>
 						{/if}
 					</div>
 				</section>
 			{/if}
 		{/each}
 
-		<div class="contents" aria-live="polite">
+		<!-- It stays mounted while empty, and the margin then takes back the gap
+		     the list would leave for it. -->
+		<div class="-mt-4 flex flex-col gap-4 has-[>*]:mt-0" aria-live="polite" data-testid="assistant-status">
 			{#if session.plan.length > 0}
 				<section class="rounded-lg border border-line" data-testid="assistant-plan">
 					<h3 class="border-b border-line px-3 py-2 text-sm font-semibold text-fg">To do</h3>
@@ -480,12 +486,17 @@
 	</form>
 
 	<!-- The list above is not a live region, because a screen reader would read
-	     every piece of a reply as it is written. Each finished turn is added
-	     here instead, and stays until the next question. -->
+	     every piece of a reply as it is written, and the buttons of a new card.
+	     Each finished turn is added here instead, and stays until the next
+	     question. The outcome of a card is added too, however old the card. -->
 	<div class="sr-only" aria-live="polite" data-testid="assistant-announced">
 		{#each answer as turn (turn.id)}
 			{@const words = spoken(turn)}
 			{#if words}<div>{words}</div>{/if}
+		{/each}
+		{#each session.turns as turn (turn.id)}
+			{@const result = outcome(turn)}
+			{#if result}<div>{result}</div>{/if}
 		{/each}
 	</div>
 </div>
