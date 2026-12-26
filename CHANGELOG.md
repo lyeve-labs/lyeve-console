@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A content type's entries open as a board, with a column for each option of a field that holds one of a set of options, or as a month calendar of a date field in your own time zone. Moving a card saves the new value, and a move the content type does not allow puts the card back and says why. A content type with no entries shows its first-run state, and filters that match nothing keep the month with a way to clear them. The table stays the default.
+- With engine 0.70.0, the assistant panel shows a reply as it is written. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try. A screen reader hears each reply once, when it is complete.
+- A line under the assistant's message box says that the assistant is AI, not a person, and asks you to check its answers before you rely on them.
+- The permission rule editor shows a limit that keeps a role to the entries a person owns, or to entries whose parent they can read. It keeps the limit when you save and lets you set or remove it, where a save of such a rule was refused before. On an engine with several tenants it says that the rule applies in every one of them. Engine 0.70.0 does not report these limits, so the editor shows and saves them only with a later engine release.
+
+### Changed
+
+- Saving a permission rule or creating a role shows a confirmation, and keyboard focus returns to the button that opened the drawer. A custom role is offered only read on content types, because only editor, admin and super admin can create, update or delete entries. The table marks a write such a role holds as having no effect, and the rule drawer still lets you remove it.
+- The Permissions page explains its marks above the table, says in words how much each role is allowed, and lists each row's actions on a phone.
+- The entry editor shows its fields first and keeps Save in reach of the keyboard, with review and release details in a side column on a wide screen.
+- The console runs on version 0.74.1 of its component kit. Tables keep the column of row actions at the end while the rest scrolls, so a phone never loses the controls. On a phone the header shows only the current page's name, and stats that refresh while a page is open keep their digits one width, so a changing value no longer moves.
+- The Users and Tenants lists put each row's actions in one menu with text labels, and tabbed pages no longer repeat the open tab as a heading.
+- The flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole. The palette and the node inspector spell plugin names the way people write them, such as AI, GraphQL and gRPC.
+- On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.
+- The header shows the database status as a small icon that names its state on hover and keyboard focus, in place of a green Database synced label.
+
+### Fixed
+
+- Moving a card on the board or saving the entry form no longer overwrites a change someone else saved after you opened the entry. The console says that the entry changed and asks you to reload it, and the board puts the card back. Engine 0.70.0 does not report entry versions, so against it a save works as before until a later engine release.
+- The builder settings page keeps the values you saved after Save. A content type you had just ticked read unticked until you reloaded the page.
+- A screen reader meets each section of the flow palette once. Each category was announced as two nested regions.
+- The width lock in the header of the schema, flow and API reference panes shows its name on hover and keyboard focus.
+
 ### Removed
 
 - Releases are no longer published as `ghcr.io/lyeve-labs/lyeve-admin`. The tags already published under that name stay, but no new ones arrive. Pull `ghcr.io/lyeve-labs/lyeve-console` to keep updating.
