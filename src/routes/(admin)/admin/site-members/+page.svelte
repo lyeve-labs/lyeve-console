@@ -14,7 +14,6 @@
 		Pagination,
 		SectionHeading,
 		Select,
-		Skeleton,
 		Table,
 		Toggle,
 		toast,
@@ -33,6 +32,7 @@
 	import { actionWithQuery, queryWithout } from '#lib/back.ts';
 	import { BUILDER_URL } from '#lib/api/connected-editors.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
+	import type { SiteMember } from '#lib/api/site-members.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
@@ -195,19 +195,13 @@
 	<Button {href} variant="secondary" size="sm" target="_blank" rel="noreferrer noopener" class="self-start">{label} <ExternalLink size={ICON.sm} /></Button>
 {/snippet}
 
-{#snippet organizationOf(id: string)}
-	{#await open?.memberOrganizations}
-		<Skeleton class="inline-block h-4 w-24 align-middle" />
-	{:then found}
-		{@const organization = found?.ok ? found.value.of[id] : undefined}
-		{#if organization}
-			<a href="/admin/organizations/{organization}" class="relative hit-area break-words text-fg transition-colors hover:text-brand"
-				>{open?.organizations.find((o) => o.id === organization)?.name}</a
-			>
-		{:else}
-			<span class="text-xs text-faint">{found?.ok && found.value.complete ? 'None' : 'Unknown'}</span>
-		{/if}
-	{/await}
+{#snippet organizationOf(member: SiteMember)}
+	{@const organization = open?.organizations.find((o) => o.id === member.organization_id)}
+	{#if organization}
+		<a href="/admin/organizations/{organization.id}" class="relative hit-area break-words text-fg transition-colors hover:text-brand">{organization.name}</a>
+	{:else}
+		<span class="text-xs text-faint">{member.organization_id === null ? 'None' : 'Unknown'}</span>
+	{/if}
 {/snippet}
 
 {#snippet invitedTo(invitation: Invitation)}
@@ -280,13 +274,13 @@
 										{#if member.disabled}<Badge tone="neutral" size="sm">Disabled</Badge>{/if}
 										<!-- A phone has no room for the other columns, so what they say goes under the address. -->
 										<div class="mt-1 flex flex-col gap-0.5 text-xs text-faint sm:hidden">
-											{#if showsOrganizations}<span>Organization: {@render organizationOf(member.id)}</span>{/if}
+											{#if showsOrganizations}<span>Organization: {@render organizationOf(member)}</span>{/if}
 											<span>Joined: {formatDate(member.joined_at)}</span>
 										</div>
 									</td>
 									{#if showsOrganizations}
 										<td class="max-sm:hidden">
-											{@render organizationOf(member.id)}
+											{@render organizationOf(member)}
 										</td>
 									{/if}
 									<td data-cell="nowrap" class="text-xs text-faint max-sm:hidden">{formatDate(member.joined_at)}</td>
@@ -322,16 +316,6 @@
 							{/each}
 						</tbody>
 					</Table>
-					{#await open.memberOrganizations then found}
-						{#if found && !found.ok}
-							<Alert tone="warn">Could not load which organization each member belongs to. Reload the page to try again.</Alert>
-						{:else if found && !found.value.complete}
-							<p class="text-sm text-muted">
-								Your tenant has more organizations than this page reads, so some members show no organization. The
-								<a href="/admin/organizations" class="link-inline">Organizations page</a> lists the accounts in each.
-							</p>
-						{/if}
-					{/await}
 					<Pagination
 						page={open.members.page}
 						perPage={open.perPage}

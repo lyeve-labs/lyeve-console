@@ -3,10 +3,10 @@ import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
 import { BUILDER_URL, SITE_NOT_FOUND, listSites, showable } from '#lib/api/connected-editors.ts';
-import { forbiddenText, isOutage, section, type Section } from '#lib/api/gate.ts';
+import { forbiddenText, isOutage, section } from '#lib/api/gate.ts';
 import { bodyString, errorCodeOf } from '#lib/api/limits.ts';
 import { pageNumber, pageOffset, pastEndOffset } from '#lib/api/list.ts';
-import { allOrganizations, organizationsOf } from '#lib/api/organizations.ts';
+import { allOrganizations } from '#lib/api/organizations.ts';
 import {
 	getMemberTypes,
 	getSignUp,
@@ -84,15 +84,7 @@ export const load: PageServerLoad = async (event) => {
 		section(allOrganizations(client), couldNotLoad('the organizations')),
 	]);
 
-	// The list of members names no organization, and finding each one can take
-	// many reads, so the page does not wait for it.
 	const names = organizations.ok ? new Map(organizations.value.map((o) => [o.id, o.name])) : new Map<string, string>();
-	const rows = members.list.ok ? members.list.value.rows : [];
-	const memberOrganizations: Promise<Section<{ of: Record<string, string>; complete: boolean }>> | null =
-		organizations.ok && organizations.value.length > 0 && rows.length > 0
-			? section(organizationsOf(client, organizations.value, rows.map((m) => m.id)), couldNotLoad('the organizations'))
-			: null;
-
 	const now = Date.now();
 	return {
 		sites,
@@ -100,7 +92,6 @@ export const load: PageServerLoad = async (event) => {
 			site,
 			perPage: PER_PAGE,
 			members,
-			memberOrganizations,
 			invitations: {
 				page: invitations.page,
 				list: invitations.list.ok

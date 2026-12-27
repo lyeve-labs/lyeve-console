@@ -12,6 +12,8 @@ export interface SiteMember {
 	address: string;
 	disabled: boolean;
 	joined_at: string;
+	/** Null for a member in no organization. An older builder sends no key, which leaves it unknown. */
+	organization_id?: string | null;
 }
 
 /** An invitation nobody has accepted or revoked. An expired one stays listed for a while, so it can be sent again. */
