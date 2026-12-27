@@ -70,6 +70,7 @@ vi.mock('#lib/canvas/flow.ts', async () => {
 // render.
 const PANEL_WIDTH = (DOCK_MIN - 480) / 2;
 let layoutWidth = 0;
+let layoutHeight = 0;
 const watching = new Set<() => void>();
 vi.stubGlobal(
 	'ResizeObserver',
@@ -96,6 +97,7 @@ Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
 		return layoutWidth - docked.length * PANEL_WIDTH;
 	},
 });
+Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => layoutHeight });
 async function layOut(width: number) {
 	layoutWidth = width;
 	for (const tell of watching) tell();
@@ -103,6 +105,7 @@ async function layOut(width: number) {
 }
 beforeEach(() => {
 	layoutWidth = 0;
+	layoutHeight = 0;
 	moves.length = 0;
 });
 
@@ -1219,6 +1222,7 @@ describe('the room the editor has', () => {
 	afterEach(() => {
 		seam.canvas = null;
 		vi.unstubAllGlobals();
+		Reflect.deleteProperty(document, 'getAnimations');
 	});
 
 	it('floats the side panels where docking them would squeeze the canvas, with the toolbar to open them', async () => {
@@ -1388,6 +1392,56 @@ describe('the room the editor has', () => {
 		await layOut(to);
 		await settled();
 		expect(moves).toEqual(['fit', 'fit']);
+	});
+
+	describe('while reduced motion holds a size of the shell for a few frames', () => {
+		let moving: string[];
+		beforeEach(() => {
+			Object.assign(document, { getAnimations: () => moving.map((transitionProperty) => ({ transitionProperty })) });
+		});
+
+		it.each([
+			['the sidebar', 'width', () => (layoutWidth += 224)],
+			['the header alone, beside a sidebar already collapsed', 'grid-template-rows', () => (layoutHeight += 56)],
+		])('fits again once %s has given its room', async (_, property, give) => {
+			moving = [property];
+			layoutWidth = DOCK_MIN + 176;
+			setup(null, {}, shellContext().context);
+			await settled();
+			await settled();
+			expect(moves).toEqual(['fit']);
+			moving = [];
+			give();
+			await settled();
+			expect(moves).toEqual(['fit', 'fit']);
+		});
+
+		it('starts its count again when a second size moves after the first', async () => {
+			moving = ['width'];
+			layoutWidth = DOCK_MIN + 176;
+			setup(null, {}, shellContext().context);
+			await settled();
+			// One frame at rest is not the end of it.
+			moving = [];
+			await new Promise(requestAnimationFrame);
+			moving = ['width'];
+			await settled();
+			expect(moves).toEqual(['fit']);
+			moving = [];
+			layoutWidth += 224;
+			await settled();
+			expect(moves).toEqual(['fit', 'fit']);
+		});
+
+		it('is not held by a color that fades', async () => {
+			moving = ['background-color'];
+			layoutWidth = DOCK_MIN + 176;
+			setup(null, {}, shellContext().context);
+			await vi.waitFor(() => expect(moves).toEqual(['fit']), { interval: 1 });
+			layoutWidth += 224;
+			await settled();
+			expect(moves).toEqual(['fit', 'fit']);
+		});
 	});
 });
 
