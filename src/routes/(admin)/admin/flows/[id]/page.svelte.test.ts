@@ -653,6 +653,22 @@ describe('flow editor page', () => {
 			expect(queryByTestId('keyboard-hints')?.textContent).toContain('focus mode');
 		});
 
+		it('names the key for Go to while focus mode holds its button away', async () => {
+			const { context } = shellContext();
+			const { getByRole, getByTestId, queryByTestId, queryByText } = setup(null, {}, context);
+			const toggle = getByTestId('focus-toggle');
+			await fireEvent.focusIn(toggle);
+			expect(queryByText('Focus mode (Ctrl+Shift+F)')).toBeTruthy();
+			expect(queryByText(/Ctrl\+K/)).toBeNull();
+
+			await fireEvent.click(toggle);
+			expect(queryByText('Exit focus mode (Ctrl+Shift+F). Go to a page with Ctrl+K, or Cmd+K on a Mac.')).toBeTruthy();
+
+			// A hint is drawn and not read out, so the list says it in text too.
+			await pickOverflow(getByRole, 'Shortcuts');
+			expect(queryByTestId('keyboard-hints')?.textContent).toMatch(/Ctrl\s*K\s*go to a page, or\s*Cmd\s*K\s*on a Mac/);
+		});
+
 		it('renders without the layout, where nothing listens', async () => {
 			const { getByTestId } = setup();
 			await fireEvent.click(getByTestId('focus-toggle'));
