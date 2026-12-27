@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The flow editor keeps its canvas usable while the assistant is open beside it. When the assistant leaves too little room beside it, the palette and the inspector open over the canvas from the toolbar, where they used to squeeze it to as little as 86 pixels. The whole flow is fitted and centered again when the assistant opens or closes, unless you have a node selected. That node stays in view at your zoom.
 - The live log tail keeps following new lines for a reader whose system asks for reduced motion. After a burst of lines, the newest lines stayed out of view until you scrolled back down.
 - Moving a card on the board or saving the entry form no longer overwrites a change someone else saved after you opened the entry. The console says that the entry changed and asks you to reload it, and the board puts the card back. Engine 0.70.0 does not report entry versions, so against it a save works as before until a later engine release.
 - The builder settings page keeps the values you saved after Save. A content type you had just ticked read unticked until you reloaded the page.
