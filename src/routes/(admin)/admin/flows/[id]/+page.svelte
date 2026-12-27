@@ -448,8 +448,7 @@
 	 * flow's next version, not a new flow. A pane over the canvas closes so
 	 * the draft shows, and when the panel hands the page back, focus lands
 	 * on the canvas, which takes Ctrl+Z, or on the list editor's first row.
-	 * The focus never scrolls: the editor column clips its overflow, and a
-	 * scroll there slides the whole editor sideways.
+	 * The focus never scrolls, so the page stays where the reader left it.
 	 */
 	async function putDraft(draft: FlowDefinition, handBack: boolean) {
 		definition = normalizeDefinition({
@@ -664,7 +663,10 @@
 	     the shell's own title row is not rendered and the page has one row
 	     before the canvas. The h1 stays, for assistive technology. -->
 	<PageShell title={definition.name || data.flow.name} documentTitle={`${data.flow?.name ?? 'Flow'} - Flows`} fill titleHidden>
-		<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+		<!-- Clipped rather than hidden: a closed panel waits past the edge, and a
+		     hidden overflow still scrolls to it for a script or a focus, which
+		     slides the whole editor sideways. -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-clip">
 			<form
 				method="POST"
 				action="?/save"
@@ -706,7 +708,7 @@
 				onask={assistantOn
 					? (p) => {
 							// The menu closes as the panel takes over. Left open, it reaches
-							// past a phone's edge, and focus returning to it slides the editor.
+							// past a phone's edge.
 							showProblems = false;
 							assistantScreen?.ask(`How do I fix this problem? ${p.where}: ${p.what}`);
 						}
