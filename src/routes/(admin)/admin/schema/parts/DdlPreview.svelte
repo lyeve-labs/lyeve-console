@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Collapsible, Modal } from '@lyeve-labs/ui-kit';
-	import type { Change } from '#lib/schema/editor.ts';
+	import { OWNER_COLUMN, type Change } from '#lib/schema/editor.ts';
 	import type { DryRunStatement } from '../+page.server';
 
 	/**
@@ -68,7 +68,7 @@
 							<li>Changes <span class="font-mono">{r.name}</span> from {r.from} to {r.to}. A value that does not convert is lost.</li>
 						{/each}
 						{#each [...change.drops, ...change.systemDrops] as name (name)}
-							<li>Removes <span class="font-mono">{name}</span> from the definition. The column and its data stay in the table until the queued change is applied from History. When another tenant defines the same field, the column stays and only this tenant's values are cleared.</li>
+							<li>Removes <span class="font-mono">{name}</span> from the definition. The column and its data stay in the table until the queued change is applied from History. When another tenant defines the same field, the column stays and only this tenant's values are cleared.{#if name === OWNER_COLUMN}{' '}Once it is applied, every entry's owner is lost for good.{/if}</li>
 						{/each}
 					</ul>
 				{/snippet}

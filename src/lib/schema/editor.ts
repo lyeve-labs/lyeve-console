@@ -701,10 +701,14 @@ export interface Change {
 	systemDrops: string[];
 }
 
+/** The column that holds each entry's owner. */
+export const OWNER_COLUMN = '_owner';
+
 const SYSTEM_FLAGS: [keyof Schema, string][] = [
 	['with_created_at', 'created_at'],
 	['with_updated_at', 'updated_at'],
 	['with_soft_delete', 'deleted_at'],
+	['with_owner', OWNER_COLUMN],
 	['with_organization', '_org'],
 ];
 

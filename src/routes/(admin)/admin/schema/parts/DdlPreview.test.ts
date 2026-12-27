@@ -87,6 +87,15 @@ describe('DdlPreview', () => {
 		expect(onsave).toHaveBeenCalledTimes(1);
 	});
 
+	it("says every entry's owner is lost when the save stops recording it, and only then", () => {
+		const lost = "Once it is applied, every entry's owner is lost for good.";
+		setup({ risk: true, rowsAtRisk: 3, change: { ...none, systemDrops: ['_owner'] } });
+		expect(screen.getByTestId('save-risk').textContent).toContain(lost);
+		cleanup();
+		setup({ risk: true, rowsAtRisk: 3, change: { ...none, systemDrops: ['_org'] } });
+		expect(screen.getByTestId('save-risk').textContent).not.toContain(lost);
+	});
+
 	it('names the rows it read and runs the renames first', () => {
 		setup({
 			risk: true,

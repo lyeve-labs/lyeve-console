@@ -333,6 +333,14 @@
 		schema[field] = checked;
 	}
 
+	/** Why the owner setting cannot change as the definition stands, or undefined when it can. */
+	const ownerHint = $derived.by(() => {
+		if (schema.with_owner) {
+			return schema.with_organization ? 'Stop recording the organization of each entry before you turn this off.' : undefined;
+		}
+		return schema.public_delivery ? 'Not available while this content type is on public delivery, where anyone can read its published entries.' : undefined;
+	});
+
 	// Derived field groupings, updated whenever the schema changes.
 	/**
 	 * What a system field's row says about it, from its own flags. The id is
@@ -682,12 +690,23 @@
 				</div>
 			</div>
 			<div class="flex flex-col gap-3 border-t border-line pt-4">
-				<SectionHeading level={3}>Organizations</SectionHeading>
+				<SectionHeading level={3}>Ownership</SectionHeading>
+				<!-- The engine refuses an owner beside public delivery, and an
+				     organization without an owner, so neither can be set here. -->
+				<Checkbox
+					id="schema-with-owner"
+					label="Record the owner of each entry"
+					description="A person owns the entries they create. A permission rule can then limit people to their own entries.{saved && !saved.with_owner ? ' Entries saved before you turn this on have no owner, so such a rule does not cover them.' : ''}"
+					hint={ownerHint}
+					checked={schema.with_owner === true}
+					disabled={ownerHint !== undefined}
+					onchange={(checked) => (schema.with_owner = checked || undefined)}
+				/>
 				<Checkbox
 					id="schema-with-organization"
 					label="Record the organization of each entry"
 					description="A permission rule can then open an organization's entries to its accounts. An entry belongs to the organization its owner was in when it was created.{saved && !saved.with_organization ? ' Entries saved before you turn this on belong to no organization.' : ''}"
-					hint={schema.with_owner ? undefined : 'Each entry has to record its owner first. Turn that on through the API or an import.'}
+					hint={schema.with_owner ? undefined : 'Record the owner of each entry first.'}
 					checked={schema.with_organization === true}
 					disabled={!schema.with_owner && !schema.with_organization}
 					onchange={(checked) => (schema.with_organization = checked || undefined)}
