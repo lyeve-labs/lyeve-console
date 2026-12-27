@@ -230,7 +230,7 @@
 				class="hidden md:inline-flex"
 				aria-label={focus ? 'Exit focus mode' : 'Focus mode'}
 				aria-pressed={focus}
-				hint={focus ? 'Exit focus mode (Ctrl+Shift+F)' : 'Focus mode (Ctrl+Shift+F)'}
+				hint={focus ? 'Exit focus mode (Ctrl+Shift+F). Go to a page with Ctrl+K, or Cmd+K on a Mac.' : 'Focus mode (Ctrl+Shift+F)'}
 				data-testid="focus-toggle"
 				onclick={() => (focus = !focus)}
 			>
@@ -300,6 +300,8 @@
 					{/if}
 					<span><Kbd>Ctrl</Kbd> <Kbd>S</Kbd> save</span>
 					<span><Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>F</Kbd> focus mode</span>
+					<!-- The shell answers this key, and on a Mac to Cmd alone. The editor's own keys answer to both. -->
+					<span><Kbd>Ctrl</Kbd> <Kbd>K</Kbd> go to a page, or <Kbd>Cmd</Kbd> <Kbd>K</Kbd> on a Mac</span>
 				</p>
 			</div>
 		</div>
