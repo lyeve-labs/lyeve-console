@@ -94,7 +94,7 @@ describe('adminNav role gate', () => {
 		]);
 		// An admin issues admin tokens of their own. The rest of Access (users,
 		// keys, identity providers) stays the super admin's.
-		expect(ids(find(tree, 'access').children ?? [])).toEqual(['admin-tokens']);
+		expect(ids(find(tree, 'access').children ?? [])).toEqual(['organizations', 'admin-tokens']);
 		// Plugins, AI, quotas and tenant costs are the operations entries an
 		// admin may reach: the AI switch, prompts and transcripts are the
 		// tenant's own, and the quota reads and the cost ledger read the
@@ -115,7 +115,7 @@ describe('adminNav role gate', () => {
 		]);
 	});
 
-	it('gives a super admin every section and all seventy-two destinations', () => {
+	it('gives a super admin every section and all seventy-three destinations', () => {
 		const tree = adminNav(SUPER);
 		expect(ids(tree)).toEqual([
 			'dashboard',
@@ -131,7 +131,7 @@ describe('adminNav role gate', () => {
 			'insight',
 			'settings',
 		]);
-		expect(labels(tree)).toHaveLength(72);
+		expect(labels(tree)).toHaveLength(73);
 		expect(ids(find(tree, 'settings').children ?? [])).toEqual([
 			'email',
 			'recommendations',
@@ -155,6 +155,7 @@ describe('adminNav role gate', () => {
 		]);
 		expect(ids(find(tree, 'access').children ?? [])).toEqual([
 			'users',
+			'organizations',
 			'api-keys',
 			'admin-tokens',
 			'permissions',
@@ -534,6 +535,7 @@ describe('pagePlugin', () => {
 	it('names the same plugin whoever reads, because the role gate is the page\'s own', () => {
 		expect(pagePlugin('/admin/settings/email')).toBe('email');
 		expect(pagePlugin('/admin/tenants')).toBe('multitenant');
+		expect(pagePlugin('/admin/organizations/o1')).toBe('multitenant');
 	});
 
 	it('names the plugin of a tab below its area', () => {

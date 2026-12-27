@@ -64,6 +64,7 @@ import BookOpen from '@lucide/svelte/icons/book-open';
 import Bot from '@lucide/svelte/icons/bot';
 import Braces from '@lucide/svelte/icons/braces';
 import Cable from '@lucide/svelte/icons/cable';
+import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 import Bug from '@lucide/svelte/icons/bug';
 import Building2 from '@lucide/svelte/icons/building-2';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -163,6 +164,7 @@ const PAGE_PLUGIN: Readonly<Record<string, PluginName>> = {
 	ai: PLUGIN.ai,
 	mcp: PLUGIN.mcp,
 	tenants: PLUGIN.multitenant,
+	organizations: PLUGIN.multitenant,
 	'tenant-costs': PLUGIN.multitenant,
 	'audit-log': PLUGIN.audit,
 	logs: PLUGIN.logging,
@@ -354,9 +356,20 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		href: '/admin/admin-tokens',
 		icon: KeySquare,
 	};
+	// Which accounts belong to which company of the tenant. The engine answers
+	// the tenant's admin and a super admin. 'prefix', so an organization's own
+	// page marks this row.
+	const organizations: NavNode = {
+		id: 'organizations',
+		label: 'Organizations',
+		href: '/admin/organizations',
+		icon: BriefcaseBusiness,
+		match: 'prefix',
+	};
 	const access: NavNode[] = superAdmin
 		? [
 				{ id: 'users', label: 'Users', href: '/admin/users', icon: Users, match: 'prefix' },
+				organizations,
 				{ id: 'api-keys', label: 'API keys', href: '/admin/api-keys', icon: Key },
 				adminTokens,
 				{
@@ -374,7 +387,7 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 				{ id: 'scim', label: 'SCIM provisioning', href: '/admin/settings/scim', icon: UserCog },
 			]
 		: operator
-			? [adminTokens]
+			? [organizations, adminTokens]
 			: [];
 
 	const operations: NavNode[] = [
@@ -910,6 +923,7 @@ const PAGE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
 	experiments: ['A/B tests', 'split tests'],
 	releases: ['scheduled publishing'],
 	users: ['people', 'accounts', 'members'],
+	organizations: ['companies', 'accounts'],
 	'api-keys': ['tokens', 'credentials'],
 	permissions: ['roles', 'access control'],
 	jobs: ['cron', 'schedules'],
