@@ -387,6 +387,23 @@ describe('admin/schema save action', () => {
 		expect(out.data.params).toEqual({ field: 'title', key: 'options' });
 	});
 
+	it('sends the owner setting, and passes on why the engine refuses it', async () => {
+		const owned = { ...posts, with_owner: true };
+		const fields = { schema: JSON.stringify(owned), original: 'posts', renames: '[]' };
+		const taken = formEvent({ '/api/admin/schemas': () => json(owned) }, fields);
+		await actions.save(taken.event);
+		expect(JSON.parse(String(taken.calls.find((c) => c.init?.method === 'POST')?.init?.body)).with_owner).toBe(true);
+		for (const error of [
+			'A content type that keeps an owner on each entry cannot be open to public delivery, which cannot tell whose entries a visitor may see. Turn off with_owner or public_delivery.',
+			'A content type that keeps an organization on each entry has to keep its owner too. Turn on with_owner, or turn off with_organization.',
+		]) {
+			const { event } = formEvent({ '/api/admin/schemas': () => json({ error, code: 'SCHEMA_DEFINITION_INVALID' }, 422) }, fields);
+			const out = (await actions.save(event)) as { status: number; data: { error: string } };
+			expect(out.status).toBe(422);
+			expect(out.data.error).toBe(error);
+		}
+	});
+
 	it('sends the public delivery mark and a private field as the builder set them', async () => {
 		const marked = { ...posts, public_delivery: true, fields: [{ ...posts.fields[0], private: true }] };
 		const { event, calls } = formEvent({ '/api/admin/schemas': () => json(marked) }, { schema: JSON.stringify(marked), original: 'posts', renames: '[]' });

@@ -169,17 +169,74 @@ describe('SchemaEditor', () => {
 		expect(props.schema.public_delivery).toBeUndefined();
 	});
 
+	const owner = () => screen.getByRole('checkbox', { name: 'Record the owner of each entry' }) as HTMLInputElement;
+	const organization = () => screen.getByRole('checkbox', { name: 'Record the organization of each entry' }) as HTMLInputElement;
+	const delivery = () => screen.getByRole('checkbox', { name: 'Serve on public delivery' }) as HTMLInputElement;
+	const openSettings = () => fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+
+	it('records an owner on a type made here, which opens the organization setting and closes public delivery', async () => {
+		const { props } = setup();
+		await openSettings();
+		expect([owner().disabled, organization().disabled, delivery().disabled]).toEqual([false, true, false]);
+		await fireEvent.click(owner());
+		expect(props.schema.with_owner).toBe(true);
+		expect([owner().disabled, organization().disabled, delivery().disabled]).toEqual([false, false, true]);
+		await fireEvent.click(owner());
+		expect(props.schema.with_owner).toBeUndefined();
+		expect('with_owner' in JSON.parse(JSON.stringify(props.schema))).toBe(false);
+	});
+
+	it('says entries saved before have no owner, only where such entries can exist', async () => {
+		const note = 'Entries saved before you turn this on have no owner';
+		setup();
+		await openSettings();
+		expect(document.body.textContent).toContain(note);
+		cleanup();
+		setup({ schema: { ...posts(), with_owner: true }, saved: { ...posts(), with_owner: true } });
+		await openSettings();
+		expect(owner().checked).toBe(true);
+		expect(document.body.textContent).not.toContain(note);
+		cleanup();
+		setup({ schema: { name: 'notes', display_name: 'Notes', fields: [] }, saved: null, isNewSchema: true });
+		expect(owner().disabled).toBe(false);
+		expect(document.body.textContent).not.toContain(note);
+	});
+
+	it('keeps the owner while the organization setting needs it, and says what to turn off first', async () => {
+		const reason = 'Stop recording the organization of each entry before you turn this off.';
+		const { props } = setup({ schema: { ...posts(), with_owner: true, with_organization: true } });
+		await openSettings();
+		expect(owner().disabled).toBe(true);
+		expect(document.body.textContent).toContain(reason);
+		await fireEvent.click(organization());
+		expect(owner().disabled).toBe(false);
+		expect(document.body.textContent).not.toContain(reason);
+		await fireEvent.click(owner());
+		expect(props.schema.with_owner).toBeUndefined();
+	});
+
+	it('does not offer an owner on a type on public delivery until that is turned off', async () => {
+		const reason = 'Not available while this content type is on public delivery';
+		setup({ schema: { ...posts(), public_delivery: true } });
+		await openSettings();
+		expect(owner().disabled).toBe(true);
+		expect(document.body.textContent).toContain(reason);
+		await fireEvent.click(delivery());
+		expect(owner().disabled).toBe(false);
+		expect(document.body.textContent).not.toContain(reason);
+	});
+
 	it('offers the organization setting once a type keeps an owner, and stores no mark once it is cleared', async () => {
 		const setting = { name: 'Record the organization of each entry' };
 		setup();
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		expect((screen.getByRole('checkbox', setting) as HTMLInputElement).disabled).toBe(true);
-		expect(document.body.textContent).toContain('Each entry has to record its owner first.');
+		expect(document.body.textContent).toContain('Record the owner of each entry first.');
 		cleanup();
 		const { props } = setup({ schema: { ...posts(), with_owner: true }, saved: { ...posts(), with_owner: true } });
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', setting);
-		expect(document.body.textContent).not.toContain('Each entry has to record its owner first.');
+		expect(document.body.textContent).not.toContain('Record the owner of each entry first.');
 		expect(document.body.textContent).toContain('Entries saved before you turn this on belong to no organization.');
 		await fireEvent.click(box);
 		expect(props.schema.with_organization).toBe(true);
@@ -191,6 +248,7 @@ describe('SchemaEditor', () => {
 		const cases = [
 			{ name: 'Record the organization of each entry', on: { with_organization: true } },
 			{ name: 'Serve on public delivery', on: { with_owner: true, public_delivery: true } },
+			{ name: 'Record the owner of each entry', on: { with_owner: true, public_delivery: true } },
 		];
 		for (const { name, on } of cases) {
 			setup({ schema: { ...posts(), ...on } });

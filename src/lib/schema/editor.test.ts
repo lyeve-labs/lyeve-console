@@ -121,6 +121,14 @@ describe('changesOf', () => {
 		expect(isRisky(c)).toBe(true);
 	});
 
+	it('counts a cleared owner setting among them, and a setting turned on as no risk', () => {
+		const kept = schema('posts', saved.fields, { with_owner: true });
+		const plain = schema('posts', saved.fields);
+		expect(changesOf(kept, plain).systemDrops).toEqual(['_owner']);
+		expect(isRisky(changesOf(kept, plain))).toBe(true);
+		expect(isRisky(changesOf(plain, kept))).toBe(false);
+	});
+
 	it('finds nothing risky in an added field or a new schema', () => {
 		expect(isRisky(changesOf(saved, schema('posts', [...saved.fields, field('d', 'x')], { with_created_at: true })))).toBe(false);
 		expect(isRisky(changesOf(null, saved))).toBe(false);

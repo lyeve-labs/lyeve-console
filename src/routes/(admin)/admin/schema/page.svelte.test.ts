@@ -693,6 +693,57 @@ describe('schema builder saving', () => {
 		expect(watch.left.filter((el) => el.matches('[data-field-row]'))).toEqual([]);
 	});
 
+	const owned = { name: 'posts', display_name: 'Posts', with_owner: true, fields: [{ id: 'f-title', name: 'title', field_type: 'text', required: true, unique: false, indexed: false }] };
+
+	/** Answers the form at `action` through the page's own submit handler. */
+	async function answer(action: string, result: unknown) {
+		const submit = forms.handlers.get(action) as SubmitFunction;
+		const input = { action: new URL(`http://localhost/admin/schema${action}`), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({ ...input, update: vi.fn(async () => {}), result });
+		await tick();
+	}
+
+	it('asks before a save that loses every owner, and saves at once when it starts recording them', async () => {
+		const submitted: (string | null)[] = [];
+		const sent = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement) {
+			submitted.push(this.getAttribute('action'));
+		});
+		try {
+			await openPosts({ schemas: [owned] });
+			await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+			await fireEvent.click(screen.getByRole('checkbox', { name: 'Record the owner of each entry' }));
+			await fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+			expect(submitted).toEqual(['?/preview']);
+			await answer('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+			expect(screen.getByTestId('save-risk').textContent).toContain("every entry's owner is lost for good");
+			await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+			expect(submitted).toEqual(['?/preview', '?/save']);
+
+			cleanup();
+			submitted.length = 0;
+			await openPosts();
+			await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+			await fireEvent.click(screen.getByRole('checkbox', { name: 'Record the owner of each entry' }));
+			await fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+			expect(submitted).toEqual(['?/save']);
+		} finally {
+			sent.mockRestore();
+		}
+	});
+
+	it('shows why a save with an owner was refused and keeps the edit', async () => {
+		await openPosts();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', { name: 'Record the owner of each entry' }) as HTMLInputElement;
+		await fireEvent.click(box);
+		const error = 'A content type that keeps an owner on each entry cannot be open to public delivery, which cannot tell whose entries a visitor may see. Turn off with_owner or public_delivery.';
+		await answer('?/save', { type: 'failure', status: 422, data: { scope: 'save', error } });
+		expect(screen.getByTestId('save-error').textContent).toContain(error);
+		expect(box.checked).toBe(true);
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+	});
+
 	it('moves a saved table only through Rename', async () => {
 		await openPosts();
 		const name = screen.getByLabelText('Machine name') as HTMLInputElement;
