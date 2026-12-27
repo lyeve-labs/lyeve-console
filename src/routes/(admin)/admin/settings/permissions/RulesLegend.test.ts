@@ -24,7 +24,7 @@ describe('RulesLegend', () => {
 		const { container } = render(RulesLegend);
 		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain(
-			'Only an editor, an admin or a super admin can create, update or delete entries. Those actions have no effect in a rule for any other role.',
+			'Only an editor, an admin or a super admin can create, update or delete entries. Those actions have no effect in a rule for a custom role.',
 		);
 	});
 

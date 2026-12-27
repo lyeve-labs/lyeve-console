@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Card } from '@lyeve-labs/ui-kit';
-	import { DEFAULT_ROLE, ENTRY_WRITERS_ONLY, EXEMPT_ROLE } from './rules.svelte';
+	import { DEFAULT_ROLE, ENTRY_WRITERS_ONLY, EXEMPT_ROLE, MEMBER_ROLE } from './rules.svelte';
 
 	/**
 	 * The notes under the matrix: how the engine reads a rule. The key above
@@ -21,7 +21,11 @@
 			there, so clearing an action denies it on that content type while the wildcard rule still grants it
 			everywhere else. A content type rule with no action blocks the role from that content type.
 		</li>
-		<li>{ENTRY_WRITERS_ONLY} Those actions have no effect in a rule for any other role.</li>
+		<li>{ENTRY_WRITERS_ONLY} Those actions have no effect in a rule for a custom role.</li>
+		<li>
+			{MEMBER_ROLE} is the role of a person who signs in to one of your sites. Its rules apply only to accounts
+			with no other role, and each one names a content type. They can also let it create, update and delete entries.
+		</li>
 		<li>
 			{DEFAULT_ROLE} keeps the same default on a flow until the flow's own rule or the All flows rule names
 			{DEFAULT_ROLE}.

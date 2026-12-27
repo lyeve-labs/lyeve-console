@@ -5,7 +5,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { Permission } from '@lyeve-labs/client';
 	import { ICON } from '#lib/icon.ts';
-	import { EXEMPT_ROLE, schemaLabel } from './rules.svelte';
+	import { EXEMPT_ROLE, schemaLabel, takesRule } from './rules.svelte';
 
 	/**
 	 * Edit or add the rule on one row, and remove it when there is one. The
@@ -30,7 +30,7 @@
 	<Button
 		variant="ghost"
 		size="sm"
-		disabled={role === EXEMPT_ROLE}
+		disabled={role === EXEMPT_ROLE || !takesRule(role, schema)}
 		aria-label="{perm ? 'Edit' : 'Add'} rule for {role} on {schemaLabel(schema)}"
 		onclick={() => onedit(role, schema)}
 	>

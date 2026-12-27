@@ -56,16 +56,29 @@ export const DEFAULT_ROLE = 'admin';
 const ANONYMOUS_ROLE = '@anonymous';
 
 /**
- * The roles the engine lets create, update and delete entries. It checks them
- * before it reads any rule, so those actions on any other role's rule grant
- * nothing.
+ * The role of a person who signs in to one of the tenant's sites. Its rules
+ * govern only an account that holds no other role, and each one names a
+ * content type: the engine refuses one on every content type or on a flow.
+ */
+export const MEMBER_ROLE = 'site_member';
+export const MEMBER_ONLY = 'Applies only to accounts with no other role.';
+
+/** Whether the engine accepts a rule for a role on a resource. */
+export function takesRule(role: string, resource: string): boolean {
+	return role !== MEMBER_ROLE || (resource !== WILDCARD && isContent(resource));
+}
+
+/**
+ * The staff roles the engine lets create, update and delete entries. It checks
+ * them before it reads any rule, so those actions on a custom role's rule
+ * grant nothing. A site member writes too, where a rule allows it.
  */
 const ENTRY_WRITERS = ['editor', 'admin', 'super_admin'];
 export const ENTRY_WRITERS_ONLY = `Only ${rolesInWords(ENTRY_WRITERS)} can create, update or delete entries.`;
 
 /** Whether the engine refuses a role this action on a resource whatever its rule says. */
 export function refusedByRole(role: string, action: Action, resource: string): boolean {
-	return action !== 'read' && action !== 'activate' && isContent(resource) && role !== ANONYMOUS_ROLE && !ENTRY_WRITERS.includes(role);
+	return action !== 'read' && action !== 'activate' && isContent(resource) && role !== ANONYMOUS_ROLE && role !== MEMBER_ROLE && !ENTRY_WRITERS.includes(role);
 }
 
 /** The rows a rule covers: a field name to the values it may hold. */
@@ -73,11 +86,14 @@ export type RowCondition = Record<string, string[]>;
 
 const OWNER_KEY = '_owner';
 const OWN_ROWS = '@me';
+const ORGANIZATION_KEY = '_org';
+const ORGANIZATION_ROWS = '@org';
 const PARENT_ROWS = '@parent';
 
-/** What the drawer can choose: the rows a person owns, and the belongs_to field whose parent they can read. */
+/** What the drawer can choose: the rows a person owns, those of their organization, and the belongs_to field whose parent they can read. */
 export interface RowLimits {
 	own: boolean;
+	organization: boolean;
 	/** Empty for no parent. */
 	parent: string;
 }
@@ -90,31 +106,38 @@ export function conditionOf(perm: Permission | undefined): RowCondition | null {
 
 /** A stored condition as the drawer's choices, or null when they cannot express it. */
 export function limitsOf(condition: RowCondition | null): RowLimits | null {
-	const limits: RowLimits = { own: false, parent: '' };
+	const limits: RowLimits = { own: false, organization: false, parent: '' };
 	for (const [field, values] of Object.entries(condition ?? {})) {
 		if (values.length !== 1) return null;
 		if (field === OWNER_KEY && values[0] === OWN_ROWS) limits.own = true;
-		else if (field !== OWNER_KEY && values[0] === PARENT_ROWS && limits.parent === '') limits.parent = field;
+		else if (field === ORGANIZATION_KEY && values[0] === ORGANIZATION_ROWS) limits.organization = true;
+		else if (field !== OWNER_KEY && field !== ORGANIZATION_KEY && values[0] === PARENT_ROWS && limits.parent === '') limits.parent = field;
 		else return null;
 	}
 	return limits;
 }
 
 /** The condition to store for the drawer's choices. */
-export function conditionFor({ own, parent }: RowLimits): RowCondition | null {
-	if (!own && parent === '') return null;
-	return { ...(own ? { [OWNER_KEY]: [OWN_ROWS] } : {}), ...(parent ? { [parent]: [PARENT_ROWS] } : {}) };
+export function conditionFor({ own, organization, parent }: RowLimits): RowCondition | null {
+	if (!own && !organization && parent === '') return null;
+	return {
+		...(own ? { [OWNER_KEY]: [OWN_ROWS] } : {}),
+		...(organization ? { [ORGANIZATION_KEY]: [ORGANIZATION_ROWS] } : {}),
+		...(parent ? { [parent]: [PARENT_ROWS] } : {}),
+	};
 }
 
 /**
- * A condition in words, for a rule whose condition the drawer cannot change.
- * The fields of a visitor's rule all apply, and those of any other role's are
- * alternatives.
+ * A condition in words, for the matrix and for a rule whose condition the
+ * drawer cannot change. The fields of a visitor's rule all apply, and those
+ * of any other role's are alternatives.
  */
 export function conditionText(role: string, condition: RowCondition): string {
 	const words = new Map([
 		[OWNER_KEY, 'the owner'],
 		[OWN_ROWS, 'this person'],
+		[ORGANIZATION_KEY, 'the organization'],
+		[ORGANIZATION_ROWS, "this person's"],
 		[PARENT_ROWS, 'a parent they can read'],
 	]);
 	const named = (name: string) => words.get(name) ?? name;
@@ -132,7 +155,12 @@ export function parentFields(schema: Schema | undefined): string[] {
 
 /** Whether a content type records the account that created each entry. */
 export function keepsOwner(schema: Schema | undefined): boolean {
-	return (schema as { with_owner?: boolean } | undefined)?.with_owner === true;
+	return schema?.with_owner === true;
+}
+
+/** Whether a content type records the organization each entry's owner was in. */
+export function keepsOrganization(schema: Schema | undefined): boolean {
+	return schema?.with_organization === true;
 }
 
 /** Whether a rule on this resource is about content: one content type or all of them, not a flow or a review. */
@@ -200,9 +228,14 @@ export class RuleMatrix {
 		this.#source = source;
 	}
 
+	// The site member role is listed before it has a rule, once a content type
+	// records owners: a new role starts from a rule on every content type,
+	// which this one cannot have.
 	readonly allRoles = $derived.by(() => {
+		const { permissions, schemas } = this.#source();
 		const set = new Set<string>(KNOWN_ROLES);
-		for (const p of this.#source().permissions) set.add(p.role);
+		if (schemas.some(keepsOwner)) set.add(MEMBER_ROLE);
+		for (const p of permissions) set.add(p.role);
 		return [...set];
 	});
 
@@ -393,7 +426,7 @@ export class RuleMatrix {
 	/** Resources the role has no rule for yet, which is what a new rule can name. */
 	unruledSchemas(role: string): { value: string; label: string }[] {
 		return (this.roleSchemas[role] ?? [])
-			.filter((name) => !this.rule(role, name))
+			.filter((name) => !this.rule(role, name) && takesRule(role, name))
 			.map((name) => ({ value: name, label: isFlowResource(name) ? flowResourceLabel(name) : name }));
 	}
 }

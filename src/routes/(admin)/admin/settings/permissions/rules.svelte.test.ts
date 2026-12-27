@@ -89,6 +89,7 @@ describe('rule matrix', () => {
 		['editor', 'article'],
 		['admin', 'article'],
 		['@anonymous', 'article'],
+		['site_member', 'article'],
 		['reviewer', 'flow:sync'],
 		['reviewer', 'reviews'],
 	])('draws a write action of %s on %s as allowed', (role, resource) => {
@@ -114,6 +115,15 @@ describe('rule matrix', () => {
 		expect(ruled.summaryState('admin', 'create')).toBe('some');
 		expect(ruled.summaryText('admin', 'create')).toBe('admin is denied create on every content type. admin is allowed create on every flow.');
 		expect(ruled.summaryText('admin', 'read')).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
+	});
+
+	it('lists the site member role once a content type records owners, and offers it content types alone', () => {
+		expect(matrix([]).allRoles).not.toContain('site_member');
+		const schemas = [{ name: 'task', with_owner: true }, { name: 'page' }] as Schema[];
+		const m = new RuleMatrix(() => ({ permissions: [], schemas, flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }] }));
+		expect(m.allRoles).toContain('site_member');
+		expect(m.unruledSchemas('site_member').map((o) => o.value)).toEqual(['page', 'task']);
+		expect(m.unruledSchemas('editor').map((o) => o.value)).toContain('flow:sync');
 	});
 
 	it('counts a rule on a dropped schema among the role resources', () => {

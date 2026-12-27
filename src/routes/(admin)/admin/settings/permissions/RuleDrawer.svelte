@@ -14,10 +14,13 @@
 		ACTION_LABEL,
 		ENTRY_WRITERS_ONLY,
 		EXEMPT_ROLE,
+		MEMBER_ONLY,
+		MEMBER_ROLE,
 		applies,
 		conditionFor,
 		conditionOf,
 		conditionText,
+		keepsOrganization,
 		keepsOwner,
 		limitsOf,
 		parentFields,
@@ -97,6 +100,17 @@
 					},
 				]
 			: []),
+		...(keepsOrganization(limited) || storedLimits?.organization
+			? [
+					{
+						value: 'organization',
+						label: "Only entries of this person's organization",
+						description: keepsOrganization(limited)
+							? 'An entry belongs to the organization its owner was in when it was created.'
+							: 'No entries match, because this content type does not record organizations.',
+					},
+				]
+			: []),
 		...(parents.length > 0
 			? [
 					{
@@ -112,7 +126,18 @@
 	const parent = $derived(parents.includes(editParent) ? editParent : (parents[0] ?? ''));
 	const chosen = (limit: string) => editLimits.includes(limit) && limitOptions.some((o) => o.value === limit);
 	const condition = $derived(
-		kept ?? (limited ? conditionFor({ own: chosen('own'), parent: chosen('parent') ? parent : '' }) : null),
+		kept ??
+			(limited
+				? conditionFor({ own: chosen('own'), organization: chosen('organization'), parent: chosen('parent') ? parent : '' })
+				: null),
+	);
+	// Members are strangers to each other, so a rule that shows each of them
+	// everyone's entries is said before it is saved.
+	const opensEveryMember = $derived(
+		ruleTarget?.role === MEMBER_ROLE &&
+			keepsOwner(limited) &&
+			condition === null &&
+			['read', 'update', 'delete'].some((action) => editActions.includes(action)),
 	);
 
 	let opener: Element | null = null;
@@ -127,7 +152,11 @@
 		editFieldMask = perm ? perm.field_mask.join(', ') : '';
 		editSchema = '';
 		const limits = limitsOf(conditionOf(perm));
-		editLimits = [...(limits?.own ? ['own'] : []), ...(limits?.parent ? ['parent'] : [])];
+		editLimits = [
+			...(limits?.own ? ['own'] : []),
+			...(limits?.organization ? ['organization'] : []),
+			...(limits?.parent ? ['parent'] : []),
+		];
 		editParent = limits?.parent ?? '';
 		ruleTarget = { role, schema };
 		open = true;
@@ -213,6 +242,10 @@
 				<Alert tone="info">This rule applies in every tenant on this engine.</Alert>
 			{/if}
 
+			{#if role === MEMBER_ROLE}
+				<Alert tone="info">{MEMBER_ONLY}</Alert>
+			{/if}
+
 			<!-- The kit's group, not a hand-rolled fieldset: a bare m-0 there outranks
 			     the form's space-y-4 and sets "Field mask" on the boxes. -->
 			<CheckboxGroup
@@ -244,7 +277,7 @@
 					options={limitOptions}
 					bind:value={editLimits}
 					hint={limitOptions.length > 1
-						? 'Leave both clear to cover every entry. If you choose both, the rule covers the entries that match either one.'
+						? 'Leave them all clear to cover every entry. If you choose more than one, the rule covers the entries that match any of them.'
 						: 'Leave it clear to cover every entry.'}
 				/>
 				{#if chosen('parent')}
@@ -256,6 +289,12 @@
 						hint="Choose the relation that links an entry to its parent."
 					/>
 				{/if}
+			{/if}
+
+			{#if opensEveryMember}
+				<Alert tone="warn" title="This rule covers every member's entries">
+					Without a limit, each site member can use the actions you chose on every entry of {schemaLabel(resource)}, not only their own.
+				</Alert>
 			{/if}
 
 			<Input

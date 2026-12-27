@@ -43,9 +43,13 @@
 		ACTION_LABEL,
 		DEFAULT_ROLE,
 		EXEMPT_ROLE,
+		MEMBER_ONLY,
+		MEMBER_ROLE,
 		RuleMatrix,
 		WILDCARD,
 		applies,
+		conditionOf,
+		conditionText,
 		parentLabel,
 		parentOf,
 		schemaLabel,
@@ -335,6 +339,9 @@
 											<Badge>{rules.ruleCount(role)} {plural(rules.ruleCount(role), 'rule')}</Badge>
 										{/if}
 									</button>
+									{#if role === MEMBER_ROLE}
+										<span class="block pl-6 text-xs whitespace-normal text-muted">{MEMBER_ONLY}</span>
+									{/if}
 									{@render phoneSummary(role)}
 								</td>
 								{#each ACTIONS as action}
@@ -375,6 +382,7 @@
 								</tr>
 
 								{#each rows as row (row.schema)}
+									{@const limit = conditionOf(row.perm)}
 									<tr class={row.schema === ALL_FLOWS ? WILDCARD_ROW : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
@@ -391,6 +399,9 @@
 												<span class="block pl-6 text-xs text-faint">no rule, denied</span>
 											{:else if row.perm.actions.length === 0}
 												<span class="block pl-6 text-xs text-faint">rule allows nothing</span>
+											{/if}
+											{#if limit}
+												<span class="block pl-6 text-xs whitespace-normal text-muted">Only entries where {conditionText(role, limit)}</span>
 											{/if}
 											{@render phoneActions(role, row.schema, row.perm)}
 										</td>

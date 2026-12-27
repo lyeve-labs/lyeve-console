@@ -1104,3 +1104,33 @@ describe('permissions page key and phone layout', () => {
 		expect(said(line)).toContain('editor is allowed read on some content types.');
 	});
 });
+
+describe('what the matrix says of a limit and of the site member role', () => {
+	const rule = (role: string, schema_name: string, row_condition: Record<string, string[]> | null = null) =>
+		({ ...permission, id: `${role}-${schema_name}`, role, schema_name, actions: ['read'], row_condition }) as never;
+	const said = (c: HTMLElement) => (c.textContent ?? '').replace(/\s+/g, ' ');
+	const draw = (permissions: unknown[], schemas: unknown[]) =>
+		render(PermissionsPage, { props: { data: { permissions, schemas, entitlements, loadError: null }, form: null } as never });
+
+	it('names the entries a limited rule covers and says nothing of a rule without a limit', () => {
+		const { container } = draw(
+			[rule('site_member', 'ticket', { _owner: ['@me'], _org: ['@org'] }), rule('editor', 'ticket')],
+			[{ name: 'ticket', with_owner: true, with_organization: true }],
+		);
+		expect(said(container).match(/Only entries where [^.]*?this person's/g)).toEqual([
+			"Only entries where the owner is this person, or the organization is this person's",
+		]);
+	});
+
+	it('says whom the member role governs, and offers it no rule on every content type', () => {
+		const { container, getByRole } = draw([rule('site_member', 'ticket')], [{ name: 'ticket', with_owner: true }]);
+		expect(said(container)).toContain('Applies only to accounts with no other role.');
+		expect((getByRole('button', { name: 'Add rule for site_member on every content type' }) as HTMLButtonElement).disabled).toBe(true);
+		expect((getByRole('button', { name: 'Edit rule for site_member on ticket' }) as HTMLButtonElement).disabled).toBe(false);
+	});
+
+	it('says nothing of the member role where no content type records owners', () => {
+		const { container } = draw([rule('editor', 'ticket')], [{ name: 'ticket' }]);
+		expect(said(container)).not.toContain('Applies only to accounts with no other role.');
+	});
+});

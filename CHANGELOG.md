@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A permission rule can cover the entries of a person's organization, beside the entries they own and those whose parent they can read. The table on the Permissions page says in words which entries a limited rule covers. The rule editor also offers the site member role, says that its rules apply only to accounts with no other role, and warns before a rule opens every member's entries to all of them.
 - The Schema builder can record the organization of each entry on a content type that records owners. Clearing the setting removes the column, so the save asks first.
 - A content type's entries open as a board, with a column for each option of a field that holds one of a set of options, or as a month calendar of a date field in your own time zone. Moving a card saves the new value, and a move the content type does not allow puts the card back and says why. A content type with no entries shows its first-run state, and filters that match nothing keep the month with a way to clear them. The table stays the default.
 - With engine 0.70.0, the assistant panel shows a reply as it is written. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try. A screen reader hears each reply once, when it is complete.
