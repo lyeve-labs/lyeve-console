@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The console runs on version 0.74.1 of its component kit. Tables keep the column of row actions at the end while the rest scrolls, so a phone never loses the controls. On a phone the header shows only the current page's name, and stats that refresh while a page is open keep their digits one width, so a changing value no longer moves.
 - The Users and Tenants lists put each row's actions in one menu with text labels, and tabbed pages no longer repeat the open tab as a heading.
 - The flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole. The palette and the node inspector spell plugin names the way people write them, such as AI, GraphQL and gRPC.
+- The flow editor opens full screen on a window 768 pixels wide or more, with the console's sidebar and header put away. Exit focus mode in its toolbar brings them back, and the console remembers that choice. While they are away, the button's hint and the editor's Shortcuts list name the keys that open Go to: Ctrl+K, or Cmd+K on a Mac.
 - On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.
 - The header shows the database status as a small icon that names its state on hover and keyboard focus, in place of a green Database synced label.
 
