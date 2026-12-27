@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The optional Organization field on the sign-in, password reset and email link pages is now called Tenant. Organization now means a group of accounts inside a tenant.
 - Saving a permission rule or creating a role shows a confirmation, and keyboard focus returns to the button that opened the drawer. A custom role is offered only read on content types, because only editor, admin and super admin can create, update or delete entries. The table marks a write such a role holds as having no effect, and the rule drawer still lets you remove it.
 - The Permissions page explains its marks above the table, says in words how much each role is allowed, and lists each row's actions on a phone.
 - The entry editor shows its fields first and keeps Save in reach of the keyboard, with review and release details in a side column on a wide screen.

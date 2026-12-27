@@ -20,7 +20,7 @@
 <Input
 	id="tenant"
 	name="tenant"
-	label="Organization (optional)"
+	label="Tenant (optional)"
 	hint={carried ? ORGANIZATION_FROM_LINK_HINT : ORGANIZATION_HINT}
 	autocomplete="organization"
 	autocapitalize="none"
