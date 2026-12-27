@@ -13,12 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The console runs on version 0.73.1 of its component kit. A file field shows the file you chose with a Remove button, a file dropped on it is sent with its form, and a drop of a file type the field does not accept says which file was left out. The import wizard's hint shows the chosen file's size against the 50 MB limit, and the configuration sync no longer lists the bundle's file name a second time.
-- The flow editor opens in focus mode on a screen narrower than 1536 pixels unless you chose otherwise, so the graph has room on a laptop.
+- The flow editor opens full screen on a window 768 pixels wide or more, with the console's sidebar and header put away. Exit focus mode in its toolbar brings them back, and the console remembers that choice. While they are away, the button's hint and the editor's Shortcuts list name the keys that open Go to: Ctrl+K, or Cmd+K on a Mac.
 - The media library has one Upload button, and the library itself takes dropped files: its empty state, or an outline over the grid while files are dragged in.
 - Each control on the security page shows its description with the fix under it, and no longer prints the engine's diagnostic line.
 
 ### Fixed
 
+- The flow editor keeps its canvas usable while the assistant is open beside it. When the assistant leaves too little room beside it, the palette and the inspector open over the canvas from the toolbar, where they used to squeeze it to as little as 86 pixels. The whole flow is fitted and centered again when the assistant opens or closes, unless you have a node selected. That node stays in view at your zoom.
 - An OAuth provider form sends default roles only when an administrator sets them. A new provider no longer sends the editor role when the field is left empty, an edit sends the roles only when they change, and a cleared field sends an empty list. Storing a provider with no default roles, removing the saved roles on an empty list and showing an empty field for them need the sign-in plugin's next release, which no engine carries yet.
 - A PII masking rule's dry run keeps the sample, so you can change the pattern and run it again without pasting the sample again.
 - The docs links in the What's new panel are underlined, so they can be found without telling their color from the text around them.
