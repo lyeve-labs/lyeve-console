@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- An Organizations page under Access groups a tenant's accounts into organizations. An admin or a super admin creates, renames and deletes an organization, and adds or removes its accounts. A super admin can add any account of the tenant, and an admin can add a member of one of its sites. It needs a later engine release than 0.70.0.
+- A permission rule can cover the entries of a person's organization, beside the entries they own and those whose parent they can read. The table on the Permissions page says in words which entries a limited rule covers. The rule editor also offers the site member role, says that its rules apply only to accounts with no other role, and warns before a rule opens every member's entries to all of them.
+- The Schema builder can record the organization of each entry on a content type that records owners. Clearing the setting removes the column, so the save asks first. On such a content type, public delivery cannot be turned on. It needs a later engine release than 0.70.0.
 - A content type's entries open as a board, with a column for each option of a field that holds one of a set of options, or as a month calendar of a date field in your own time zone. Moving a card saves the new value, and a move the content type does not allow puts the card back and says why. A content type with no entries shows its first-run state, and filters that match nothing keep the month with a way to clear them. The table stays the default.
 - With engine 0.70.0, the assistant panel shows a reply as it is written. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try. A screen reader hears each reply once, when it is complete.
 - A line under the assistant's message box says that the assistant is AI, not a person, and asks you to check its answers before you rely on them.
@@ -15,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The optional Organization field on the sign-in, password reset and email link pages is now called Tenant. Organization now means a group of accounts inside a tenant.
 - Saving a permission rule or creating a role shows a confirmation, and keyboard focus returns to the button that opened the drawer. A custom role is offered only read on content types, because only editor, admin and super admin can create, update or delete entries. The table marks a write such a role holds as having no effect, and the rule drawer still lets you remove it.
 - The Permissions page explains its marks above the table, says in words how much each role is allowed, and lists each row's actions on a phone.
 - The entry editor shows its fields first and keeps Save in reach of the keyboard, with review and release details in a side column on a wide screen.

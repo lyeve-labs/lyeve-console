@@ -1,5 +1,7 @@
 /**
  * The organization a signed-out form may name, sent to the engine as `tenant`.
+ * The reader sees it called a tenant, because the organizations of the
+ * Organizations page are groups of accounts inside one.
  *
  * An account that an organization's identity provider created belongs to that
  * organization alone, and its address can repeat in another one. When the
@@ -18,11 +20,11 @@ const SHAPE = /^[a-z][a-z0-9_]{0,62}$/;
 
 /** What the field says under itself on every signed-out form. */
 export const ORGANIZATION_HINT =
-	"Leave this empty unless your organization's identity provider created your account. Then enter the short name your administrator gave you.";
+	"Leave this empty unless your tenant's identity provider created your account. Then enter the short name your administrator gave you.";
 
 /** What the field says under itself when the link the reader followed filled it in. */
 export const ORGANIZATION_FROM_LINK_HINT =
-	'The link you followed filled this in. Change or clear it if it is not your organization.';
+	'The link you followed filled this in. Change or clear it if it is not your tenant.';
 
 /** The refusal for a name the engine would not read. It says nothing about whether one exists. */
 export const ORGANIZATION_SHAPE =

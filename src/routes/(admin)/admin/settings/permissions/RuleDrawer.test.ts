@@ -164,6 +164,7 @@ describe('the actions a rule offers', () => {
 		['admin', 'article'],
 		['super_admin', 'article'],
 		['@anonymous', 'article'],
+		['site_member', 'article'],
 		['reviewer', 'flow:sync'],
 		['reviewer', 'flows'],
 		['reviewer', 'reviews'],
@@ -212,6 +213,7 @@ describe('the actions a rule offers', () => {
 describe('the entries a rule covers', () => {
 	const OWN = 'Only entries this person owns';
 	const PARENT = 'Only entries whose parent they can read';
+	const ORGANIZATION = "Only entries of this person's organization";
 	const schemas = [
 		{
 			name: 'task',
@@ -224,6 +226,7 @@ describe('the entries a rule covers', () => {
 			],
 		},
 		{ name: 'page', fields: [{ name: 'title', field_type: 'text' }] },
+		{ name: 'ticket', with_owner: true, with_organization: true, fields: [{ name: 'task', field_type: 'relation', relation_to: 'task' }] },
 	] as unknown as Schema[];
 
 	function open(role: string, schema: string, row_condition?: Record<string, string[]> | null, props: Record<string, unknown> = {}) {
@@ -263,6 +266,56 @@ describe('the entries a rule covers', () => {
 		expect(posted()).toBeNull();
 	});
 
+	it.each([
+		['the organization', { _org: ['@org'] }],
+		['the owner or the organization', { _owner: ['@me'], _org: ['@org'] }],
+		['all three', { _owner: ['@me'], _org: ['@org'], task: ['@parent'] }],
+	])('shows a stored condition on %s and sends it back unchanged', (_what, condition) => {
+		open('site_member', 'ticket', condition);
+		expect(box(ORGANIZATION)?.checked).toBe(true);
+		expect(box(OWN)?.checked).toBe('_owner' in condition);
+		expect(box(PARENT)?.checked).toBe('task' in condition);
+		expect(posted()).toEqual(condition);
+	});
+
+	it("offers an organization's entries only where the content type records one", async () => {
+		open('editor', 'task', null);
+		expect(box(ORGANIZATION)).toBeNull();
+		cleanup();
+		open('editor', 'ticket', null);
+		await fireEvent.click(box(ORGANIZATION) as HTMLInputElement);
+		expect(posted()).toEqual({ _org: ['@org'] });
+		expect(ruleForm()?.textContent).toContain('Leave them all clear to cover every entry.');
+	});
+
+	it('keeps an organization limit in sight after the content type stops recording one', async () => {
+		open('editor', 'task', { _org: ['@org'] });
+		expect(ruleForm()?.textContent).toContain('this content type does not record organizations');
+		await fireEvent.click(box(ORGANIZATION) as HTMLInputElement);
+		expect(posted()).toBeNull();
+	});
+
+	const EVERY_MEMBER = "This rule covers every member's entries";
+	it('warns that a member rule without a limit opens the entries of every member', async () => {
+		open('site_member', 'task', null);
+		expect(ruleForm()?.textContent).toContain('Applies only to accounts with no other role.');
+		expect(ruleForm()?.textContent).toContain(EVERY_MEMBER);
+		await fireEvent.click(box(OWN) as HTMLInputElement);
+		expect(ruleForm()?.textContent).not.toContain(EVERY_MEMBER);
+		await fireEvent.click(box(OWN) as HTMLInputElement);
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^Read/ }));
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^Create/ }));
+		expect(ruleForm()?.textContent).not.toContain(EVERY_MEMBER);
+	});
+
+	it.each([
+		['site_member', 'page'],
+		['editor', 'task'],
+	])('gives no such warning to %s on %s', (role, schema) => {
+		open(role, schema, null);
+		expect(ruleForm()?.textContent).not.toContain(EVERY_MEMBER);
+	});
+
 	it('follows only a belongs_to field', async () => {
 		open('editor', 'task', { milestone: ['@parent'] });
 		await fireEvent.click(screen.getByRole('combobox', { name: 'Parent field' }));
@@ -298,12 +351,13 @@ describe('the entries a rule covers', () => {
 	it.each([
 		['a rule for visitors', '@anonymous', 'task', { status: ['published', 'featured'], lang: ['en'] }, 'status is published or featured, and lang is en'],
 		['a content type this tenant does not have', 'editor', 'elsewhere', { _owner: ['@me'], project: ['@parent'] }, 'the owner is this person, or project is a parent they can read'],
+		['a content type elsewhere with an organization limit', 'editor', 'elsewhere', { _org: ['@org'] }, "the organization is this person's"],
 		['a condition the form cannot express', 'editor', 'task', { title: ['draft'] }, 'title is draft'],
 	])('says in words and keeps the condition of %s', (_what, role, schema, condition, words) => {
 		open(role, schema, condition as unknown as Record<string, string[]>);
 		const text = ruleForm()?.textContent?.replace(/\s+/g, ' ');
 		expect(text).toContain(`Saving the rule keeps its limit to entries where ${words}.`);
-		expect(text).not.toMatch(/@me|@parent|_owner/);
+		expect(text).not.toMatch(/@me|@parent|@org|_owner|_org/);
 		expect(box(OWN)).toBeNull();
 		expect(posted()).toEqual(condition);
 	});

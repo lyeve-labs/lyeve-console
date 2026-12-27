@@ -38,14 +38,20 @@
 	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { runs } from '#lib/plugins.ts';
 	import {
 		ACTIONS,
 		ACTION_LABEL,
 		DEFAULT_ROLE,
 		EXEMPT_ROLE,
+		MEMBER_ONLY,
+		MEMBER_ROLE,
 		RuleMatrix,
 		WILDCARD,
 		applies,
+		conditionOf,
+		conditionText,
 		parentLabel,
 		parentOf,
 		schemaLabel,
@@ -74,7 +80,7 @@
 
 	// The matrix, its cells and the rule drawer read the rules through one
 	// object, so the index over them is built once per load.
-	const rules = new RuleMatrix(() => data);
+	const rules = new RuleMatrix(() => ({ ...data, servesSites: runs(data.plugins, PLUGIN.builder) }));
 
 	// Set when the read failed. An empty matrix and a failed read look the same
 	// on this screen, so the table is withheld rather than drawn from nothing.
@@ -335,6 +341,9 @@
 											<Badge>{rules.ruleCount(role)} {plural(rules.ruleCount(role), 'rule')}</Badge>
 										{/if}
 									</button>
+									{#if role === MEMBER_ROLE}
+										<span class="block pl-6 text-xs whitespace-normal text-muted">{MEMBER_ONLY}</span>
+									{/if}
 									{@render phoneSummary(role)}
 								</td>
 								{#each ACTIONS as action}
@@ -375,6 +384,7 @@
 								</tr>
 
 								{#each rows as row (row.schema)}
+									{@const limit = conditionOf(row.perm)}
 									<tr class={row.schema === ALL_FLOWS ? WILDCARD_ROW : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
@@ -391,6 +401,9 @@
 												<span class="block pl-6 text-xs text-faint">no rule, denied</span>
 											{:else if row.perm.actions.length === 0}
 												<span class="block pl-6 text-xs text-faint">rule allows nothing</span>
+											{/if}
+											{#if limit}
+												<span class="block pl-6 text-xs whitespace-normal text-muted">Only entries where {conditionText(role, limit)}</span>
 											{/if}
 											{@render phoneActions(role, row.schema, row.perm)}
 										</td>

@@ -5,11 +5,12 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { Permission } from '@lyeve-labs/client';
 	import { ICON } from '#lib/icon.ts';
-	import { EXEMPT_ROLE, schemaLabel } from './rules.svelte';
+	import { EXEMPT_ROLE, schemaLabel, takesRule } from './rules.svelte';
 
 	/**
 	 * Edit or add the rule on one row, and remove it when there is one. The
-	 * page owns the drawer and the removal, so the buttons only call back.
+	 * page owns the drawer and the removal, so the buttons only call back. A
+	 * role that takes no rule on this resource gets no control for one.
 	 */
 	let {
 		role,
@@ -27,19 +28,21 @@
 </script>
 
 <div class="flex justify-end gap-1">
-	<Button
-		variant="ghost"
-		size="sm"
-		disabled={role === EXEMPT_ROLE}
-		aria-label="{perm ? 'Edit' : 'Add'} rule for {role} on {schemaLabel(schema)}"
-		onclick={() => onedit(role, schema)}
-	>
-		{#if perm}
-			<Pencil size={ICON.sm} />
-		{:else}
-			<Plus size={ICON.sm} />
-		{/if}
-	</Button>
+	{#if takesRule(role, schema)}
+		<Button
+			variant="ghost"
+			size="sm"
+			disabled={role === EXEMPT_ROLE}
+			aria-label="{perm ? 'Edit' : 'Add'} rule for {role} on {schemaLabel(schema)}"
+			onclick={() => onedit(role, schema)}
+		>
+			{#if perm}
+				<Pencil size={ICON.sm} />
+			{:else}
+				<Plus size={ICON.sm} />
+			{/if}
+		</Button>
+	{/if}
 	{#if perm}
 		<Button
 			variant="ghost"

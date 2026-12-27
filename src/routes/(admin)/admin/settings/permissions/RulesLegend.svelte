@@ -21,7 +21,12 @@
 			there, so clearing an action denies it on that content type while the wildcard rule still grants it
 			everywhere else. A content type rule with no action blocks the role from that content type.
 		</li>
-		<li>{ENTRY_WRITERS_ONLY} Those actions have no effect in a rule for any other role.</li>
+		<li>{ENTRY_WRITERS_ONLY} Those actions have no effect in a rule for a custom role.</li>
+		<li>
+			A site member is a person who signs in to one of your sites. Rules for this role apply only to accounts
+			with no other role, and each rule names one content type. Those rules can also allow creating, updating
+			and deleting entries.
+		</li>
 		<li>
 			{DEFAULT_ROLE} keeps the same default on a flow until the flow's own rule or the All flows rule names
 			{DEFAULT_ROLE}.
