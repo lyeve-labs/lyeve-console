@@ -32,15 +32,22 @@ export class AssistantScreen {
 
 	readonly #available: () => boolean;
 	readonly #ask: (question: string) => void;
+	readonly #open: () => boolean;
 
-	constructor(available: () => boolean, ask: (question: string) => void) {
+	constructor(available: () => boolean, ask: (question: string) => void, open: () => boolean = () => false) {
 		this.#available = available;
 		this.#ask = ask;
+		this.#open = open;
 	}
 
 	/** Whether the shell has the panel. */
 	get available(): boolean {
 		return this.#available();
+	}
+
+	/** Whether the panel is open, beside the page or over it. */
+	get open(): boolean {
+		return this.#open();
 	}
 
 	/** Opens the panel with the question in its message box, not sent. */
@@ -52,8 +59,8 @@ export class AssistantScreen {
 export const ASSISTANT_SCREEN_KEY = Symbol('lyeve-console-assistant-screen');
 
 /** The layout calls this once. */
-export function provideAssistantScreen(available: () => boolean, ask: (question: string) => void): AssistantScreen {
-	return setContext(ASSISTANT_SCREEN_KEY, new AssistantScreen(available, ask));
+export function provideAssistantScreen(available: () => boolean, ask: (question: string) => void, open: () => boolean): AssistantScreen {
+	return setContext(ASSISTANT_SCREEN_KEY, new AssistantScreen(available, ask, open));
 }
 
 /** A page reads this. It is undefined when it renders outside the layout, as under a unit test. */
