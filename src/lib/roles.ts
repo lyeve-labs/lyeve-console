@@ -17,6 +17,13 @@ export const ROLES = ['viewer', 'editor', 'admin', 'super_admin'] as const;
 
 export type Role = (typeof ROLES)[number];
 
+/**
+ * The role of a person who signs in to one of the tenant's sites. The engine
+ * gives it when they join, no picker offers it, and an account that holds any
+ * other role is no member.
+ */
+export const MEMBER_ROLE = 'site_member';
+
 /** A role as a sentence names it: "a super admin", "an editor". */
 function roleInWords(role: string): string {
 	const name = role.replaceAll('_', ' ');
@@ -59,6 +66,7 @@ const ACCOUNT_ROLES: Record<Role, { label: string; description: string }> = {
  * `super_admin`, and a custom role under its own name.
  */
 export function roleName(role: string): string {
+	if (role === MEMBER_ROLE) return 'Site member';
 	return (ROLES as readonly string[]).includes(role) ? ACCOUNT_ROLES[role as Role].label : role;
 }
 
@@ -82,8 +90,8 @@ export function accountRoleOptions(custom: readonly string[]): { value: string; 
 	return [...builtIn, ...extra];
 }
 
-/** The roles a set of permission rules names beyond the built-in four, once each, sorted. */
+/** The roles a set of permission rules names beyond the built-in four and the site member role, once each, sorted. */
 export function customRolesOf(rules: readonly { role?: unknown }[]): string[] {
 	const named = rules.map((rule) => (typeof rule.role === 'string' ? rule.role.trim() : ''));
-	return [...new Set(named.filter((role) => role && !(ROLES as readonly string[]).includes(role)))].sort();
+	return [...new Set(named.filter((role) => role && role !== MEMBER_ROLE && !(ROLES as readonly string[]).includes(role)))].sort();
 }

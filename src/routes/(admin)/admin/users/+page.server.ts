@@ -214,6 +214,10 @@ export const actions: Actions = {
 			.flatMap((value) => String(value).split(','))
 			.map((r) => r.trim())
 			.filter(Boolean);
+		// The engine refuses an account with no role, whatever it held before.
+		if (roles.length === 0) {
+			return fail(400, { action: 'updateRoles', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } });
+		}
 		// The drawer asks for the confirmation only where it grants super admin
 		// to an account that lacks it, and then it is required.
 		let confirmed: Confirmation = { step: 'password', body: {} };

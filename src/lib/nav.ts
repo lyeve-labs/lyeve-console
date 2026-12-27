@@ -70,6 +70,7 @@ import Building2 from '@lucide/svelte/icons/building-2';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 import Coins from '@lucide/svelte/icons/coins';
+import ContactRound from '@lucide/svelte/icons/contact-round';
 import Database from '@lucide/svelte/icons/database';
 import Download from '@lucide/svelte/icons/download';
 import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -165,6 +166,7 @@ const PAGE_PLUGIN: Readonly<Record<string, PluginName>> = {
 	mcp: PLUGIN.mcp,
 	tenants: PLUGIN.multitenant,
 	organizations: PLUGIN.multitenant,
+	'site-members': PLUGIN.builder,
 	'tenant-costs': PLUGIN.multitenant,
 	'audit-log': PLUGIN.audit,
 	logs: PLUGIN.logging,
@@ -366,10 +368,18 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		icon: BriefcaseBusiness,
 		match: 'prefix',
 	};
+	// Who signs in to the tenant's sites, which never opens the console.
+	const siteMembers: NavNode = {
+		id: 'site-members',
+		label: 'Site members',
+		href: '/admin/site-members',
+		icon: ContactRound,
+	};
 	const access: NavNode[] = superAdmin
 		? [
 				{ id: 'users', label: 'Users', href: '/admin/users', icon: Users, match: 'prefix' },
 				organizations,
+				siteMembers,
 				{ id: 'api-keys', label: 'API keys', href: '/admin/api-keys', icon: Key },
 				adminTokens,
 				{
@@ -387,7 +397,7 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 				{ id: 'scim', label: 'SCIM provisioning', href: '/admin/settings/scim', icon: UserCog },
 			]
 		: operator
-			? [organizations, adminTokens]
+			? [organizations, siteMembers, adminTokens]
 			: [];
 
 	const operations: NavNode[] = [
@@ -924,6 +934,7 @@ const PAGE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
 	releases: ['scheduled publishing'],
 	users: ['people', 'accounts', 'members'],
 	organizations: ['companies', 'accounts'],
+	'site-members': ['invitations', 'sign-up', 'clients'],
 	'api-keys': ['tokens', 'credentials'],
 	permissions: ['roles', 'access control'],
 	jobs: ['cron', 'schedules'],

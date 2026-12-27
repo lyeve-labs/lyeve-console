@@ -681,6 +681,15 @@ describe('confirming a super admin write', () => {
 		expect(JSON.parse(String(init.body))).not.toHaveProperty('current_password');
 	});
 
+	it('never leaves an account with no role, whatever the form says it held', async () => {
+		const fetch = vi.fn();
+		expect(await post('updateRoles', fetch, { id: 'u1' })).toMatchObject({
+			status: 400,
+			data: { action: 'updateRoles', fields: { roles: 'Choose at least one role.' } },
+		});
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
 	it('asks for the code before granting super admin', async () => {
 		const fetch = vi.fn();
 		const result = await post('updateRoles', fetch, { id: 'u1', roles: 'super_admin', step: 'mfa_code' });
