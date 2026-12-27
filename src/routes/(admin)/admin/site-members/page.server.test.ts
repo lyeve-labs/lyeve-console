@@ -8,8 +8,8 @@ function json(body: unknown, status = 200): Response {
 
 const ADMIN = { id: 'u0', email: 'admin@example.com', roles: ['admin'], tenant_id: 'default' };
 const SITES = { data: [{ id: 's2', body: { name: 'Portal' } }, { id: 's1', body: { name: 'Agency' } }], total_count: 2 };
-const ADA = { id: 'm1', address: 'ada@acme.test', disabled: false, joined_at: '2026-12-01T00:00:00Z' };
-const BOB = { ...ADA, id: 'm2', address: 'bob@acme.test' };
+const ADA = { id: 'm1', address: 'ada@acme.test', disabled: false, joined_at: '2026-12-01T00:00:00Z', organization_id: 'o1' };
+const BOB = { ...ADA, id: 'm2', address: 'bob@acme.test', organization_id: null };
 const ACME = { id: 'o1', name: 'Acme', accounts: 1, created_at: '2026-12-01T00:00:00Z' };
 const INVITATION = {
 	id: 'i1',
@@ -38,7 +38,6 @@ const ROUTES: Record<string, unknown> = {
 		{ name: 'lyeve_builder_pages', display_name: 'Pages' },
 	],
 	'GET /api/admin/organizations': { organizations: [ACME], total: 1 },
-	'GET /api/admin/organizations/o1/members': { members: [{ id: 'm1', email: 'ada@acme.test' }], total: 1 },
 };
 
 /** An event whose fetch answers by method and path and records every call. */
@@ -73,7 +72,6 @@ type Loaded = {
 	open: {
 		site: { id: string };
 		members: { page: number; list: unknown };
-		memberOrganizations: Promise<unknown> | null;
 		invitations: { list: { ok: boolean; value: { rows: Record<string, unknown>[] } } };
 		openable: { value: unknown[] };
 		organizations: unknown[];
@@ -109,36 +107,12 @@ describe('the site members page', () => {
 		expect(open.members.list).toMatchObject({ ok: false, gate: { state: 'absent' } });
 	});
 
-	it('finds the organization of each member without holding the page for it', async () => {
-		const { event: ev } = event();
-		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: { m1: 'o1' }, complete: true } });
-	});
-
-	it('reads the accounts of no organization that has none', async () => {
-		const { event: ev, calls } = event({ 'GET /api/admin/organizations': { organizations: [{ ...ACME, accounts: 0 }], total: 1 } });
-		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: {}, complete: true } });
-		expect(calls.some((c) => c.path.endsWith('/o1/members'))).toBe(false);
-	});
-
-	it('stops looking for organizations at a ceiling and says some may be missing', async () => {
-		const many = Array.from({ length: 60 }, (_, n) => ({ ...ACME, id: `x${n}`, name: `X${n}` }));
-		const answers = Object.fromEntries(many.map((o) => [`GET /api/admin/organizations/${o.id}/members`, { members: [], total: 0 }]));
-		const { event: ev, calls } = event({ 'GET /api/admin/organizations': { organizations: many, total: 60 }, ...answers });
-		expect(await (await opened(ev)).memberOrganizations).toMatchObject({ value: { complete: false } });
-		expect(calls.filter((c) => c.path.startsWith('/api/admin/organizations/')).length).toBe(48);
-	});
-
-	it('reads one page of a large organization, and says some may be missing', async () => {
-		const page = Array.from({ length: 500 }, (_, n) => ({ id: `x${n}`, email: `x${n}@acme.test` }));
-		const { event: ev, calls } = event({ 'GET /api/admin/organizations/o1/members': { members: page, total: 900 } });
-		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: {}, complete: false } });
-		expect(calls.filter((c) => c.path === '/api/admin/organizations/o1/members').map((c) => c.query)).toEqual(['?limit=500&offset=0']);
-	});
-
-	it('takes an organization deleted since the list was read as one with no accounts', async () => {
-		const gone = { ...ACME, id: 'o2', name: 'Gone' };
-		const { event: ev } = event({ 'GET /api/admin/organizations': { organizations: [gone, ACME], total: 2 } });
-		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: { m1: 'o1' }, complete: true } });
+	it('takes the organization of each member from the list, and reads the accounts of none', async () => {
+		const { organization_id: _, ...older } = { ...ADA, id: 'm3' };
+		const { event: ev, calls } = event({ [`GET ${S1}/members`]: { data: [ADA, BOB, older], total: 3 } });
+		expect((await opened(ev)).members.list).toStrictEqual({ ok: true, value: { rows: [ADA, BOB, older], total: 3 } });
+		expect(calls.filter((c) => c.path === `${S1}/members`)).toHaveLength(1);
+		expect(calls.filter((c) => c.path.startsWith('/api/admin/organizations')).map((c) => c.path)).toEqual(['/api/admin/organizations']);
 	});
 
 	it('names the organization of an invitation and marks an expired one', async () => {
@@ -158,9 +132,9 @@ describe('the site members page', () => {
 
 	it('offers no organization on an engine without them, and says when they did not load', async () => {
 		const without = await opened(event({ 'GET /api/admin/organizations': json({ error: 'not found' }, 404) }).event);
-		expect(without).toMatchObject({ organizations: [], organizationsFailed: false, memberOrganizations: null });
+		expect(without).toMatchObject({ organizations: [], organizationsFailed: false });
 		const failed = await opened(event({ 'GET /api/admin/organizations': json({ error: 'down' }, 503) }).event);
-		expect(failed).toMatchObject({ organizations: [], organizationsFailed: true, memberOrganizations: null });
+		expect(failed).toMatchObject({ organizations: [], organizationsFailed: true });
 	});
 
 	it("offers the tenant's own content types, with whether an entry has an owner", async () => {

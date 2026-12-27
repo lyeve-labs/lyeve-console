@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { tick } from 'svelte';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rowAction } from '#lib/test-row-menu.ts';
 
@@ -30,8 +30,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const ok = <T,>(value: T) => ({ ok: true, value });
-const ADA = { id: 'm1', address: 'ada@acme.test', disabled: false, joined_at: '2026-12-01T00:00:00Z' };
-const BOB = { ...ADA, id: 'm2', address: 'bob@acme.test', disabled: true };
+const ADA = { id: 'm1', address: 'ada@acme.test', disabled: false, joined_at: '2026-12-01T00:00:00Z', organization_id: 'o1' };
+const BOB = { ...ADA, id: 'm2', address: 'bob@acme.test', disabled: true, organization_id: null };
 const ERASED = { ...ADA, id: 'm3', address: '', disabled: true };
 const EVE = {
 	id: 'i1',
@@ -55,7 +55,6 @@ function props(open: Record<string, unknown> | null = {}, form: unknown = null) 
 				site: sites[0],
 				perPage: 50,
 				members: { page: 1, list: ok({ rows: [ADA, BOB, ERASED], total: 3 }) },
-				memberOrganizations: Promise.resolve(ok({ of: { m1: 'o1' }, complete: true })),
 				invitations: { page: 1, list: ok({ rows: [EVE], total: 1 }) },
 				signUp: ok(false),
 				types: ok(['ticket']),
@@ -83,9 +82,9 @@ async function submit(action: string, result: Record<string, unknown> = { type: 
 }
 
 describe('the site members page', () => {
-	it('lists the members of the chosen site with their state and organization', async () => {
+	it('lists the members of the chosen site with their state and organization', () => {
 		render(Page, { props: props() });
-		await waitFor(() => expect(said(row(/ada@acme\.test/))).toContain('Acme'));
+		expect(said(row(/ada@acme\.test/))).toContain('Acme');
 		expect(said(row(/ada@acme\.test/))).not.toContain('Disabled');
 		expect(said(row(/bob@acme\.test/))).toContain('Disabled');
 		expect(said(row(/bob@acme\.test/))).toContain('None');
@@ -94,18 +93,21 @@ describe('the site members page', () => {
 		expect(row(/Removed person/).querySelector('button')).toBeNull();
 	});
 
-	it('keeps an organization that was not found apart from none', async () => {
-		render(Page, { props: props({ memberOrganizations: Promise.resolve(ok({ of: {}, complete: false })) }) });
-		await waitFor(() => expect(said(row(/ada@acme\.test/))).toContain('Unknown'));
-		expect(said()).toContain('more organizations than this page reads');
-		cleanup();
-		render(Page, { props: props({ memberOrganizations: Promise.resolve({ ok: false, gate: { state: 'unavailable' } }) }) });
-		await waitFor(() => expect(said()).toContain('Could not load which organization each member belongs to.'));
+	it.each([
+		['a list from an older builder, which names none', undefined],
+		['an organization the tenant list does not hold', 'o9'],
+	])('keeps %s apart from a member in no organization', (_, organization_id) => {
+		const { organization_id: __, ...ada } = ADA;
+		const rows = [organization_id ? { ...ada, organization_id } : ada, BOB];
+		render(Page, { props: props({ members: { page: 1, list: ok({ rows, total: 2 }) } }) });
+		expect(said(row(/ada@acme\.test/))).toContain('Unknown');
+		expect(said(row(/ada@acme\.test/))).not.toContain('None');
+		expect(said(row(/bob@acme\.test/))).toContain('None');
 	});
 
 	it('keeps the organization columns and says so when the organizations did not load', () => {
 		render(Page, {
-			props: props({ memberOrganizations: null, organizations: [], organizationsFailed: true, invitations: { page: 1, list: ok({ rows: [{ ...EVE, organization: null }], total: 1 }) } }),
+			props: props({ organizations: [], organizationsFailed: true, invitations: { page: 1, list: ok({ rows: [{ ...EVE, organization: null }], total: 1 }) } }),
 		});
 		expect(said()).toContain('Could not load the organizations. Reload the page to try again.');
 		expect(screen.getAllByRole('columnheader', { name: 'Organization' })).toHaveLength(2);
@@ -114,7 +116,7 @@ describe('the site members page', () => {
 	});
 
 	it('shows no organization where the tenant has none', () => {
-		render(Page, { props: props({ memberOrganizations: null, organizations: [] }) });
+		render(Page, { props: props({ organizations: [] }) });
 		expect(screen.queryByRole('columnheader', { name: 'Organization' })).toBeNull();
 	});
 
