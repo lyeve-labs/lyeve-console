@@ -109,6 +109,11 @@ const CAP_NOUNS: Readonly<Record<string, string>> = {
 	'mcp.agents': 'connected agents',
 };
 
+/** How a reader makes room below a cap whose items the console cannot remove. */
+const CAP_FREES: Readonly<Record<string, string>> = {
+	'builder.members': 'Disabling one also makes room.',
+};
+
 /**
  * What a cap counts, in the words of a sentence. The engine names a cap as
  * dotted segments ending in what it counts, so the last segment is the noun
@@ -165,7 +170,7 @@ export function refusalText(r: Refusal): string {
 		} else {
 			line = `You've reached the limit for ${noun}.`;
 		}
-		return `${line} ${LIFTS} Removing one also makes room.`;
+		return `${line} ${LIFTS} ${CAP_FREES[r.cap] ?? 'Removing one also makes room.'}`;
 	}
 	return 'Your license does not include this. Nothing was changed.';
 }

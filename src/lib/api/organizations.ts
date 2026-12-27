@@ -6,6 +6,7 @@
 import { ApiError, type HttpClient, type User } from '@lyeve-labs/client';
 import { listSites } from '#lib/api/connected-editors.ts';
 import { query, readAll } from '#lib/api/list.ts';
+import { listSiteMembers, type SiteMember } from '#lib/api/site-members.ts';
 
 const URL_BASE = '/api/admin/organizations';
 
@@ -54,6 +55,40 @@ export async function listOrganizationAccounts(
 	return { rows: res?.members ?? [], total: res?.total ?? 0 };
 }
 
+/** The most organizations whose accounts one read of `organizationsOf` asks for, and how many it asks for together. */
+const MOST_READ = 48;
+const TOGETHER = 8;
+
+/**
+ * The organization each of the accounts belongs to, by account id. No route
+ * answers this for an account, so the organizations are read a few at a time
+ * until every account is found. An account in none makes that all of them, so the
+ * read ends at a ceiling and `complete` then says some may be missing.
+ */
+export async function organizationsOf(
+	client: HttpClient,
+	organizations: readonly Organization[],
+	accounts: readonly string[],
+): Promise<{ of: Record<string, string>; complete: boolean }> {
+	const of: Record<string, string> = {};
+	const wanted = new Set(accounts);
+	const left = organizations.filter((o) => o.accounts > 0);
+	for (let read = 0; read < MOST_READ && wanted.size > 0 && left.length > 0; read += TOGETHER) {
+		await Promise.all(
+			left.splice(0, TOGETHER).map(async (o) => {
+				const { rows } = await readAll((limit, offset) => listOrganizationAccounts(client, o.id, limit, offset), PAGE);
+				for (const { id } of rows) if (wanted.delete(id)) of[id] = o.id;
+			}),
+		);
+	}
+	return { of, complete: wanted.size === 0 || left.length === 0 };
+}
+
+/** Every organization of the tenant, by name. */
+export async function allOrganizations(client: HttpClient): Promise<Organization[]> {
+	return (await readAll((limit, offset) => listOrganizations(client, limit, offset), PAGE)).rows;
+}
+
 export function createOrganization(client: HttpClient, name: string): Promise<Organization> {
 	return client.post<Organization>(URL_BASE, { name });
 }
@@ -100,19 +135,13 @@ const orNone = <T>(none: T) => (err: unknown): T => {
 };
 
 async function siteMembersByAddress(client: HttpClient, address: string): Promise<string[]> {
-	type Member = { id: string; address: string };
 	for (const site of await listSites(client).catch(orNone([]))) {
-		const { rows } = await readAll<Member>(
-			async (limit, offset) => {
-				const res = await client.get<{ data?: Member[] | null; total?: number } | null>(
-					`/api/admin/builder/sites/${encodeURIComponent(site.id)}/members${query({ limit, offset })}`,
-				);
-				return { rows: res?.data ?? [], total: res?.total ?? 0 };
-			},
+		const { rows } = await readAll(
+			(limit, offset) => listSiteMembers(client, site.id, limit, offset),
 			PAGE,
 			Infinity,
 			(read) => read.some((m) => same(m.address, address)),
-		).catch(orNone({ rows: [] as Member[], total: 0 }));
+		).catch(orNone({ rows: [] as SiteMember[], total: 0 }));
 		const hit = rows.find((m) => same(m.address, address));
 		if (hit) return [hit.id];
 	}
