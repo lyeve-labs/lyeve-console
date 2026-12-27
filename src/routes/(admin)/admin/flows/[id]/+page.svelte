@@ -283,25 +283,37 @@
 	let inspectorOpen = $state(true);
 
 	/**
-	 * Runs `then` two frames on, when the shell has settled. It changes its own
-	 * frame in one, and only after that frame's layout does it narrow a docked
+	 * Runs `then` once the shell has settled, two frames on. The shell changes its
+	 * own frame in one, and only after that frame's layout does it narrow a docked
 	 * assistant and do the side panels dock or float by the width they are left.
+	 * The kit's reduced motion makes the sidebar's width and the header's row each
+	 * a transition of 1ms, which holds the old size for a few frames, so the two
+	 * frames count from the last one that saw a size move.
 	 */
 	function onceSettled(then: () => void) {
-		let frame = requestAnimationFrame(() => {
-			frame = requestAnimationFrame(then);
+		let settled = 0;
+		let frame = requestAnimationFrame(function look() {
+			settled = sizeMoving() ? 0 : settled + 1;
+			if (settled === 2) then();
+			else frame = requestAnimationFrame(look);
 		});
 		return () => cancelAnimationFrame(frame);
 	}
 
+	/** Whether a width or a grid's row is still in transition. The test runner's DOM has no getAnimations. */
+	const sizeMoving = () =>
+		!!document.getAnimations?.().some((a) => ['width', 'grid-template-rows'].includes((a as Partial<CSSTransition>).transitionProperty ?? ''));
+
 	// Focus mode hides the shell's frame while the editor is open, and fits
 	// the canvas again once the frame has changed, and once more if the canvas
-	// did not keep the width that fit saw.
+	// did not keep the size that fit saw. Beside a sidebar already collapsed,
+	// only the height changes.
 	const focus = focusMode(() => {
 		canvas?.openingFit();
-		const fitted = canvasBox?.clientWidth;
+		const width = canvasBox?.clientWidth;
+		const height = canvasBox?.clientHeight;
 		onceSettled(() => {
-			if (canvasBox?.clientWidth !== fitted) canvas?.openingFit();
+			if (canvasBox?.clientWidth !== width || canvasBox?.clientHeight !== height) canvas?.openingFit();
 		});
 	});
 
