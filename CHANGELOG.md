@@ -21,13 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The console runs on version 0.74.1 of its component kit. Tables keep the column of row actions at the end while the rest scrolls, so a phone never loses the controls. On a phone the header shows only the current page's name, and stats that refresh while a page is open keep their digits one width, so a changing value no longer moves.
 - The Users and Tenants lists put each row's actions in one menu with text labels, and tabbed pages no longer repeat the open tab as a heading.
 - The flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole. The palette and the node inspector spell plugin names the way people write them, such as AI, GraphQL and gRPC.
-- The flow editor opens full screen on a window 768 pixels wide or more, with the console's sidebar and header put away. Exit focus mode in its toolbar brings them back, and the console remembers that choice. While they are away, the button's hint and the editor's Shortcuts list name the keys that open Go to: Ctrl+K, or Cmd+K on a Mac.
 - On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.
 - The header shows the database status as a small icon that names its state on hover and keyboard focus, in place of a green Database synced label.
 
 ### Fixed
 
-- The flow editor keeps its canvas usable while the assistant is open beside it. When the assistant leaves too little room beside it, the palette and the inspector open over the canvas from the toolbar, where they used to squeeze it to as little as 86 pixels. The whole flow is fitted and centered again when the assistant opens or closes, unless you have a node selected. That node stays in view at your zoom.
 - The live log tail keeps following new lines for a reader whose system asks for reduced motion. After a burst of lines, the newest lines stayed out of view until you scrolled back down.
 - Moving a card on the board or saving the entry form no longer overwrites a change someone else saved after you opened the entry. The console says that the entry changed and asks you to reload it, and the board puts the card back. Engine 0.70.0 does not report entry versions, so against it a save works as before until a later engine release.
 - The builder settings page keeps the values you saved after Save. A content type you had just ticked read unticked until you reloaded the page.
@@ -48,12 +46,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The console runs on version 0.73.1 of its component kit. A file field shows the file you chose with a Remove button, a file dropped on it is sent with its form, and a drop of a file type the field does not accept says which file was left out. The import wizard's hint shows the chosen file's size against the 50 MB limit, and the configuration sync no longer lists the bundle's file name a second time.
-- The flow editor opens in focus mode on a screen narrower than 1536 pixels unless you chose otherwise, so the graph has room on a laptop.
+- The flow editor opens full screen on a window 768 pixels wide or more, with the console's sidebar and header put away. Exit focus mode in its toolbar brings them back, and the console remembers that choice. While they are away, the button's hint and the editor's Shortcuts list name the keys that open Go to: Ctrl+K, or Cmd+K on a Mac.
 - The media library has one Upload button, and the library itself takes dropped files: its empty state, or an outline over the grid while files are dragged in.
 - Each control on the security page shows its description with the fix under it, and no longer prints the engine's diagnostic line.
 
 ### Fixed
 
+- The flow editor keeps its canvas usable while the assistant is open beside it. When the assistant leaves too little room beside it, the palette and the inspector open over the canvas from the toolbar, where they used to squeeze it to as little as 86 pixels. The whole flow is fitted and centered again when the assistant opens or closes, unless you have a node selected. That node stays in view at your zoom.
 - An OAuth provider form sends default roles only when an administrator sets them. A new provider no longer sends the editor role when the field is left empty, an edit sends the roles only when they change, and a cleared field sends an empty list. Storing a provider with no default roles, removing the saved roles on an empty list and showing an empty field for them need the sign-in plugin's next release, which no engine carries yet.
 - A PII masking rule's dry run keeps the sample, so you can change the pattern and run it again without pasting the sample again.
 - The docs links in the What's new panel are underlined, so they can be found without telling their color from the text around them.
