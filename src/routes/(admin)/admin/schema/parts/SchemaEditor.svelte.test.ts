@@ -169,20 +169,44 @@ describe('SchemaEditor', () => {
 		expect(props.schema.public_delivery).toBeUndefined();
 	});
 
-	it('offers the organization setting on a type that keeps an owner, and stores no mark once it is cleared', async () => {
+	it('offers the organization setting once a type keeps an owner, and stores no mark once it is cleared', async () => {
 		const setting = { name: 'Record the organization of each entry' };
 		setup();
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
-		expect(screen.queryByRole('checkbox', setting)).toBeNull();
+		expect((screen.getByRole('checkbox', setting) as HTMLInputElement).disabled).toBe(true);
+		expect(document.body.textContent).toContain('Each entry has to record its owner first.');
 		cleanup();
 		const { props } = setup({ schema: { ...posts(), with_owner: true }, saved: { ...posts(), with_owner: true } });
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', setting);
-		expect(document.body.textContent).toContain('Entries already saved belong to none.');
+		expect(document.body.textContent).not.toContain('Each entry has to record its owner first.');
+		expect(document.body.textContent).toContain('Entries saved before you turn this on belong to no organization.');
 		await fireEvent.click(box);
 		expect(props.schema.with_organization).toBe(true);
 		await fireEvent.click(box);
 		expect(props.schema.with_organization).toBeUndefined();
+	});
+
+	it('lets a mark the type can no longer use be cleared, and offers it no other way', async () => {
+		const cases = [
+			{ name: 'Record the organization of each entry', on: { with_organization: true } },
+			{ name: 'Serve on public delivery', on: { with_owner: true, public_delivery: true } },
+		];
+		for (const { name, on } of cases) {
+			setup({ schema: { ...posts(), ...on } });
+			await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+			const box = screen.getByRole('checkbox', { name }) as HTMLInputElement;
+			expect(box.disabled).toBe(false);
+			await fireEvent.click(box);
+			cleanup();
+		}
+	});
+
+	it('does not offer public delivery on a type whose entries belong to their owners, and says why', async () => {
+		setup({ schema: { ...posts(), with_owner: true } });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		expect((screen.getByRole('checkbox', { name: 'Serve on public delivery' }) as HTMLInputElement).disabled).toBe(true);
+		expect(document.body.textContent).toContain('each entry of this content type belongs to its owner');
 	});
 
 	it('warns that public delivery serves every entry of a schema without draft and publish', async () => {

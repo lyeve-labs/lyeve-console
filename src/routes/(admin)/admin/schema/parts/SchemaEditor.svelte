@@ -681,25 +681,27 @@
 					{/each}
 				</div>
 			</div>
-			{#if schema.with_owner || schema.with_organization}
-				<div class="flex flex-col gap-3 border-t border-line pt-4">
-					<SectionHeading level={3}>Organizations</SectionHeading>
-					<Checkbox
-						id="schema-with-organization"
-						label="Record the organization of each entry"
-						description="A permission rule can then open an organization's entries to its accounts. An entry belongs to the organization its owner was in when it was created. {saved && !saved.with_organization ? 'Entries already saved belong to none.' : ''}"
-						checked={schema.with_organization === true}
-						onchange={(checked) => (schema.with_organization = checked || undefined)}
-					/>
-				</div>
-			{/if}
+			<div class="flex flex-col gap-3 border-t border-line pt-4">
+				<SectionHeading level={3}>Organizations</SectionHeading>
+				<Checkbox
+					id="schema-with-organization"
+					label="Record the organization of each entry"
+					description="A permission rule can then open an organization's entries to its accounts. An entry belongs to the organization its owner was in when it was created.{saved && !saved.with_organization ? ' Entries saved before you turn this on belong to no organization.' : ''}"
+					hint={schema.with_owner ? undefined : 'Each entry has to record its owner first. Turn that on through the API or an import.'}
+					checked={schema.with_organization === true}
+					disabled={!schema.with_owner && !schema.with_organization}
+					onchange={(checked) => (schema.with_organization = checked || undefined)}
+				/>
+			</div>
 			<div class="flex flex-col gap-3 border-t border-line pt-4">
 				<SectionHeading level={3}>Public delivery</SectionHeading>
 				<Checkbox
 					id="schema-public-delivery"
 					label="Serve on public delivery"
 					description="Anyone can read the published entries of this content type without a token, and a CDN can cache them. Fields you mark Private are left out."
+					hint={schema.with_owner ? 'Not available here, because each entry of this content type belongs to its owner.' : undefined}
 					checked={schema.public_delivery === true}
+					disabled={schema.with_owner && !schema.public_delivery}
 					onchange={(checked) => (schema.public_delivery = checked || undefined)}
 				/>
 				{#if schema.public_delivery && !schema.with_draft_publish}
