@@ -6,10 +6,10 @@ import EditorPage from './+page.svelte';
 import type { Entitlements } from '#lib/entitlements.ts';
 import { blockedFlow, blockedRunError, fixtureCatalog, fixtureFlow, fixtureRun, fixtureTemplates, missingTypeErrors, respondingFlow, withLocked } from '#lib/flow/fixtures.ts';
 import { BLOCKED_TEXT } from '#lib/flow/blocked.ts';
-import { FOCUS_KEY } from '#lib/flow/prefs.ts';
+import { DOCK_MIN, FOCUS_KEY } from '#lib/flow/prefs.ts';
 import { SHELL_KEY, type Shell } from '#lib/shell.svelte.ts';
 import { ASSISTANT_SCREEN_KEY, AssistantScreen } from '#lib/assistant/screen.svelte.ts';
-import CanvasStandIn from './canvas-stand-in.test.svelte';
+import CanvasStandIn, { moves } from './canvas-stand-in.test.svelte';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
@@ -62,6 +62,48 @@ vi.mock('#lib/canvas/flow.ts', async () => {
 			return seam.visual;
 		},
 	};
+});
+
+// jsdom lays nothing out, so a case says how wide the editor is, and a panel
+// docked in a row takes its width from the element beside it. Svelte keeps one
+// observer for the life of the file, so this one is in place before the first
+// render.
+const PANEL_WIDTH = (DOCK_MIN - 480) / 2;
+let layoutWidth = 0;
+const watching = new Set<() => void>();
+vi.stubGlobal(
+	'ResizeObserver',
+	class {
+		#targets = new Set<Element>();
+		#tell = () => this.report([...this.#targets].map((target) => ({ target, contentRect: { width: 0 } })));
+		constructor(private report: (entries: unknown[]) => void) {}
+		observe(target: Element) {
+			this.#targets.add(target);
+			watching.add(this.#tell);
+		}
+		unobserve(target: Element) {
+			this.#targets.delete(target);
+		}
+		disconnect() {
+			watching.delete(this.#tell);
+		}
+	}
+);
+Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+	configurable: true,
+	get(this: HTMLElement) {
+		const docked = [...(this.parentElement?.children ?? [])].filter((beside) => beside !== this && beside.classList.contains('xl:static'));
+		return layoutWidth - docked.length * PANEL_WIDTH;
+	},
+});
+async function layOut(width: number) {
+	layoutWidth = width;
+	for (const tell of watching) tell();
+	await tick();
+}
+beforeEach(() => {
+	layoutWidth = 0;
+	moves.length = 0;
 });
 
 afterEach(cleanup);
@@ -1129,6 +1171,192 @@ describe('flow editor page', () => {
 			unmount();
 			expect(screen.flow).toBeNull();
 		});
+	});
+});
+
+describe('the room the editor has', () => {
+	const PANELS = ['panel-palette', 'panel-inspector'];
+	/** Two frames, which is when the page takes the shell to have settled, and one to spare. */
+	const settled = async () => {
+		for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+	};
+
+	beforeEach(() => {
+		seam.canvas = CanvasStandIn;
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.startsWith('(min-width'), media: query, addEventListener() {}, removeEventListener() {} }));
+	});
+	afterEach(() => {
+		seam.canvas = null;
+		vi.unstubAllGlobals();
+	});
+
+	it('floats the side panels where docking them would squeeze the canvas, with the toolbar to open them', async () => {
+		const { getByTestId, getByRole } = setup();
+		const docks = (id: string) => getByTestId(id).classList.contains('xl:static');
+		const opener = getByRole('button', { name: 'Inspector' });
+		await layOut(DOCK_MIN);
+		expect(PANELS.map(docks)).toEqual([true, true]);
+		expect(opener.closest('.xl\\:hidden')).toBeTruthy();
+		await layOut(DOCK_MIN - 1);
+		expect(PANELS.map(docks)).toEqual([false, false]);
+		expect(PANELS.map((id) => getByTestId(id).inert)).toEqual([true, true]);
+		expect(opener.closest('.xl\\:hidden')).toBeNull();
+		await fireEvent.click(opener);
+		expect(getByTestId('panel-inspector').inert).toBe(false);
+	});
+
+	it.each([
+		['docked in focus mode, which takes the sidebar too', '1', DOCK_MIN - 224, DOCK_MIN],
+		['floating in focus mode', '1', DOCK_MIN - 225, DOCK_MIN - 1],
+		['floating beside the sidebar', '0', DOCK_MIN - 1, DOCK_MIN - 1],
+	])('opens with the panels %s, so none of them moves', async (_, focus, drawn, width) => {
+		localStorage.setItem(FOCUS_KEY, focus);
+		// The shell as another page left it: its main area beside a 224 pixel sidebar.
+		const main = document.body.appendChild(document.createElement('main'));
+		Object.defineProperty(main, 'clientWidth', { value: drawn });
+		main.getBoundingClientRect = () => ({ left: 224 }) as DOMRect;
+		const redrawn: string[] = [];
+		const watch = new MutationObserver((records) => redrawn.push(...records.map((r) => (r.target as HTMLElement).dataset.testid ?? '')));
+		watch.observe(document.body, { subtree: true, attributeFilter: ['class'] });
+		layoutWidth = width;
+		const { getByTestId } = setup(null, {}, shellContext().context);
+		await settled();
+		watch.disconnect();
+		main.remove();
+		localStorage.removeItem(FOCUS_KEY);
+		expect(PANELS.map((id) => getByTestId(id).inert)).toEqual(PANELS.map(() => width < DOCK_MIN));
+		expect(redrawn.filter((id) => PANELS.includes(id))).toEqual([]);
+	});
+
+	it('keeps the panel the reader is in open as it starts to float, and closes the other', async () => {
+		const { getByTestId, getByRole } = setup();
+		await layOut(DOCK_MIN);
+		const slug = getByRole('textbox', { name: 'Slug' });
+		slug.focus();
+		await layOut(DOCK_MIN - 1);
+		expect(PANELS.map((id) => getByTestId(id).inert)).toEqual([true, false]);
+		expect(document.activeElement).toBe(slug);
+	});
+
+	it('floats closed again after a panel opened over the canvas has docked', async () => {
+		const { getByTestId, getByRole } = setup();
+		await layOut(DOCK_MIN - 1);
+		await fireEvent.click(getByRole('button', { name: 'Inspector' }));
+		await layOut(DOCK_MIN);
+		await layOut(DOCK_MIN - 1);
+		expect(getByTestId('panel-inspector').inert).toBe(true);
+	});
+
+	it('floats closed from a strip, though the strip holds the focus', async () => {
+		const { getByTestId, getByRole } = setup();
+		await layOut(DOCK_MIN);
+		await fireEvent.click(getByRole('button', { name: 'Collapse Inspector' }));
+		getByRole('button', { name: 'Expand Inspector' }).focus();
+		await layOut(DOCK_MIN - 1);
+		expect(getByTestId('panel-inspector').inert).toBe(true);
+	});
+
+	it('opens the inspector over the canvas for a problem while the panels float, in a window of any width', async () => {
+		const { getByRole } = setup({ errors: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] });
+		const pressed = () => getByRole('button', { name: 'Inspector' }).getAttribute('aria-pressed');
+		const jump = async () => {
+			await fireEvent.click(getByRole('button', { name: '1 problem' }));
+			await fireEvent.click(getByRole('button', { name: /Left key is required/ }));
+		};
+		await layOut(DOCK_MIN);
+		await jump();
+		expect(pressed()).toBe('false');
+		await layOut(DOCK_MIN - 1);
+		await jump();
+		expect(pressed()).toBe('true');
+	});
+
+	describe('beside the assistant', () => {
+		/** The layout's half of the assistant, which a case opens and shuts. */
+		async function beside(width: number) {
+			layoutWidth = width;
+			let open = $state(false);
+			const screen = new AssistantScreen(() => true, () => {}, () => open);
+			setup(null, {}, new Map<symbol, unknown>([[ASSISTANT_SCREEN_KEY, screen]]));
+			await settled();
+			moves.length = 0;
+			return {
+				screen,
+				/** The panel opens or shuts, and the editor is laid out at the width it leaves. */
+				async set(next: boolean, width: number) {
+					open = next;
+					await tick();
+					await layOut(width);
+					await settled();
+				},
+			};
+		}
+
+		it('fits the flow to the canvas the assistant leaves, and again once it has shut', async () => {
+			const assistant = await beside(1686);
+			await assistant.set(true, 1286);
+			expect(moves).toEqual(['fit']);
+			await assistant.set(false, 1686);
+			expect(moves).toEqual(['fit', 'fit']);
+		});
+
+		it('keeps the zoom and the selected node in view, which the reader is asking about', async () => {
+			const assistant = await beside(1686);
+			assistant.screen.flow?.reveal('join');
+			await tick();
+			moves.length = 0;
+			await assistant.set(true, 1286);
+			expect(moves).toEqual(['reveal join']);
+		});
+
+		it('leaves the view alone where the assistant covers the page and takes no width', async () => {
+			const assistant = await beside(790);
+			await assistant.set(true, 790);
+			expect(moves).toEqual([]);
+		});
+
+		it('leaves the view alone while the window is resized', async () => {
+			await beside(1686);
+			await layOut(1500);
+			await settled();
+			expect(moves).toEqual([]);
+		});
+	});
+
+	it('fits again after a focus toggle when the shell then narrows the assistant', async () => {
+		const { context } = shellContext();
+		layoutWidth = 614;
+		const { getByTestId } = setup(null, {}, context);
+		await settled();
+		moves.length = 0;
+		await fireEvent.click(getByTestId('focus-toggle'));
+		await tick();
+		expect(moves).toEqual(['fit']);
+		await layOut(694);
+		await settled();
+		expect(moves).toEqual(['fit', 'fit']);
+		await fireEvent.click(getByTestId('focus-toggle'));
+		await settled();
+		expect(moves).toEqual(['fit', 'fit', 'fit']);
+	});
+
+	it.each([
+		['float', DOCK_MIN + 86, DOCK_MIN - 138],
+		['dock', DOCK_MIN - 138, DOCK_MIN + 86],
+	])('fits again after a focus toggle that makes the panels %s, which the first fit is too early to see', async (_, from, to) => {
+		const { context } = shellContext();
+		layoutWidth = from;
+		const { getByTestId } = setup(null, {}, context);
+		await settled();
+		moves.length = 0;
+		// The shell has the new frame before any observer hears of it.
+		layoutWidth = to;
+		await fireEvent.click(getByTestId('focus-toggle'));
+		await tick();
+		expect(moves).toEqual(['fit']);
+		await layOut(to);
+		await settled();
+		expect(moves).toEqual(['fit', 'fit']);
 	});
 });
 

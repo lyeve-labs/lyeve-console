@@ -24,6 +24,14 @@ export const PANEL: Record<PanelName, { width: number; min: number; max: number 
 	inspector: { width: 320, min: 240, max: 640 },
 };
 
+/**
+ * The narrowest editor that docks both panels: their default widths and 480
+ * pixels of canvas, the least the shell leaves a page beside a panel of its
+ * own. A window 1280 pixels wide has it beside the sidebar, and not beside
+ * the sidebar and a docked assistant, which left the canvas 86 pixels.
+ */
+export const DOCK_MIN = PANEL.palette.width + PANEL.inspector.width + 480;
+
 type Reader = Pick<Storage, 'getItem'> | null | undefined;
 type Writer = Pick<Storage, 'setItem'> | null | undefined;
 

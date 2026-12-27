@@ -133,6 +133,7 @@
 			assistantOpen = true;
 			void tick().then(() => assistantView?.focusMessage());
 		},
+		() => assistantOpen,
 	);
 	const assistant = new AssistantSession({ form: activeAssistForm, flow: () => assistantScreen.flow });
 	const assistantPage = () => pageContext(page);

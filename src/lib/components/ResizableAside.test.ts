@@ -24,6 +24,7 @@ type Props = Partial<{
 	breakpoint: 'md' | 'lg' | 'xl';
 	below: 'stack' | 'overlay' | 'hidden';
 	overlay: boolean;
+	cramped: boolean;
 	collapsible: boolean;
 	open: boolean;
 	class: string;
@@ -312,6 +313,20 @@ describe('ResizableAside as an overlay', () => {
 		await rerender({ overlay: false });
 		expect(aside.inert).toBe(true);
 		await screen.resize(true);
+		expect(aside.inert).toBe(false);
+	});
+
+	it('stays an overlay past the breakpoint while the page is cramped, and docks once it is not', async () => {
+		viewport(true);
+		const { aside, rerender } = setup({ below: 'overlay', cramped: true });
+		expect(classesOf(aside).filter((c) => c.startsWith('xl:'))).toEqual([]);
+		expect(classesOf(aside)).toEqual(expect.arrayContaining(['absolute', 'invisible', '-translate-x-full']));
+		expect(aside.inert).toBe(true);
+		await rerender({ overlay: true });
+		expect(classesOf(aside)).not.toContain('invisible');
+		expect(aside.inert).toBe(false);
+		await rerender({ overlay: false, cramped: false });
+		expect(classesOf(aside)).toEqual(expect.arrayContaining(['xl:static', 'xl:visible']));
 		expect(aside.inert).toBe(false);
 	});
 
