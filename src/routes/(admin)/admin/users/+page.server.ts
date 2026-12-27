@@ -214,6 +214,11 @@ export const actions: Actions = {
 			.flatMap((value) => String(value).split(','))
 			.map((r) => r.trim())
 			.filter(Boolean);
+		// A site member who is given no role would lose the one they hold and
+		// be left with none.
+		if (roles.length === 0 && form.has('site_member')) {
+			return fail(400, { action: 'updateRoles', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } });
+		}
 		// The drawer asks for the confirmation only where it grants super admin
 		// to an account that lacks it, and then it is required.
 		let confirmed: Confirmation = { step: 'password', body: {} };

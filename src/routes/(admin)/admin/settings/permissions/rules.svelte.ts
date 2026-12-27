@@ -1,6 +1,6 @@
 import type { Permission, Schema } from '@lyeve-labs/client';
 import type { FlowOption } from '#lib/flow/types.ts';
-import { rolesInWords } from '#lib/roles.ts';
+import { MEMBER_ROLE, rolesInWords } from '#lib/roles.ts';
 import { ALL_FLOWS, flowResource, flowResourceLabel, isFlowResource } from '#lib/flow/permissions.ts';
 
 /*
@@ -56,11 +56,11 @@ export const DEFAULT_ROLE = 'admin';
 const ANONYMOUS_ROLE = '@anonymous';
 
 /**
- * The role of a person who signs in to one of the tenant's sites. Its rules
- * govern only an account that holds no other role, and each one names a
- * content type: the engine refuses one on every content type or on a flow.
+ * A site member's rules govern only an account that holds no other role, and
+ * each one names a content type: the engine refuses one on every content type
+ * or on a flow.
  */
-export const MEMBER_ROLE = 'site_member';
+export { MEMBER_ROLE };
 export const MEMBER_ONLY = 'Applies only to accounts with no other role.';
 
 /** Whether the engine accepts a rule for a role on a resource. */

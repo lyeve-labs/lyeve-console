@@ -187,6 +187,31 @@ describe('Users create', () => {
 		expect(ticked).toEqual(['editor', 'translator']);
 	});
 
+	it('names a site member in words, and never offers a role beside theirs', async () => {
+		const held = accounts(2);
+		held[0].roles = ['site_member'];
+		held[1].roles = ['editor', 'site_member'];
+		const { container, getByRole } = render(UsersPage, { props: props({ users: held, customRoles: ['site_member'] }) });
+		expect(getByRole('row', { name: /user0@b\.co/ }).textContent).toContain('Site member');
+
+		await rowAction('user1@b.co', 'Edit roles');
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		const boxes = [...dialog.querySelectorAll<HTMLInputElement>('input[name="roles"]')];
+		expect(boxes.map((el) => el.value)).toEqual(['viewer', 'editor', 'admin', 'super_admin']);
+		expect(boxes.filter((el) => el.checked).map((el) => el.value)).toEqual(['editor']);
+		expect(dialog.textContent).toContain('Saving a role here removes the site member role.');
+		expect(dialog.querySelector('input[name="site_member"]')).not.toBeNull();
+	});
+
+	it('leaves enabling a site member to the page that counts them', async () => {
+		const held = accounts(2);
+		held.forEach((user) => (user.disabled = true));
+		held[0].roles = ['site_member'];
+		render(UsersPage, { props: props({ users: held }) });
+		expect(await rowActions('user0@b.co')).not.toContain('Approve');
+		expect(await rowActions('user1@b.co')).toContain('Approve');
+	});
+
 	it('says when the custom roles could not be loaded', async () => {
 		const { container, getAllByRole } = render(UsersPage, { props: props({ customRolesFailed: true }) });
 

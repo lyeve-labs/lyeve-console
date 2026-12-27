@@ -30,6 +30,7 @@ describe('roleName', () => {
 
 	it('keeps a custom role under its own name', () => {
 		expect(roleName('reviewer')).toBe('reviewer');
+		expect(roleName('site_member')).toBe('Site member');
 	});
 });
 
@@ -83,5 +84,9 @@ describe('customRolesOf', () => {
 	it('lists the roles the permission rules name beyond the built-in four, once each', () => {
 		const rules = [{ role: 'reviewer' }, { role: 'editor' }, { role: 'author' }, { role: 'reviewer' }, { role: ' ' }];
 		expect(customRolesOf(rules)).toEqual(['author', 'reviewer']);
+	});
+
+	it('leaves out the site member role, which no picker may offer', () => {
+		expect(customRolesOf([{ role: 'site_member' }, { role: 'author' }])).toEqual(['author']);
 	});
 });

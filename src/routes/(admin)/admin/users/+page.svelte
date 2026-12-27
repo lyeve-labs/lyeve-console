@@ -34,7 +34,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
+	import { MEMBER_ROLE, ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
 	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -108,6 +108,10 @@
 	// already is one keeps the role without it.
 	const grantsSuperAdmin = $derived(roles.includes('super_admin') && !editing?.roles.includes('super_admin'));
 
+	// An account that holds any other role is no site member, so the drawer
+	// never offers the member role beside one and says what a role takes away.
+	const isMember = (user: User | null) => user?.roles.includes(MEMBER_ROLE) === true;
+
 	function openCreate() {
 		accountOpenedOver = form;
 		editing = null;
@@ -126,7 +130,7 @@
 		approving = false;
 		email = user.email;
 		password = '';
-		roles = [...user.roles];
+		roles = user.roles.filter((role) => role !== MEMBER_ROLE);
 		secret = '';
 		open = true;
 	}
@@ -249,7 +253,9 @@
 	const awaitsApproval = (user: User) => user.disabled === true && waiting.has(user.id);
 	// A disabled account that holds roles is let in by enabling it. One with no
 	// role that nobody holds for approval, such as an erased account, is not.
-	const offersApproval = (user: User) => awaitsApproval(user) || (user.disabled === true && user.roles.length > 0);
+	// A site's member is enabled on the Site members page, where the engine
+	// checks that the tenant has room for one more.
+	const offersApproval = (user: User) => awaitsApproval(user) || (user.disabled === true && user.roles.some((role) => role !== MEMBER_ROLE));
 
 	/*
 	 * Links, not goto(). A click that lands before the page hydrates reaches no
@@ -487,6 +493,12 @@
 		{/if}
 
 		{#if !enableOnly}
+			{#if isMember(editing)}
+				<input type="hidden" name="site_member" value="1" />
+				<Alert tone="warn" title="This account is a site member">
+					Saving a role here removes the site member role. The person can then no longer sign in on the site, and can sign in to this engine.
+				</Alert>
+			{/if}
 			<CheckboxGroup
 				name="roles"
 				label="Roles"
