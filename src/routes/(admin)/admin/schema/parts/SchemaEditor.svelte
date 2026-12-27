@@ -681,6 +681,18 @@
 					{/each}
 				</div>
 			</div>
+			{#if schema.with_owner || schema.with_organization}
+				<div class="flex flex-col gap-3 border-t border-line pt-4">
+					<SectionHeading level={3}>Organizations</SectionHeading>
+					<Checkbox
+						id="schema-with-organization"
+						label="Record the organization of each entry"
+						description="A permission rule can then open an organization's entries to its accounts. An entry belongs to the organization its owner was in when it was created. {saved && !saved.with_organization ? 'Entries already saved belong to none.' : ''}"
+						checked={schema.with_organization === true}
+						onchange={(checked) => (schema.with_organization = checked || undefined)}
+					/>
+				</div>
+			{/if}
 			<div class="flex flex-col gap-3 border-t border-line pt-4">
 				<SectionHeading level={3}>Public delivery</SectionHeading>
 				<Checkbox

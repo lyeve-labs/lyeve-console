@@ -114,6 +114,13 @@ describe('changesOf', () => {
 		expect(c.systemDrops).toEqual(['created_at']);
 	});
 
+	it('counts a cleared organization setting among the columns a save removes', () => {
+		const kept = schema('posts', saved.fields, { with_owner: true, with_organization: true });
+		const c = changesOf(kept, schema('posts', saved.fields, { with_owner: true }));
+		expect(c.systemDrops).toEqual(['_org']);
+		expect(isRisky(c)).toBe(true);
+	});
+
 	it('finds nothing risky in an added field or a new schema', () => {
 		expect(isRisky(changesOf(saved, schema('posts', [...saved.fields, field('d', 'x')], { with_created_at: true })))).toBe(false);
 		expect(isRisky(changesOf(null, saved))).toBe(false);

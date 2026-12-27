@@ -14,6 +14,10 @@ declare module '@lyeve-labs/client' {
 	interface Schema {
 		/** The published entries are served without a credential, on routes a CDN may cache. */
 		public_delivery?: boolean;
+		/** Each entry records the account that owns it. */
+		with_owner?: boolean;
+		/** Each entry records the organization its owner was in. The engine refuses it without `with_owner`. */
+		with_organization?: boolean;
 	}
 	interface SchemaField {
 		/** Never served on the public delivery routes. A system field cannot carry it. */
@@ -701,6 +705,7 @@ const SYSTEM_FLAGS: [keyof Schema, string][] = [
 	['with_created_at', 'created_at'],
 	['with_updated_at', 'updated_at'],
 	['with_soft_delete', 'deleted_at'],
+	['with_organization', '_org'],
 ];
 
 /**

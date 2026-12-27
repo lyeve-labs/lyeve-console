@@ -169,6 +169,22 @@ describe('SchemaEditor', () => {
 		expect(props.schema.public_delivery).toBeUndefined();
 	});
 
+	it('offers the organization setting on a type that keeps an owner, and stores no mark once it is cleared', async () => {
+		const setting = { name: 'Record the organization of each entry' };
+		setup();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		expect(screen.queryByRole('checkbox', setting)).toBeNull();
+		cleanup();
+		const { props } = setup({ schema: { ...posts(), with_owner: true }, saved: { ...posts(), with_owner: true } });
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', setting);
+		expect(document.body.textContent).toContain('Entries already saved belong to none.');
+		await fireEvent.click(box);
+		expect(props.schema.with_organization).toBe(true);
+		await fireEvent.click(box);
+		expect(props.schema.with_organization).toBeUndefined();
+	});
+
 	it('warns that public delivery serves every entry of a schema without draft and publish', async () => {
 		const warning = /public delivery serves every entry/;
 		setup({ schema: { ...posts(), public_delivery: true } });
