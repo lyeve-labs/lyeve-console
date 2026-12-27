@@ -6,7 +6,7 @@ export const MEMBERS_ABSENT = 'Site members need a newer version of the builder 
 /** The questions asked before a write, worded without the row's name for a post that arrives unanswered. */
 export const DISABLE = {
 	question: 'Disable this member?',
-	detail: 'They are signed out of the site immediately and cannot sign in again until you enable them. Links already emailed to them stop working. Their entries stay.',
+	detail: 'They are signed out of the site immediately and cannot sign in again until you enable them. Links already emailed to them stop working. Their entries stay. Their place under your member limit is freed, so enabling them later needs room.',
 	label: 'Disable',
 };
 

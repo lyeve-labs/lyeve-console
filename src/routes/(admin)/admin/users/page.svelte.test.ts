@@ -200,7 +200,7 @@ describe('Users create', () => {
 		expect(boxes.map((el) => el.value)).toEqual(['viewer', 'editor', 'admin', 'super_admin']);
 		expect(boxes.filter((el) => el.checked).map((el) => el.value)).toEqual(['editor']);
 		expect(dialog.textContent).toContain('Saving a role here removes the site member role.');
-		expect(dialog.querySelector('input[name="site_member"]')).not.toBeNull();
+		expect(dialog.querySelector('a[href="/admin/site-members"]')).toBeNull();
 	});
 
 	it('leaves enabling a site member to the page that counts them', async () => {
@@ -210,6 +210,8 @@ describe('Users create', () => {
 		render(UsersPage, { props: props({ users: held }) });
 		expect(await rowActions('user0@b.co')).not.toContain('Approve');
 		expect(await rowActions('user1@b.co')).toContain('Approve');
+		await rowAction('user0@b.co', 'Edit roles');
+		expect(screen.getByRole('link', { name: 'Site members page' }).getAttribute('href')).toBe('/admin/site-members');
 	});
 
 	it('says when the custom roles could not be loaded', async () => {

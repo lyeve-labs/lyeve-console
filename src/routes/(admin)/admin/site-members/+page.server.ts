@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
-import { SITE_NOT_FOUND, listSites, showable } from '#lib/api/connected-editors.ts';
+import { BUILDER_URL, SITE_NOT_FOUND, listSites, showable } from '#lib/api/connected-editors.ts';
 import { forbiddenText, isOutage, section, type Section } from '#lib/api/gate.ts';
 import { bodyString, errorCodeOf } from '#lib/api/limits.ts';
 import { pageNumber, pageOffset, pastEndOffset } from '#lib/api/list.ts';
@@ -23,6 +23,7 @@ import { couldNotLoad } from '#lib/outage.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { asked } from '#lib/server/asked.ts';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
+import { minutesPhrase, retryAfterMinutes } from '#lib/sign-in-refusal.ts';
 import { DISABLE, MEMBERS_ABSENT, REVOKE, SIGN_UP } from './words';
 
 /** The roles the engine lets read and change a site's members. */
@@ -155,13 +156,23 @@ function refused(action: string, err: unknown, failed: string, check: string) {
 
 const INVITE_FAILED = 'Could not send the invitation. Try again.';
 const RESEND_FAILED = 'Could not send the invitation again, and its earlier link no longer works. Invite the person again.';
+const ORGANIZATION_LOST =
+	"This invitation's organization was deleted or is not included in your license. Revoke the invitation, then invite the person again.";
 
 /** The codes of a refusal that is about the address the person typed. */
 const ADDRESS_REFUSED = ['address_taken', 'already_member'];
 
 /** Mails an invitation. `action` says which form asked, a new one from the drawer or a row's "Send again". */
 const mails = (action: 'invite' | 'resend') => async (event: RequestEvent) => {
-	const { client, field, site } = await posted(event);
+	// The client's error keeps only the body, and a refusal for too many
+	// invitations states its wait in a header.
+	let wait: string | null = null;
+	const listening: typeof event.fetch = async (input, init) => {
+		const res = await event.fetch(input, init);
+		wait = res.headers.get('retry-after');
+		return res;
+	};
+	const { client, field, site } = await posted({ ...event, fetch: listening });
 	const address = field('address');
 	const marked = (status: number, fields: Record<string, string>) => fail(status, { action, error: 'Check the highlighted fields.', fields });
 	if (!address) return marked(400, { address: 'Enter an email address.' });
@@ -173,7 +184,11 @@ const mails = (action: 'invite' | 'resend') => async (event: RequestEvent) => {
 			const said = actionError(err, INVITE_FAILED);
 			if (at === 'address') return marked(422, { address: said });
 			if (at === 'organization_id') return marked(422, { organization: said });
+		} else if (bodyString(err, 'field') === 'organization_id' || (field('organization') && refusalOf(err)?.kind === 'feature')) {
+			return fail(422, { action, error: ORGANIZATION_LOST });
 		}
+		const minutes = errorCodeOf(err) === 'rate_limited' ? retryAfterMinutes(wait) : null;
+		if (minutes !== null) return fail(429, { action, error: `Too many invitations were sent. Try again in ${minutesPhrase(minutes)}.` });
 		// The engine ended the link it could not mail, and the earlier one before it.
 		if (errorCodeOf(err) === 'mail_failed') return fail(503, { action, error: action === 'invite' ? INVITE_FAILED : RESEND_FAILED });
 		const failure = refused(action, err, INVITE_FAILED, 'Could not confirm the invitation was sent. Check whether it is in the list, then try again.');
@@ -181,6 +196,8 @@ const mails = (action: 'invite' | 'resend') => async (event: RequestEvent) => {
 		if (action === 'invite' && field('organization') && refusalOf(err)?.kind === 'feature') {
 			return fail(402, { ...failure.data, fields: { organization: 'Choose No organization to invite this person without one.' } });
 		}
+		// The address is set in the builder, so the page links to where.
+		if (errorCodeOf(err) === 'site_address_missing') return fail(409, { ...failure.data, siteSettings: `${BUILDER_URL}/sites/${encodeURIComponent(site)}/settings` });
 		return failure;
 	}
 };

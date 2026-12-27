@@ -62,8 +62,9 @@ const TOGETHER = 8;
 /**
  * The organization each of the accounts belongs to, by account id. No route
  * answers this for an account, so the organizations are read a few at a time
- * until every account is found. An account in none makes that all of them, so the
- * read ends at a ceiling and `complete` then says some may be missing.
+ * until every account is found. An account in none makes that all of them, so
+ * each organization gets one call and there are at most `MOST_READ` of them.
+ * `complete` is false when that left accounts unread.
  */
 export async function organizationsOf(
 	client: HttpClient,
@@ -73,15 +74,18 @@ export async function organizationsOf(
 	const of: Record<string, string> = {};
 	const wanted = new Set(accounts);
 	const left = organizations.filter((o) => o.accounts > 0);
+	let cut = false;
 	for (let read = 0; read < MOST_READ && wanted.size > 0 && left.length > 0; read += TOGETHER) {
 		await Promise.all(
 			left.splice(0, TOGETHER).map(async (o) => {
-				const { rows } = await readAll((limit, offset) => listOrganizationAccounts(client, o.id, limit, offset), PAGE);
+				// One deleted since the list was read has no accounts left.
+				const { rows, total } = await listOrganizationAccounts(client, o.id, PAGE, 0).catch(orNone({ rows: [], total: 0 }));
+				if (rows.length < total) cut = true;
 				for (const { id } of rows) if (wanted.delete(id)) of[id] = o.id;
 			}),
 		);
 	}
-	return { of, complete: wanted.size === 0 || left.length === 0 };
+	return { of, complete: wanted.size === 0 || (left.length === 0 && !cut) };
 }
 
 /** Every organization of the tenant, by name. */

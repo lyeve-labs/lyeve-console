@@ -21,15 +21,17 @@
 	} from '@lyeve-labs/ui-kit';
 	import ContactRound from '@lucide/svelte/icons/contact-round';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Plus from '@lucide/svelte/icons/plus';
 	import Send from '@lucide/svelte/icons/send';
-	import UserPlus from '@lucide/svelte/icons/user-plus';
-	import X from '@lucide/svelte/icons/x';
+		import X from '@lucide/svelte/icons/x';
 	import type { ActionResult, SubmitFunction } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { actionWithQuery, queryWithout } from '#lib/back.ts';
+	import { BUILDER_URL } from '#lib/api/connected-editors.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
@@ -49,6 +51,8 @@
 	const open = $derived(data.open);
 	const sites = $derived(data.sites.ok ? data.sites.value : []);
 	const siteName = $derived(open?.site.name ?? '');
+	// A failed read keeps the columns, because the tenant may have organizations.
+	const showsOrganizations = $derived(!!open && (open.organizations.length > 0 || open.organizationsFailed));
 	const query = $derived(queryWithout(page.url));
 
 	const choice = liveFilter(() => '');
@@ -62,7 +66,7 @@
 		return `/admin/site-members?${next}`;
 	};
 
-	type Failure = { action?: string; error?: string } | null;
+	type Failure = { action?: string; error?: string; siteSettings?: string } | null;
 	const failure = drawerFailure(() => form as Failure, ['invite']);
 	const errors = $derived(fieldErrors(failure.drawer));
 	const typeErrors = $derived(fieldErrors(failure.page));
@@ -184,7 +188,11 @@
 </script>
 
 {#snippet inviteButton(variant: 'primary' | 'secondary')}
-	<Button {variant} size="sm" onclick={openInvite}><UserPlus size={ICON.sm} /> Invite member</Button>
+	<Button {variant} size="sm" onclick={openInvite}><Plus size={ICON.sm} /> New invitation</Button>
+{/snippet}
+
+{#snippet builderLink(href: string, label: string)}
+	<Button {href} variant="secondary" size="sm" target="_blank" rel="noreferrer noopener" class="self-start">{label} <ExternalLink size={ICON.sm} /></Button>
 {/snippet}
 
 {#snippet organizationOf(id: string)}
@@ -197,7 +205,7 @@
 				>{open?.organizations.find((o) => o.id === organization)?.name}</a
 			>
 		{:else}
-			<span class="text-xs text-faint">{found?.ok && found.value.complete ? 'None' : 'Not loaded'}</span>
+			<span class="text-xs text-faint">{found?.ok && found.value.complete ? 'None' : 'Unknown'}</span>
 		{/if}
 	{/await}
 {/snippet}
@@ -206,7 +214,7 @@
 	{#if invitation.organization}
 		<span class="break-words">{invitation.organization}</span>
 	{:else}
-		<span class="text-xs text-faint">{invitation.organization_id ? 'Deleted organization' : 'None'}</span>
+		<span class="text-xs text-faint">{!invitation.organization_id ? 'None' : open?.organizationsFailed ? 'Unknown' : 'Deleted organization'}</span>
 	{/if}
 {/snippet}
 
@@ -220,6 +228,7 @@
 	{:else if !open}
 		<EmptyState level={2} title="No sites yet" description="Create a site in the builder, then invite its members here.">
 			{#snippet iconSnippet()}<ContactRound size={ICON.lg} />{/snippet}
+			{#snippet action()}{@render builderLink(BUILDER_URL, 'Open the builder')}{/snippet}
 		</EmptyState>
 	{:else}
 		<form method="GET" {@attach choice.form}>
@@ -236,6 +245,7 @@
 		</form>
 
 		<FormErrors message={failure.page?.error} refused={formRefusal(failure.page)} />
+		{#if failure.page?.siteSettings}{@render builderLink(failure.page.siteSettings, 'Open site settings')}{/if}
 
 		{#if !open.members.list.ok}
 			<!-- An engine without members has no invitations and no settings for them either. -->
@@ -244,6 +254,9 @@
 			{@const members = open.members.list.value}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Members</SectionHeading>
+				{#if open.organizationsFailed}
+					<Alert tone="warn">Could not load the organizations. Reload the page to try again.</Alert>
+				{/if}
 				{#if members.rows.length === 0}
 					<EmptyState title="No members yet" description="Invite a person by email. They join once they open the link and choose a password.">
 						{#snippet iconSnippet()}<ContactRound size={ICON.lg} />{/snippet}
@@ -254,7 +267,7 @@
 						<thead>
 							<tr>
 								<th scope="col">Email</th>
-								{#if open.memberOrganizations}<th scope="col" class="max-sm:hidden">Organization</th>{/if}
+								{#if showsOrganizations}<th scope="col" class="max-sm:hidden">Organization</th>{/if}
 								<th scope="col" class="max-sm:hidden">Joined</th>
 								<th scope="col">Actions</th>
 							</tr>
@@ -267,11 +280,11 @@
 										{#if member.disabled}<Badge tone="neutral" size="sm">Disabled</Badge>{/if}
 										<!-- A phone has no room for the other columns, so what they say goes under the address. -->
 										<div class="mt-1 flex flex-col gap-0.5 text-xs text-faint sm:hidden">
-											{#if open.memberOrganizations}<span>Organization: {@render organizationOf(member.id)}</span>{/if}
+											{#if showsOrganizations}<span>Organization: {@render organizationOf(member.id)}</span>{/if}
 											<span>Joined: {formatDate(member.joined_at)}</span>
 										</div>
 									</td>
-									{#if open.memberOrganizations}
+									{#if showsOrganizations}
 										<td class="max-sm:hidden">
 											{@render organizationOf(member.id)}
 										</td>
@@ -314,7 +327,7 @@
 							<Alert tone="warn">Could not load which organization each member belongs to. Reload the page to try again.</Alert>
 						{:else if found && !found.value.complete}
 							<p class="text-sm text-muted">
-								This tenant has too many organizations to find every member's here. The
+								Your tenant has more organizations than this page reads, so some members show no organization. The
 								<a href="/admin/organizations" class="link-inline">Organizations page</a> lists the accounts in each.
 							</p>
 						{/if}
@@ -341,7 +354,7 @@
 						<thead>
 							<tr>
 								<th scope="col">Email</th>
-								{#if open.organizations.length > 0}<th scope="col" class="max-sm:hidden">Organization</th>{/if}
+								{#if showsOrganizations}<th scope="col" class="max-sm:hidden">Organization</th>{/if}
 								<th scope="col" class="max-sm:hidden">Sent by</th>
 								<th scope="col" class="max-sm:hidden">Expires</th>
 								<th scope="col">Actions</th>
@@ -355,12 +368,12 @@
 										<span class="break-all">{invitation.address}</span>
 										{#if invitation.expired}<Badge tone="warn" size="sm">Expired</Badge>{/if}
 										<div class="mt-1 flex flex-col gap-0.5 text-xs text-faint sm:hidden">
-											{#if open.organizations.length > 0}<span>Organization: {@render invitedTo(invitation)}</span>{/if}
+											{#if showsOrganizations}<span>Organization: {@render invitedTo(invitation)}</span>{/if}
 											<span class="break-all">Sent by: {senderOf(invitation)}</span>
 											<span>Expires: {formatDate(invitation.expires_at)}</span>
 										</div>
 									</td>
-									{#if open.organizations.length > 0}
+									{#if showsOrganizations}
 										<td class="max-sm:hidden">
 											{@render invitedTo(invitation)}
 										</td>
@@ -430,7 +443,7 @@
 								<Toggle
 									name="sign_up"
 									label="Sign-up"
-									hint="Anyone who has the site's address can ask for an account. When this is off, people join by invitation only."
+									hint="When this is on, anyone who has the site's address can create an account."
 									bind:checked={signUp}
 									onchange={signUpChanged}
 								/>
@@ -481,6 +494,7 @@
 		class="flex flex-col gap-4"
 	>
 		<FormErrors message={failure.drawer?.error} fields={errors} refused={formRefusal(failure.drawer)} />
+		{#if failure.drawer?.siteSettings}{@render builderLink(failure.drawer.siteSettings, 'Open site settings')}{/if}
 		<input type="hidden" name="site" value={open?.site.id ?? ''} />
 		<Input
 			id="invite-address"

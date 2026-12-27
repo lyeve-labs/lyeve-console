@@ -94,6 +94,9 @@ export interface SiteOption {
 	name: string;
 }
 
+/** Where the builder runs. */
+export const BUILDER_URL = 'https://builder.lyeve.com';
+
 /** The most sites the admin content list answers in one page. */
 const SITES_PAGE = 500;
 

@@ -273,7 +273,7 @@
 
 <PageShell
 	title="Users"
-	description="Manage the accounts that sign in to this engine."
+	description="Manage the accounts that sign in to the console."
 	width="wide"
 >
 	{#snippet actions()}
@@ -326,7 +326,7 @@
 		{:else if rows.length === 0}
 		<EmptyState
 			title="No users yet"
-			description="Create an account to give someone access to this engine."
+			description="Create an account to give someone access to the console."
 		>
 			{#snippet iconSnippet()}
 				<Users size={ICON.lg} />
@@ -494,9 +494,11 @@
 
 		{#if !enableOnly}
 			{#if isMember(editing)}
-				<input type="hidden" name="site_member" value="1" />
 				<Alert tone="warn" title="This account is a site member">
-					Saving a role here removes the site member role. The person can then no longer sign in on the site, and can sign in to this engine.
+					Saving a role here removes the site member role. The person can then no longer sign in on the site, and can sign in to the console.
+					{#if editing?.disabled}
+						To let them sign in on the site again, enable them on the <a href="/admin/site-members" class="link-inline">Site members page</a>.
+					{/if}
 				</Alert>
 			{/if}
 			<CheckboxGroup

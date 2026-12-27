@@ -128,6 +128,19 @@ describe('the site members page', () => {
 		expect(calls.filter((c) => c.path.startsWith('/api/admin/organizations/')).length).toBe(48);
 	});
 
+	it('reads one page of a large organization, and says some may be missing', async () => {
+		const page = Array.from({ length: 500 }, (_, n) => ({ id: `x${n}`, email: `x${n}@acme.test` }));
+		const { event: ev, calls } = event({ 'GET /api/admin/organizations/o1/members': { members: page, total: 900 } });
+		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: {}, complete: false } });
+		expect(calls.filter((c) => c.path === '/api/admin/organizations/o1/members').map((c) => c.query)).toEqual(['?limit=500&offset=0']);
+	});
+
+	it('takes an organization deleted since the list was read as one with no accounts', async () => {
+		const gone = { ...ACME, id: 'o2', name: 'Gone' };
+		const { event: ev } = event({ 'GET /api/admin/organizations': { organizations: [gone, ACME], total: 2 } });
+		expect(await (await opened(ev)).memberOrganizations).toEqual({ ok: true, value: { of: { m1: 'o1' }, complete: true } });
+	});
+
 	it('names the organization of an invitation and marks an expired one', async () => {
 		const later = { ...INVITATION, id: 'i2', organization_id: null, expires_at: '2999-01-01T00:00:00Z' };
 		const { event: ev } = event({ [`GET ${S1}/invitations`]: { data: [INVITATION, later], total: 2 } });
@@ -216,6 +229,33 @@ describe('inviting a person', () => {
 		expect(await actions.invite(event({ [POST]: answer }, fields).event)).toMatchObject({ data: { action: 'invite', error } });
 	});
 
+	it('says how long to wait after too many invitations, when the engine says it', async () => {
+		const limited = new Response(JSON.stringify({ error: 'Later.', code: 'rate_limited' }), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '130' } });
+		for (const name of ['invite', 'resend'] as const) {
+			expect(await actions[name](event({ [POST]: limited }, fields).event)).toMatchObject({
+				status: 429,
+				data: { action: name, error: 'Too many invitations were sent. Try again in 3 minutes.' },
+			});
+		}
+	});
+
+	it("links to the site's settings when it has no address to mail a link from", async () => {
+		const missing = json({ error: 'This site has no production address.', code: 'site_address_missing' }, 409);
+		expect(await actions.invite(event({ [POST]: missing }, fields).event)).toMatchObject({
+			data: { error: 'This site has no production address.', siteSettings: 'https://builder.lyeve.com/sites/s1/settings' },
+		});
+	});
+
+	it.each([
+		['was deleted', json({ error: 'No organization has this id.', code: 'field_invalid', field: 'organization_id' }, 422)],
+		['is not in the license', json(LOCKED, 402)],
+	])('says what to do with an invitation whose organization %s', async (_what, answer) => {
+		expect(await actions.resend(event({ [POST]: answer }, fields).event)).toMatchObject({
+			status: 422,
+			data: { action: 'resend', error: expect.stringContaining('Revoke the invitation, then invite the person again.') },
+		});
+	});
+
 	it('sends an invitation again under its own name, so its failure shows above the list', async () => {
 		const sent = event({ [POST]: json(INVITATION, 201) }, fields);
 		expect(await actions.resend(sent.event)).toBeUndefined();
@@ -291,8 +331,8 @@ describe('the content types open to members', () => {
 	});
 
 	it('refuses every write to a role the engine refuses', async () => {
-		for (const name of ['invite', 'resend', 'enable', 'types'] as const) {
-			const { event: ev, wrote } = event({ 'GET /api/admin/auth/me': { ...ADMIN, roles: ['editor'] } }, [['site', 's1'], ['address', 'a@b.co']]);
+		for (const name of ['invite', 'resend', 'enable', 'types', 'disable', 'revoke', 'signUp'] as const) {
+			const { event: ev, wrote } = event({ 'GET /api/admin/auth/me': { ...ADMIN, roles: ['editor'] } }, [['site', 's1'], ['address', 'a@b.co'], ['sign_up', 'on'], ['confirmed', 'yes']]);
 			await expect(actions[name](ev)).rejects.toMatchObject({ status: 403 });
 			expect(wrote()).toEqual([]);
 		}

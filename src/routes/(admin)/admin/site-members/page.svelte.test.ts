@@ -96,11 +96,21 @@ describe('the site members page', () => {
 
 	it('keeps an organization that was not found apart from none', async () => {
 		render(Page, { props: props({ memberOrganizations: Promise.resolve(ok({ of: {}, complete: false })) }) });
-		await waitFor(() => expect(said(row(/ada@acme\.test/))).toContain('Not loaded'));
-		expect(said()).toContain('too many organizations');
+		await waitFor(() => expect(said(row(/ada@acme\.test/))).toContain('Unknown'));
+		expect(said()).toContain('more organizations than this page reads');
 		cleanup();
 		render(Page, { props: props({ memberOrganizations: Promise.resolve({ ok: false, gate: { state: 'unavailable' } }) }) });
 		await waitFor(() => expect(said()).toContain('Could not load which organization each member belongs to.'));
+	});
+
+	it('keeps the organization columns and says so when the organizations did not load', () => {
+		render(Page, {
+			props: props({ memberOrganizations: null, organizations: [], organizationsFailed: true, invitations: { page: 1, list: ok({ rows: [{ ...EVE, organization: null }], total: 1 }) } }),
+		});
+		expect(said()).toContain('Could not load the organizations. Reload the page to try again.');
+		expect(screen.getAllByRole('columnheader', { name: 'Organization' })).toHaveLength(2);
+		expect(said(row(/ada@acme\.test/))).toContain('Unknown');
+		expect(said(row(/eve@acme\.test/))).toContain('Unknown');
 	});
 
 	it('shows no organization where the tenant has none', () => {
@@ -126,24 +136,25 @@ describe('the site members page', () => {
 	it('says what comes first with no site, no member and no invitation', () => {
 		render(Page, { props: props(null) });
 		expect(said()).toContain('No sites yet');
-		expect(screen.queryByRole('button', { name: 'Invite member' })).toBeNull();
+		expect(screen.getByRole('link', { name: 'Open the builder' }).getAttribute('href')).toBe('https://builder.lyeve.com');
+		expect(screen.queryByRole('button', { name: 'New invitation' })).toBeNull();
 		cleanup();
 		render(Page, { props: props({ members: { page: 1, list: ok({ rows: [], total: 0 }) }, invitations: { page: 1, list: ok({ rows: [], total: 0 }) } }) });
 		expect(said()).toContain('No members yet');
 		expect(said()).toContain('No open invitations.');
-		expect(screen.getAllByRole('button', { name: 'Invite member' })).toHaveLength(2);
+		expect(screen.getAllByRole('button', { name: 'New invitation' })).toHaveLength(2);
 	});
 
 	it('says once that the engine is too old, and offers nothing', () => {
 		render(Page, { props: props({ members: { page: 1, list: { ok: false, gate: { state: 'absent' } } } }) });
 		expect(said().split('Site members need a newer version of the builder plugin.')).toHaveLength(2);
-		expect(screen.queryByRole('button', { name: 'Invite member' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'New invitation' })).toBeNull();
 		expect(screen.queryByRole('switch')).toBeNull();
 	});
 });
 
 describe('the invite drawer', () => {
-	const openDrawer = async () => fireEvent.click(screen.getAllByRole('button', { name: 'Invite member' })[0]);
+	const openDrawer = async () => fireEvent.click(screen.getAllByRole('button', { name: 'New invitation' })[0]);
 	const drawer = () => document.querySelector('#invite-form');
 
 	it('posts the site, the address and the organization', async () => {
@@ -231,6 +242,15 @@ describe('the writes on a row', () => {
 		expect((await submit('revoke')).canceled).toBe(true);
 		expect(asked()[0]).toBe('Revoke the invitation for eve@acme.test?');
 		expect(asked()[1]).toContain('Its link stops working');
+	});
+
+	it("links to the site's settings beside the refusal that needs them", async () => {
+		const siteSettings = 'https://builder.lyeve.com/sites/s1/settings';
+		const { rerender } = render(Page, { props: props({}, { action: 'resend', error: 'No address.', siteSettings }) });
+		expect(screen.getByRole('link', { name: 'Open site settings' }).getAttribute('href')).toBe(siteSettings);
+		await fireEvent.click(screen.getAllByRole('button', { name: 'New invitation' })[0]);
+		await rerender(props({}, { action: 'invite', error: 'No address.', siteSettings }));
+		expect(document.querySelector(`#invite-form a[href="${siteSettings}"]`)).not.toBeNull();
 	});
 
 	it('shows a failed row action above the lists', () => {
