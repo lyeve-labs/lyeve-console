@@ -13,6 +13,7 @@
  * find.
  */
 import type { Schema, SchemaField } from '@lyeve-labs/client';
+import { formatCount } from '#lib/format.ts';
 
 export type RelationType = NonNullable<SchemaField['relation_type']>;
 
@@ -263,7 +264,7 @@ export function planRelation(
 				problem = `${field.relation_fk_name} is not the key of a field on ${there} that belongs to ${here}, so ${empty}.`;
 				break;
 			case 'ambiguous':
-				problem = `${there} has ${key.candidates?.length} fields that belong to ${here} (${(key.candidates ?? []).map((f) => f.name).join(', ')}). Choose which one this relation reads.`;
+				problem = `${there} has ${formatCount(key.candidates?.length)} fields that belong to ${here} (${(key.candidates ?? []).map((f) => f.name).join(', ')}). Choose which one this relation reads.`;
 				break;
 			default:
 				problem = `${there} has no field that belongs to ${here}, so ${empty}. Add a relation field of kind "Belongs to one" to ${there} that points back here.`;

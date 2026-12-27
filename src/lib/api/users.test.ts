@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { accountCreatedText, passkeysRemovedText, setUserPassword } from './users';
+import { accountCreatedText, passkeysRemovedText, setUserPassword, waitingAccountIds } from './users';
 
 describe('setUserPassword', () => {
 	it('puts the password to the account under the admin users routes', async () => {
@@ -72,5 +72,54 @@ describe('accountCreatedText', () => {
 		expect(accountCreatedText('ada@example.com', 'https://cms.example.com', 'default')).toBe(
 			'Created ada@example.com. They sign in at https://cms.example.com/login.'
 		);
+	});
+});
+
+describe('waitingAccountIds', () => {
+	it('reads the ids the sign-in plugin lists as waiting', async () => {
+		const get = vi.fn(async () => ({ data: [{ id: 'u1', email: 'pat@acme.example' }, { id: 'u2' }], total_count: 2 }));
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toEqual(['u1', 'u2']);
+		expect(get).toHaveBeenCalledExactlyOnceWith('/api/admin/oauth-waiting-accounts?limit=500&offset=0');
+	});
+
+	it('reads the next page when more accounts wait than one page holds', async () => {
+		const ids = Array.from({ length: 501 }, (_, i) => `u${i}`);
+		const get = vi
+			.fn()
+			.mockResolvedValueOnce({ data: ids.slice(0, 500).map((id) => ({ id })), total_count: 501 })
+			.mockResolvedValueOnce({ data: [{ id: 'u500' }], total_count: 501 });
+
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toEqual(ids);
+		expect(get).toHaveBeenCalledTimes(2);
+		expect(get).toHaveBeenLastCalledWith('/api/admin/oauth-waiting-accounts?limit=500&offset=500');
+	});
+
+	it('stops at a page with no rows when the count says more remain', async () => {
+		const page = Array.from({ length: 500 }, (_, i) => ({ id: `u${i}` }));
+		const get = vi.fn().mockResolvedValueOnce({ data: page, total_count: 2000 }).mockResolvedValue({ data: [], total_count: 2000 });
+
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toHaveLength(500);
+		expect(get).toHaveBeenCalledTimes(2);
+	});
+
+	it('stops after twenty pages when the count never holds', async () => {
+		const page = Array.from({ length: 500 }, (_, i) => ({ id: `u${i}` }));
+		const get = vi.fn(async () => ({ data: page, total_count: 1_000_000 }));
+
+		await waitingAccountIds({ get } as unknown as HttpClient);
+		expect(get).toHaveBeenCalledTimes(20);
+	});
+
+	it('fails when a later page fails', async () => {
+		const page = Array.from({ length: 500 }, (_, i) => ({ id: `u${i}` }));
+		const down = new Error('database error');
+		const get = vi.fn().mockResolvedValueOnce({ data: page, total_count: 501 }).mockRejectedValueOnce(down);
+
+		await expect(waitingAccountIds({ get } as unknown as HttpClient)).rejects.toBe(down);
+	});
+
+	it('reads no id from an answer without a list', async () => {
+		const get = vi.fn(async () => ({}));
+		expect(await waitingAccountIds({ get } as unknown as HttpClient)).toEqual([]);
 	});
 });

@@ -16,7 +16,7 @@
 	import { submitter, tracked } from '#lib/forms.svelte.ts';
 	import type { EntryComment } from '#lib/api/content-comments.ts';
 	import type { Refusal } from '#lib/api/refusal.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatDateTime, formatCount } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
 
@@ -87,7 +87,7 @@
 <Card>
 	{#snippet header()}
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<SectionHeading level={3}>Comments{openCount ? ` (${openCount} open)` : ''}</SectionHeading>
+			<SectionHeading level={3}>Comments{openCount ? ` (${formatCount(openCount)} open)` : ''}</SectionHeading>
 			{#if !unavailable && threads.length > 0}
 				<SegmentedControl label="Show" labelHidden bind:value={view} options={VIEWS} />
 			{/if}

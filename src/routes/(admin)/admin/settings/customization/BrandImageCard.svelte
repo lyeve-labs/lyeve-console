@@ -93,8 +93,8 @@
 
 	function pick(files: FileList | null) {
 		const file = files?.[0];
+		fileError = file ? (logoProblem(file, copy.noun) ?? '') : '';
 		if (!file) return;
-		fileError = logoProblem(file, copy.noun) ?? '';
 		if (fileError) return;
 		pending = file;
 		// A data URL, not an object URL: the admin's image policy admits

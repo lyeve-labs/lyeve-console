@@ -7,7 +7,7 @@
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { costShares } from '#lib/api/cost.ts';
-	import { NO_VALUE, plural } from '#lib/format.ts';
+	import { NO_VALUE, plural, formatCount } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -103,7 +103,7 @@
 									<div class="grid gap-3 sm:grid-cols-3" data-testid="cost-dashboard">
 										<Stat
 											label="Budgets at risk"
-											value={dashboard.budgets_at_risk.length}
+											value={formatCount(dashboard.budgets_at_risk.length)}
 											size="sm"
 											tone={dashboard.budgets_at_risk.length > 0 ? 'warn' : undefined}
 										/>

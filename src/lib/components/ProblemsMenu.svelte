@@ -21,7 +21,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
 	import { ICON } from '#lib/icon.ts';
-	import { plural } from '#lib/format.ts';
+	import { plural, formatCount } from '#lib/format.ts';
 
 	interface Props {
 		problems: ProblemItem[];
@@ -40,7 +40,7 @@
 
 	let root = $state<HTMLDivElement>();
 
-	const count = $derived(`${problems.length} ${plural(problems.length, 'problem')}`);
+	const count = $derived(`${formatCount(problems.length)} ${plural(problems.length, 'problem')}`);
 
 	// The list closes with its last problem: left open, it would be an empty
 	// box under the toolbar.

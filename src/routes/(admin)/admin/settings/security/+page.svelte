@@ -13,7 +13,7 @@
 		type ControlStatus,
 		type SecurityControl,
 	} from '#lib/api/security.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatCount, formatDateTime } from '#lib/format.ts';
 	import { ICON as RUNG } from '#lib/icon.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -67,10 +67,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-4">
-			<Stat size="sm" mono label={STATUS_LABEL.PASS} value={count('PASS')} tone="success" />
-			<Stat size="sm" mono label={STATUS_LABEL.FAIL} value={count('FAIL')} tone={count('FAIL') ? 'danger' : 'neutral'} />
-			<Stat size="sm" mono label={STATUS_LABEL.WARN} value={count('WARN')} tone={count('WARN') ? 'warn' : 'neutral'} />
-			<Stat size="sm" mono label={STATUS_LABEL.SKIP} value={count('SKIP')} tone="neutral" />
+			<Stat size="sm" mono label={STATUS_LABEL.PASS} value={formatCount(count('PASS'))} tone="success" />
+			<Stat size="sm" mono label={STATUS_LABEL.FAIL} value={formatCount(count('FAIL'))} tone={count('FAIL') ? 'danger' : 'neutral'} />
+			<Stat size="sm" mono label={STATUS_LABEL.WARN} value={formatCount(count('WARN'))} tone={count('WARN') ? 'warn' : 'neutral'} />
+			<Stat size="sm" mono label={STATUS_LABEL.SKIP} value={formatCount(count('SKIP'))} tone="neutral" />
 		</div>
 
 		<section class="flex flex-col gap-4">
@@ -86,9 +86,9 @@
 					<ul class="divide-y divide-line">
 						{#each controls as c (c.control)}
 							{@const Icon = ICON[c.status]}
-							<li class="flex flex-wrap items-start gap-x-4 gap-y-2 p-4">
+							<li class="flex items-start gap-4 p-4">
 								<Icon size={RUNG.md} class="mt-0.5 shrink-0 {ICON_CLASS[c.status]}" aria-hidden="true" />
-								<div class="min-w-0 flex-1 basis-64">
+								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2">
 										<span class="text-sm font-medium text-fg">{label(c)}</span>
 										<Badge tone={TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
@@ -96,14 +96,14 @@
 									{#if CONTROL_SUMMARY[c.control]}
 										<p class="mt-1 text-sm text-muted">{CONTROL_SUMMARY[c.control]}</p>
 									{/if}
-									<p class="mt-1 font-mono text-xs text-faint">{c.detail}</p>
+									<!-- The report's own detail line is the engine's diagnostic, so it stays in the boot log. -->
+									{#if c.remedy}
+										<p class="mt-1 text-sm text-fg">
+											<span class="text-faint">To turn it on:</span>
+											{c.remedy}
+										</p>
+									{/if}
 								</div>
-								{#if c.remedy}
-									<p class="basis-full text-sm text-fg sm:basis-72 sm:text-right">
-										<span class="text-faint">To turn it on:</span>
-										{c.remedy}
-									</p>
-								{/if}
 							</li>
 						{/each}
 					</ul>

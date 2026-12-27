@@ -23,7 +23,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { MAX_SET_CAPTURES, capturePath } from '#lib/api/request-capture.ts';
-	import { NO_VALUE, formatDateTime, plural } from '#lib/format.ts';
+	import { NO_VALUE, formatDateTime, formatMillis, plural, formatCount } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { httpStatusTone } from '#lib/tones.ts';
@@ -121,7 +121,7 @@
 						title={canCreate ? undefined : NOT_INCLUDED}
 						onclick={openSet}
 					>
-						<Plus size={ICON.sm} /> New replay set{selected.length > 0 ? ` from ${selected.length}` : ''}
+						<Plus size={ICON.sm} /> New replay set{selected.length > 0 ? ` from ${formatCount(selected.length)}` : ''}
 					</Button>
 				{/if}
 			</div>
@@ -183,7 +183,7 @@
 										{c.status_code}
 									</Badge>
 								</td>
-								<td data-cell="nowrap" class="font-mono text-xs">{Math.round(c.duration_ms)} ms</td>
+								<td data-cell="nowrap" class="font-mono text-xs">{formatMillis(c.duration_ms)}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(c.captured_at)}</td>
 							</tr>
 						{/each}
@@ -215,7 +215,7 @@
 		<div class="flex flex-col gap-4">
 			<Input id="set-name" name="name" label="Name" bind:value={setName} required />
 			<p class="text-sm text-muted">
-				{selected.length}
+				{formatCount(selected.length)}
 				{plural(selected.length, 'capture')}, replayed in the order they were selected. A capture that
 				expires before a replay is reported as not replayed and the rest still run.
 			</p>

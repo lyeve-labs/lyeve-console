@@ -46,6 +46,13 @@
 		below?: 'stack' | 'overlay' | 'hidden';
 		/** Shown as an overlay below the breakpoint. Only read with `below="overlay"`. */
 		overlay?: boolean;
+		/**
+		 * The page has no room for the docked column, so it stays an overlay
+		 * past the breakpoint too. The breakpoint reads the window, which cannot
+		 * tell that a panel beside the page took the width. Only read with
+		 * `below="overlay"`.
+		 */
+		cramped?: boolean;
 		/** Offers a collapse to a strip. */
 		collapsible?: boolean;
 		/** Expanded above the breakpoint. Bindable so a page can open it from an offer. */
@@ -68,6 +75,7 @@
 		breakpoint = 'xl',
 		below = 'stack',
 		overlay = false,
+		cramped = false,
 		collapsible = false,
 		open = $bindable(true),
 		meta,
@@ -126,7 +134,9 @@
 			maxHNone: 'xl:max-h-none',
 		},
 	};
-	const at = $derived(AT[breakpoint]);
+	/** No variants, so what holds under the breakpoint holds at every width. */
+	const UNDOCKED = Object.fromEntries(Object.keys(AT.xl).map((part) => [part, ''])) as (typeof AT)['xl'];
+	const at = $derived(below === 'overlay' && cramped ? UNDOCKED : AT[breakpoint]);
 	const id = $derived(testId ?? `aside-${storageKey}`);
 
 	// Each breakpoint as the stylesheet compiles it, in rem, so the script and
@@ -293,7 +303,7 @@
 	data-testid={id}
 	data-open={open}
 	data-locked={locked}
-	inert={below === 'overlay' && narrow && !overlay}
+	inert={below === 'overlay' && (narrow || cramped) && !overlay}
 >
 	{#if collapsible}
 		<!-- The strip: the name read down the edge and the one control that brings the aside back. -->

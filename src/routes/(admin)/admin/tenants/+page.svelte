@@ -27,7 +27,7 @@
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';
 	import type { Tenant } from '@lyeve-labs/client-rest';
-	import { formatDate, NO_VALUE, plural } from '#lib/format.ts';
+	import { formatDate, NO_VALUE, plural, formatCount } from '#lib/format.ts';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
@@ -193,7 +193,7 @@
 <PageShell
 	title="Tenants"
 	description={data.tenants.ok
-		? `See and manage the ${data.total} ${plural(data.total, 'tenant')} on this engine.`
+		? `See and manage the ${formatCount(data.total)} ${plural(data.total, 'tenant')} on this engine.`
 		: 'See and manage every tenant on this engine.'}
 	width="wide"
 >

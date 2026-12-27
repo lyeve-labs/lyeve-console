@@ -17,7 +17,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
-	import type { OAuthProvider } from '@lyeve-labs/client';
+	import type { OAuthProvider as ClientProvider } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, tracked } from '#lib/forms.svelte.ts';
@@ -29,10 +29,16 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// The engine says whether the stored default roles grant anything on a
+	// first sign-in. A list that grants nothing shows as an empty field.
+	type OAuthProvider = ClientProvider & { default_roles_apply?: boolean };
+	const shownRoles = (p: OAuthProvider) => (p.default_roles_apply ? p.default_roles.join(', ') : '');
 
 	// The drawer shows a failed save, and a failed delete shows above the list.
 	type Failure = { error?: string; action?: string } | null;
@@ -86,7 +92,7 @@
 		issuerUrl = '';
 		scopes = 'openid, email, profile';
 		rolesClaim = 'roles';
-		defaultRoles = 'editor';
+		defaultRoles = '';
 		enabled = false;
 		failure.opened();
 		open = true;
@@ -100,11 +106,21 @@
 		issuerUrl = p.issuer_url;
 		scopes = p.scopes.join(', ');
 		rolesClaim = p.roles_claim;
-		defaultRoles = p.default_roles.join(', ');
+		defaultRoles = shownRoles(p);
 		enabled = p.enabled;
 		failure.opened();
 		open = true;
 	}
+
+	const roleList = (value: string) =>
+		value
+			.split(',')
+			.map((r) => r.trim())
+			.filter(Boolean)
+			.join(',');
+	// An edit posts the default roles only when they differ from the stored
+	// list, so saving another field never sends them back as a new choice.
+	const defaultRolesChanged = $derived(!editing || roleList(defaultRoles) !== roleList(shownRoles(editing)));
 
 	/** Closes the drawer once the write lands. A failure keeps it open beside the message. */
 	const saveProvider: SubmitFunction = () => {
@@ -137,8 +153,8 @@
 
 	{#if data.providers.ok}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={providers.length} />
-			<Stat size="sm" mono label="Enabled" value={enabledCount} />
+			<Stat size="sm" mono label="Providers" value={formatCount(providers.length)} />
+			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
 		</div>
 	{/if}
 
@@ -201,8 +217,8 @@
 								</td>
 								<td class="text-xs text-muted">{provider.scopes.join(', ')}</td>
 								<td class="text-xs text-muted">
-									<span class="font-mono">{provider.roles_claim}</span>, default
-									{provider.default_roles.join(', ')}
+									<span class="font-mono">{provider.roles_claim}</span>{#if shownRoles(provider)}, default
+										{shownRoles(provider)}{/if}
 								</td>
 								<td data-cell="nowrap">
 									<div class="flex items-center justify-end gap-1">
@@ -282,7 +298,7 @@
 		/>
 		<Input
 			id="provider-default-roles"
-			name="default_roles"
+			name={defaultRolesChanged ? 'default_roles' : undefined}
 			label="Default roles"
 			hint="Comma separated."
 			bind:value={defaultRoles}

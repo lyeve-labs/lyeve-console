@@ -25,6 +25,7 @@
 	import ApiLabsTabs from '#lib/components/ApiLabsTabs.svelte';
 	import LabAnswer from './LabAnswer.svelte';
 	import NoSandbox from './NoSandbox.svelte';
+	import { formatCount } from '#lib/format.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -120,7 +121,7 @@
 	<section class="flex flex-col gap-4">
 		<SectionHeading level={2}>Choose an endpoint</SectionHeading>
 		<label for="endpoint-narrow" class="sr-only">Search endpoints</label>
-		<SearchInput id="endpoint-narrow" bind:value={narrow} placeholder="Search {data.endpoints.length} endpoints" />
+		<SearchInput id="endpoint-narrow" bind:value={narrow} placeholder="Search {formatCount(data.endpoints.length)} endpoints" />
 
 		{#if visible.length === 0}
 			<EmptyState title="No endpoints match this search" description="Try another name or path.">

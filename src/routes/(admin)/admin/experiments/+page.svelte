@@ -35,7 +35,7 @@
 		statusTone,
 		type Experiment,
 	} from '#lib/api/ab-testing.ts';
-	import { formatDateTime, plural } from '#lib/format.ts';
+	import { formatCount, formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
@@ -269,7 +269,7 @@
 								<Badge tone={statusTone(e.status)} dot>{STATUS_LABELS[e.status]}</Badge>
 							</td>
 							<td data-cell="nowrap" class="text-xs text-faint">
-								{e.min_sample_size} across all variants
+								{formatCount(e.min_sample_size)} across all variants
 							</td>
 							<td data-cell="nowrap" class="text-xs text-faint">
 								{formatDateTime(e.created_at)}

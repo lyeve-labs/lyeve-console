@@ -12,7 +12,7 @@
 import { getContext, setContext } from 'svelte';
 
 export interface Shell {
-	/** The page owns the viewport: the sidebar narrows to the icon rail and the header bar goes. */
+	/** The page owns the viewport: the sidebar and the header are put away. */
 	focus: boolean;
 }
 

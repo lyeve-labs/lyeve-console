@@ -7,7 +7,7 @@
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
 	import MemoryStick from '@lucide/svelte/icons/memory-stick';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import { NO_VALUE, formatBytes, formatDateTime, formatSignedBytes } from '#lib/format.ts';
+	import { NO_VALUE, formatBytes, formatDateTime, formatSignedBytes, formatCount } from '#lib/format.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ProfilerTabs from '#lib/components/ProfilerTabs.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -81,7 +81,7 @@
 				{:else}
 					<Badge tone="success"><CheckCircle size={ICON.xs} /> Steady</Badge>
 				{/if}
-				<span class="ms-auto text-xs text-faint">{memory.snapshots.length} snapshots</span>
+				<span class="ms-auto text-xs text-faint">{formatCount(memory.snapshots.length)} snapshots</span>
 			{/if}
 		</div>
 		{#if !data.memory.ok}
@@ -92,10 +92,10 @@
 			<Card>
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="memory-stats">
 					<Stat size="sm" label="Heap in use" mono value={formatBytes(latest.heap_alloc)} />
-					<Stat size="sm" label="Heap objects" mono value={latest.heap_objects} />
+					<Stat size="sm" label="Heap objects" mono value={formatCount(latest.heap_objects)} />
 					<Stat size="sm" label="Allocated total" mono value={formatBytes(latest.total_alloc)} />
-					<Stat size="sm" label="GC cycles" mono value={latest.num_gc} />
-					<Stat size="sm" label="Goroutines" mono value={latest.num_goroutine} />
+					<Stat size="sm" label="GC cycles" mono value={formatCount(latest.num_gc)} />
+					<Stat size="sm" label="Goroutines" mono value={formatCount(latest.num_goroutine)} />
 					<Stat size="sm" label="Heap slope" mono value="{formatSignedBytes(memory.slope_bytes_per_sec)}/s" tone={memory.leak_likely ? 'danger' : undefined} />
 				</div>
 				<p class="mt-3 text-xs text-muted">

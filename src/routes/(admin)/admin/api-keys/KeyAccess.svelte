@@ -14,7 +14,7 @@
 		type ResourceGroup,
 	} from '#lib/api/key-access.ts';
 	import { narrows } from '#lib/narrow.ts';
-	import { plural } from '#lib/format.ts';
+	import { plural, formatCount } from '#lib/format.ts';
 
 	/**
 	 * What a new key may reach: content by schema and action, the schema
@@ -247,6 +247,6 @@
 	{/each}
 
 	<p class="text-xs text-faint">
-		<span aria-live="polite">{scopes.length === 0 ? 'No scope chosen.' : `${scopes.length} ${plural(scopes.length, 'scope')}`}</span>{#if scopes.length > 0}: {scopes.join(', ')}{/if}
+		<span aria-live="polite">{scopes.length === 0 ? 'No scope chosen.' : `${formatCount(scopes.length)} ${plural(scopes.length, 'scope')}`}</span>{#if scopes.length > 0}: {scopes.join(', ')}{/if}
 	</p>
 </section>

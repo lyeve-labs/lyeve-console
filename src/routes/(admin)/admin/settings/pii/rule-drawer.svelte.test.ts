@@ -87,3 +87,28 @@ describe('PII rule drawer footer', () => {
 		expect(save.form).toBe(document.querySelector('form[action="?/update"]'));
 	});
 });
+
+/*
+ * The reader runs a pattern against a sample, reads the result and changes
+ * the pattern to try again. A sample cleared by the run has to be pasted
+ * again for every try.
+ */
+describe('PII rule drawer dry run', () => {
+	it('keeps the sample after Run it succeeds', async () => {
+		render(PiiPage, { props: { data: data as never, form: null as never } });
+		await fireEvent.click(screen.getAllByRole('button', { name: /new rule/i })[0]);
+		await tick();
+		const sample = screen.getByLabelText(/^Sample/) as HTMLTextAreaElement;
+		await fireEvent.input(sample, { target: { value: 'Booking BK-004211 confirmed' } });
+		const formElement = document.querySelector<HTMLFormElement>('form[action="?/test"]');
+		const submit = forms.submits.get('?/test');
+		const after = (await submit?.({ formElement, cancel: () => {} } as never)) as (opts: unknown) => Promise<void>;
+		// SvelteKit's update resets the form after a success unless told not to.
+		const update = vi.fn(async (opts?: { reset?: boolean }) => {
+			if (opts?.reset !== false) formElement?.reset();
+		});
+		await after({ formElement, result: { type: 'success', status: 200, data: {} }, update });
+		await tick();
+		expect(sample.value).toBe('Booking BK-004211 confirmed');
+	});
+});

@@ -5,7 +5,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import PiiTabs from '#lib/components/PiiTabs.svelte';
 	import { byType } from '#lib/api/pii-mask.ts';
-	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
+	import { NO_VALUE, formatDateTime, formatCount } from '#lib/format.ts';
 	import type { PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -41,7 +41,7 @@
 		/>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-4">
-			<Stat size="sm" mono label={data.q ? 'Matching reads' : 'Unmasked reads'} value={data.total} />
+			<Stat size="sm" mono label={data.q ? 'Matching reads' : 'Unmasked reads'} value={formatCount(data.total)} />
 		</div>
 
 		{#if data.entries.length > 0 || data.q}

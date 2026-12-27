@@ -403,7 +403,7 @@
 					label="File"
 					accept=".csv,.json,.ndjson,.jsonl,.yaml,.yml,.xlsx"
 					hint={file
-						? `${file.name}, ${formatBytes(file.size)}`
+						? `${formatBytes(file.size)} of the 50 MB limit.`
 						: 'CSV with a header row, an Excel workbook (XLSX), JSON, NDJSON or YAML, up to 50 MB. A LyEve data export imports as it is.'}
 					onchange={(files) => (file = files?.[0] ?? null)}
 				/>

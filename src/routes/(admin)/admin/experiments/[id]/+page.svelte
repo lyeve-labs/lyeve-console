@@ -36,7 +36,7 @@
 		type Metric,
 		type Variant,
 	} from '#lib/api/ab-testing.ts';
-	import { NO_VALUE, formatPercent, plural } from '#lib/format.ts';
+	import { NO_VALUE, formatPercent, plural, formatCount } from '#lib/format.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -185,8 +185,8 @@
 
 		<div class="grid gap-4 sm:grid-cols-3">
 			<Stat size="sm" mono label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
-			<Stat size="sm" mono label="Variants" value={data.variants.ok ? data.variants.value.length : 'unknown'} />
-			<Stat size="sm" mono label="Metrics" value={data.metrics.ok ? data.metrics.value.length : 'unknown'} />
+			<Stat size="sm" mono label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
+			<Stat size="sm" mono label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
 		</div>
 
 		{#if results && results.variants.length > 0}

@@ -68,7 +68,7 @@ describe('the import wizard', () => {
 		const picked = new File([new Uint8Array(3 * 1024 * 1024)], 'orders.csv', { type: 'text/csv' });
 		Object.defineProperty(input, 'files', { value: [picked] });
 		await fireEvent.change(input);
-		await waitFor(() => expect(document.body.textContent).toContain('orders.csv, 3.0 MB'));
+		await waitFor(() => expect(document.body.textContent).toContain('3.0 MB of the 50 MB limit.'));
 		expect(document.body.textContent).not.toContain('3,072 KB');
 	});
 

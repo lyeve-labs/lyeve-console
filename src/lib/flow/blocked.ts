@@ -10,6 +10,7 @@
  */
 
 import type { ValidationError } from '#lib/api/flows.ts';
+import { formatCount } from '#lib/format.ts';
 
 /** The static message of a 422 on a run of a blocked flow, verbatim. */
 export const BLOCKED_MESSAGE = 'flow is blocked: a node type it uses is not available on this engine';
@@ -73,5 +74,5 @@ export function notEnabledText(nodeIds: readonly string[], nameOf: (id: string) 
 		const subject = one === 'the trigger' ? 'The trigger' : one;
 		return `${subject} uses a feature your license does not include.`;
 	}
-	return `${named.length} nodes use a feature your license does not include: ${named.join(', ')}.`;
+	return `${formatCount(named.length)} nodes use a feature your license does not include: ${named.join(', ')}.`;
 }

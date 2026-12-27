@@ -1,6 +1,8 @@
 import type { HttpClient, User } from '@lyeve-labs/client';
 import { withOrganization } from '#lib/organization.ts';
 import { plural } from '../format';
+import { query, readAll, statedTotal, type ListEnvelope } from './list';
+import { formatCount } from '#lib/format.ts';
 
 /**
  * An account as the users list reads it. `tenant_local` marks an account that
@@ -54,10 +56,40 @@ export function setAccountRoles(client: HttpClient, id: string, roles: string[],
 	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/roles`, { roles, ...stepUp });
 }
 
+/** Let a disabled account sign in again. */
+export function enableAccount(client: HttpClient, id: string): Promise<User> {
+	return client.put<User>(`/api/admin/users/${encodeURIComponent(id)}/state`, { disabled: false });
+}
+
+/** The largest page of waiting accounts the engine serves. */
+const WAITING_PAGE = 500;
+
+/** The most waiting accounts read, so a count that never holds cannot keep the walk going. */
+const MAX_WAITING = 20 * WAITING_PAGE;
+
+/**
+ * The ids of the accounts that wait for an administrator to let them in: a
+ * first sign-in through an identity provider that granted no role creates the
+ * account disabled and the sign-in plugin lists it. The engine's own list
+ * cannot tell them apart, because an erased account is disabled with no role
+ * too. The list is the caller's tenant's, read a page at a time up to MAX_WAITING.
+ */
+export async function waitingAccountIds(client: HttpClient): Promise<string[]> {
+	const { rows } = await readAll(
+		async (limit, offset) => {
+			const page = await client.get<ListEnvelope<{ id?: unknown }>>(`/api/admin/oauth-waiting-accounts${query({ limit, offset })}`);
+			return { rows: Array.isArray(page?.data) ? page.data : [], total: statedTotal(page) };
+		},
+		WAITING_PAGE,
+		MAX_WAITING
+	);
+	return rows.map((row) => row?.id).filter((id): id is string => typeof id === 'string');
+}
+
 /** The sentence for the passkeys a password change removed, or empty when it removed none. */
 export function passkeysRemovedText(count: number | undefined): string {
 	if (!count) return '';
-	return `${count} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
+	return `${formatCount(count)} ${plural(count, 'passkey was', 'passkeys were')} removed.`;
 }
 
 /**

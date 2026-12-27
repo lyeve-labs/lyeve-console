@@ -147,7 +147,7 @@
 					{:else}
 						The <span class="font-mono">{data.plugin.name}</span> plugin has no settings, or is not running.
 					{/if}
-					<a href="/admin/settings/configuration" class="ml-1 text-brand hover:underline">Show every setting</a>
+					<a href="/admin/settings/configuration" class="ml-1 link-inline">Show every setting</a>
 				</Alert>
 			{/if}
 

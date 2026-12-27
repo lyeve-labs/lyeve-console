@@ -81,7 +81,7 @@
 				{/if}
 			</div>
 			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-				<Stat size="sm" mono label="Providers" value="{data.dashboard.enabled_providers}/{data.dashboard.total_providers}" sub="enabled" />
+				<Stat size="sm" mono label="Providers" value="{formatCount(data.dashboard.enabled_providers)}/{formatCount(data.dashboard.total_providers)}" sub="enabled" />
 				<Stat size="sm" mono label="Calls" value={formatCount(data.dashboard.total_calls)} />
 				<Stat size="sm" mono label="Average latency" value="{Math.round(data.dashboard.avg_latency_ms)} ms" />
 				<Stat size="sm" mono label="Cost" value={formatUsd(data.dashboard.total_cost)} />

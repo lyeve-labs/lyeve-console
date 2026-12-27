@@ -75,7 +75,7 @@
 				</p>
 				<p class="text-muted">
 					Scripts that call the admin API under <span class="font-mono">/api/admin</span> use an
-					{#if operator}<a href="/admin/admin-tokens" class="text-brand hover:underline">admin token</a>{:else}admin token{/if}:
+					{#if operator}<a href="/admin/admin-tokens" class="link-inline">admin token</a>{:else}admin token{/if}:
 					a Bearer credential that an administrator creates with named grants. It expires within 90 days, and every request made with it is logged.
 				</p>
 				<div class="flex flex-col gap-2">
@@ -102,7 +102,7 @@
 					</Table>
 					<p class="text-xs text-faint">
 						A viewer or an editor can use only the content types that a rule on the
-						<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions</a> page allows. A rule that names the
+						<a href="/admin/settings/permissions" class="link-inline">Permissions</a> page allows. A rule that names the
 						admin role narrows what an admin can do.
 					</p>
 				</div>
@@ -123,7 +123,7 @@
 					Exchange an account's email and password for a Bearer token, the same way an external app gets one. Give service accounts the
 					<span class="font-mono text-xs">viewer</span> or
 					<span class="font-mono text-xs">editor</span> role on the
-					{#if superAdmin}<a href="/admin/users" class="text-brand hover:underline">Users</a>{:else}Users{/if} page. Only a super admin can open it.
+					{#if superAdmin}<a href="/admin/users" class="link-inline">Users</a>{:else}Users{/if} page. Only a super admin can open it.
 				</p>
 				<form method="POST" action="?/token" use:enhance={issue.enhance} class="flex flex-col gap-4">
 					<div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">

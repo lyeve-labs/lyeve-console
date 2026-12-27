@@ -28,6 +28,13 @@ describe('MediaThumb', () => {
 		expect(img.alt).toBe('Boats in the harbor');
 	});
 
+	it('marks a picture with no alt text of its own as decorative', () => {
+		// The engine leaves the field out of a file nobody described.
+		const { container } = render(MediaThumb, { props: { item: item({ alt_text: undefined as unknown as string }) } });
+		const img = container.querySelector('img') as HTMLImageElement;
+		expect(img.getAttribute('alt')).toBe('');
+	});
+
 	it('shows a glyph for a file that is not an image', () => {
 		const { container } = render(MediaThumb, { props: { item: item({ content_type: 'application/pdf' }) } });
 		expect(container.querySelector('img')).toBeNull();

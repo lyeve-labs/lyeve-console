@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
@@ -119,6 +119,21 @@ describe('config sync page', () => {
 		const { getByText, queryByTestId } = setup({ scope: 'sync', mode: 'diff', error: 'the passphrase does not open this bundle' });
 		expect(getByText('the passphrase does not open this bundle')).toBeTruthy();
 		expect(queryByTestId('sync-plan')).toBeNull();
+	});
+});
+
+describe('a bundle chosen from a file', () => {
+	// The field names the chosen file, so the summary of the loaded bundle
+	// starts at its source rather than repeating the name.
+	it('names the file once and summarizes the bundle under it', async () => {
+		const { getByLabelText, getByText } = setup();
+		const field = getByLabelText('Bundle file') as HTMLInputElement;
+		const text = JSON.stringify({ format: 'lyeve-config', source: 'staging', sections: { flows: [] } });
+		Object.defineProperty(field, 'files', { value: [new File([text], 'lyeve-config-2026-12-24.json', { type: 'application/json' })], configurable: true });
+		await fireEvent.change(field);
+
+		await waitFor(() => expect(getByText('staging')).toBeTruthy());
+		expect(document.body.textContent?.split('lyeve-config-2026-12-24.json').length).toBe(2);
 	});
 });
 

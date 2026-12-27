@@ -104,6 +104,13 @@ describe('WhatsNew', () => {
 		expect(all.getAttribute('href')).toBe('https://lyeve.com/changelog');
 	});
 
+	it('underlines a docs link at rest, so color is not the only mark in running text', async () => {
+		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE]) } });
+		await fireEvent.click(trigger());
+		const docs = screen.getByRole('link', { name: 'Read the docs' });
+		expect(docs.classList.contains('underline')).toBe(true);
+	});
+
 	it('makes no network call', async () => {
 		render(WhatsNew, { props: { reader: new WhatsNewReader([ENGINE, CONSOLE]) } });
 		await fireEvent.click(trigger());

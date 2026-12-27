@@ -83,6 +83,12 @@ describe('the rate in the unit a person wrote it in', () => {
 		expect(rateLabel(1 / 3600)).toBe('1/hour');
 	});
 
+	it('groups a large limit the way every other count is grouped', () => {
+		expect(rateLabel(100000)).toBe('100,000/second');
+		expect(windowLabel(100000, 1)).toBe('100,000 per second');
+		expect(windowLabel(9999999, 0)).toBe('9,999,999');
+	});
+
 	it('calls a rate of zero a block rather than printing 0/second', () => {
 		expect(rateLabel(0)).toBe('Blocked');
 		expect(rateLabel(Number.NaN)).toBe('Blocked');

@@ -54,9 +54,9 @@
 			return 'Could not load the content type list. Leave this empty to export every content type.';
 		}
 		if (schemas.length === 0) {
-			return `Every content type${schemaNames.length > 0 ? `, ${schemaNames.length} in this tenant` : ''}.`;
+			return `Every content type${schemaNames.length > 0 ? `, ${formatCount(schemaNames.length)} in this tenant` : ''}.`;
 		}
-		return `${schemas.length} of ${schemaNames.length} content types.`;
+		return `${formatCount(schemas.length)} of ${formatCount(schemaNames.length)} content types.`;
 	});
 </script>
 

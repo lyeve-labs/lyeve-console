@@ -17,7 +17,7 @@
 	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { formatNs, latencyTone, type EndpointStats } from '#lib/api/profiler.ts';
-	import { NO_VALUE, formatBytes, formatTime } from '#lib/format.ts';
+	import { NO_VALUE, formatBytes, formatCount, formatTime } from '#lib/format.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ProfilerTabs from '#lib/components/ProfilerTabs.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -66,7 +66,7 @@
 					<td data-cell="nowrap" class="font-mono text-xs">
 						<a href={detailHref(row.endpoint)} class="relative hit-area text-fg underline-offset-2 transition-colors hover:text-brand hover:underline">{row.endpoint}</a>
 					</td>
-					<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{row.count}</span></td>
+					<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{formatCount(row.count)}</span></td>
 					<td data-cell="nowrap" class="text-right font-mono text-xs">{formatNs(row.avg_duration_ns)}</td>
 					<td data-cell="nowrap" class="text-right font-mono text-xs">{formatNs(row.p50_duration_ns)}</td>
 					<td class="text-right"><Badge tone={latencyTone(row.p95_duration_ns)}>{formatNs(row.p95_duration_ns)}</Badge></td>
@@ -129,7 +129,7 @@
 			<SectionHeading level={2}>Slowest endpoints</SectionHeading>
 			<span class="text-xs text-faint">
 				The 20 slowest, by p95.{#if data.endpoints.ok}
-					{data.endpoints.value.length} endpoints sampled.{/if}
+					{formatCount(data.endpoints.value.length)} endpoints sampled.{/if}
 			</span>
 		</div>
 		{#if !data.slowest.ok}
@@ -146,7 +146,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<SectionHeading level={2}><span class="font-mono">{data.selected}</span></SectionHeading>
 				{#if detail}
-					<span class="text-xs text-faint">{detail.total_count} samples recorded</span>
+					<span class="text-xs text-faint">{formatCount(detail.total_count)} samples recorded</span>
 				{/if}
 				<a href="/admin/observability/profiler" class="relative hit-area ms-auto text-xs text-muted underline-offset-2 transition-colors hover:text-fg hover:underline">Clear selection</a>
 			</div>
@@ -161,7 +161,7 @@
 						{#snippet header()}
 							<div class="flex flex-wrap items-center gap-2">
 								<SectionHeading level={3}>Recent {method.method} requests</SectionHeading>
-								<span class="ms-auto text-xs text-faint">{method.recent_entries.length} of {method.count}</span>
+								<span class="ms-auto text-xs text-faint">{formatCount(method.recent_entries.length)} of {formatCount(method.count)}</span>
 							</div>
 						{/snippet}
 						<Table label="Recent {method.method} requests">
@@ -182,7 +182,7 @@
 										<td class="text-right"><Badge tone={httpStatusTone(e.status_code)}>{e.status_code}</Badge></td>
 										<td data-cell="nowrap" class="text-right font-mono text-xs">{formatNs(e.duration_ns)}</td>
 										<td data-cell="nowrap" class="text-right font-mono text-xs">{formatBytes(e.alloc_bytes)}</td>
-										<td data-cell="nowrap" class="text-right font-mono text-xs">{e.num_goroutine}</td>
+										<td data-cell="nowrap" class="text-right font-mono text-xs">{formatCount(e.num_goroutine)}</td>
 										<td data-cell="nowrap" class="text-xs">{e.plugin || NO_VALUE}</td>
 									</tr>
 								{/each}
@@ -217,7 +217,7 @@
 					{#each data.plugins.value as p (p.plugin)}
 						<tr>
 							<td data-cell="nowrap" class="font-mono text-xs">{p.plugin}</td>
-							<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{p.count}</span></td>
+							<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{formatCount(p.count)}</span></td>
 							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatNs(p.avg_duration_ns)}</td>
 							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatNs(p.max_duration_ns)}</td>
 							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatBytes(p.total_alloc_bytes)}</td>

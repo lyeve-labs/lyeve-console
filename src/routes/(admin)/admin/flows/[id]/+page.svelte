@@ -64,6 +64,7 @@
 	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
 	import { focusMode } from '#lib/flow/focus.svelte.ts';
+	import { DOCK_MIN } from '#lib/flow/prefs.ts';
 	import { RUN_QUESTION, parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
 	import { renewingOnce } from '#lib/renew.ts';
 	import { ICON } from '#lib/icon.ts';
@@ -220,7 +221,7 @@
 		const onNode = !!err.node_id && err.node_id !== 'trigger' && !!nodeById(definition, err.node_id);
 		selected = onNode ? { kind: 'node', id: err.node_id as string } : null;
 		inspectorOpen = true;
-		if (typeof window !== 'undefined' && !window.matchMedia?.('(min-width: 1280px)').matches) {
+		if (cramped || !windowDocks()) {
 			showInspector = true;
 			showPalette = false;
 		}
@@ -272,18 +273,84 @@
 		document.getElementById('palette-search')?.focus();
 	}
 
-	// Below the xl breakpoint the two side panels overlay the canvas one at a
-	// time, opened from the toolbar. Above it they are beside it, and each
-	// collapses to a strip. The collapse is for the session. The widths the
-	// panels own are remembered.
+	// Below the xl breakpoint, or in an editor too narrow to dock them, the two
+	// side panels overlay the canvas one at a time, opened from the toolbar.
+	// Otherwise they are beside it, and each collapses to a strip. The collapse
+	// is for the session. The widths the panels own are remembered.
 	let showPalette = $state(false);
 	let showInspector = $state(false);
 	let paletteOpen = $state(true);
 	let inspectorOpen = $state(true);
 
+	/**
+	 * Runs `then` once the shell has settled, two frames on. The shell changes its
+	 * own frame in one, and only after that frame's layout does it narrow a docked
+	 * assistant and do the side panels dock or float by the width they are left.
+	 * The kit's reduced motion makes the sidebar's width and the header's row each
+	 * a transition of 1ms, which holds the old size for a few frames, so the two
+	 * frames count from the last one that saw a size move.
+	 */
+	function onceSettled(then: () => void) {
+		let settled = 0;
+		let frame = requestAnimationFrame(function look() {
+			settled = sizeMoving() ? 0 : settled + 1;
+			if (settled === 2) then();
+			else frame = requestAnimationFrame(look);
+		});
+		return () => cancelAnimationFrame(frame);
+	}
+
+	/** Whether a width or a grid's row is still in transition. The test runner's DOM has no getAnimations. */
+	const sizeMoving = () =>
+		!!document.getAnimations?.().some((a) => ['width', 'grid-template-rows'].includes((a as Partial<CSSTransition>).transitionProperty ?? ''));
+
 	// Focus mode hides the shell's frame while the editor is open, and fits
-	// the canvas again once the frame has changed.
-	const focus = focusMode(() => canvas?.openingFit());
+	// the canvas again once the frame has changed, and once more if the canvas
+	// did not keep the size that fit saw. Beside a sidebar already collapsed,
+	// only the height changes.
+	const focus = focusMode(() => {
+		canvas?.openingFit();
+		const width = canvasBox?.clientWidth;
+		const height = canvasBox?.clientHeight;
+		onceSettled(() => {
+			if (canvasBox?.clientWidth !== width || canvasBox?.clientHeight !== height) canvas?.openingFit();
+		});
+	});
+
+	/**
+	 * The width the editor opens with, so the panels dock or float from the
+	 * first frame and none of them moves. Opened from another page, the shell
+	 * is already drawn, and focus mode then takes the sidebar's width as well.
+	 * On a first load it is not, and no assistant is open yet.
+	 */
+	function openingWidth() {
+		const main = document.querySelector('main');
+		if (!main) return 0;
+		return main.clientWidth + (focus.on ? main.getBoundingClientRect().left : 0);
+	}
+
+	// The width the shell leaves the editor. The window's width says nothing of
+	// a docked assistant, which takes up to 560 pixels of it. Until there is
+	// one to read, the breakpoint decides alone.
+	let editorWidth = $state(openingWidth());
+	const cramped = $derived(editorWidth > 0 && editorWidth < DOCK_MIN);
+
+	/** Whether the window is past the breakpoint the side panels dock from. */
+	const windowDocks = () => !!window.matchMedia?.('(min-width: 1280px)').matches;
+
+	// A docked panel that starts to float closes, so the canvas shows, unless
+	// the reader is in it: closing would drop their focus and the keys they
+	// type next. One on its strip has nothing open to keep. Under the
+	// breakpoint the panels float at any width, so nothing changes there.
+	$effect.pre(() => {
+		const floats = cramped;
+		untrack(() => {
+			if (!windowDocks()) return;
+			const reading = floats ? document.activeElement?.closest('aside')?.getAttribute('aria-label') : null;
+			showPalette = reading === 'Palette' && paletteOpen;
+			showInspector = reading === 'Inspector' && inspectorOpen;
+		});
+	});
 
 	// Test runs
 	let triggerJSON = $state('');
@@ -335,6 +402,9 @@
 				showProblems = true;
 			}
 			testError = failure.text;
+			// The failure is said in the Test tab, so the dock opens on it.
+			tab = 'test';
+			drawerOpen = true;
 		} finally {
 			testing = false;
 		}
@@ -408,10 +478,10 @@
 		};
 	};
 
-	// Drawer
-	let drawerOpen = $state(true);
-	// A page of runs is a link, so an address that names one opens on the
-	// runs tab.
+	// Drawer. It opens closed, so the canvas has the window's height for the
+	// graph, and a test run opens it on its result. A page of runs is a link,
+	// so an address that names one opens it on the runs tab.
+	let drawerOpen = $state(page.url.searchParams.has('offset'));
 	let tab = $state(page.url.searchParams.has('offset') ? 'runs' : 'test');
 	const runs = $derived(data.runs.ok ? data.runs.value : null);
 	const templates = $derived(data.templates.ok ? data.templates.value : []);
@@ -437,6 +507,22 @@
 	const assistantScreen = useAssistantScreen();
 	const assistantOn = $derived(!!assistantScreen?.available && can.update);
 
+	// Docked, the assistant takes its width from the canvas, so the flow is
+	// fitted to what is left, and again once the assistant shuts. While a node
+	// is selected the reader is working on that one, so it stays in view at the
+	// zoom they chose. Over the page, on a small window, it takes no width and
+	// the view stays.
+	$effect(() => {
+		if (!assistantScreen) return;
+		void assistantScreen.open;
+		const from = untrack(() => editorWidth);
+		return onceSettled(() => {
+			if (editorWidth === from) return;
+			if (selected?.kind === 'node') canvas?.reveal(selected.id);
+			else canvas?.openingFit();
+		});
+	});
+
 	/**
 	 * Puts a draft on the canvas. It goes through the same door a read
 	 * from the engine does, and the canvas records it as one undo step, so
@@ -444,8 +530,7 @@
 	 * flow's next version, not a new flow. A pane over the canvas closes so
 	 * the draft shows, and when the panel hands the page back, focus lands
 	 * on the canvas, which takes Ctrl+Z, or on the list editor's first row.
-	 * The focus never scrolls: the editor column clips its overflow, and a
-	 * scroll there slides the whole editor sideways.
+	 * The focus never scrolls, so the page stays where the reader left it.
 	 */
 	async function putDraft(draft: FlowDefinition, handBack: boolean) {
 		definition = normalizeDefinition({
@@ -542,6 +627,7 @@
 		if ('run' in form && form.run) {
 			lastRun = form.run;
 			focusStep = null;
+			drawerOpen = true;
 			if ('ran' in form && form.ran) {
 				testError = '';
 				tab = 'test';
@@ -659,7 +745,10 @@
 	     the shell's own title row is not rendered and the page has one row
 	     before the canvas. The h1 stays, for assistive technology. -->
 	<PageShell title={definition.name || data.flow.name} documentTitle={`${data.flow?.name ?? 'Flow'} - Flows`} fill titleHidden>
-		<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+		<!-- Clipped rather than hidden: a closed panel waits past the edge, and a
+		     hidden overflow still scrolls to it for a script or a focus, which
+		     slides the whole editor sideways. -->
+		<div class="flex min-h-0 flex-1 flex-col overflow-clip">
 			<form
 				method="POST"
 				action="?/save"
@@ -701,13 +790,14 @@
 				onask={assistantOn
 					? (p) => {
 							// The menu closes as the panel takes over. Left open, it reaches
-							// past a phone's edge, and focus returning to it slides the editor.
+							// past a phone's edge.
 							showProblems = false;
 							assistantScreen?.ask(`How do I fix this problem? ${p.where}: ${p.what}`);
 						}
 					: undefined}
 				bind:showPalette
 				bind:showInspector
+				{cramped}
 				{history}
 				onundo={() => canvas?.undo()}
 				onredo={() => canvas?.redo()}
@@ -725,6 +815,11 @@
 				{showKeys}
 			/>
 
+			<!-- Below md the panels overlay the canvas and the graph fits small,
+			     so the editor says where it has room, and the canvas still works. -->
+			<p class="shrink-0 border-b border-line px-3 py-2 text-xs text-muted md:hidden" data-testid="flow-narrow-notice">
+				The flow editor works best on a wider screen.
+			</p>
 			{#if data.catalogGate.state !== 'ok'}
 				<!-- The palette and every inspector form come from the node types,
 				     so the editor says they could not be read rather than offering
@@ -772,8 +867,8 @@
 				</div>
 			{/if}
 
-			<div class="relative flex min-h-0 flex-1">
-				<SidePanel name="palette" label="Palette" side="start" bind:open={paletteOpen} overlay={showPalette}>
+			<div class="relative flex min-h-0 flex-1" bind:clientWidth={editorWidth}>
+				<SidePanel name="palette" label="Palette" side="start" bind:open={paletteOpen} overlay={showPalette} {cramped}>
 					<NodePalette
 						catalog={data.catalog}
 						unread={data.catalogGate.state !== 'ok'}
@@ -827,7 +922,7 @@
 					</FlowCanvas>
 				</div>
 
-				<SidePanel name="inspector" label="Inspector" side="end" bind:open={inspectorOpen} overlay={showInspector}>
+				<SidePanel name="inspector" label="Inspector" side="end" bind:open={inspectorOpen} overlay={showInspector} {cramped}>
 					<FlowInspector
 						{definition}
 						catalog={data.catalog}

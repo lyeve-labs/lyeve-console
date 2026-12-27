@@ -335,6 +335,22 @@ describe('needs attention', () => {
 		expect(text).not.toContain('No problems in the tiles that loaded.');
 	});
 
+	it('lets a long message wrap, with the whole row as its link', () => {
+		const text = '12.8% of requests failed in the last 24 hours, most of them on one route.';
+		const { container } = render(DashboardPage, {
+			props: {
+				data: data({ attention: [{ tone: 'danger', text, href: '/admin/analytics', action: 'Analytics' }] }),
+				form: null,
+			},
+		});
+
+		const message = [...container.querySelectorAll('span')].find((s) => s.textContent === text) as HTMLElement;
+		expect(message.className).not.toMatch(/truncate/);
+		const row = message.closest('a');
+		expect(row?.getAttribute('href')).toBe('/admin/analytics');
+		expect(row?.textContent).toContain('Analytics');
+	});
+
 	it('is not shown to an editor', () => {
 		const { container } = render(DashboardPage, {
 			props: { data: data({ isAdmin: false }), form: null },

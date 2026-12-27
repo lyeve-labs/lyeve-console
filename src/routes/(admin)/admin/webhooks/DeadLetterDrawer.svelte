@@ -17,7 +17,7 @@
 	import type { Section } from '#lib/api/gate.ts';
 	import { formRefusal, refusalText, type Refusal } from '#lib/api/refusal.ts';
 	import { pageNumber } from '#lib/api/list.ts';
-	import { formatDateTime } from '#lib/format.ts';
+	import { formatCount, formatDateTime, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { eventTone } from '#lib/tones.ts';
 
@@ -138,7 +138,6 @@
 							<th scope="col">Webhook</th>
 							<th scope="col">Event</th>
 							<th scope="col">Content type</th>
-							<th scope="col">Attempts</th>
 							<th scope="col">Last error</th>
 							<th scope="col">Status</th>
 							<th scope="col">Dead at</th>
@@ -148,14 +147,12 @@
 					<tbody>
 						{#each deadLetterItems as dl (dl.id)}
 							{@const outcome = deadLetterResults[dl.id]}
+							{@const [day, ...clock] = formatDateTime(dl.dead_at).split(' ')}
 							<tr transition:motion.fade|global>
-								<td data-cell="nowrap" class="text-xs font-medium text-fg">{dl.webhook_name}</td>
+								<td class="text-xs font-medium text-fg">{dl.webhook_name}</td>
 								<td><Badge tone={eventTone(dl.event_type)}>{dl.event_type}</Badge></td>
-								<td data-cell="nowrap" class="text-xs">{dl.schema_name}</td>
-								<td data-cell="nowrap" class="font-mono text-xs text-muted">{dl.total_attempts}</td>
-								<td class="max-w-48 truncate text-xs text-muted" title={dl.last_error ?? ''}>
-									{dl.last_error ? dl.last_error.slice(0, 60) : 'None'}
-								</td>
+								<td class="text-xs">{dl.schema_name}</td>
+								<td class="text-xs text-muted">{dl.last_error || 'None'}</td>
 								<td>
 									{#if dl.status === 'pending'}
 										<Badge tone="warn">{dl.status}</Badge>
@@ -164,9 +161,16 @@
 									{:else}
 										<Badge tone="neutral">{dl.status}</Badge>
 									{/if}
+									<!-- The attempts sit under the status: a column of their own made
+									     the table wider than the widest drawer. -->
+									<span class="mt-1 block font-mono text-xs whitespace-nowrap text-muted">
+										{formatCount(dl.total_attempts)} {plural(dl.total_attempts, 'attempt')}
+									</span>
 								</td>
-								<td class="font-mono text-xs whitespace-nowrap text-muted">
-									{formatDateTime(dl.dead_at)}
+								<!-- The time breaks only between the day and the clock. -->
+								<td class="font-mono text-xs text-muted">
+									<span class="whitespace-nowrap">{day}</span>
+									<span class="whitespace-nowrap">{clock.join(' ')}</span>
 								</td>
 								<td>
 									{#if outcome}
@@ -175,7 +179,9 @@
 									{#if dl.status === 'pending' && !outcome?.done}
 										{@const replay = tracked(() => {})}
 										{@const dismiss = tracked(() => {})}
-										<div class="flex items-center gap-1">
+										<!-- min-w-max: a button's smallest width leaves out its icon, so a
+										     column squeezed to that width drew three blank buttons. -->
+										<div class="flex min-w-max items-center gap-1">
 											<form method="POST" action="?/dead-letter-replay" use:enhance={replay.enhance}>
 												<input type="hidden" name="id" value={dl.id} />
 												<Button

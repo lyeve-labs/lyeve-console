@@ -65,6 +65,50 @@ function queue(rows: ReturnType<typeof entry>[], total: number | null = null, of
 
 const props = (deadLetters: unknown, form: unknown = null, held: unknown = null) => ({ form, deadLetters, held }) as never;
 
+/** A class or a cell mode that holds a word, or the whole cell, on one line. */
+const ONE_LINE = /\b(?:whitespace-nowrap|truncate|break-words)\b/;
+
+/** Whether the text can break, up to its cell, so it never widens the table. */
+function wraps(text: Element): boolean {
+	for (let el: Element | null = text; el && el.tagName !== 'TR'; el = el.parentElement) {
+		if (ONE_LINE.test(el.getAttribute('class') ?? '')) return false;
+		if (['nowrap', 'truncate'].includes(el.getAttribute('data-cell') ?? '')) return false;
+	}
+	return true;
+}
+
+// The drawer is the widest a docked panel goes. Eight columns, three of them
+// held on one line, made the table wider than it, so it scrolled sideways
+// and Webhook and Event left the view at Actions.
+describe('the queue in the width of the drawer', () => {
+	it('states the attempts under the status rather than in a column of their own', () => {
+		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending')])) });
+		const heads = [...(dialog()?.querySelectorAll('thead th') ?? [])].map((th) => th.textContent?.trim());
+		expect(heads).toEqual(['Webhook', 'Event', 'Content type', 'Last error', 'Status', 'Dead at', 'Actions']);
+		expect(dialog()?.querySelectorAll('tbody td')[4].textContent).toContain('3 attempts');
+	});
+
+	it('shows the whole last error and lets it, the webhook, the content type and the time wrap', () => {
+		const last_error = 'Post "http://receiver-relay:18066/hook": dial tcp 10.0.0.1:18066: connect: connection refused';
+		render(DeadLetterDrawer, { props: props(queue([{ ...entry('a', 'pending'), last_error }])) });
+		const cells = [...(dialog()?.querySelectorAll('tbody td') ?? [])];
+		const error = cells.find((td) => td.textContent?.includes('dial tcp'));
+		expect(error?.textContent?.trim()).toBe(last_error);
+		expect(wraps(error as Element)).toBe(true);
+		expect(wraps(cells[0])).toBe(true);
+		expect(wraps(cells[2])).toBe(true);
+		expect(wraps(cells[cells.length - 2])).toBe(true);
+	});
+
+	// A column at its smallest width squeezed each button to its padding and
+	// drew the three icons a pixel wide.
+	it('keeps the actions at the width their icons need', () => {
+		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending')])) });
+		const row = dialog()?.querySelector('form[action="?/dead-letter-replay"]')?.parentElement;
+		expect(row?.className).toMatch(/\bmin-w-max\b/);
+	});
+});
+
 describe('the dead letter drawer', () => {
 	it('stays shut while the address does not open the queue', () => {
 		render(DeadLetterDrawer, { props: props(null) });

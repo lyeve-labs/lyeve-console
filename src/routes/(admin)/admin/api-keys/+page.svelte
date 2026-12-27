@@ -233,7 +233,7 @@
 
 	<p class="text-sm text-muted">
 		For automation that calls the admin API, such as a deploy script that creates content types, use an
-		<a href="/admin/admin-tokens" class="text-brand hover:underline">admin token</a> instead. It has scoped grants, an expiry and a request log.
+		<a href="/admin/admin-tokens" class="link-inline">admin token</a> instead. It has scoped grants, an expiry and a request log.
 	</p>
 
 	<FormErrors message={pageFailure?.error} refused={pageRefused} />
@@ -464,7 +464,7 @@
 				     no access rule allows, so a first key reads nothing without one. -->
 				<p class="text-xs text-muted">
 					A viewer or editor key uses only the content types that a rule on the
-					<a href="/admin/settings/permissions" class="text-brand hover:underline">Permissions page</a> allows.
+					<a href="/admin/settings/permissions" class="link-inline">Permissions page</a> allows.
 				</p>
 			</div>
 

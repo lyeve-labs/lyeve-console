@@ -29,7 +29,7 @@
 		replaysServed,
 		type IdempotencyKey,
 	} from '#lib/api/idempotency.ts';
-	import { formatDateTime, plural } from '#lib/format.ts';
+	import { formatDateTime, plural, formatCount } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
@@ -90,7 +90,7 @@
 
 		{#if data.statsRead && data.stats}
 			<div class="grid gap-4 sm:grid-cols-3">
-				<Stat size="sm" mono label="Keys held" value={data.stats.total} />
+				<Stat size="sm" mono label="Keys held" value={formatCount(data.stats.total)} />
 				<Stat size="sm" mono label="With a stored response" value={data.stats.completed} />
 				<Stat
 					size="sm"

@@ -67,6 +67,7 @@
 	import { DdlHistory } from './parts/ddl-history.svelte';
 	import { addField, addRelation, firstFieldRows } from './parts/schema-fields';
 	import { progressive } from '#lib/progressive.svelte.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The schema plugin says whether this install draws the canvas and saves
@@ -808,7 +809,7 @@
 			<div class="shrink-0 px-3 pt-3">
 				<Alert tone="success" title="Preset created" autoDismiss>
 					{#snippet children()}
-						{presetCreated.length === 1 ? 'Created one content type' : `Created ${presetCreated.length} content types`}: {presetCreated.join(', ')}. {presetCreated.length === 1 ? 'Select it' : 'Select one'} to see its fields.
+						{presetCreated.length === 1 ? 'Created one content type' : `Created ${formatCount(presetCreated.length)} content types`}: {presetCreated.join(', ')}. {presetCreated.length === 1 ? 'Select it' : 'Select one'} to see its fields.
 					{/snippet}
 				</Alert>
 			</div>

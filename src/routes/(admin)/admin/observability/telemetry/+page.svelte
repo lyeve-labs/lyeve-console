@@ -20,6 +20,7 @@
 	import { rowFor } from '#lib/plugin-rows.ts';
 	import type { PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { formatCount } from '#lib/format.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -171,7 +172,7 @@
 							{#if family.samples.length > SAMPLES_SHOWN}
 								<div class="mt-2">
 									<Button variant="ghost" size="sm" onclick={() => { expanded = { ...expanded, [family.name]: !open }; }}>
-										{open ? 'Show fewer' : `Show all ${family.samples.length}`}
+										{open ? 'Show fewer' : `Show all ${formatCount(family.samples.length)}`}
 									</Button>
 								</div>
 							{/if}

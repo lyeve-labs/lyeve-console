@@ -41,6 +41,20 @@ describe('the security report', () => {
 		expect(failing.textContent).toContain('Restart with the plugin enabled.');
 	});
 
+	it('keeps the engine diagnostics off the page', () => {
+		const { container } = page({ report: { ok: true, value: report } });
+		for (const c of report.controls) expect(container.textContent).not.toContain(c.detail);
+		expect(container.querySelector('li .font-mono')).toBeNull();
+	});
+
+	it('puts the fix under the description, in the same column', () => {
+		page({ report: { ok: true, value: report } });
+		const summary = screen.getByText('Refuses writes that would leave the configured region.');
+		const hint = screen.getByText(/Restart with the plugin enabled\./);
+		expect(summary.nextElementSibling).toBe(hint);
+		expect(hint.className).not.toMatch(/text-right/);
+	});
+
 	it('warns about a control that is switched on and not enforcing', () => {
 		page({ report: { ok: true, value: report } });
 		expect(screen.getByText('Configured but not enforcing')).toBeTruthy();

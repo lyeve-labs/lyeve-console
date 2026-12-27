@@ -30,7 +30,7 @@
 		type Dialect,
 		type QueryLogEntry,
 	} from '#lib/api/query-monitor.ts';
-	import { NO_VALUE, formatDateTime, formatMillis } from '#lib/format.ts';
+	import { NO_VALUE, formatDateTime, formatMillis, formatCount } from '#lib/format.ts';
 	import type { PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
@@ -116,7 +116,7 @@
 		/>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Sampled" value={data.total} />
+			<Stat size="sm" mono label="Sampled" value={formatCount(data.total)} />
 			<Stat
 				size="sm"
 				mono

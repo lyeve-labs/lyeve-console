@@ -12,7 +12,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure } from '#lib/forms.svelte.ts';
-	import { plural } from '#lib/format.ts';
+	import { formatCount, plural } from '#lib/format.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Gauge from '@lucide/svelte/icons/gauge';
@@ -160,7 +160,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Custom rules" value={stored} />
+			<Stat size="sm" mono label="Custom rules" value={formatCount(stored)} />
 			<Stat
 				size="sm"
 				mono
@@ -188,7 +188,7 @@
 							<tr>
 								<td data-cell="nowrap" class="text-xs">Per address, tenants without their own limit</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(overview.global.rate)}</td>
-								<td data-cell="nowrap" class="font-mono text-xs">{overview.global.burst}</td>
+								<td data-cell="nowrap" class="font-mono text-xs">{formatCount(overview.global.burst)}</td>
 								<td data-cell="nowrap">
 									<Badge tone={overview.global.enabled ? 'success' : 'neutral'}>
 										{overview.global.enabled ? 'On' : 'Off'}
@@ -372,7 +372,7 @@
 								</td>
 								<td data-cell="nowrap" class="text-xs">{audienceLabel(r)}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(r.rate)}</td>
-								<td data-cell="nowrap" class="font-mono text-xs">{r.burst}</td>
+								<td data-cell="nowrap" class="font-mono text-xs">{formatCount(r.burst)}</td>
 								<td data-cell="nowrap">
 									<div class="flex items-center justify-end gap-1">
 										{#if !canChange(r)}
@@ -454,7 +454,7 @@
 									{/if}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(e.rate)}</td>
-								<td data-cell="nowrap" class="font-mono text-xs">{e.burst}</td>
+								<td data-cell="nowrap" class="font-mono text-xs">{formatCount(e.burst)}</td>
 								<td data-cell="nowrap">
 									<Badge tone={e.source === 'environment' ? 'brand' : 'neutral'}>
 										{e.source === 'environment' ? e.setting : 'Shipped default'}

@@ -91,9 +91,13 @@
 					</thead>
 					<tbody>
 						{#each items as d (d.id)}
+							{@const [day, ...clock] = formatDateTime(d.attempted_at).split(' ')}
 							<tr>
-								<td class="font-mono text-xs whitespace-nowrap text-muted">
-									{formatDateTime(d.attempted_at)}
+								<!-- The time breaks only between the day and the clock, so the column
+								     never holds the table wider than the drawer. -->
+								<td class="font-mono text-xs text-muted">
+									<span class="whitespace-nowrap">{day}</span>
+									<span class="whitespace-nowrap">{clock.join(' ')}</span>
 								</td>
 								<td><Badge tone={eventTone(d.event_type)}>{d.event_type}</Badge></td>
 								<td data-cell="nowrap">{d.schema_name}</td>
@@ -113,7 +117,9 @@
 											<CheckCircle size={ICON.xs} /> OK
 										</span>
 									{:else if d.error}
-										<span class="flex items-start gap-1 text-xs break-words text-danger">
+										<!-- The cell breaks the error anywhere. break-words here held a
+										     whole address on one line and widened the table. -->
+										<span class="flex items-start gap-1 text-xs text-danger">
 											<XCircle size={ICON.xs} class="mt-0.5 shrink-0" />
 											<span class="min-w-0">{d.error}</span>
 										</span>

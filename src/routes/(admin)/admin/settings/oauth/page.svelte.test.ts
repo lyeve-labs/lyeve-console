@@ -7,7 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 afterEach(cleanup);
 
-const provider = (name: string, enabled = true) => ({
+const provider = (name: string, enabled = true, rolesApply = true) => ({
 	id: name,
 	name,
 	client_id: `${name}-client`,
@@ -15,6 +15,7 @@ const provider = (name: string, enabled = true) => ({
 	scopes: ['openid', 'email'],
 	roles_claim: 'roles',
 	default_roles: ['editor'],
+	default_roles_apply: rolesApply,
 	enabled,
 });
 
@@ -57,6 +58,46 @@ describe('OAuth providers page', () => {
 		expect(enabledField()).toBe('false');
 		await fireEvent.click(getByRole('button', { name: 'Edit google' }));
 		expect(enabledField()).toBe('true');
+	});
+
+	const postedRoles = () => {
+		const form = document.body.querySelector<HTMLFormElement>('form#provider-form');
+		return form ? new FormData(form).getAll('default_roles') : null;
+	};
+
+	it('opens a new provider with no default roles', async () => {
+		const { getByRole } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'New provider' }));
+		expect(postedRoles()).toEqual(['']);
+	});
+
+	it('posts the default roles on an edit only once they change', async () => {
+		const { getByRole } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'Edit google' }));
+		expect(postedRoles()).toEqual([]);
+		const field = document.body.querySelector<HTMLInputElement>('#provider-default-roles');
+		await fireEvent.input(field!, { target: { value: 'editor, ' } });
+		expect(postedRoles()).toEqual([]);
+		await fireEvent.input(field!, { target: { value: 'viewer' } });
+		expect(postedRoles()).toEqual(['viewer']);
+	});
+
+	it('posts an empty field once an edit clears the default roles', async () => {
+		const { getByRole } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'Edit google' }));
+		const field = document.body.querySelector<HTMLInputElement>('#provider-default-roles');
+		expect(field!.value).toBe('editor');
+		await fireEvent.input(field!, { target: { value: '' } });
+		expect(postedRoles()).toEqual(['']);
+	});
+
+	it('shows no default roles where the stored ones grant nothing', async () => {
+		const { container, getByRole } = setup([provider('google', true, false)]);
+		expect(container.querySelector('tbody tr')?.textContent).not.toContain('editor');
+		await fireEvent.click(getByRole('button', { name: 'Edit google' }));
+		const field = document.body.querySelector<HTMLInputElement>('#provider-default-roles');
+		expect(field!.value).toBe('');
+		expect(postedRoles()).toEqual([]);
 	});
 
 	const drawerText = () => document.body.querySelector('form#provider-form')?.textContent ?? '';
