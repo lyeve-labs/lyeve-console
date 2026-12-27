@@ -48,6 +48,7 @@ export const actions: Actions = {
 		const email = String((await event.request.formData()).get('email') ?? '').trim();
 		if (!email) return refusedEmail(400, 'Enter an email address.');
 		const client = authedClient(event);
+		const failed = (err: unknown) => tagged('add', actionFailure(err, 'Could not add the account. Try again.'));
 		const missing = user.roles.includes('super_admin')
 			? 'No account in this tenant uses this address.'
 			: 'No member of your sites uses this address. Ask a super admin to add any other account.';
@@ -57,11 +58,17 @@ export const actions: Actions = {
 			// Adding the wrong one would show a stranger the organization's entries.
 			if (found.length > 1) return refusedEmail(409, 'More than one account uses this address, so it cannot be added here.');
 			await addToOrganization(client, event.params.id, found[0]);
+			return;
 		} catch (err) {
-			if (err instanceof ApiError && err.status === 404) {
-				return err.message.includes('account') ? refusedEmail(404, missing) : fail(404, { action: 'add', error: ORGANIZATION_GONE });
-			}
-			return tagged('add', actionFailure(err, 'Could not add the account. Try again.'));
+			if (!(err instanceof ApiError && err.status === 404)) return failed(err);
+		}
+		// The engine answers 404 for an account outside the tenant and for an
+		// organization deleted meanwhile, so a second read tells which.
+		try {
+			if (await findOrganization(client, event.params.id)) return refusedEmail(404, missing);
+			return fail(404, { action: 'add', error: ORGANIZATION_GONE });
+		} catch (err) {
+			return failed(err);
 		}
 	},
 

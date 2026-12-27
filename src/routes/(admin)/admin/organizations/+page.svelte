@@ -10,7 +10,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { formatCount, formatDate } from '#lib/format.ts';
+	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import type { Organization } from '#lib/api/organizations.ts';
@@ -53,7 +53,14 @@
 	const deleteForms: Record<string, HTMLFormElement | undefined> = $state({});
 
 	function askDelete(organization: Organization): SubmitFunction {
-		return confirmed(`Delete ${organization.name}?`, 'Entries that belong to it are kept. This cannot be undone.', {
+		// The count may be old, so a delete with accounts still goes to the
+		// engine, which refuses it while one is there.
+		const held = organization.accounts;
+		const detail =
+			held > 0
+				? `Remove its ${formatCount(held)} ${plural(held, 'account')} first. An organization with accounts cannot be deleted.`
+				: 'Entries that belong to it are kept. This cannot be undone.';
+		return confirmed(`Delete ${organization.name}?`, detail, {
 			confirmLabel: 'Delete',
 			success: `${organization.name} deleted.`,
 		});
@@ -71,7 +78,7 @@
 	<Button {variant} size="sm" onclick={() => openDrawer(null)}><Plus size={ICON.sm} /> New organization</Button>
 {/snippet}
 
-<PageShell title="Organizations" description="Group accounts by company, so a permission rule can open a company's entries to its people." width="wide">
+<PageShell title="Organizations" description="Group accounts into organizations, so a permission rule can share an organization's entries with its accounts." width="wide">
 	{#snippet actions()}
 		{#if data.organizations.ok}{@render newOrganization('primary')}{/if}
 	{/snippet}
@@ -81,7 +88,7 @@
 	{#if !data.organizations.ok}
 		<GateNotice level={2} gate={data.organizations.gate} title="Organizations" absent={ORGANIZATIONS_ABSENT} />
 	{:else if data.organizations.value.rows.length === 0}
-		<EmptyState level={2} title="No organizations yet" description="Create one for each company whose people share entries.">
+		<EmptyState level={2} title="No organizations yet" description="Create one for each group of accounts that shares entries.">
 			{#snippet iconSnippet()}<BriefcaseBusiness size={ICON.lg} />{/snippet}
 			{#snippet action()}{@render newOrganization('secondary')}{/snippet}
 		</EmptyState>

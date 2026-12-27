@@ -212,12 +212,13 @@ describe('adding an account', () => {
 	});
 
 	it.each([
-		['an account outside the tenant', json({ error: 'account not found' }, 404), { fields: { email: 'No account in this tenant uses this address.' } }],
-		['an organization deleted meanwhile', json({ error: 'organization not found' }, 404), { error: 'This organization no longer exists.' }],
-		['a license that does not allow it', json(LOCKED, 402), { refused: { kind: 'feature' } }],
-	])('says why the engine refused %s', async (_what, answer, said) => {
+		['an account outside the tenant', json({ error: 'not found' }, 404), { organizations: [ACME], total: 1 }, { fields: { email: 'No account in this tenant uses this address.' } }],
+		['an organization deleted meanwhile', json({ error: 'not found' }, 404), { organizations: [], total: 0 }, { error: 'This organization no longer exists.' }],
+		['either, when the list cannot be read', json({ error: 'not found' }, 404), json({ error: 'down' }, 503), { error: 'Could not add the account. Try again.' }],
+		['a license that does not allow it', json(LOCKED, 402), undefined, { refused: { kind: 'feature' } }],
+	])('says why the engine refused %s', async (_what, answer, organizations, said) => {
 		const { event: ev } = event(
-			{ 'GET /api/admin/auth/me': SUPER, 'GET /api/admin/users': [user('u1', 'default')], [PUT]: answer },
+			{ 'GET /api/admin/auth/me': SUPER, 'GET /api/admin/users': [user('u1', 'default')], [PUT]: answer, 'GET /api/admin/organizations': organizations },
 			{ email: 'ada@acme.test' },
 		);
 		expect(await actions.add(ev)).toMatchObject({ data: { action: 'add', ...said } });

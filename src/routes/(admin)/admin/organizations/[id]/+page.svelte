@@ -125,7 +125,7 @@
 			required
 			autocomplete="off"
 			hint={data.findsEveryAccount
-				? 'Enter the address of an account in this tenant.'
+				? 'Enter the address as the account has it, accents included. If accounts in several tenants use it, only the one whose home is this tenant can be added.'
 				: 'Enter the address of a member of one of your sites. A super admin can add any other account.'}
 			bind:value={email}
 			error={errors.email}
@@ -137,6 +137,6 @@
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="account-form" loading={add.pending}>Save</Button>
+		<Button variant="primary" type="submit" form="account-form" loading={add.pending}>Add account</Button>
 	{/snippet}
 </Drawer>

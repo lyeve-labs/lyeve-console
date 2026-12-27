@@ -2,7 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const kit = vi.hoisted(() => ({ confirm: vi.fn(async (_options: { message?: string }) => false), submits: new Map<string, (input: unknown) => unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		kit.submits.set(node.getAttribute('action') ?? '', submit);
+		return { destroy() {} };
+	},
+}));
+vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), confirm: kit.confirm }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/organizations'), data: {} } }));
 
 import ListPage from './+page.svelte';
@@ -42,14 +49,23 @@ describe('the organizations page', () => {
 	});
 
 	it('shows a license refusal in the drawer that met it, and a failed delete above the list', async () => {
-		const { container, rerender } = render(ListPage, { props: listProps() });
+		const { rerender } = render(ListPage, { props: listProps() });
 		await fireEvent.click(screen.getByRole('button', { name: 'New organization' }));
 		await rerender(listProps([ACME], { action: 'create', error: 'x', refused: REFUSED }));
 		expect(said(document.querySelector('#organization-form'))).toContain('Not included in your license');
 		cleanup();
 		render(ListPage, { props: listProps([ACME], { action: 'delete', error: 'This organization still has accounts.' }) });
 		expect(said(document.body)).toContain('This organization still has accounts.');
-		expect(container).toBeTruthy();
+	});
+
+	it.each([
+		[1, 'Remove its 1 account first.'],
+		[2, 'Remove its 2 accounts first.'],
+		[0, 'Entries that belong to it are kept.'],
+	])('says before a delete what an organization with %i accounts needs', async (accounts, detail) => {
+		render(ListPage, { props: listProps([{ ...ACME, accounts }]) });
+		await kit.submits.get('?/delete')?.({ cancel: () => {}, formData: new FormData() });
+		expect(JSON.stringify(kit.confirm.mock.lastCall)).toContain(detail);
 	});
 
 	it('renames through the drawer with the stored name filled in', async () => {
@@ -75,7 +91,7 @@ describe('the page of one organization', () => {
 		const text = said(document.querySelector('#account-form'));
 		expect(text).toContain('Every entry that belongs to Acme');
 		expect(text).toContain('adding it here removes it from any other');
-		expect(text).toContain('Enter the address of an account in this tenant.');
+		expect(text).toContain('only the one whose home is this tenant can be added.');
 	});
 
 	it('tells an admin which addresses can be added', async () => {

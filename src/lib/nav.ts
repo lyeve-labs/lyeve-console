@@ -356,7 +356,7 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		href: '/admin/admin-tokens',
 		icon: KeySquare,
 	};
-	// Which accounts belong to which company of the tenant. The engine answers
+	// Which accounts belong to which organization of the tenant. The engine answers
 	// the tenant's admin and a super admin. 'prefix', so an organization's own
 	// page marks this row.
 	const organizations: NavNode = {
