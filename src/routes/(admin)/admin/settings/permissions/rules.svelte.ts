@@ -219,6 +219,8 @@ export interface RuleSource {
 	permissions: Permission[];
 	schemas: Schema[];
 	flows?: FlowOption[];
+	/** Whether the tenant can have sites, whose members hold a role of their own. */
+	servesSites?: boolean;
 }
 
 export class RuleMatrix {
@@ -228,13 +230,13 @@ export class RuleMatrix {
 		this.#source = source;
 	}
 
-	// The site member role is listed before it has a rule, once a content type
-	// records owners: a new role starts from a rule on every content type,
-	// which this one cannot have.
+	// The site member role is listed before it has a rule wherever sites are
+	// served: a new role starts from a rule on every content type, which this
+	// one cannot have.
 	readonly allRoles = $derived.by(() => {
-		const { permissions, schemas } = this.#source();
+		const { permissions, servesSites } = this.#source();
 		const set = new Set<string>(KNOWN_ROLES);
-		if (schemas.some(keepsOwner)) set.add(MEMBER_ROLE);
+		if (servesSites) set.add(MEMBER_ROLE);
 		for (const p of permissions) set.add(p.role);
 		return [...set];
 	});

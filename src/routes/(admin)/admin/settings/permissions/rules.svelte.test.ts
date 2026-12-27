@@ -117,10 +117,10 @@ describe('rule matrix', () => {
 		expect(ruled.summaryText('admin', 'read')).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
 	});
 
-	it('lists the site member role once a content type records owners, and offers it content types alone', () => {
+	it('lists the site member role where sites are served, and offers it content types alone', () => {
 		expect(matrix([]).allRoles).not.toContain('site_member');
-		const schemas = [{ name: 'task', with_owner: true }, { name: 'page' }] as Schema[];
-		const m = new RuleMatrix(() => ({ permissions: [], schemas, flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }] }));
+		const schemas = [{ name: 'task' }, { name: 'page' }] as Schema[];
+		const m = new RuleMatrix(() => ({ permissions: [], schemas, flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }], servesSites: true }));
 		expect(m.allRoles).toContain('site_member');
 		expect(m.unruledSchemas('site_member').map((o) => o.value)).toEqual(['page', 'task']);
 		expect(m.unruledSchemas('editor').map((o) => o.value)).toContain('flow:sync');

@@ -38,6 +38,8 @@
 	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { runs } from '#lib/plugins.ts';
 	import {
 		ACTIONS,
 		ACTION_LABEL,
@@ -78,7 +80,7 @@
 
 	// The matrix, its cells and the rule drawer read the rules through one
 	// object, so the index over them is built once per load.
-	const rules = new RuleMatrix(() => data);
+	const rules = new RuleMatrix(() => ({ ...data, servesSites: runs(data.plugins, PLUGIN.builder) }));
 
 	// Set when the read failed. An empty matrix and a failed read look the same
 	// on this screen, so the table is withheld rather than drawn from nothing.
