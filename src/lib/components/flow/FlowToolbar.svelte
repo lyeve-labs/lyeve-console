@@ -49,6 +49,8 @@
 		onask?: (problem: ProblemItem) => void;
 		showPalette: boolean;
 		showInspector: boolean;
+		/** The editor is too narrow to dock the panels, so the toolbar opens them at any window width. */
+		cramped?: boolean;
 		history: { canUndo: boolean; canRedo: boolean };
 		onundo: () => void;
 		onredo: () => void;
@@ -85,6 +87,7 @@
 		onask,
 		showPalette = $bindable(),
 		showInspector = $bindable(),
+		cramped = false,
 		history,
 		onundo,
 		onredo,
@@ -206,9 +209,10 @@
 			{/snippet}
 		</ProblemsMenu>
 		{#snippet actions()}
-			<!-- The panes are overlays up to xl:. Docked at md: they would leave
-			     a 768px window, with the shell's sidebar, no canvas at all. -->
-			<ButtonGroup class="xl:hidden">
+			<!-- The panes are overlays up to xl:, and past it in a cramped editor.
+			     Docked at md: they would leave a 768px window, with the shell's
+			     sidebar, no canvas at all. -->
+			<ButtonGroup class={cramped ? '' : 'xl:hidden'}>
 				<Button variant="ghost" size="sm" aria-label="Node palette" aria-pressed={showPalette} onclick={() => { showPalette = !showPalette; showInspector = false; }}>
 					<PanelLeft size={ICON.sm} />
 				</Button>
