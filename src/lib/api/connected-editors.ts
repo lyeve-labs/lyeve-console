@@ -79,13 +79,17 @@ export interface Settings {
 	form_flows: string[];
 	/** The ids of the sites whose forms post without a signature, from static files with no server. */
 	form_static_sites?: string[];
+	/** The most bytes one page or shared section holds, with its bounds. Absent on an engine that holds every page to one size. */
+	page_bytes?: number;
+	min_page_bytes?: number;
+	max_page_bytes?: number;
 	/** Set when a save shortened the lifetime. */
 	note?: string;
 }
 
 /** A settings change names only what it changes, so two owners editing different fields both keep theirs. */
 export type SettingsPatch = Partial<
-	Pick<Settings, 'allowed' | 'lifetime_days' | 'show_schemas' | 'writes_per_minute' | 'form_schemas' | 'form_flows' | 'form_static_sites'>
+	Pick<Settings, 'allowed' | 'lifetime_days' | 'show_schemas' | 'writes_per_minute' | 'form_schemas' | 'form_flows' | 'form_static_sites' | 'page_bytes'>
 >;
 
 /** A site of the tenant, as the static sites list offers it. */

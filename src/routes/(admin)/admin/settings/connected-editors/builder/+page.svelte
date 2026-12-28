@@ -76,6 +76,8 @@
 	let allowedOn = $derived(settings?.allowed ?? false);
 	let lifetimeSetting = $derived(String(settings?.lifetime_days ?? 90));
 	let writes = $derived(settings?.writes_per_minute ?? 120);
+	const pageKbDrawn = $derived(Math.round((settings?.page_bytes ?? 0) / 1024));
+	let pageKb = $derived(pageKbDrawn);
 	// A schema allowed earlier and deleted since is not offered, so the next save drops it.
 	let shown = $derived((settings?.show_schemas ?? []).filter((s) => data.schemas.includes(s)));
 
@@ -299,7 +301,21 @@
 					error={errorOn('writes_per_minute')}
 				/>
 
-				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'forms', 'form_schemas', 'form_flows', 'form_static_sites'].includes(settingError.field)}
+				{#if settings.page_bytes !== undefined}
+					<input type="hidden" name="page_kb_drawn" value={pageKbDrawn} />
+					<NumberInput
+						id="page-size"
+						name="page_kb"
+						label="Largest page in KB"
+						bind:value={pageKb}
+						min={Math.ceil((settings.min_page_bytes ?? 1024) / 1024)}
+						max={Math.floor((settings.max_page_bytes ?? settings.page_bytes) / 1024)}
+						hint="Applies to each page and shared section. On pages over 1,000 KB, adding or moving a block can take a second or two to show in the preview."
+						error={errorOn('page_bytes')}
+					/>
+				{/if}
+
+				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'page_bytes', 'forms', 'form_schemas', 'form_flows', 'form_static_sites'].includes(settingError.field)}
 					<Alert tone="danger">{settingError.message}</Alert>
 				{/if}
 

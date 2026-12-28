@@ -255,6 +255,31 @@ describe('the settings card', () => {
 		expect((document.querySelector('#writes-per-minute') as HTMLInputElement).value).toBe('120');
 	});
 
+	it('offers the page size in KB within the bounds the engine reports', () => {
+		const sized = { ...SETTINGS, page_bytes: 1024000, min_page_bytes: 512000, max_page_bytes: 10240000 };
+		render(Page, {
+			props: props(
+				{ settings: { ok: true, value: sized } },
+				{ settingError: { field: 'page_bytes', message: 'The page size must be between 500 KB and 9.8 MB.' } },
+			),
+		});
+		const field = document.querySelector('#page-size') as HTMLInputElement;
+		expect([field.value, field.min, field.max]).toEqual(['1000', '500', '10000']);
+		expect(said().split('The page size must be between').length).toBe(2);
+	});
+
+	it('sends the size it drew beside the field, for a stored size that is not a whole KB', () => {
+		const sized = { ...SETTINGS, page_bytes: 1500500, min_page_bytes: 512000, max_page_bytes: 10240000 };
+		render(Page, { props: props({ settings: { ok: true, value: sized } }) });
+		const drawn = document.querySelector('input[name="page_kb_drawn"]') as HTMLInputElement;
+		expect([drawn.value, (document.querySelector('#page-size') as HTMLInputElement).value]).toEqual(['1465', '1465']);
+	});
+
+	it('offers no page size on an engine that reports none', () => {
+		render(Page, { props: props() });
+		expect(document.querySelector('#page-size')).toBeNull();
+	});
+
 	it('lands a refused value on its field', () => {
 		render(Page, {
 			props: props({}, { settingError: { field: 'writes_per_minute', message: 'Writes must be between 1 and 120 a minute.' } }),

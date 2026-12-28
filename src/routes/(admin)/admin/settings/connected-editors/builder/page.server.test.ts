@@ -134,6 +134,24 @@ describe('setting', () => {
 			{ field: 'limits', lifetime_days: '90', writes_per_minute: '120', schemas_offered: '1' },
 			{ lifetime_days: 90, writes_per_minute: 120, show_schemas: [] },
 		],
+		// The page size is typed in KB and saved in bytes.
+		[
+			{ field: 'limits', lifetime_days: '90', writes_per_minute: '120', page_kb: '5120' },
+			{ lifetime_days: 90, writes_per_minute: 120, page_bytes: 5242880 },
+		],
+		[
+			{ field: 'limits', lifetime_days: '90', writes_per_minute: '120', page_kb: '500', page_kb_drawn: '1000' },
+			{ lifetime_days: 90, writes_per_minute: 120, page_bytes: 512000 },
+		],
+		[
+			{ field: 'limits', lifetime_days: '90', writes_per_minute: '120', page_kb: '10000', page_kb_drawn: '1000' },
+			{ lifetime_days: 90, writes_per_minute: 120, page_bytes: 10240000 },
+		],
+		// A size nobody touched stays out of the save.
+		[
+			{ field: 'limits', lifetime_days: '30', writes_per_minute: '120', page_kb: '1465', page_kb_drawn: '1465' },
+			{ lifetime_days: 30, writes_per_minute: 120 },
+		],
 		// A form whose schema list failed to load leaves the schemas as they are.
 		[{ field: 'limits', lifetime_days: '180', writes_per_minute: '10' }, { lifetime_days: 180, writes_per_minute: 10 }],
 	])('saves the switch alone and the other settings together', async (fields, body) => {
@@ -151,6 +169,15 @@ describe('setting', () => {
 			field: 'writes_per_minute',
 			message: 'Writes must be between 1 and 120 a minute.',
 		});
+	});
+
+	it.each(['', '1.5', 'large'])('refuses the page size %j without asking the engine', async (page_kb) => {
+		const { event, calls } = act({ field: 'limits', lifetime_days: '90', writes_per_minute: '60', page_kb }, {});
+		expect(((await actions.setting(event)) as Failure).data.settingError).toEqual({
+			field: 'page_bytes',
+			message: 'Enter a whole number of KB.',
+		});
+		expect(calls).toEqual([]);
 	});
 
 	it('refuses a lifetime the engine does not offer without asking it', async () => {
