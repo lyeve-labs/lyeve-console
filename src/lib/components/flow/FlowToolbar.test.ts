@@ -143,6 +143,13 @@ describe('FlowToolbar controls that leave a narrow row', () => {
 			expect(leaving).not.toBe(control);
 		}
 	});
+
+	it('take the focus toggle and its hint out below 768 pixels, where it changes nothing', () => {
+		const toggle = setup(700).getByRole('button', { name: 'Exit focus mode' });
+		const leaving = toggle.closest('.max-md\\:hidden');
+		expect(leaving?.contains(toggle.parentElement)).toBe(true);
+		expect(leaving).not.toBe(toggle);
+	});
 });
 
 describe('FlowToolbar status hint', () => {

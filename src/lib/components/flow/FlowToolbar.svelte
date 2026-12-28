@@ -230,18 +230,19 @@
 					<Redo2 size={ICON.sm} />
 				</Button>
 			</ButtonGroup>
-			<Button
-				variant="ghost"
-				size="sm"
-				class="hidden md:inline-flex"
-				aria-label={focus ? 'Exit focus mode' : 'Focus mode'}
-				aria-pressed={focus}
-				hint={focus ? 'Exit focus mode (Ctrl+Shift+F). Go to a page with Ctrl+K, or Cmd+K on a Mac.' : 'Focus mode (Ctrl+Shift+F)'}
-				data-testid="focus-toggle"
-				onclick={() => (focus = !focus)}
-			>
-				{#if focus}<Shrink size={ICON.sm} />{:else}<Expand size={ICON.sm} />{/if}
-			</Button>
+			<div class="contents max-md:hidden">
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-label={focus ? 'Exit focus mode' : 'Focus mode'}
+					aria-pressed={focus}
+					hint={focus ? 'Exit focus mode (Ctrl+Shift+F). Go to a page with Ctrl+K, or Cmd+K on a Mac.' : 'Focus mode (Ctrl+Shift+F)'}
+					data-testid="focus-toggle"
+					onclick={() => (focus = !focus)}
+				>
+					{#if focus}<Shrink size={ICON.sm} />{:else}<Expand size={ICON.sm} />{/if}
+				</Button>
+			</div>
 			<!-- The flow's lifecycle, icon-only in the danger tone beside the
 			     primary actions, as the schema builder places its delete. -->
 			<div class="contents @max-[1280px]/flowbar:hidden">
