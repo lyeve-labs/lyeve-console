@@ -161,18 +161,27 @@ export function publiclyReadable(
 	return providers.filter((p) => p.local_public_unsigned);
 }
 
-export function providerTone(
-	p: StorageProvider
-): StatusTone {
+/** Why an enabled provider takes no upload, or nothing when it can. */
+function outOfUse(p: StorageProvider, health: readonly ProviderHealth[] | null): string {
+	if (!health) return '';
+	const status = health.find((h) => h.provider_id === p.id)?.status;
+	if (!status) return 'Could not start';
+	return status === 'unhealthy' ? 'Failing its health check' : '';
+}
+
+export function providerTone(p: StorageProvider, health: readonly ProviderHealth[] | null = null): StatusTone {
 	if (p.credentials_unavailable) return 'danger';
 	if (!p.enabled) return 'neutral';
+	if (outOfUse(p, health)) return 'danger';
 	if (p.local_public_unsigned) return 'warn';
 	return 'success';
 }
 
-export function providerState(p: StorageProvider): string {
+export function providerState(p: StorageProvider, health: readonly ProviderHealth[] | null = null): string {
 	if (p.credentials_unavailable) return 'Credentials cannot be decrypted';
 	if (!p.enabled) return 'Disabled';
+	const why = outOfUse(p, health);
+	if (why) return why;
 	if (p.local_public_unsigned) return 'Serving unsigned URLs';
 	return 'Ready';
 }

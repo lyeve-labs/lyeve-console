@@ -62,10 +62,11 @@ describe('the provider that receives uploads', () => {
 		expect(getByText('Receiving uploads')).toBeTruthy();
 	});
 
-	it('marks none while the only provider fails its health check, and says where uploads go', () => {
+	it('marks none while the only provider fails its health check, and names it on its row', () => {
 		const { container, queryByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'unhealthy' }] }) });
 		expect(queryByText('Receiving uploads')).toBeNull();
 		expect(container.textContent).toContain('No provider here can receive uploads.');
+		expect(container.querySelector('tbody')?.textContent).toContain('Failing its health check');
 	});
 });
 

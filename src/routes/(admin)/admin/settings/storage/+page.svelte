@@ -223,13 +223,11 @@
 
 		{#if active}
 			<p class="text-xs text-muted">
-				New uploads go to <span class="font-medium text-fg">{active.name}</span>, which has
-				{active.cost_weight > 0 ? 'the lowest cost weight' : 'the lowest priority number'} among
-				the providers that can take them.
+				New uploads go to <span class="font-medium text-fg">{active.name}</span>.
 			</p>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider here can receive uploads. Each one is disabled, is failing its health check or has credentials that cannot be decrypted. Until one works, uploads go to the default tenant's providers or the engine's directory.
+				No provider here can receive uploads. Enable or fix one, then test it.
 			</Alert>
 		{/if}
 
@@ -304,7 +302,7 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs text-faint">{targetLabel(p)}</td>
 							<td data-cell="nowrap">
-								<Badge tone={providerTone(p)} dot>{providerState(p)}</Badge>
+								<Badge tone={providerTone(p, data.health)} dot>{providerState(p, data.health)}</Badge>
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
 							<td>

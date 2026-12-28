@@ -108,6 +108,16 @@ describe('providers that look fine and are not', () => {
 		expect(providerState(open)).toContain('unsigned');
 	});
 
+	it('names a provider that is failing its check or never started', () => {
+		const health = [{ provider_id: 'down', status: 'unhealthy' as const }, { provider_id: 'new', status: 'unknown' as const }];
+		const state = (over: Partial<StorageProvider>) => [providerTone(provider(over), health), providerState(provider(over), health)];
+		expect(state({ id: 'down' })).toEqual(['danger', 'Failing its health check']);
+		expect(state({ id: 'absent' })).toEqual(['danger', 'Could not start']);
+		expect(state({ id: 'new' })).toEqual(['success', 'Ready']);
+		expect(state({ id: 'absent', enabled: false })).toEqual(['neutral', 'Disabled']);
+		expect(providerState(provider({ id: 'down' }))).toBe('Ready');
+	});
+
 	// Broken credentials outrank a warning: it cannot serve anything at all.
 	it('lets unusable outrank unsigned', () => {
 		const both = provider({ local_public_unsigned: true, credentials_unavailable: true });
