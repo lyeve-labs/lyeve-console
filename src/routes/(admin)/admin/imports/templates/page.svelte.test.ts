@@ -90,7 +90,7 @@ describe('mapping templates', () => {
 describe('the template drawer', () => {
 	it('opens on the Mapping templates tab', () => {
 		render(TemplatesPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Mapping templates' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Mapping templates' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('says why a new template offers no content type when the list was not read', async () => {

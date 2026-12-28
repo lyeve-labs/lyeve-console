@@ -11,7 +11,6 @@
 	 * keep, and neither page pays to render the other's data.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which half is on screen. */
@@ -26,17 +25,11 @@
 
 	let { active, entries, rules, sinks }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		entries: '/admin/audit-log',
-		retention: '/admin/audit-log/retention',
-		sinks: '/admin/audit-log/sinks'
-	};
-
 	const items = $derived([
-		{ id: 'entries', label: 'Entries', count: entries },
-		{ id: 'retention', label: 'Retention and holds', count: rules },
-		{ id: 'sinks', label: 'Streaming', count: sinks }
+		{ id: 'entries', label: 'Entries', href: '/admin/audit-log', count: entries },
+		{ id: 'retention', label: 'Retention and holds', href: '/admin/audit-log/retention', count: rules },
+		{ id: 'sinks', label: 'Streaming', href: '/admin/audit-log/sinks', count: sinks }
 	]);
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Audit log" />

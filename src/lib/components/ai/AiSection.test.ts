@@ -6,9 +6,6 @@ import AiSection from './AiSection.svelte';
 import Body from './ai-section-body.test.svelte';
 import type { AiGate } from '#lib/api/ai.ts';
 
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (...args: unknown[]) => goto(...args) }));
-
 // The switch's submit handler, as the page hands it to enhance, so a case can
 // answer it the way the settings action would.
 const submits = vi.hoisted(() => [] as unknown[]);
@@ -30,12 +27,19 @@ function setup(gate: AiGate, layoutGate: AiGate = ok, tab = 'providers') {
 }
 
 describe('AiSection', () => {
-	it('renders the five tabs and navigates on a tab', async () => {
-		const { getAllByRole, getByTestId } = setup(ok);
-		expect(getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Providers', 'Prompts', 'Transcripts', 'Prices', 'Settings']);
+	it('links the five tabs to their pages and marks the open one', () => {
+		const { getAllByRole, getByRole, getByTestId } = setup(ok);
+		const strip = getByRole('navigation', { name: 'AI' });
+		expect(getAllByRole('link').map((t) => t.textContent?.trim())).toEqual(['Providers', 'Prompts', 'Transcripts', 'Prices', 'Settings']);
 		expect(getByTestId('body')).toBeTruthy();
-		await fireEvent.click(getAllByRole('tab')[2]);
-		expect(goto).toHaveBeenCalledWith('/admin/ai/transcripts');
+		expect(getAllByRole('link').map((t) => t.getAttribute('href'))).toEqual([
+			'/admin/ai/providers',
+			'/admin/ai/prompts',
+			'/admin/ai/transcripts',
+			'/admin/ai/prices',
+			'/admin/ai/settings',
+		]);
+		expect([...strip.querySelectorAll('[aria-current="page"]')].map((t) => t.textContent?.trim())).toEqual(['Providers']);
 	});
 
 	it('shows the license refusal when locked', () => {

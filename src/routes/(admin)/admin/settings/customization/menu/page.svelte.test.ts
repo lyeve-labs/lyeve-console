@@ -32,7 +32,7 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 describe('the menu tab', () => {
 	it('opens on the Menu tab of the customization strip', () => {
 		render(MenuPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Menu' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Menu' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('gives the links section a level 2 heading under the page title', () => {

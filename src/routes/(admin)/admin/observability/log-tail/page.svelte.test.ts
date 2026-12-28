@@ -309,8 +309,8 @@ describe('Live log tail filters', () => {
 describe('the live log tail page', () => {
 	it('carries the observability tabs with Live log tail marked', () => {
 		const { getByRole } = render(LogTailPage, { props: props() });
-		expect(getByRole('tab', { name: 'Live log tail' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Live log tail' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
 	});
 });
 

@@ -7,7 +7,6 @@
 	 * section under it.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -16,15 +15,10 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		history: '/admin/imports',
-		templates: '/admin/imports/templates',
-	};
-
 	const items = [
-		{ id: 'history', label: 'History' },
-		{ id: 'templates', label: 'Mapping templates' },
+		{ id: 'history', label: 'History', href: '/admin/imports' },
+		{ id: 'templates', label: 'Mapping templates', href: '/admin/imports/templates' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Imports" />

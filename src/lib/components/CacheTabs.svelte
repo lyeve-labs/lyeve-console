@@ -7,7 +7,6 @@
 	 * and form actions, so the stored list pages without reloading the rest.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -20,17 +19,11 @@
 
 	let { active, rules, stored }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		overview: '/admin/observability/cache',
-		rules: '/admin/observability/cache/rules',
-		stored: '/admin/observability/cache/stored',
-	};
-
 	const items = $derived([
-		{ id: 'overview', label: 'Overview' },
-		{ id: 'rules', label: 'Response cache rules', count: rules },
-		{ id: 'stored', label: 'Stored', count: stored },
+		{ id: 'overview', label: 'Overview', href: '/admin/observability/cache' },
+		{ id: 'rules', label: 'Response cache rules', href: '/admin/observability/cache/rules', count: rules },
+		{ id: 'stored', label: 'Stored', href: '/admin/observability/cache/stored', count: stored },
 	]);
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Cache" />

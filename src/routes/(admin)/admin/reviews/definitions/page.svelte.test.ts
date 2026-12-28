@@ -60,7 +60,7 @@ describe('definitions page', () => {
 
 	it('opens on the Definitions tab', () => {
 		render(DefinitionsPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'Definitions' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Definitions' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('names the read that failed, never the first-run state', () => {

@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (href: string) => goto(href) }));
+import { afterEach, describe, expect, it } from 'vitest';
 
 import RateLimitTabs from './RateLimitTabs.svelte';
 
-afterEach(() => {
-	cleanup();
-	goto.mockClear();
-});
+afterEach(cleanup);
 
-const labels = (container: HTMLElement) => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
+const labels = (container: HTMLElement) => [...container.querySelectorAll('a[data-tab]')].map((t) => t.textContent?.trim());
 
 /*
  * An admin opens the limits and the live counters too, so the strip names all
@@ -22,13 +16,14 @@ describe('RateLimitTabs', () => {
 	it.each(['limits', 'live', 'tenant', 'refusals'] as const)('names all four pages on %s', (active) => {
 		const { container } = render(RateLimitTabs, { props: { active } });
 		expect(labels(container)).toEqual(['Limits', 'Right now', 'Tenant controls', 'Refusal history']);
-		expect(container.querySelector('[aria-selected="true"]')).not.toBeNull();
+		expect(container.querySelector('[aria-current="page"]')).not.toBeNull();
 	});
 
 	it('marks the page that is on screen', () => {
 		const { getByRole } = render(RateLimitTabs, { props: { active: 'refusals' } });
-		expect(getByRole('tab', { name: 'Refusal history' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Limits' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('navigation', { name: 'Rate limits' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Refusal history' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Limits' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it.each([
@@ -36,11 +31,9 @@ describe('RateLimitTabs', () => {
 		['Right now', '/admin/settings/rate-limits/live'],
 		['Tenant controls', '/admin/settings/rate-limits/tenant'],
 		['Refusal history', '/admin/settings/rate-limits/tenant/refusals'],
-	])('navigates to %s rather than swapping a panel', async (name, href) => {
+	])('links to %s rather than swapping a panel', (name, href) => {
 		const active = name === 'Limits' ? 'live' : 'limits';
 		const { getByRole } = render(RateLimitTabs, { props: { active } });
-		getByRole('tab', { name }).click();
-		await Promise.resolve();
-		expect(goto).toHaveBeenCalledWith(href);
+		expect(getByRole('link', { name }).getAttribute('href')).toBe(href);
 	});
 });

@@ -321,7 +321,7 @@ describe('every nested page names the way back', () => {
 			state.page.url = new URL(url ?? 'http://localhost/admin');
 			const { container, unmount } = render(component, { props: { data: data ?? {}, form: null } as never });
 			const back = container.querySelector('[data-testid="page-back"]') as HTMLAnchorElement;
-			const crumb = container.querySelector('nav[aria-label] a, nav[aria-label] li');
+			const crumb = container.querySelector('nav[aria-label="Breadcrumb"] a, nav[aria-label="Breadcrumb"] li');
 			if (crumb) {
 				const first = crumb.textContent?.trim();
 				expect(first, `${back.textContent?.trim()} repeated as the first crumb`).not.toBe(back.textContent?.trim());

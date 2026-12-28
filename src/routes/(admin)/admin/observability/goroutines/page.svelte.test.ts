@@ -234,8 +234,8 @@ describe('Goroutine engine', () => {
 describe('the goroutine engine page', () => {
 	it('carries the observability tabs with Goroutine engine marked', () => {
 		const { getByRole } = render(GoroutinesPage, { props: props() });
-		expect(getByRole('tab', { name: 'Goroutine engine' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Goroutine engine' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it('offers one refresh for the page, in the header', () => {

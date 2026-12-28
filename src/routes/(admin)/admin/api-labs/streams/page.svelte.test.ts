@@ -18,7 +18,7 @@ const props = () => ({ data: { user: { roles: ['admin'] } } as never });
 describe('the Streams lab', () => {
 	it('opens the stream lab under its own tab', () => {
 		const { getByRole } = render(StreamsLab, { props: props() });
-		expect(getByRole('tab', { name: 'Streams' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Streams' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	// There is no sandbox on any lab, so every tab says so.

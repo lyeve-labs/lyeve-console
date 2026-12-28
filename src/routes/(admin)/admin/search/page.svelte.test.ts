@@ -55,7 +55,7 @@ describe('Search page results panel', () => {
 
 	it('opens on the Search tab', () => {
 		render(SearchPage, { props: { data: data() as never } });
-		expect(screen.getByRole('tab', { name: 'Search' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Search' }).getAttribute('aria-current')).toBe('page');
 	});
 });
 

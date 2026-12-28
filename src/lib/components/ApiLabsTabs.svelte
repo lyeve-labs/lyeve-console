@@ -8,7 +8,6 @@
 	 * it from everyone else.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which lab is on screen. */
@@ -19,19 +18,12 @@
 
 	let { active, superAdmin }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		rest: '/admin/api-labs',
-		graphql: '/admin/api-labs/graphql',
-		grpc: '/admin/api-labs/grpc',
-		streams: '/admin/api-labs/streams'
-	};
-
 	const items = $derived([
-		{ id: 'rest', label: 'REST' },
-		{ id: 'graphql', label: 'GraphQL' },
-		...(superAdmin ? [{ id: 'grpc', label: 'gRPC' }] : []),
-		{ id: 'streams', label: 'Streams' }
+		{ id: 'rest', label: 'REST', href: '/admin/api-labs' },
+		{ id: 'graphql', label: 'GraphQL', href: '/admin/api-labs/graphql' },
+		...(superAdmin ? [{ id: 'grpc', label: 'gRPC', href: '/admin/api-labs/grpc' }] : []),
+		{ id: 'streams', label: 'Streams', href: '/admin/api-labs/streams' }
 	]);
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="API labs" />

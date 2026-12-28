@@ -70,8 +70,8 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 describe('the page', () => {
 	it('carries the strip with Builder settings marked', () => {
 		render(Page, { props: props() });
-		const tab = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Builder settings');
-		expect(tab?.getAttribute('aria-selected')).toBe('true');
+		const tab = [...document.querySelectorAll('a[data-tab]')].find((t) => t.textContent?.trim() === 'Builder settings');
+		expect(tab?.getAttribute('aria-current')).toBe('page');
 	});
 
 	it('shows four skeleton rows while the settings load', () => {

@@ -39,7 +39,7 @@ describe('the profiler memory page', () => {
 
 	it('carries the profiler tabs with Memory marked', () => {
 		const { getByRole } = render(MemoryPage, props(ok(MEMORY)));
-		expect(getByRole('tab', { name: 'Memory' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Memory' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('resets through its own action, with the refresh beside it', () => {

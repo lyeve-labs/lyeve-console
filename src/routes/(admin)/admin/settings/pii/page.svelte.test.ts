@@ -48,7 +48,7 @@ describe('PII masking gate', () => {
 describe('PII masking rules', () => {
 	it('carries the strip with Rules marked, and leaves the reads to their own page', () => {
 		const { getByRole, container } = render(PiiPage, { props: props() });
-		expect(getByRole('tab', { name: 'Rules' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Rules' }).getAttribute('aria-current')).toBe('page');
 		expect(container.querySelector('#pii-narrow')).toBeNull();
 	});
 

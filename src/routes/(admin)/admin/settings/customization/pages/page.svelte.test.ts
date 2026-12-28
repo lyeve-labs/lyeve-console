@@ -33,7 +33,7 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 describe('the pages tab', () => {
 	it('opens on the Pages tab of the customization strip', () => {
 		render(PagesPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Pages' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Pages' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('says the engine did not answer rather than that there are no pages', () => {

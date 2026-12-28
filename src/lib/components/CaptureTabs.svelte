@@ -8,7 +8,6 @@
 	 * link somebody can keep.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -23,17 +22,11 @@
 
 	let { active, captures, rules, sets }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		captures: '/admin/observability/captures',
-		rules: '/admin/observability/captures/rules',
-		sets: '/admin/observability/captures/sets',
-	};
-
 	const items = $derived([
-		{ id: 'captures', label: 'Captures', count: captures },
-		{ id: 'rules', label: 'Capture rules', count: rules },
-		{ id: 'sets', label: 'Replay sets', count: sets },
+		{ id: 'captures', label: 'Captures', href: '/admin/observability/captures', count: captures },
+		{ id: 'rules', label: 'Capture rules', href: '/admin/observability/captures/rules', count: rules },
+		{ id: 'sets', label: 'Replay sets', href: '/admin/observability/captures/sets', count: sets },
 	]);
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Request capture" />

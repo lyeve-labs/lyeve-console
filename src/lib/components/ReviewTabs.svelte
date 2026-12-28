@@ -8,7 +8,6 @@
 	 * so the strip draws only for an administrator.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -19,17 +18,12 @@
 
 	let { active, operator }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		assignments: '/admin/reviews',
-		definitions: '/admin/reviews/definitions',
-	};
-
 	const items = [
-		{ id: 'assignments', label: 'Assignments' },
-		{ id: 'definitions', label: 'Definitions' },
+		{ id: 'assignments', label: 'Assignments', href: '/admin/reviews' },
+		{ id: 'definitions', label: 'Definitions', href: '/admin/reviews/definitions' },
 	];
 </script>
 
 {#if operator}
-	<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+	<Tabs {items} {active} label="Reviews" />
 {/if}

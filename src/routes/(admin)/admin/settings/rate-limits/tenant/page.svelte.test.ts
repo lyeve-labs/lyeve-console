@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
@@ -51,8 +51,9 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 describe('tenant rate limits', () => {
 	it('offers all four tabs with this one marked', () => {
 		render(TenantPage, { props: props() });
-		expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Limits', 'Right now', 'Tenant controls', 'Refusal history']);
-		expect(screen.getByRole('tab', { name: 'Tenant controls' }).getAttribute('aria-selected')).toBe('true');
+		const strip = screen.getByRole('navigation', { name: 'Rate limits' });
+		expect(within(strip).getAllByRole('link').map((t) => t.textContent?.trim())).toEqual(['Limits', 'Right now', 'Tenant controls', 'Refusal history']);
+		expect(screen.getByRole('link', { name: 'Tenant controls' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it("says the tenant runs on the engine's limit until it has its own", () => {

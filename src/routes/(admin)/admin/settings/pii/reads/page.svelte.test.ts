@@ -39,8 +39,8 @@ describe('PII unmasked reads gate', () => {
 
 	it('carries the strip with Unmasked reads marked, whatever the gate', () => {
 		const { getByRole } = render(ReadsPage, { props: props({ gate: { state: 'absent' }, entries: [] }) });
-		expect(getByRole('tab', { name: 'Unmasked reads' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Rules' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Unmasked reads' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Rules' })).toBeTruthy();
 	});
 });
 
@@ -106,6 +106,6 @@ describe('PII unmasked reads pager', () => {
 		const { container } = render(ReadsPage, { props: props({ entries: [], total: 0, q: 'phone' }) });
 		expect(said(container)).toContain('No unmasked reads match this search');
 		expect(said(container)).not.toContain('No unmasked reads yet');
-		expect(container.querySelector('a[href="/admin/settings/pii/reads"]')?.textContent?.trim()).toBe('Clear search');
+		expect(container.querySelector('a[href="/admin/settings/pii/reads"]:not([data-tab])')?.textContent?.trim()).toBe('Clear search');
 	});
 });

@@ -73,7 +73,7 @@ describe('reviews page', () => {
 	it('opens on the Assignments tab under the Beta badge', () => {
 		render(ReviewsPage, { props: { data: data() } });
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
-		expect(screen.getByRole('tab', { name: 'Assignments' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Assignments' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('lists an assignment with its stage, status, overdue due date and a link to the entry', () => {
@@ -146,7 +146,7 @@ describe('reviews page', () => {
 
 	it('hides the definitions from a reviewer who is not an operator', () => {
 		render(ReviewsPage, { props: { data: data({ operator: false, definitions: [] }) } });
-		expect(screen.queryByRole('tab', { name: 'Definitions' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Definitions' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /New definition/ })).toBeNull();
 		expect(screen.getByTestId('assignment-row')).toBeTruthy();
 	});

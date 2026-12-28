@@ -9,7 +9,6 @@
 	 * links and carry no strip.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which route is on screen. */
@@ -18,17 +17,11 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		overview: '/admin/observability',
-		goroutines: '/admin/observability/goroutines',
-		'log-tail': '/admin/observability/log-tail',
-	};
-
 	const items = [
-		{ id: 'overview', label: 'Overview' },
-		{ id: 'goroutines', label: 'Goroutine engine' },
-		{ id: 'log-tail', label: 'Live log tail' },
+		{ id: 'overview', label: 'Overview', href: '/admin/observability' },
+		{ id: 'goroutines', label: 'Goroutine engine', href: '/admin/observability/goroutines' },
+		{ id: 'log-tail', label: 'Live log tail', href: '/admin/observability/log-tail' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Observability" />

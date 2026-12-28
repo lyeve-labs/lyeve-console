@@ -46,7 +46,7 @@ describe('the profiler capture page', () => {
 
 	it('carries the profiler tabs with Profiles marked', () => {
 		const { getByRole } = render(CapturePage, props());
-		expect(getByRole('tab', { name: 'Profiles' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Profiles' }).getAttribute('aria-current')).toBe('page');
 	});
 });
 

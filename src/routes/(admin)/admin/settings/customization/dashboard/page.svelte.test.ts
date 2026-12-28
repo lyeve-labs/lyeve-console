@@ -240,7 +240,7 @@ describe('the page above the dashboard', () => {
 		const { container } = render(EditorPage, { props: tab({}, { pagesError: 'Could not save the dashboard page. Try again.' }) });
 		const alert = screen.getByText('Could not save the dashboard page. Try again.');
 		const following = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-		expect(following(screen.getByRole('tablist'), alert)).toBe(true);
+		expect(following(screen.getByRole('navigation', { name: 'Customization' }), alert)).toBe(true);
 		expect(following(alert, container.querySelector('#home-page')!)).toBe(true);
 	});
 
