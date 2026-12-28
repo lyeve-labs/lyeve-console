@@ -41,9 +41,8 @@ afterEach(() => {
 });
 
 /** Runs the captured submit function and hands it one action result. */
-async function submit(result: ActionResult): Promise<void> {
-	const started = forms.submits[0];
-	const done = (await started({} as never)) as (arg: { result: ActionResult }) => Promise<void>;
+async function submit(result: ActionResult, form = 0): Promise<void> {
+	const done = (await forms.submits[form]({ cancel: vi.fn() } as never)) as (arg: { result: ActionResult }) => Promise<void>;
 	await done({ result });
 }
 
@@ -259,7 +258,7 @@ describe('DbStatus', () => {
 	it('opens again to give the reason when it was closed while the apply ran', async () => {
 		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
-		const done = (await forms.submits[0]({} as never)) as (arg: { result: ActionResult }) => Promise<void>;
+		const done = (await forms.submits[0]({ cancel: vi.fn() } as never)) as (arg: { result: ActionResult }) => Promise<void>;
 		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -333,6 +332,131 @@ describe('DbStatus', () => {
 		leaving.remove();
 		await done;
 		await waitFor(() => expect(live.textContent).toBe('Migrations applied.'));
+	});
+});
+
+/*
+ * The engine takes a statement the database refused off the queue, so the
+ * count alone reads as a database in step while its column is still there.
+ */
+describe('DbStatus with a failed migration', () => {
+	const failed = [
+		{ schema_name: 'posts', version: 3, description: 'drop column _posts.title' },
+		{ schema_name: 'pages', version: 8, description: 'drop column _pages.body' },
+	];
+	const form = (name: string) => screen.getByRole('button', { name }).closest('form') as HTMLFormElement;
+
+	it('names the failure where an empty queue would read as done', async () => {
+		render(DbStatus, { props: { pending: 0, failed: failed.slice(0, 1), redirectTo: '/admin' } });
+
+		expect(screen.queryByRole('img', { name: 'No migrations waiting.' })).toBeNull();
+		const chip = screen.getByRole('button', { name: '1 failed migration' });
+		expect(chip.getAttribute('title')).toBe('1 migration failed');
+
+		await fireEvent.click(chip);
+		const dialog = screen.getByRole('dialog', { name: 'Failed migrations' });
+		expect(within(dialog).getByText('drop column _posts.title')).toBeTruthy();
+		expect(within(dialog).queryByText('No statements to run.')).toBeNull();
+		expect(within(dialog).queryByRole('button', { name: /^Apply/ })).toBeNull();
+	});
+
+	it('names the failed and the waiting ones together, and applies only the waiting ones', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(2), failed, redirectTo: '/admin' } });
+		const chip = screen.getByRole('button', { name: '2 failed migrations, 1 pending' });
+		expect(chip.getAttribute('title')).toBe('2 migrations failed, 1 migration waiting to be applied');
+
+		await fireEvent.click(chip);
+		const dialog = screen.getByRole('dialog', { name: 'Apply 1 pending migration' });
+		expect(within(within(dialog).getByRole('region', { name: 'Failed migrations' })).getAllByRole('listitem')).toHaveLength(2);
+		const expected = document.querySelector('#db-status-apply input[name="expected"]') as HTMLInputElement;
+		expect(JSON.parse(expected.value)).toEqual(['add column _pages.slug']);
+	});
+
+	it('posts the statement by its content type and version', async () => {
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		const retry = form('Try again: drop column _pages.body');
+		expect(retry.getAttribute('action')).toBe('/admin?/retryMigration');
+		expect(Object.fromEntries(new FormData(retry))).toEqual({ schema_name: 'pages', version: '8' });
+		expect(form('Dismiss: drop column _pages.body').getAttribute('action')).toBe('/admin?/dismissMigration');
+	});
+
+	// The apply form comes last in the dialog, after two forms for each statement.
+	it('reads the list again after a retry, and asks before the statement runs', async () => {
+		const { rerender } = render(DbStatus, { props: { pending: 0, failed: failed.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		const live = screen.getByTestId('db-status-settled');
+		expect(live.getAttribute('aria-live')).toBe('polite');
+		expect(live.textContent).toBe('');
+		nav.invalidate.mockImplementationOnce(async () => rerender({ pending: 1, items: queue.slice(0, 1), failed: [] }));
+
+		await submit({ type: 'success', status: 200, location: '/admin' });
+
+		expect(nav.invalidate).toHaveBeenCalledWith('app:migrations');
+		const dialog = screen.getByRole('dialog', { name: 'Apply 1 pending migration' });
+		expect(within(dialog).queryByRole('region', { name: 'Failed migrations' })).toBeNull();
+		expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(live.textContent).toBe('Migration put back in the queue.'));
+	});
+
+	it('turns green once the last one is dismissed', async () => {
+		const { rerender } = render(DbStatus, { props: { pending: 0, failed: failed.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		nav.invalidate.mockImplementationOnce(async () => rerender({ pending: 0, items: [], failed: [] }));
+
+		await submit({ type: 'success', status: 200, location: '/admin' }, 1);
+
+		expect(screen.getByTestId('db-status').getAttribute('aria-label')).toBe('No migrations waiting.');
+		expect(document.activeElement).toBe(screen.getByTestId('db-status-close'));
+		await waitFor(() => expect(screen.getByTestId('db-status-settled').textContent).toBe('Migration dismissed.'));
+	});
+
+	// The region inside the dialog leaves with it.
+	it('says the outcome outside the dialog to a reader who closed it first', async () => {
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		const answer = (await forms.submits[1]({ cancel: vi.fn() } as never)) as unknown as (input: { result: unknown }) => Promise<void>;
+		await fireEvent.click(screen.getByTestId('db-status-close'));
+
+		await answer({ result: { type: 'success', status: 200, location: '/admin' } });
+
+		await waitFor(() => expect(screen.getByTestId('db-status-live').textContent).toBe('Migration dismissed.'));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('gives the reason in the dialog when the decision was refused', async () => {
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit({ type: 'failure', status: 409, location: '/admin', data: { error: 'Review it again.' } });
+
+		expect(nav.invalidate).toHaveBeenCalledWith('app:migrations');
+		expect(within(screen.getByRole('dialog')).getByText('Review it again.')).toBeTruthy();
+		expect(screen.getByTestId('db-status-settled').textContent).toBe('');
+	});
+
+	it('claims no outcome when no answer came back', async () => {
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit({ type: 'error', error: { status: 500, message: 'offline' } });
+
+		expect(screen.getByText('Could not confirm whether your change was saved. Check your connection, then reload the page to see the list again.')).toBeTruthy();
+		expect(nav.invalidate).not.toHaveBeenCalled();
+	});
+
+	it('takes no apply and no second decision while one is on its way', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(2), failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		await forms.submits[0]({ cancel: vi.fn() } as never);
+		expect(screen.getByRole('button', { name: 'Try again: drop column _posts.title' }).getAttribute('aria-disabled')).toBe('true');
+
+		for (const other of forms.submits.slice(1)) {
+			const cancel = vi.fn();
+			await other({ cancel } as never);
+			expect(cancel).toHaveBeenCalled();
+		}
 	});
 });
 

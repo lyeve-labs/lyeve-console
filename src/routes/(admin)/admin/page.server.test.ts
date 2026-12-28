@@ -40,6 +40,8 @@ const QUEUED = ['drop column _posts.title'];
  *
  * `apply` is what the engine answers the write with, so a case can make the
  * migration succeed or be refused with the sentence the engine would send.
+ * `failed` is left out for an engine that does not list the statements that
+ * failed.
  */
 function applyEvent(
 	fields: Record<string, string>,
@@ -47,7 +49,8 @@ function applyEvent(
 		apply = json({ applied: 2 }),
 		user = superAdmin,
 		queued = QUEUED,
-	}: { apply?: Response; user?: unknown; queued?: string[] } = {}
+		failed,
+	}: { apply?: Response; user?: unknown; queued?: string[]; failed?: unknown[] } = {}
 ) {
 	const seen: { url: string; method: string | undefined }[] = [];
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -55,7 +58,7 @@ function applyEvent(
 		if (String(url).includes('/api/admin/auth/me')) return json(user);
 		if (String(url).includes('/api/admin/migrate/apply')) return apply.clone();
 		if (String(url).includes('/api/admin/migrate')) {
-			return json({ pending: queued.length, items: queued.map((description) => ({ schema_name: 'posts', description })) });
+			return json({ pending: queued.length, items: queued.map((description) => ({ schema_name: 'posts', description })), failed });
 		}
 		return json({});
 	}) as unknown as typeof globalThis.fetch;
@@ -189,6 +192,14 @@ describe('admin dashboard applyMigrations action', () => {
 		expect(result.data.error).toBe('Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 	});
 
+	it('points at the list of failed migrations when the engine sends one', async () => {
+		const { event } = applyEvent({ redirectTo: '/admin' }, { apply: json({ error: 'migration failed' }, 500), failed: [] });
+
+		const result = (await actions.applyMigrations(event)) as { data: { error: string } };
+
+		expect(result.data.error).toBe('Could not finish applying the migrations. If one of them failed, it is listed below.');
+	});
+
 	it('refuses a session that may not apply migrations', async () => {
 		const { seen, event } = applyEvent(
 			{ redirectTo: '/admin' },
@@ -206,6 +217,62 @@ describe('admin dashboard applyMigrations action', () => {
 
 		await expect(actions.applyMigrations(event)).rejects.toMatchObject({ status: 403 });
 		expect(seen.some((r) => r.url.includes('/api/admin/migrate/apply'))).toBe(false);
+	});
+});
+
+describe('admin dashboard actions on a failed migration', () => {
+	/** One post about version 3 of posts, answered with `answer`. */
+	function settleEvent(answer: () => Response, user: unknown = superAdmin) {
+		const posts: string[] = [];
+		const form = new FormData();
+		form.set('schema_name', 'posts');
+		form.set('version', '3');
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			if (String(url).includes('/api/admin/auth/me')) return json(user);
+			if (init?.method === 'POST') posts.push(new URL(String(url), 'http://localhost').pathname);
+			return answer();
+		}) as unknown as typeof globalThis.fetch;
+		const event = { fetch, cookies: mockCookies(), request: { formData: async () => form }, url: new URL('http://localhost/admin') };
+		return { posts, event: event as never };
+	}
+	const done = () => new Response(null, { status: 204 });
+
+	it.each([
+		['retryMigration', 'retry'],
+		['dismissMigration', 'dismiss'],
+	])('%s posts the statement the form names', async (action, verb) => {
+		const { posts, event } = settleEvent(done);
+
+		expect(await actions[action](event)).toBeUndefined();
+
+		expect(posts).toEqual([`/api/admin/migrate/failed/posts/3/${verb}`]);
+	});
+
+	it.each([
+		['retryMigration', 'Could not put the migration back in the queue. Try again.'],
+		['dismissMigration', 'Could not dismiss the migration. Try again.'],
+	])('%s says what could not be done', async (action, sentence) => {
+		const { event } = settleEvent(() => json({ error: 'pq: connection refused' }, 503));
+
+		const result = (await actions[action](event)) as { data: { error: string } };
+
+		expect(result.data.error).toBe(sentence);
+	});
+
+	it('says the list changed when someone else decided first', async () => {
+		const { event } = settleEvent(() => json({ error: 'failed migration not found', code: 'not_found' }, 404));
+
+		const result = (await actions.retryMigration(event)) as { status: number; data: { error: string } };
+
+		expect(result.status).toBe(409);
+		expect(result.data.error).toBe('Someone changed the migration queue after you opened it. Review it again.');
+	});
+
+	it.each(['retryMigration', 'dismissMigration'])('%s refuses an admin before the engine is asked', async (action) => {
+		const { posts, event } = settleEvent(done, admin);
+
+		await expect(actions[action](event)).rejects.toMatchObject({ status: 403 });
+		expect(posts).toEqual([]);
 	});
 });
 
