@@ -149,7 +149,7 @@
 	}
 
 	const save = submitter(() => (drawerOpen = false));
-	const active = $derived(activeProvider(data.providers));
+	const active = $derived(activeProvider(data.providers, data.health));
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
 
@@ -229,7 +229,7 @@
 			</p>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider can receive uploads. Each one is disabled or has credentials that cannot be decrypted.
+				No provider here can receive uploads. Each one is disabled, is failing its health check or has credentials that cannot be decrypted. Until one works, uploads go to the default tenant's providers or the engine's directory.
 			</Alert>
 		{/if}
 

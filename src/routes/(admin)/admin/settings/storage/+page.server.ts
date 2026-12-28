@@ -9,10 +9,12 @@ import {
 	deleteProvider,
 	providerBodyFrom,
 	updateProvider,
+	listHealth,
 	listProviders,
 	testMessage,
 	testPassed,
 	testProvider,
+	type ProviderHealth,
 	type StorageProvider,
 } from '#lib/api/storage.ts';
 import { type Gate, GATE_OK, gateOf } from '#lib/api/gate.ts';
@@ -27,17 +29,22 @@ export const load: PageServerLoad = async (event) => {
 
 	const client = authedClient(event);
 	let providers: StorageProvider[] = [];
+	let health: ProviderHealth[] | null = null;
 	// The shell says why the page is unavailable while its plugin does not run.
 	let gate: Gate = notRunning(plugins, PLUGIN.storage) ? { state: 'absent' } : GATE_OK;
 	if (gate.state === 'ok') {
 		try {
-			providers = rowsOf(await listProviders(client));
+			// Health only decides which provider the page marks, so the list still
+			// shows without it.
+			const [list, report] = await Promise.all([listProviders(client), listHealth(client).catch(() => null)]);
+			providers = rowsOf(list);
+			health = report;
 		} catch (err) {
 			gate = gateOf(err, 'Could not load storage providers.');
 		}
 	}
 
-	return { providers, gate, canConfigure };
+	return { providers, health, gate, canConfigure };
 };
 
 export const actions: Actions = {

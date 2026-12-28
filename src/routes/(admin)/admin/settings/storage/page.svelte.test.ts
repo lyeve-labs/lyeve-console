@@ -56,6 +56,19 @@ describe('Storage controls by role', () => {
 	});
 });
 
+describe('the provider that receives uploads', () => {
+	it('marks the provider in use', () => {
+		const { getByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'healthy' }] }) });
+		expect(getByText('Receiving uploads')).toBeTruthy();
+	});
+
+	it('marks none while the only provider fails its health check, and says where uploads go', () => {
+		const { container, queryByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'unhealthy' }] }) });
+		expect(queryByText('Receiving uploads')).toBeNull();
+		expect(container.textContent).toContain('No provider here can receive uploads.');
+	});
+});
+
 describe('the provider drawer', () => {
 	const failed = { action: 'create', providerError: 'Could not create the provider. Try again.' };
 

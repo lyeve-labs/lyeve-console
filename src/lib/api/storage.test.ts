@@ -67,6 +67,27 @@ describe('which provider receives uploads', () => {
 		expect(activeProvider([provider({ enabled: false })])).toBeNull();
 		expect(activeProvider([])).toBeNull();
 	});
+
+	// The list arrives oldest first, and the engine breaks a tie by id.
+	it('gives a tie on priority or on cost to the lower id', () => {
+		const tied = (cost_weight: number) => [provider({ id: 'b', priority: 0, cost_weight }), provider({ id: 'a', priority: 0, cost_weight })];
+		expect(activeProvider(tied(0))?.id).toBe('a');
+		expect(activeProvider(tied(2))?.id).toBe('a');
+	});
+
+	it('passes over a provider that is failing or not loaded', () => {
+		const providers = [provider({ id: 'down', priority: 0 }), provider({ id: 'absent', priority: 1 }), provider({ id: 'up', priority: 2 })];
+		const health = [{ provider_id: 'down', status: 'unhealthy' as const }, { provider_id: 'up', status: 'degraded' as const }];
+		expect(activeProvider(providers, health)?.id).toBe('up');
+		expect(activeProvider(providers.slice(0, 2), health)).toBeNull();
+	});
+
+	it('prefers a checked provider, and names an unchecked one when it is all there is', () => {
+		const providers = [provider({ id: 'new', priority: 0, cost_weight: 0 }), provider({ id: 'old', priority: 9, cost_weight: 0 })];
+		const health = [{ provider_id: 'new', status: 'unknown' as const }, { provider_id: 'old', status: 'healthy' as const }];
+		expect(activeProvider(providers, health)?.id).toBe('old');
+		expect(activeProvider(providers.slice(0, 1), health)?.id).toBe('new');
+	});
 });
 
 describe('providers that look fine and are not', () => {

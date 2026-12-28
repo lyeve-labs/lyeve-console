@@ -19,6 +19,7 @@ import { inSentence } from './gate';
 import type { ListEnvelope } from './list';
 
 const PROVIDERS_URL = '/api/admin/storage/providers';
+const HEALTH_URL = '/api/admin/storage/health';
 
 export const PROVIDER_TYPES = ['s3', 'gcs', 'azure_blob', 'minio', 'local'] as const;
 export type ProviderType = (typeof PROVIDER_TYPES)[number];
@@ -68,6 +69,17 @@ export async function listProviders(client: HttpClient): Promise<ListEnvelope<St
 	return client.get<ListEnvelope<StorageProvider>>(PROVIDERS_URL);
 }
 
+/** What the last health check found for one loaded provider. */
+export interface ProviderHealth {
+	provider_id: string;
+	status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy';
+}
+
+export async function listHealth(client: HttpClient): Promise<ProviderHealth[]> {
+	const { providers } = await client.get<{ providers: ProviderHealth[] }>(HEALTH_URL);
+	return providers;
+}
+
 export async function testProvider(client: HttpClient, id: string): Promise<TestResult> {
 	return client.post<TestResult>(`${PROVIDERS_URL}/${encodeURIComponent(id)}/test`, {});
 }
@@ -98,24 +110,30 @@ export function testMessage(result: TestResult | null | undefined): string {
 /**
  * The provider a new upload goes to.
  *
- * The plugin picks by cost before priority: among enabled providers, the
- * lowest cost weight above zero wins, and only when none carries a weight
- * does the lowest priority number win. The list says which one is actually
- * receiving writes rather than leaving somebody to work it out from a column
- * of integers.
+ * It follows the engine's own choice. A provider that is disabled, unreadable,
+ * not loaded or failing its health check takes nothing. Of the rest, those a
+ * health check has passed come before those it has not reached. Among them the
+ * lowest cost weight above zero wins, and only when none carries a weight does
+ * the lowest priority number win. A tie goes to the lower id.
+ *
+ * Without a health report, every enabled provider with readable credentials
+ * counts as checked.
  */
 export function activeProvider(
-	providers: readonly StorageProvider[]
+	providers: readonly StorageProvider[],
+	health: readonly ProviderHealth[] | null = null,
 ): StorageProvider | null {
-	const usable = providers.filter((p) => p.enabled && !p.credentials_unavailable);
-	if (usable.length === 0) return null;
-	const weighted = usable.filter((p) => p.cost_weight > 0);
+	const status = health && new Map(health.map((h) => [h.provider_id, h.status]));
+	const usable = providers
+		.filter((p) => p.enabled && !p.credentials_unavailable)
+		.filter((p) => !status || (status.has(p.id) && status.get(p.id) !== 'unhealthy'))
+		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1));
+	const checked = status ? usable.filter((p) => status.get(p.id) !== 'unknown') : usable;
+	const weighted = checked.filter((p) => p.cost_weight > 0);
 	if (weighted.length > 0) {
-		return weighted.reduce((best, p) =>
-			p.cost_weight < best.cost_weight || (p.cost_weight === best.cost_weight && p.priority < best.priority) ? p : best,
-		);
+		return weighted.reduce((best, p) => (p.cost_weight < best.cost_weight ? p : best));
 	}
-	return usable.reduce((best, p) => (p.priority < best.priority ? p : best));
+	return checked[0] ?? usable[0] ?? null;
 }
 
 /**
