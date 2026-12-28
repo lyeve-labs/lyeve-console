@@ -186,7 +186,7 @@ describe('admin dashboard applyMigrations action', () => {
 
 		const result = (await actions.applyMigrations(event)) as { data: { error: string } };
 
-		expect(result.data.error).toBe('Could not apply the migrations. Try again.');
+		expect(result.data.error).toBe('Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 	});
 
 	it('refuses a session that may not apply migrations', async () => {
