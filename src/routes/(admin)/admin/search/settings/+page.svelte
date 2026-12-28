@@ -40,15 +40,14 @@
 	};
 
 	let ruleDrawer = $state<PublicRuleDrawer>();
-	let ruleOpen = $state(false);
 	const ruleFailures = drawerFailure(() => form, ['publicRule']);
-	let ruleOf = $state('');
+	let ruleLate = $state(false);
 	const ruleFailure = $derived(
 		ruleFailures.drawer as { id?: string; error?: string; fields?: Record<string, string>; refused?: Refusal } | null,
 	);
-	// A save can fail after its drawer closed, so a failure shows in the drawer
-	// of its own content type and above the list otherwise.
-	const drawerRuleFailure = $derived(ruleOpen && ruleFailure?.id === ruleOf ? ruleFailure : null);
+	// A save that failed after its drawer closed shows above the list, and any
+	// other in the drawer that sent it.
+	const drawerRuleFailure = $derived(ruleLate ? null : ruleFailure);
 	const RULE_INCOMPLETE = 'Could not save the rule. Complete each condition, then save again.';
 </script>
 
@@ -110,7 +109,7 @@
 						<SectionHeading level={3}>What visitors can find</SectionHeading>
 						{#if form && 'ruleSaved' in form}
 							<Alert tone="success" autoDismiss>Rule saved.</Alert>
-						{:else if ruleFailure && !drawerRuleFailure}
+						{:else if ruleFailure && ruleLate}
 							<Alert tone="danger" title={ruleFailure.id}>{ruleFailure.error ?? RULE_INCOMPLETE}</Alert>
 						{/if}
 						<ul class="flex flex-col divide-y divide-line border-y border-line">
@@ -141,8 +140,7 @@
 					</div>
 					<PublicRuleDrawer
 						bind:this={ruleDrawer}
-						bind:open={ruleOpen}
-						bind:editing={ruleOf}
+						bind:late={ruleLate}
 						{permissionsAvailable}
 						canEditPermissions={data.canReindex}
 						error={drawerRuleFailure?.error}

@@ -172,7 +172,7 @@ describe('What visitors can find', () => {
 
 	it('says what a search of each public type exposes', () => {
 		const { container } = page(listed('blog', limited(['summary'], { status: ['approved'] })));
-		expect(container.textContent).toContain('Visitors can search title, tags and summary in published entries where status is "approved".');
+		expect(container.textContent).toContain('Visitors can search title and summary and see the tags in published entries where status is "approved".');
 	});
 
 	it('asks for a newer plugin where the plugin has no rules', () => {
@@ -324,12 +324,43 @@ describe('What visitors can find', () => {
 		['what to do', { fields: { 'field-0': 'Choose a field.' } }, 'Complete each condition, then save again.'],
 	])('shows a late failure above the list with its content type and %s', async (_what, failed, sentence) => {
 		const { rerender, container } = page(two(), null, { schemas: ok([BLOG, NEWS]) });
+		await open('blog');
+		const late = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
 		await open('news');
-		await rerender({ form: { action: 'publicRule', id: 'blog', ...failed } as never });
+		await late({ result: { type: 'failure' }, update: () => rerender({ form: { action: 'publicRule', id: 'blog', ...failed } as never }) });
+		await tick();
 		expect(screen.getByRole('dialog').textContent).not.toContain('Could not save');
 		expect(screen.getByRole('dialog').textContent).not.toContain('attention');
 		const alert = [...container.querySelectorAll('[role="alert"]')].find((a) => a.textContent?.includes(sentence));
 		expect(alert?.textContent).toContain('blog');
+	});
+
+	it('leaves the focus in the drawer opened after a save that ends late', async () => {
+		page(two(), null, { schemas: ok([BLOG, NEWS]) });
+		await open('blog');
+		const late = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		await open('news');
+		const radio = screen.getByRole('radio', { name: /Only what you choose/ });
+		radio.focus();
+		await late({ result: { type: 'success' }, update: async () => radio.blur() });
+		expect(document.activeElement).toBe(radio);
+	});
+
+	it('does not repeat above the list a refusal its drawer already showed', async () => {
+		const { rerender, container } = page(listed('blog'));
+		await edit();
+		const refused = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		await refused({ result: { type: 'failure' }, update: () => rerender({ form: { action: 'publicRule', id: 'blog', fields: { 'field-0': 'Choose a field.' } } as never }) });
+		expect(screen.getByRole('dialog').textContent).toContain('1 field needs attention.');
+		screen.getByRole('button', { name: 'Cancel' }).click();
+		await tick();
+		expect(container.textContent).not.toContain('Complete each condition');
+	});
+
+	it('says a rule did not load rather than reading another object for it', () => {
+		const odd = { name: 'constructor', fields: [text('title')] };
+		const { container } = page(ok({ schemas: ['constructor'], rules: {}, permissionsAvailable: true }), null, { schemas: ok([odd]) });
+		expect(container.textContent).toContain('Could not load this rule.');
 	});
 
 	it('returns the focus to the button that opened a saved rule', async () => {

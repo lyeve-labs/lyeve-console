@@ -203,7 +203,7 @@ describe('the rule of a public content type', () => {
 			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: '"text" is private, so a public search rule may not name it', code: 'unprocessable' }, 422),
 		});
 
-		expect(((await actions.publicRule(e)) as Failure).data.error).toBe('"text" is private, so a public search rule may not name it');
+		expect(((await actions.publicRule(e)) as Failure).data).toMatchObject({ id: 'comments', error: '"text" is private, so a public search rule may not name it' });
 	});
 
 	it('says a type that left the list can no longer be searched', async () => {
@@ -211,7 +211,9 @@ describe('the rule of a public content type', () => {
 			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: 'not found', code: 'not_found' }, 404),
 		});
 
-		expect(((await actions.publicRule(e)) as Failure).data.error).toContain('Visitors can no longer search this content type.');
+		const { data } = (await actions.publicRule(e)) as Failure;
+		expect(data.id).toBe('comments');
+		expect(data.error).toContain('Visitors can no longer search this content type.');
 	});
 
 	it('keeps outage detail out of the message', async () => {

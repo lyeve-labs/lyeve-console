@@ -24,26 +24,25 @@
 
 	/** The rule of one public content type, opened through `edit`. */
 	let {
-		open = $bindable(false),
-		editing = $bindable(''),
+		late = $bindable(false),
 		permissionsAvailable,
 		canEditPermissions = false,
 		error = undefined,
 		fields: fieldErrors = {},
 		refused = null,
 	}: {
-		open?: boolean;
-		/** The content type whose rule was opened last. */
-		editing?: string;
+		/** The last failed save ended after its drawer closed, so the page shows it. */
+		late?: boolean;
 		permissionsAvailable: boolean;
 		canEditPermissions?: boolean;
-		/** A failed save, already filtered by the page to this content type and to after it opened. */
+		/** A failed save, already filtered by the page to this drawer and to after it opened. */
 		error?: string;
 		fields?: Record<string, string>;
 		refused?: Refusal | null;
 	} = $props();
 
 	const drawerEdits = unsavedEdits();
+	let open = $state(false);
 
 	interface Row {
 		key: number;
@@ -117,7 +116,6 @@
 	export function edit(of: Schema, rule: PublicRule) {
 		opener = document.activeElement;
 		opening++;
-		editing = of.name;
 		type = of;
 		stored = rule;
 		source = rule.source;
@@ -153,9 +151,12 @@
 			// The reader may have closed this drawer, and opened another, before
 			// the answer came. Neither is this save's to close.
 			const stillOpen = open && opening === sentFrom;
+			late = !stillOpen;
+			// Applying a success moves the focus to the body.
+			const focus = stillOpen ? opener : document.activeElement;
 			if (stillOpen && result.type !== 'failure') open = false;
 			await update({ reset: false });
-			if (stillOpen && result.type === 'success' && opener instanceof HTMLElement) opener.focus();
+			if (result.type === 'success' && focus instanceof HTMLElement) focus.focus();
 		};
 	});
 </script>
@@ -175,7 +176,7 @@
 				<MultiSelect
 					id="rule-fields"
 					label="Fields"
-					hint={titleIsPrivate ? 'A search always matches the tags too.' : 'A search always matches the title and the tags too.'}
+					hint={titleIsPrivate ? 'Results also show the tags, and a search may match them.' : 'A search always matches the title too. Results also show the tags, and a search may match them.'}
 					placeholder="Choose fields"
 					searchable
 					options={fieldOptions}
@@ -191,7 +192,7 @@
 							label="Field"
 							placeholder="Choose a field"
 							options={conditionOptions(row)}
-							error={row.field === '' ? fieldErrors[`field-${i}`] : undefined}
+							error={row.field === '' || row.field === '__proto__' ? fieldErrors[`field-${i}`] : undefined}
 							bind:value={() => row.field, (name) => changeField(row, name ?? '')}
 						/>
 						{#if row.kept}

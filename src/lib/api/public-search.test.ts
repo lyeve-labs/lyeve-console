@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient, Schema } from '@lyeve-labs/client';
 import { exposureText, getPublicSearch, postedRule, type PublicRule } from './public-search';
 
-const type = (more: Partial<Schema> = {}) => ({ name: 'comments', fields: [], ...more }) as unknown as Schema;
+const type = (more: Partial<Schema> = {}) => ({ name: 'comments', fields: [{ name: 'status' }, { name: 'lang', private: true }], ...more }) as unknown as Schema;
 
 function rule(source: PublicRule['source'], effective: Partial<PublicRule['effective']> = {}): PublicRule {
 	return { source, fields: [], condition: {}, effective: { answers: true, restricted: true, fields: [], condition: {}, ...effective } };
@@ -16,6 +16,12 @@ describe('getPublicSearch', () => {
 		expect(await read({ schemas: ['comments'], rules, permissions_available: true })).toEqual({ schemas: ['comments'], rules, permissionsAvailable: true });
 	});
 
+	it('leaves out a rule the page cannot be sent', async () => {
+		const stored = JSON.parse('{"__proto__":["a"]}') as Record<string, string[]>;
+		const rules = { news: rule('all'), comments: { ...rule('search'), condition: stored } };
+		expect((await read({ schemas: ['comments', 'news'], rules })).rules).toEqual({ news: rules.news });
+	});
+
 	it('tells a plugin without rules from one whose list is empty', async () => {
 		expect(await read({ schemas: ['comments'] })).toEqual({ schemas: ['comments'], rules: null, permissionsAvailable: false });
 	});
@@ -27,21 +33,26 @@ describe('exposureText', () => {
 	it.each<[string, PublicRule, string]>([
 		['no limit', rule('all', { restricted: false, fields: null, condition: null }), 'Visitors can search every field in every published entry.'],
 		['private fields', rule('all', { fields: ['text'] }), 'Visitors can search every field that is not private in every published entry.'],
-		['no chosen field', rule('search'), 'Visitors can search title and tags in every published entry.'],
-		['a title named twice', rule('search', { fields: ['text', 'title'] }), 'Visitors can search title, tags and text in every published entry.'],
-		['a hidden title', rule('permissions', { fields: ['text'], hide_title: true }), 'Visitors can search tags and text in every published entry.'],
-		['many fields', rule('search', { fields: many }), 'Visitors can search title, tags, f0, f1, f2, f3 and 5 more fields in every published entry.'],
+		['no chosen field', rule('search'), 'Visitors can search title and see the tags in every published entry.'],
+		['a title named twice', rule('search', { fields: ['text', 'title'] }), 'Visitors can search title and text and see the tags in every published entry.'],
+		['a hidden title', rule('permissions', { fields: ['text'], hide_title: true }), 'Visitors can search text and see the tags in every published entry.'],
+		['a hidden title and no field', rule('permissions', { hide_title: true }), 'Visitors can find entries by their tags at most, in every published entry.'],
+		['many fields', rule('search', { fields: many }), 'Visitors can search title, f0, f1, f2, f3, f4 and 4 more fields and see the tags in every published entry.'],
 		[
 			'a condition',
 			rule('search', { condition: { status: ['approved', 'featured'], lang: ['en'] } }),
-			'Visitors can search title and tags in published entries where status is "approved" or "featured", and lang is "en".',
+			'Visitors can search title and see the tags in published entries where status is "approved" or "featured", and lang is "en".',
 		],
-		['a blank value and one that holds an or', rule('search', { condition: { lang: ['', 'en or de'] } }), 'Visitors can search title and tags in published entries where lang is empty or "en or de".'],
-		['a field named tags', rule('search', { fields: ['tags', 'text'] }), 'Visitors can search title, tags and text in every published entry.'],
+		['a blank value and one that holds an or', rule('search', { condition: { lang: ['', 'en or de', 'a" or "b'] } }), 'Visitors can search title and see the tags in published entries where lang is empty, "en or de" or "a\\" or \\"b".'],
 		[
 			'a condition whose field was made private',
 			{ ...rule('search', { condition: { lang: [] } }), condition: { lang: ['en'] } },
 			'Visitors find no entries, because the condition uses lang, which is private or no longer exists.',
+		],
+		[
+			'a visitors condition on a field the type lacks',
+			rule('permissions', { fields: ['text'], condition: { old: [] } }),
+			'Visitors find no entries, because the condition uses old, which this content type does not have.',
 		],
 		['a condition with no value', rule('search', { condition: { status: [] } }), 'Visitors find no entries, because the condition on status allows no value.'],
 	])('words a rule with %s', (_name, r, sentence) => {
@@ -76,10 +87,11 @@ describe('postedRule', () => {
 		expect(postedRule(raw)?.fields).toEqual({ 'field-0': 'Choose a field.', 'field-1': 'Choose a field.' });
 	});
 
-	// Assigned to a plain object, the condition would vanish and the rule widen.
-	it('keeps a condition on a field named __proto__', () => {
+	// Assigned to a plain object the condition would vanish and the rule widen,
+	// and once saved it would keep the settings page from loading.
+	it('refuses a condition on a field named __proto__', () => {
 		const posted = postedRule('{"source":"search","fields":[],"conditions":[{"field":"__proto__","values":["a"]}]}');
-		expect(JSON.stringify(posted?.rule.condition)).toBe('{"__proto__":["a"]}');
+		expect(posted?.fields).toEqual({ 'field-0': 'Choose another field. A condition cannot use this one.' });
 	});
 
 	it.each([

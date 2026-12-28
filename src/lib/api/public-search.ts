@@ -42,13 +42,19 @@ export interface PublicSearch {
 	permissionsAvailable: boolean;
 }
 
+const holdsProto = (rule: PublicRule) =>
+	[rule.condition, rule.effective.condition].some((c) => c && Object.hasOwn(c, '__proto__'));
+
 export async function getPublicSearch(client: HttpClient): Promise<PublicSearch> {
 	const res = await client.get<{
 		schemas?: string[] | null;
 		rules?: Record<string, PublicRule> | null;
 		permissions_available?: boolean;
 	}>('/api/admin/search/public-schemas');
-	return { schemas: res.schemas ?? [], rules: res.rules ?? null, permissionsAvailable: res.permissions_available === true };
+	// SvelteKit cannot send an object with a __proto__ key to the page, so a
+	// rule that holds one is left out, and the page says it did not load.
+	const rules = res.rules && Object.fromEntries(Object.entries(res.rules).filter(([, rule]) => !holdsProto(rule)));
+	return { schemas: res.schemas ?? [], rules: rules ?? null, permissionsAvailable: res.permissions_available === true };
 }
 
 export function setPublicSchemas(client: HttpClient, schemas: string[]): Promise<string[]> {
@@ -71,9 +77,9 @@ function listed(items: string[], last: string): string {
 	return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`;
 }
 
-/** The values a condition allows, each quoted so that a blank or an "or" inside one cannot mislead. */
+/** The values a condition allows, each quoted and escaped so that a blank, a quote or an "or" inside one cannot mislead. */
 export function valuesText(values: string[]): string {
-	return listed(values.map((v) => (v === '' ? 'empty' : `"${v}"`)), 'or');
+	return listed(values.map((v) => (v === '' ? 'empty' : JSON.stringify(v))), 'or');
 }
 
 function whyClosed(rule: PublicRule, type: Schema | undefined, permissionsAvailable: boolean): string {
@@ -84,6 +90,11 @@ function whyClosed(rule: PublicRule, type: Schema | undefined, permissionsAvaila
 	return 'the search engine in use cannot apply its rule';
 }
 
+function whichEntries(condition: [string, string[]][]): string {
+	if (condition.length === 0) return 'every published entry';
+	return `published entries where ${condition.map(([field, values]) => `${field} is ${valuesText(values)}`).join(', and ')}`;
+}
+
 /** What visitors can find in one public type, in one sentence. */
 export function exposureText(rule: PublicRule, type: Schema | undefined, permissionsAvailable: boolean): string {
 	const { answers, restricted, hide_title } = rule.effective;
@@ -92,27 +103,31 @@ export function exposureText(rule: PublicRule, type: Schema | undefined, permiss
 	const condition = Object.entries(rule.effective.condition ?? {});
 	const shut = condition.find(([, values]) => values.length === 0);
 	if (shut) {
+		const name = shut[0];
+		if (type && !type.fields.some((f) => f.name === name)) {
+			return `Visitors find no entries, because the condition uses ${name}, which this content type does not have.`;
+		}
 		// A rule that still stores values for the field had them set aside,
-		// because the field was made private or removed after the save.
-		const setAside = Object.entries(rule.condition ?? {}).some(([field, values]) => field === shut[0] && values.length > 0);
+		// because the field was made private after the save.
+		const setAside = Object.entries(rule.condition ?? {}).some(([field, values]) => field === name && values.length > 0);
 		return setAside
-			? `Visitors find no entries, because the condition uses ${shut[0]}, which is private or no longer exists.`
-			: `Visitors find no entries, because the condition on ${shut[0]} allows no value.`;
+			? `Visitors find no entries, because the condition uses ${name}, which is private or no longer exists.`
+			: `Visitors find no entries, because the condition on ${name} allows no value.`;
 	}
 
 	let what: string;
 	if (rule.source === 'all') {
 		what = restricted ? 'every field that is not private' : 'every field';
 	} else {
-		const names = [...(hide_title ? [] : ['title']), 'tags', ...(rule.effective.fields ?? []).filter((f) => f !== 'title' && f !== 'tags')];
+		// Whether a search matches the tags depends on the database, and every
+		// result shows them, so the sentence says only what is true on each.
+		const names = [...(hide_title ? [] : ['title']), ...(rule.effective.fields ?? []).filter((f) => f !== 'title')];
 		const rest = names.length - NAMED_FIELDS;
 		what = listed(rest > 1 ? [...names.slice(0, NAMED_FIELDS), `${rest} more fields`] : names, 'and');
+		if (what === '') return `Visitors can find entries by their tags at most, in ${whichEntries(condition)}.`;
+		what += ' and see the tags';
 	}
-	const which =
-		condition.length === 0
-			? 'every published entry'
-			: `published entries where ${condition.map(([field, values]) => `${field} is ${valuesText(values)}`).join(', and ')}`;
-	return `Visitors can search ${what} in ${which}.`;
+	return `Visitors can search ${what} in ${whichEntries(condition)}.`;
 }
 
 /** One condition as the form edits and posts it. */
@@ -152,10 +167,10 @@ export function postedRule(raw: string): { rule: PublicRuleInput; fields: Record
 			continue;
 		}
 		if (condition.has(row.field)) return null;
+		if (row.field === '__proto__') fields[`field-${i}`] = 'Choose another field. A condition cannot use this one.';
 		if (row.values.length === 0) fields[`values-${i}`] = 'Choose or enter at least one value.';
 		condition.set(row.field, row.values);
 	}
-	// Assigning a field named __proto__ to an object would lose it.
 	rule.condition = Object.fromEntries(condition);
 	return { rule, fields };
 }
