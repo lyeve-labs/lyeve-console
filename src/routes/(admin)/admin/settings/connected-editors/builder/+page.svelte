@@ -76,7 +76,8 @@
 	let allowedOn = $derived(settings?.allowed ?? false);
 	let lifetimeSetting = $derived(String(settings?.lifetime_days ?? 90));
 	let writes = $derived(settings?.writes_per_minute ?? 120);
-	let pageKb = $derived(Math.round((settings?.page_bytes ?? 0) / 1024));
+	const pageKbDrawn = $derived(Math.round((settings?.page_bytes ?? 0) / 1024));
+	let pageKb = $derived(pageKbDrawn);
 	// A schema allowed earlier and deleted since is not offered, so the next save drops it.
 	let shown = $derived((settings?.show_schemas ?? []).filter((s) => data.schemas.includes(s)));
 
@@ -301,6 +302,7 @@
 				/>
 
 				{#if settings.page_bytes !== undefined}
+					<input type="hidden" name="page_kb_drawn" value={pageKbDrawn} />
 					<NumberInput
 						id="page-size"
 						name="page_kb"
@@ -308,7 +310,7 @@
 						bind:value={pageKb}
 						min={Math.ceil((settings.min_page_bytes ?? 1024) / 1024)}
 						max={Math.floor((settings.max_page_bytes ?? settings.page_bytes) / 1024)}
-						hint="Applies to each page and shared section. Large pages take longer to edit and to load for visitors."
+						hint="Applies to each page and shared section. On pages over 1,000 KB, adding or moving a block can take a second or two to show in the preview."
 						error={errorOn('page_bytes')}
 					/>
 				{/if}

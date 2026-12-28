@@ -268,6 +268,13 @@ describe('the settings card', () => {
 		expect(said().split('The page size must be between').length).toBe(2);
 	});
 
+	it('sends the size it drew beside the field, for a stored size that is not a whole KB', () => {
+		const sized = { ...SETTINGS, page_bytes: 1500500, min_page_bytes: 512000, max_page_bytes: 10240000 };
+		render(Page, { props: props({ settings: { ok: true, value: sized } }) });
+		const drawn = document.querySelector('input[name="page_kb_drawn"]') as HTMLInputElement;
+		expect([drawn.value, (document.querySelector('#page-size') as HTMLInputElement).value]).toEqual(['1465', '1465']);
+	});
+
 	it('offers no page size on an engine that reports none', () => {
 		render(Page, { props: props() });
 		expect(document.querySelector('#page-size')).toBeNull();
