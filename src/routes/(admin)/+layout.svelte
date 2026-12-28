@@ -291,8 +291,9 @@
 				onclick={() => (assistantOpen = !assistantOpen)}
 			>
 				<Sparkles size={ICON.sm} aria-hidden="true" />
-				<!-- A phone's header has room for the icon alone. -->
-				<span class="hidden sm:inline">Assistant</span>
+				<!-- Below xl the header has room for the icon alone, and the
+				     button's hint names it. -->
+				<span class="hidden xl:inline">Assistant</span>
 			</Button>
 		{/if}
 		<!-- Absent for a session that cannot apply a migration: the engine refuses

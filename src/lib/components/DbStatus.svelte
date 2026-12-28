@@ -89,10 +89,11 @@
 		};
 	};
 
-	// Below sm the words leave the screen and stay with a screen reader. Each
-	// state keeps an icon of its own shape, so the status never says which
-	// state it is in by color alone.
-	const words = 'sr-only sm:not-sr-only';
+	// Below xl the header has no room for the word beside its other actions, so
+	// it leaves the screen and stays with a screen reader. Each state keeps an
+	// icon of its own shape, so the status never says which state it is in by
+	// color alone.
+	const words = 'sr-only xl:not-sr-only';
 </script>
 
 {#if pending === null || pending === 0}

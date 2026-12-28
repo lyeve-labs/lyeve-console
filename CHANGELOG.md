@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A flow node whose connection points carry no names no longer shows a blank band above its summary, and the arrow of a connection keeps one size and ends at the edge of the point it leads to.
 - Pressing a problem in the flow editor while the inspector is folded brings its node into view beside the inspector.
 - The Focus mode button no longer shows in a window narrower than 768 pixels, where it changes nothing.
+- The header's buttons no longer cover the one that opens or folds the sidebar in windows of 640 to 1024 pixels. They did so most of all while a migration was pending, and the page scrolled sideways. In a window narrower than 1280 pixels, Assistant now shows its icon alone, with its name on hover, and a pending migration shows its count.
 
 ### Removed
 
