@@ -216,9 +216,11 @@
 	 * Takes the reader to what an error names: the node is selected, so the
 	 * inspector shows the field it is about, and brought into view. An error
 	 * on the flow itself or its trigger shows the flow settings, which is
-	 * what the inspector holds with nothing selected.
+	 * what the inspector holds with nothing selected. An inspector that was
+	 * folded takes its width from the canvas, so it opens before the canvas
+	 * judges what is in view.
 	 */
-	function focusProblem(err: ValidationError) {
+	async function focusProblem(err: ValidationError) {
 		const onNode = !!err.node_id && err.node_id !== 'trigger' && !!nodeById(definition, err.node_id);
 		selected = onNode ? { kind: 'node', id: err.node_id as string } : null;
 		inspectorOpen = true;
@@ -226,6 +228,7 @@
 			showInspector = true;
 			showPalette = false;
 		}
+		await tick();
 		canvas?.reveal(onNode ? (err.node_id as string) : 'trigger');
 	}
 

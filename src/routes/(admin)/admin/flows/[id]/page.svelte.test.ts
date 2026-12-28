@@ -1240,6 +1240,19 @@ describe('the room the editor has', () => {
 		expect(getByTestId('panel-inspector').inert).toBe(false);
 	});
 
+	it('brings what a problem names into view once the inspector has its room', async () => {
+		const { getByRole, getByLabelText } = setup({ errors: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] });
+		await fireEvent.click(getByRole('button', { name: 'Collapse Inspector' }));
+		const open = () => getByLabelText('Inspector', { selector: 'aside' }).getAttribute('data-open');
+		const seen: string[] = [];
+		const push = vi.spyOn(moves, 'push').mockImplementation((move) => seen.push(`${move}, inspector open: ${open()}`));
+		await fireEvent.click(getByRole('button', { name: '1 problem' }));
+		await fireEvent.click(getByRole('button', { name: /left_key|Left key/ }));
+		await tick();
+		push.mockRestore();
+		expect(seen).toEqual(['reveal join, inspector open: true']);
+	});
+
 	it.each([
 		['docked in focus mode, which takes the sidebar too', '1', DOCK_MIN - 224, DOCK_MIN],
 		['floating in focus mode', '1', DOCK_MIN - 225, DOCK_MIN - 1],

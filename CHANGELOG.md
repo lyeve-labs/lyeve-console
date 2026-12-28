@@ -40,6 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A screen reader meets each section of the flow palette once. Each category was announced as two nested regions.
 - The width lock in the header of the schema, flow and API reference panes shows its name on hover and keyboard focus.
 - In the flow editor, what you type for a node stays with that node. A JSON setting, a header or an id still being typed when you pressed another node was saved into the node you pressed, and pressing the trigger lost it. The settings panel also no longer keeps the fields of the node or trigger you selected before, or of the type a node had before an undo.
+- In the flow editor, what you have in the middle of the canvas stays in the middle, at your zoom, when you fold the sidebar or a side panel, or resize the window. The flow slid off center, and in a narrower window part of it left the canvas.
+- A flow node whose connection points carry no names no longer shows a blank band above its summary, and the arrow of a connection keeps one size and ends at the edge of the point it leads to.
+- Pressing a problem in the flow editor while the inspector is folded brings its node into view beside the inspector.
+- The Focus mode button no longer shows in a window narrower than 768 pixels, where it changes nothing.
 
 ### Removed
 
