@@ -155,76 +155,129 @@ describe('DbStatus', () => {
 
 		await submit({ type: 'failure', status: 400, location: '/admin', data: {} });
 
-		await waitFor(() => expect(screen.getByText('Could not apply the migrations. Try again.')).toBeTruthy());
+		await waitFor(() => expect(screen.getByText('Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.')).toBeTruthy());
 	});
 
-	it('reports a request that never arrived', async () => {
+	it('claims no outcome when no answer came back', async () => {
 		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
 
 		await submit({ type: 'error', error: { status: 500, message: 'offline' } });
 
-		await waitFor(() => expect(screen.getByText('Could not apply the migrations. Check your connection and try again.')).toBeTruthy());
+		await waitFor(() => expect(screen.getByText('Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.')).toBeTruthy());
 	});
 
 	/*
-	 * Orca speaks none of a region marked as a status, and no screen reader
-	 * announces a region that arrives holding its text, so the failure lands
-	 * in a region that was on the page and empty before the apply.
+	 * The header is one row, and a sentence in it runs over the button that
+	 * opens the navigation, so the reason is drawn in the dialog. No screen
+	 * reader announces a region that arrives holding its text, so it lands in
+	 * one that was in the dialog and empty before the apply.
 	 */
-	it('announces a failed sync from a live region mounted empty', async () => {
-		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
-		const live = screen.getByTestId('db-status-live');
-		expect(live.tagName).toBe('DIV');
-		expect(live.getAttribute('aria-live')).toBe('polite');
-		expect(live.getAttribute('aria-atomic')).toBe('true');
-		expect(live.hasAttribute('role')).toBe(false);
-		expect(live.textContent).toBe('');
-
+	it('gives the reason once, in the dialog, from a live region mounted empty', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
+		const live = screen.getByRole('dialog').querySelector('[aria-live="assertive"]') as HTMLElement;
+		expect(live.textContent?.trim()).toBe('');
+
 		await submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
 
-		await waitFor(() => expect(live.textContent).toBe('migration 059 failed'));
-		expect(screen.getByTestId('db-status-live')).toBe(live);
-		// The region is the message a sighted reader sees, so nothing hides it
-		// from a screen reader and nothing repeats it.
-		expect(live.hasAttribute('aria-hidden')).toBe(false);
-		expect(live.className).toContain('empty:sr-only');
+		expect(screen.getByRole('dialog').contains(live)).toBe(true);
+		expect(within(live).getByText('migration 059 failed')).toBeTruthy();
 		expect(screen.getAllByText('migration 059 failed')).toHaveLength(1);
-		expect(document.querySelector('[role="status"]')).toBeNull();
+		expect(screen.getByTestId('db-status-live').textContent).toBe('');
+		expect(screen.getByTestId('db-status').getAttribute('title')).toBe('1 migration waiting to be applied');
 	});
 
-	// Focus returns to the chip when the dialog's exit ends, and Orca in Chrome
-	// can drop a sentence that arrives during the exit in favor of that move.
-	it('says the failure only once the closing dialog has left', async () => {
-		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
-		const live = screen.getByTestId('db-status-live');
+	// The statements before the one that failed have run and the engine takes
+	// the failed one off the queue, so the list the dialog opened with is wrong.
+	// Focus leaves the apply button, because a second Enter on it would run the
+	// new list before anyone read it.
+	it('lists the queue as it stands after a failure, with focus off the apply button', async () => {
+		const { rerender } = render(DbStatus, { props: { pending: 3, items: queue, redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
-		// jsdom plays no exit, so a leaving dialog is stood in by hand.
-		const leaving = document.createElement('div');
-		leaving.setAttribute('aria-modal', 'true');
-		leaving.setAttribute('inert', '');
-		document.body.append(leaving);
+		screen.getByRole('button', { name: 'Apply 3 migrations' }).focus();
+		nav.invalidate.mockImplementationOnce(async () => rerender({ pending: 1, items: queue.slice(2) }));
+
+		await submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
+
+		expect(nav.invalidate).toHaveBeenCalledWith('app:migrations');
+		const dialog = screen.getByRole('dialog', { name: 'Apply 1 pending migration' });
+		expect(within(dialog).getByText('migration 059 failed')).toBeTruthy();
+		expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+		expect(within(dialog).getByText('add column _pages.slug')).toBeTruthy();
+		expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+	});
+
+	it('takes no second apply while the queue is read again', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		const apply = screen.getByRole('button', { name: 'Apply 1 migration' });
+		let read = () => {};
+		nav.invalidate.mockImplementationOnce(() => new Promise<void>((resolve) => (read = resolve)));
 
 		const done = submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
-		await new Promise((r) => setTimeout(r, 10));
-		expect(live.textContent).toBe('');
+		await waitFor(() => expect(nav.invalidate).toHaveBeenCalled());
+		expect(apply.getAttribute('aria-disabled')).toBe('true');
 
-		leaving.remove();
+		read();
 		await done;
-		await waitFor(() => expect(live.textContent).toBe('migration 059 failed'));
+		expect(apply.hasAttribute('aria-disabled')).toBe(false);
 	});
 
-	// Focus returns to the chip after the dialog leaves, and Firefox reads the
-	// chip's title as its description, so a title holding the failure makes a
-	// screen reader say it a second time.
-	it('keeps the failure out of the chip it returns focus to', async () => {
-		render(DbStatus, { props: { pending: 2, redirectTo: '/admin' } });
+	// The dialog goes with neither the last statement nor an engine that stops
+	// answering, because the reason would go with it.
+	it.each([
+		[0, 'No statements to run.'],
+		[null, 'Could not check for migrations.'],
+	])('keeps the reason on screen when the queue reads %s after it', async (pending, sentence) => {
+		const { rerender } = render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
-		await submit({ type: 'failure', status: 409, location: '/admin', data: { error: 'The queue changed since it was listed. Review it again.' } });
+		screen.getByRole('button', { name: 'Apply 1 migration' }).focus();
+		nav.invalidate.mockImplementationOnce(async () => rerender({ pending, items: [] }));
 
-		await waitFor(() => expect(screen.getByTestId('db-status-live').textContent).toBe('The queue changed since it was listed. Review it again.'));
-		expect(screen.getByTestId('db-status').getAttribute('title')).toBe('2 migrations waiting to be applied');
+		await submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
+
+		const dialog = screen.getByRole('dialog', { name: 'Pending migrations' });
+		expect(within(dialog).getByText('migration 059 failed')).toBeTruthy();
+		expect(within(dialog).getByText(sentence, { exact: false })).toBeTruthy();
+		expect(within(dialog).queryByRole('button', { name: /^Apply/ })).toBeNull();
+		// The button that held focus is gone, and focus on the page behind the
+		// dialog is lost to a keyboard.
+		expect(document.activeElement).toBe(screen.getByTestId('db-status-close'));
+	});
+
+	// Nothing answered, and reading the shell again would replace the page with
+	// an error page.
+	it('leaves the queue alone when no answer came back', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		await submit({ type: 'error', error: { status: 500, message: 'offline' } });
+		expect(nav.invalidate).not.toHaveBeenCalled();
+		expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+	});
+
+	it('opens again to give the reason when it was closed while the apply ran', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		const done = (await forms.submits[0]({} as never)) as (arg: { result: ActionResult }) => Promise<void>;
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+		await done({ result: { type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } } });
+
+		expect(within(screen.getByRole('dialog')).getByText('migration 059 failed')).toBeTruthy();
+	});
+
+	it('opens without the reason of an earlier apply', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		await submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+		await fireEvent.click(screen.getByTestId('db-status'));
+		expect(screen.getByRole('dialog')).toBeTruthy();
+		expect(screen.queryByText('migration 059 failed')).toBeNull();
 	});
 
 	// The action redirects so that a submission without JavaScript lands
@@ -236,21 +289,50 @@ describe('DbStatus', () => {
 		await submit({ type: 'redirect', status: 303, location: '/admin/schema' });
 
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
-		expect(screen.queryByText('Could not apply the migrations. Check your connection and try again.')).toBeNull();
+		expect(screen.queryByText('Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.')).toBeNull();
 	});
 
-	// The chip turns to synced, which a screen reader is not told, so the
-	// region that speaks a failure speaks the success too, for a screen
-	// reader only, since the chip already shows it.
-	it('announces applied migrations from the same region, to a screen reader only', async () => {
+	/*
+	 * The chip turns to an icon, which a screen reader is not told, so a region
+	 * in the header speaks the success, to a screen reader only. Orca speaks
+	 * none of a region marked as a status.
+	 */
+	it('announces applied migrations to a screen reader only', async () => {
 		render(DbStatus, { props: { pending: 2, redirectTo: '/admin/schema' } });
 		const live = screen.getByTestId('db-status-live');
+		expect(live.tagName).toBe('DIV');
+		expect(live.getAttribute('aria-live')).toBe('polite');
+		expect(live.getAttribute('aria-atomic')).toBe('true');
+		expect(live.hasAttribute('role')).toBe(false);
+		expect(live.textContent).toBe('');
 		await fireEvent.click(screen.getByTestId('db-status'));
 		await submit({ type: 'redirect', status: 303, location: '/admin/schema' });
 		await waitFor(() => expect(live.textContent).toBe('Migrations applied.'));
 		expect(screen.getByTestId('db-status-live')).toBe(live);
 		expect(live.classList).toContain('sr-only');
-		expect(live.classList).not.toContain('text-danger');
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	// Focus returns to the header when the dialog's exit ends, and Orca in
+	// Chrome can drop a sentence that arrives during the exit in favor of that
+	// move.
+	it('says the success only once the closing dialog has left', async () => {
+		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
+		const live = screen.getByTestId('db-status-live');
+		await fireEvent.click(screen.getByTestId('db-status'));
+		// jsdom plays no exit, so a leaving dialog is stood in by hand.
+		const leaving = document.createElement('div');
+		leaving.setAttribute('aria-modal', 'true');
+		leaving.setAttribute('inert', '');
+		document.body.append(leaving);
+
+		const done = submit({ type: 'redirect', status: 303, location: '/admin' });
+		await new Promise((r) => setTimeout(r, 10));
+		expect(live.textContent).toBe('');
+
+		leaving.remove();
+		await done;
+		await waitFor(() => expect(live.textContent).toBe('Migrations applied.'));
 	});
 });
 

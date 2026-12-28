@@ -320,9 +320,9 @@ export const actions: Actions = {
 			}
 			await applyMigrations(client);
 		} catch (err) {
-			// A migration that fails names the statement that failed, and that
-			// sentence is the whole value of the message.
-			return actionFailure(err, 'Could not apply the migrations. Try again.');
+			// The engine runs the queue in order and takes a statement that fails
+			// off it, so the reader has to look for that one in the history.
+			return actionFailure(err, 'Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 		}
 
 		// Back where the reader was, with the shell's count read again on arrival.

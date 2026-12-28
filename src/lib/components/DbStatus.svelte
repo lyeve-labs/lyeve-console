@@ -20,8 +20,14 @@
 	 * The form carries the descriptions it listed, and the action refuses the
 	 * apply when the queue no longer matches them, so a drop queued after the
 	 * list was read never runs unseen.
+	 *
+	 * A failed apply keeps the confirmation open and gives its reason there. The
+	 * header has one row, and a sentence in it runs over the button that opens
+	 * the navigation.
 	 */
+	import { tick } from 'svelte';
 	import { Badge, Button, Modal, Tooltip } from '@lyeve-labs/ui-kit';
+	import FormErrors from '#lib/components/FormErrors.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import DatabaseCheck from '@lucide/svelte/icons/database-check';
@@ -55,28 +61,45 @@
 	// is not called destructive by default.
 	const destroys = (item: PendingStatement) => /^(drop|clear) /i.test(item.description);
 
+	/*
+	 * Gives the reason in the dialog, opened again for a reader who closed it
+	 * while the apply ran. Focus moves to the button that closes it, because
+	 * the list may be a new one and a second Enter on the apply button would
+	 * run it unread. The reason comes last, because a focus move cuts an
+	 * announcement off and a screen reader announces only what arrives in a
+	 * region already drawn. It waits two frames: Firefox reports a frame's
+	 * changes after the frame's callbacks, so one frame later the reason still
+	 * reached Orca ahead of the focus move and was dropped.
+	 */
+	async function explain(reason: string) {
+		confirming = true;
+		await tick();
+		document.getElementById('db-status-close')?.focus();
+		await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+		error = reason;
+		syncing = false;
+	}
+
 	const applying: SubmitFunction = () => {
 		syncing = true;
 		error = '';
 		applied = '';
 		return async ({ result }) => {
-			syncing = false;
-			confirming = false;
-			// The failure is said once the dialog has left, so the focus moving
-			// back to the chip does not cut the announcement off.
 			if (result.type === 'failure') {
+				// The queue is read again whatever failed. Another save may have
+				// changed it, and an apply that stopped partway leaves it shorter.
+				await invalidate(MIGRATIONS_DEPENDENCY);
 				const message = result.data?.error;
-				await overlayClosed();
-				error = typeof message === 'string' && message ? message : 'Could not apply the migrations. Try again.';
-				// The queue moved since it was listed, so the list is read again.
-				if (result.status === 409) await invalidate(MIGRATIONS_DEPENDENCY);
+				await explain(typeof message === 'string' && message ? message : 'Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 				return;
 			}
 			if (result.type === 'error') {
-				await overlayClosed();
-				error = 'Could not apply the migrations. Check your connection and try again.';
+				// The apply may have run before the answer was lost.
+				await explain('Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.');
 				return;
 			}
+			syncing = false;
+			confirming = false;
 			/*
 			 * The action answers success with a redirect. Following it would
 			 * reload the document for a number the shell can refresh on its own,
@@ -84,6 +107,8 @@
 			 * their place.
 			 */
 			await refreshAll();
+			// Said once the dialog has left, so the focus moving back to the
+			// header does not cut the announcement off.
 			await overlayClosed();
 			applied = 'Migrations applied.';
 		};
@@ -131,18 +156,26 @@
 		data-testid="db-status"
 		loading={syncing}
 		title="{pending} {plural(pending, 'migration')} waiting to be applied"
-		onclick={() => (confirming = true)}
+		onclick={() => {
+			error = '';
+			confirming = true;
+		}}
 	>
 		<CircleAlert size={ICON.sm} class="shrink-0 text-warn" aria-hidden="true" />
 		<span class="text-warn">{pending} pending</span>
 		<span class="text-warn {words}">{plural(pending, 'migration')}</span>
 	</Button>
-	<Modal
-		bind:open={confirming}
-		size="lg"
-		title="Apply {pending} pending {plural(pending, 'migration')}"
-		description="Every statement queued for every tenant runs now. A dropped column cannot be brought back."
-	>
+{/if}
+<!-- Outside the states above, because a failed apply can leave the queue empty
+     or unread, and the dialog holding the reason has to outlast that. -->
+<Modal
+	bind:open={confirming}
+	size="lg"
+	title={pending ? `Apply ${pending} pending ${plural(pending, 'migration')}` : 'Pending migrations'}
+	description={pending ? 'Every statement queued for every tenant runs now. A dropped column cannot be brought back.' : undefined}
+>
+	<div class="flex flex-col gap-4">
+		<FormErrors message={error || undefined} />
 		<ul class="flex flex-col gap-2 text-sm" data-testid="db-status-queue">
 			{#each items as item, i (i)}
 				<li class="flex items-start justify-between gap-3">
@@ -155,26 +188,26 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="text-faint">No statements to run.</li>
+				<li class="text-muted">{pending === null ? 'Could not check for migrations.' : 'No statements to run.'}</li>
 			{/each}
 		</ul>
-		<form id="db-status-apply" method="POST" action="/admin?/applyMigrations" use:enhance={applying}>
-			<input type="hidden" name="redirectTo" value={redirectTo} />
-			<input type="hidden" name="expected" value={JSON.stringify(items.map((item) => item.description))} />
-		</form>
-		{#snippet footer()}
-			<Button variant="secondary" onclick={() => (confirming = false)}>Cancel</Button>
+	</div>
+	<form id="db-status-apply" method="POST" action="/admin?/applyMigrations" use:enhance={applying}>
+		<input type="hidden" name="redirectTo" value={redirectTo} />
+		<input type="hidden" name="expected" value={JSON.stringify(items.map((item) => item.description))} />
+	</form>
+	{#snippet footer()}
+		<Button id="db-status-close" data-testid="db-status-close" variant="secondary" onclick={() => (confirming = false)}>{pending ? 'Cancel' : 'Close'}</Button>
+		{#if pending}
 			<Button variant="danger" type="submit" form="db-status-apply" loading={syncing}>
 				Apply {pending} {plural(pending, 'migration')}
 			</Button>
-		{/snippet}
-	</Modal>
-{/if}
-<!-- One element is both the message and the live region, on the page and
-     empty until a sync ends, because a screen reader announces a region only
-     when text arrives in one already there. Empty, it is visually hidden and
-     adds no gap to the header. A success is spoken only, since the icon shows
-     it. A div because in Firefox Orca drops a quick
-     insertion into a paragraph, and no status role because Orca reads a
-     status bar as chrome and says nothing. -->
-<div class={error ? 'text-xs text-danger empty:sr-only' : 'sr-only'} aria-live="polite" aria-atomic="true" data-testid="db-status-live">{error || applied}</div>
+		{/if}
+	{/snippet}
+</Modal>
+<!-- A success closes the dialog and the icon shows it, so it is spoken only.
+     The region is on the page and empty until then, because a screen reader
+     announces a region only when text arrives in one already there. A div
+     because in Firefox Orca drops a quick insertion into a paragraph, and no
+     status role because Orca reads a status bar as chrome and says nothing. -->
+<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="db-status-live">{applied}</div>
