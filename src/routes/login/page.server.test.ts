@@ -65,7 +65,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies({ '__Host-sys_session': 'valid-token' });
 
-		const r = await catchRedirect(() => load({ fetch, cookies } as never));
+		const r = await catchRedirect(() => load({ depends: () => {}, fetch, cookies } as never));
 		expect(r.status).toBe(302);
 		expect(r.location).toBe('/admin');
 	});
@@ -83,7 +83,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies({ '__Host-sys_session': 'revoked-token' });
 
-		const result = await load({ fetch, cookies } as never);
+		const result = await load({ depends: () => {}, fetch, cookies } as never);
 
 		expect(result).toMatchObject({ oauthProviders: [], samlProviders: [] });
 		expect(cookies.delete).toHaveBeenCalledWith('__Host-sys_session', {
@@ -109,7 +109,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies({ '__Host-sys_session': 'valid-token' });
 
-		const thrown = (await Promise.resolve(load({ fetch, cookies } as never)).then(
+		const thrown = (await Promise.resolve(load({ depends: () => {}, fetch, cookies } as never)).then(
 			() => {
 				throw new Error('expected the outage page');
 			},
@@ -131,7 +131,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies();
 
-		const result = await load({ fetch, cookies } as never);
+		const result = await load({ depends: () => {}, fetch, cookies } as never);
 		expect(result).toMatchObject({ oauthProviders: [], samlProviders: [] });
 	});
 
@@ -144,7 +144,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies();
 
-		const result = await load({ fetch, cookies } as never);
+		const result = await load({ depends: () => {}, fetch, cookies } as never);
 		expect(result).toMatchObject({ oauthProviders: ['github', 'google'], samlProviders: [] });
 	});
 
@@ -158,7 +158,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies();
 
-		const result = await load({ fetch, cookies } as never);
+		const result = await load({ depends: () => {}, fetch, cookies } as never);
 		expect(result).toMatchObject({ oauthProviders: [], samlProviders: ['Azure AD'] });
 	});
 
@@ -174,7 +174,7 @@ describe('opening the sign-in page', () => {
 		}) as unknown as typeof globalThis.fetch;
 		const cookies = mockCookies();
 
-		const result = await load({ fetch, cookies } as never);
+		const result = await load({ depends: () => {}, fetch, cookies } as never);
 		expect(result).toMatchObject({ oauthProviders: [], samlProviders: [] });
 	});
 
@@ -188,7 +188,7 @@ describe('opening the sign-in page', () => {
 			return json([]);
 		}) as unknown as typeof globalThis.fetch;
 
-		const result = await load({ fetch, cookies: mockCookies() } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies() } as never);
 		expect(result).toMatchObject({ passwordReset: true, magicLink: false });
 	});
 
@@ -209,7 +209,7 @@ describe('opening the sign-in page', () => {
 			return json({ error: 'not found' }, 404);
 		}) as unknown as typeof globalThis.fetch;
 
-		const result = await load({ fetch, cookies: mockCookies() } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies() } as never);
 		expect(result).toMatchObject({ passwordReset: true, magicLink: false, oauthProviders: ['github'], samlProviders: [] });
 		const asked = vi.mocked(fetch).mock.calls.map(([u]) => String(u));
 		expect(asked.filter((u) => /password-reset|magic-link|saml-providers/.test(u))).toEqual([]);
@@ -224,14 +224,14 @@ describe('opening the sign-in page', () => {
 			return json([]);
 		}) as unknown as typeof globalThis.fetch;
 
-		const result = await load({ fetch, cookies: mockCookies() } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies() } as never);
 		expect(result).toMatchObject({ passwordReset: true, magicLink: false });
 	});
 
 	it('keeps both recovery links when the engine does not answer the check', async () => {
 		const fetch = vi.fn(async () => Promise.reject(new TypeError('fetch failed'))) as unknown as typeof globalThis.fetch;
 
-		const result = await load({ fetch, cookies: mockCookies() } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies() } as never);
 		expect(result).toMatchObject({ passwordReset: true, magicLink: true });
 	});
 });
@@ -762,14 +762,14 @@ describe('naming the organization at sign-in', () => {
 	it('follows a link that names the organization', async () => {
 		vi.stubEnv('SIGN_IN_ORGANIZATION', 'true');
 		const fetch = vi.fn(async () => json([])) as unknown as typeof globalThis.fetch;
-		const result = await load({ fetch, cookies: mockCookies(), url: new URL('http://admin.test/login?tenant=acme') } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies(), url: new URL('http://admin.test/login?tenant=acme') } as never);
 		expect(result).toMatchObject({ organization: true, carried: 'acme' });
 	});
 
 	it('asks for no organization and carries none on unless the console is set to', async () => {
 		vi.stubEnv('SIGN_IN_ORGANIZATION', '');
 		const fetch = vi.fn(async () => json([])) as unknown as typeof globalThis.fetch;
-		const result = await load({ fetch, cookies: mockCookies(), url: new URL('http://admin.test/login?tenant=acme') } as never);
+		const result = await load({ depends: () => {}, fetch, cookies: mockCookies(), url: new URL('http://admin.test/login?tenant=acme') } as never);
 		expect(result).toMatchObject({ organization: false, carried: '' });
 	});
 });

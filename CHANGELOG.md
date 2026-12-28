@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The sign-in page can sign you in with a passkey on another device. It shows a QR code, and the device that scans it shows which site and network the sign-in came from before it asks for the passkey. A console that asks for a tenant at sign-in does not offer it. It needs a later engine release than 0.70.0.
 - An Organizations page under Access groups a tenant's accounts into organizations. An admin or a super admin creates, renames and deletes an organization, and adds or removes its accounts. A super admin can add any account of the tenant, and an admin can add a member of one of its sites. It needs a later engine release than 0.70.0.
 - A Site members page under Access shows who can sign in to each of your sites and who was invited. An admin or a super admin invites a person by email, sends an invitation again or revokes it, and disables or enables a member. The page also turns sign-up on or off for a site and chooses the content types open to its members. It needs a later engine release than 0.70.0.
 - The Users page names the site member role in words. Giving a site member another role removes the member role, and the form says so before you save.

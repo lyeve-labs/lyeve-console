@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromBase64url, passkeyFailure, PasskeyUnavailable, requestOptions, toBase64url } from './passkey-proof';
+import { approvalFailure, fromBase64url, passkeyFailure, PasskeyUnavailable, requestOptions, toBase64url } from './passkey-proof';
 
 describe('passkey proof encoding', () => {
 	it('reads and writes base64url without padding', () => {
@@ -23,5 +23,11 @@ describe('passkey failures', () => {
 		expect(passkeyFailure(new PasskeyUnavailable())).toBe('This browser cannot use a passkey. Enter a code instead.');
 		expect(passkeyFailure(new DOMException('x', 'NotAllowedError'))).toMatch(/timed out or was canceled/);
 		expect(passkeyFailure(new Error('boom'))).toBe('Could not use the passkey. Try again, or enter a code instead.');
+	});
+
+	it('offers no code where a sign-in for another device takes none', () => {
+		expect(approvalFailure(new PasskeyUnavailable())).toBe('This browser cannot use a passkey. Open this page in another browser.');
+		expect(approvalFailure(new DOMException('x', 'NotAllowedError'))).toBe('The passkey request timed out or was canceled. Try again.');
+		expect(approvalFailure(new Error('boom'))).toBe('Could not use the passkey. Try again.');
 	});
 });

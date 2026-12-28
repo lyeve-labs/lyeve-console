@@ -77,11 +77,23 @@ export async function provePasskey(options: ProofOptions): Promise<string> {
 /** This browser has no WebAuthn. */
 export class PasskeyUnavailable extends Error {}
 
+/** Whether the person dismissed the browser's passkey prompt or let it run out. */
+function dismissed(e: unknown): boolean {
+	return e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'AbortError');
+}
+
 /** The console's sentence for a passkey the browser could not use. */
 export function passkeyFailure(e: unknown): string {
 	if (e instanceof PasskeyUnavailable) return 'This browser cannot use a passkey. Enter a code instead.';
-	if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'AbortError')) {
+	if (dismissed(e)) {
 		return 'The passkey request timed out or was canceled. Try again, or enter a code instead.';
 	}
 	return 'Could not use the passkey. Try again, or enter a code instead.';
+}
+
+/** The same for a sign-in approved for another device, which takes no code. */
+export function approvalFailure(e: unknown): string {
+	if (e instanceof PasskeyUnavailable) return 'This browser cannot use a passkey. Open this page in another browser.';
+	if (dismissed(e)) return 'The passkey request timed out or was canceled. Try again.';
+	return 'Could not use the passkey. Try again.';
 }
