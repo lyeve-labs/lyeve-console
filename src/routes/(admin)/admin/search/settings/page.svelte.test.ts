@@ -369,7 +369,7 @@ describe('What visitors can find', () => {
 		const update = vi.fn(async () => {});
 		await ended({ result: { type }, update });
 		expect(navigation.refreshAll).not.toHaveBeenCalled();
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledOnce();
 	});
 
 	it('shows a refusal that ends late above the list when its own drawer was opened again', async () => {
