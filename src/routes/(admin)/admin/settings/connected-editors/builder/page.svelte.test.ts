@@ -67,12 +67,6 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 	};
 }
 
-/** Lets an outcome alert take its text, which it does two frames after it mounts. */
-async function frames() {
-	await new Promise((r) => setTimeout(r, 50));
-	await tick();
-}
-
 describe('the page', () => {
 	it('carries the strip with Builder settings marked', () => {
 		render(Page, { props: props() });
@@ -417,8 +411,7 @@ describe('where forms can send', () => {
 
 	it('names what was created when the preset is applied', async () => {
 		render(Page, { props: props({ settings: { ok: true, value: FORM_SETTINGS }, formSchemas: FORM_SCHEMAS }, { presetApplied: { created: true, settings: FORM_SETTINGS } }) });
-		await frames();
-		expect(said()).toContain('The Forms and Form submissions content types were created. Forms can send to Form submissions now.');
+		await vi.waitFor(() => expect(said()).toContain('The Forms and Form submissions content types were created. Forms can send to Form submissions now.'));
 	});
 
 	it.each([
@@ -546,15 +539,13 @@ describe('previous form signing key', () => {
 
 	it('says the key was revoked in an alert that clears itself', async () => {
 		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'revoked' } }) });
-		await frames();
-		expect(card().textContent).toContain(REVOKED);
+		await vi.waitFor(() => expect(card().textContent).toContain(REVOKED));
 	});
 
 	it('says so in a neutral alert when the site had no previous key, and claims no revoke', async () => {
 		const none = 'Agency has no previous form signing key to revoke. A previous key lasts an hour after a production build replaces it.';
 		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'none' } }) });
-		await frames();
-		expect(said()).toContain(none);
+		await vi.waitFor(() => expect(said()).toContain(none));
 		expect(card().textContent).not.toContain(REVOKED);
 	});
 
