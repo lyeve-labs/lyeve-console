@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - When applying the pending migrations fails, the dialog stays open, gives the reason and lists what is still queued. The reason was drawn in the header, where it covered the button that opens or folds the sidebar in every window up to 1440 pixels wide.
+- In the comments of an entry, choosing Resolved while a reply box is open shows only the resolved threads. The open threads and the reply box stayed on the page until you left it.
 - With the assistant open beside the flow editor in a narrower window, the save status's hint opens above the status where there is room. It opened over the toolbar's second row, where it took the click meant for Focus mode, Test, Save or Undo.
 - The live log tail keeps following new lines for a reader whose system asks for reduced motion. After a burst of lines, the newest lines stayed out of view until you scrolled back down.
 - Moving a card on the board or saving the entry form no longer overwrites a change someone else saved after you opened the entry. The console says that the entry changed and asks you to reload it, and the board puts the card back. Engine 0.70.0 does not report entry versions, so against it a save works as before until a later engine release.

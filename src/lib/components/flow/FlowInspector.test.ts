@@ -7,6 +7,7 @@ import { tick } from 'svelte';
 import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, respondingFlow, withLocked } from '#lib/flow/fixtures.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
+import { playMotion } from '#lib/transitions.test-support.ts';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/flows/f1') } }));
 
@@ -551,27 +552,11 @@ describe('FlowInspector and the Fill fields with AI node', () => {
 });
 
 describe('FlowInspector as the selection moves', () => {
-	const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	let restore = () => {};
+	afterEach(() => restore());
 
-	afterEach(() => {
-		if (original) Object.defineProperty(Element.prototype, 'animate', original);
-		else delete (Element.prototype as { animate?: unknown }).animate;
-		vi.unstubAllGlobals();
-	});
-
-	/** Plays each exit and ends it after `ms`, as a browser does, so what stays behind is stuck. */
-	function playMotion(ms = 10) {
-		vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
-		Object.defineProperty(Element.prototype, 'animate', {
-			configurable: true,
-			writable: true,
-			value: () => {
-				const animation = { onfinish: null as (() => void) | null, cancel() {}, playState: 'running', currentTime: 0, effect: null };
-				setTimeout(() => animation.onfinish?.(), ms);
-				return animation;
-			},
-		});
-	}
+	/** Every exit takes `ms`, so what stays behind is stuck. */
+	const playing = (ms?: number) => (restore = playMotion(ms));
 
 	const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -603,7 +588,7 @@ describe('FlowInspector as the selection moves', () => {
 		[...container.querySelectorAll('[data-testid="node-config-form"] :is(input, textarea, button)[id]')].map((el) => el.id);
 
 	it('drops every field of the node before, whose filter fades out', async () => {
-		playMotion();
+		playing();
 		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
 		expect(controls(container)).toContain('node-orders-limit');
 		await settled();
@@ -614,7 +599,7 @@ describe('FlowInspector as the selection moves', () => {
 	});
 
 	it('draws one node at a time while an exit would still be playing', async () => {
-		playMotion(60_000);
+		playing(60_000);
 		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
 		await settled();
 		await rerender({ selected: { kind: 'node', id: 'respond' } });
@@ -624,7 +609,7 @@ describe('FlowInspector as the selection moves', () => {
 	});
 
 	it('draws one trigger, and one kind of event, at a time', async () => {
-		playMotion(60_000);
+		playing(60_000);
 		const withTrigger = (type: string, config: Record<string, unknown>) => ({ ...joinFlow, trigger: { type, config } });
 		const { container, rerender } = inspector(null, {
 			definition: withTrigger('trigger.event', { schema: 'orders', event: 'after_create' }),
@@ -642,7 +627,7 @@ describe('FlowInspector as the selection moves', () => {
 	});
 
 	it('draws the grid or the text of data typed in place, never both', async () => {
-		playMotion(60_000);
+		playing(60_000);
 		const typed = (config: Record<string, unknown>) => ({ ...joinFlow, nodes: [{ id: 'data', type: 'data.inline', name: 'Data', position: { x: 0, y: 0 }, config }], edges: [] });
 		const { queryByTestId, container, rerender } = inspector(
 			{ kind: 'node', id: 'data' },
@@ -694,7 +679,7 @@ describe('FlowInspector as the selection moves', () => {
 	});
 
 	it('draws the form of the new type when an undo gives a node another type under the same id', async () => {
-		playMotion(60_000);
+		playing(60_000);
 		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
 		await settled();
 		const orders = definition.nodes.find((n) => n.id === 'orders')!;
@@ -706,7 +691,7 @@ describe('FlowInspector as the selection moves', () => {
 	});
 
 	it('draws one trigger at a time while the selected node is no longer in the flow', async () => {
-		playMotion(60_000);
+		playing(60_000);
 		const gone: Selection = { kind: 'node', id: 'gone' };
 		const { container, rerender } = inspector(gone, { definition: joinFlow });
 		await fireEvent.click(container.querySelector('#trigger-method') as HTMLElement);

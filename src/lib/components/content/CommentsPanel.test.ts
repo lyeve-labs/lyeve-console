@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { playMotion, watchTransitions } from '#lib/transitions.test-support.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
@@ -65,6 +65,22 @@ describe('CommentsPanel', () => {
 			expect(watch.left).toContain(row);
 		} finally {
 			watch.stop();
+		}
+	});
+
+	it('drops every thread the view hides, while the reply box in one of them folds away', async () => {
+		const restore = playMotion();
+		try {
+			const threads = [thread, { ...thread, id: 'c3', body: 'Which photo?', replies: [] }, { ...thread, id: 'c4', body: 'Typo in the title.', resolved: true, replies: [] }];
+			const { container, getAllByRole, getByRole } = render(CommentsPanel, { props: { threads, people, mentionable: people } });
+			await fireEvent.click(getAllByRole('button', { name: 'Reply' })[0]!);
+			await fireEvent.click(getByRole('radio', { name: 'Resolved' }));
+			await vi.waitFor(() => expect(container.querySelector('#reply-c1')).toBeNull());
+			expect(container.textContent).toContain('Typo in the title.');
+			expect(container.textContent).not.toContain('Is the date right?');
+			expect(container.textContent).not.toContain('Which photo?');
+		} finally {
+			restore();
 		}
 	});
 });
