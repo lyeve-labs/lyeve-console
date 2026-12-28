@@ -789,16 +789,28 @@ describe('API keys left after a set password or a delete', () => {
 
 	it('says the other tenants were not checked on an install with several', async () => {
 		const none = await setPassword(null, { tenants: twoTenants });
-		expect(none.container.textContent).toContain('user0@b.co may have API keys in other tenants');
+		expect(none.container.textContent).toContain('user0@b.co may have API keys left');
+		expect(none.container.textContent).toMatch(/names it as the creator\. Older keys name no creator, and the\s+other tenants were not checked/);
 		cleanup();
 		forms.submits.length = 0;
 		const found = await setPassword({ state: 'found', count: 1, otherTenant: '' }, { tenants: twoTenants });
 		expect(found.container.textContent).toContain("Only the account's own tenant was checked");
+		cleanup();
+		forms.submits.length = 0;
+		const failed = await setPassword({ state: 'failed', otherTenant: '' }, { tenants: twoTenants });
+		expect(failed.container.textContent).toContain('any other tenant the account worked in too');
+		expect(failed.container.textContent).not.toContain('was checked');
 	});
 
 	it('mentions no other tenant on an install with one', async () => {
 		const { container } = await setPassword(null, { tenants: [twoTenants[0]] });
-		expect(container.textContent).not.toContain('other tenant');
+		expect(container.textContent).not.toContain('API key');
+	});
+
+	it('keeps the notice on screen while a reload streams the tenants again', async () => {
+		const { container, rerender } = await setPassword(null, { tenants: twoTenants });
+		await rerender(props({ users: accounts(1), tenants: new Promise(() => {}) }));
+		expect(container.textContent).toContain('user0@b.co may have API keys left');
 	});
 
 	async function remove(container: HTMLElement, row: number, keysLeft: unknown) {
