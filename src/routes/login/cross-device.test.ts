@@ -6,9 +6,9 @@ import { BUSY, outageFor } from '#lib/outage.ts';
 const PARENT = '367d5069-0c1d-4a53-9b0e-0d6f3f1f2a10';
 const PAIRING = '9b0f6c1e-7a52-4a0c-8d55-1f1f7b6a2c33';
 const EXPIRES = '2026-12-28T07:02:00.000Z';
-const COOKIE = 'cross_device_login';
+const COOKIE = '__Host-cross_device_login';
 const WAITING = { [COOKIE]: `${PARENT}.${Date.parse(EXPIRES)}` };
-const COOKIE_ATTRS = { path: '/login', httpOnly: true, secure: true, sameSite: 'strict' };
+const COOKIE_ATTRS = { path: '/', httpOnly: true, secure: true, sameSite: 'strict' };
 const START = 'POST /api/admin/auth/webauthn/cross-device/start';
 const STATUS = `/api/admin/auth/webauthn/cross-device/${PARENT}/status`;
 
@@ -79,7 +79,7 @@ describe('offering a passkey on another device', () => {
 });
 
 describe('starting the sign-in', () => {
-	it('keeps the id in a cookie for the sign-in pages and gives the page none of it', async () => {
+	it('keeps the id in a host-only cookie and gives the page none of it', async () => {
 		const { ev, run } = post({ cross_device: 'start' }, { '/start': started() });
 
 		const answer = await run();
@@ -189,5 +189,13 @@ describe('waiting for the approval', () => {
 		const ev = event({}, { [COOKIE]: `../users.${Date.parse(EXPIRES)}` });
 		expect(await wait(ev)).toBeNull();
 		expect(ev.fetch.mock.calls.some(([url]) => String(url).includes('cross-device'))).toBe(false);
+	});
+
+	// Another host under the same domain can set the plain name, with an id
+	// from a sign-in of its own that this browser would then approve.
+	it('never reads the status of a sign-in planted under the plain name', async () => {
+		const ev = event({ [STATUS]: () => json({ status: 'pending' }) }, { cross_device_login: WAITING[COOKIE] });
+		expect(await wait(ev)).toBeNull();
+		expect(ev.fetch.mock.calls.some(([url]) => String(url).includes('cross-device/'))).toBe(false);
 	});
 });

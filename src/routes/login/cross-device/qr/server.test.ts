@@ -7,7 +7,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 function event(answer: () => Response | Promise<Response>, cookie: string | undefined = `${PARENT}.1798441320000`) {
 	const fetch = vi.fn(async (_url: string) => answer());
 	const url = new URL('https://console.example.com/login/cross-device/qr');
-	return { fetch, ev: { fetch, url, cookies: { get: () => cookie } } as never };
+	return { fetch, ev: { fetch, url, cookies: { get: (name: string) => (name === '__Host-cross_device_login' ? cookie : undefined) } } as never };
 }
 
 const png = () => new Response(PNG, { headers: { 'content-type': 'image/png', 'x-session': PARENT } });
