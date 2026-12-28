@@ -13,7 +13,6 @@
 	 * turns it back on, and a form may post there from any tab.
 	 */
 	import { enhance } from '#lib/enhance.ts';
-	import { goto } from '$app/navigation';
 	import { Alert, Button, EmptyState, Tabs, Toggle } from '@lyeve-labs/ui-kit';
 	import Power from '@lucide/svelte/icons/power';
 	import Server from '@lucide/svelte/icons/server';
@@ -50,12 +49,12 @@
 		children: Snippet;
 	} = $props();
 
-	const tabs: { id: AiTab; label: string }[] = [
-		{ id: 'providers', label: 'Providers' },
-		{ id: 'prompts', label: 'Prompts' },
-		{ id: 'transcripts', label: 'Transcripts' },
-		{ id: 'prices', label: 'Prices' },
-		{ id: 'settings', label: 'Settings' },
+	const tabs: { id: AiTab; label: string; href: string }[] = [
+		{ id: 'providers', label: 'Providers', href: '/admin/ai/providers' },
+		{ id: 'prompts', label: 'Prompts', href: '/admin/ai/prompts' },
+		{ id: 'transcripts', label: 'Transcripts', href: '/admin/ai/transcripts' },
+		{ id: 'prices', label: 'Prices', href: '/admin/ai/prices' },
+		{ id: 'settings', label: 'Settings', href: '/admin/ai/settings' },
 	];
 
 	const effective = $derived(effectiveGate(gate, layoutGate));
@@ -85,9 +84,7 @@
 	};
 </script>
 
-<!-- Wrapping, because five tabs on one line are wider than a phone and the
-     strip has no scroll box of its own. -->
-<Tabs items={tabs} active={tab} onchange={(id) => goto(`/admin/ai/${id}`)} />
+<Tabs items={tabs} active={tab} label="AI" />
 
 {#if !blocked}
 	{@render children()}

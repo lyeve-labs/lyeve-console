@@ -50,7 +50,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('tenant costs page', () => {
 	it('renders the summary and the month under the strip', () => {
 		render(CostsPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'This month' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('page');
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('12.50 USD')).toBeTruthy();
 		expect(screen.getByTestId('cost-summary').textContent).toContain('USD');

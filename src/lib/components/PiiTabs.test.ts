@@ -1,37 +1,30 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (href: string) => goto(href) }));
+import { afterEach, describe, expect, it } from 'vitest';
 
 import PiiTabs from './PiiTabs.svelte';
 
-afterEach(() => {
-	cleanup();
-	goto.mockClear();
-});
+afterEach(cleanup);
 
 describe('PiiTabs', () => {
 	it('names both pages', () => {
 		const { getByRole } = render(PiiTabs, { props: { active: 'rules' } });
-		expect(getByRole('tab', { name: 'Rules' })).toBeTruthy();
-		expect(getByRole('tab', { name: 'Unmasked reads' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Rules' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Unmasked reads' })).toBeTruthy();
 	});
 
 	it('marks the page that is on screen', () => {
 		const { getByRole } = render(PiiTabs, { props: { active: 'reads' } });
-		expect(getByRole('tab', { name: 'Unmasked reads' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Rules' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('navigation', { name: 'PII masking' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Unmasked reads' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Rules' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it.each([
 		['Unmasked reads', '/admin/settings/pii/reads', 'rules'],
 		['Rules', '/admin/settings/pii', 'reads'],
-	] as const)('opens %s at its own address', async (label, href, active) => {
+	] as const)('opens %s at its own address', (label, href, active) => {
 		const { getByRole } = render(PiiTabs, { props: { active } });
-		getByRole('tab', { name: label }).click();
-		await Promise.resolve();
-		expect(goto).toHaveBeenCalledWith(href);
+		expect(getByRole('link', { name: label }).getAttribute('href')).toBe(href);
 	});
 });

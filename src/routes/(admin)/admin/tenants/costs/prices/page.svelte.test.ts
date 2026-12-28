@@ -27,7 +27,7 @@ function fieldsets(): HTMLFieldSetElement[] {
 describe('tenant cost prices page', () => {
 	it('draws a price card per resource under the strip', () => {
 		render(PricesPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'Prices' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Prices' }).getAttribute('aria-current')).toBe('page');
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('Set by this tenant')).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Use default/ })).toBeTruthy();

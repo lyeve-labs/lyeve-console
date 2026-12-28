@@ -47,7 +47,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('tenant cost budgets page', () => {
 	it('lists the budgets under the strip and offers a new one', () => {
 		render(BudgetsPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'Budgets' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Budgets' }).getAttribute('aria-current')).toBe('page');
 		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByTestId('budget-row').textContent).toContain('50%, 80%, 100%');
 		expect(screen.getByTestId('budget-row').textContent).toContain('2026-09-01 to 2026-09-30');

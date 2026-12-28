@@ -79,7 +79,7 @@ describe('Imports', () => {
 
 	it('opens on the History tab', () => {
 		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
-		expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'History' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('puts its sections one level under the page title', () => {

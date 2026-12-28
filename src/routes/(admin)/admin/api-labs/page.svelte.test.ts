@@ -140,8 +140,8 @@ describe('the endpoint picker', () => {
 describe('the REST tab', () => {
 	it('marks its own tab, and leaves the gRPC tab off for a role below super admin', () => {
 		const { getByRole, queryByRole } = render(LabsPage, { props: props({ user: { roles: ['admin'] } }) });
-		expect(getByRole('tab', { name: 'REST' }).getAttribute('aria-selected')).toBe('true');
-		expect(queryByRole('tab', { name: 'gRPC' })).toBeNull();
+		expect(getByRole('link', { name: 'REST' }).getAttribute('aria-current')).toBe('page');
+		expect(queryByRole('link', { name: 'gRPC' })).toBeNull();
 		expect(queryByRole('radio', { name: /grpc/i })).toBeNull();
 	});
 });

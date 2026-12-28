@@ -43,8 +43,8 @@ const props = (over: Record<string, unknown> = {}) => ({
 describe('refusal history', () => {
 	it('carries the strip with this tab marked', () => {
 		render(RefusalsPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Refusal history' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByRole('tab', { name: 'Limits' })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Refusal history' }).getAttribute('aria-current')).toBe('page');
+		expect(screen.getByRole('link', { name: 'Limits' })).toBeTruthy();
 	});
 
 	it('sums the refusal minutes per entry, named by the range it denied', () => {

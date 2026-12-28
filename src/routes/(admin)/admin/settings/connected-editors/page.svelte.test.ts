@@ -147,14 +147,14 @@ describe('the list', () => {
 describe('the strip', () => {
 	it('carries the strip with Connections marked for an owner, and no settings', () => {
 		render(Page, { props: props() });
-		const tab = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Connections');
-		expect(tab?.getAttribute('aria-selected')).toBe('true');
+		const tab = [...document.querySelectorAll('a[data-tab]')].find((t) => t.textContent?.trim() === 'Connections');
+		expect(tab?.getAttribute('aria-current')).toBe('page');
 		expect(said()).not.toContain('Writes a minute for each connection');
 	});
 
 	it('draws no strip for a person below owner, who has this page alone', () => {
 		render(Page, { props: props({ owner: false }) });
-		expect(document.querySelector('[role="tablist"]')).toBeNull();
+		expect(document.querySelector('a[data-tab]')).toBeNull();
 	});
 });
 

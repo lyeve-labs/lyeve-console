@@ -170,7 +170,7 @@ describe('latency depth', () => {
 describe('the area strip', () => {
 	it('carries the observability tabs with Overview marked', () => {
 		const { getByRole } = render(ObservabilityPage, { props: props() });
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Goroutine engine' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Goroutine engine' }).getAttribute('aria-current')).toBeNull();
 	});
 });

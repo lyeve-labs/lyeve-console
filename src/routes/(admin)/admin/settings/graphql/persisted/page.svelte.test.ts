@@ -136,7 +136,7 @@ describe('the persisted queries tab', () => {
 		const { getByRole, container, queryByRole } = render(PersistedPage, {
 			props: props({ gate: { state: 'absent' }, persisted: { ok: false, gate: { state: 'absent' } } }),
 		});
-		expect(getByRole('tab', { name: 'Persisted queries' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Persisted queries' }).getAttribute('aria-current')).toBe('page');
 		expect(container.textContent).toContain('GraphQL is not included in this build.');
 		expect(queryByRole('button', { name: 'New persisted query' })).toBeNull();
 	});

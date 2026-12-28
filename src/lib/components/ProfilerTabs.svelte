@@ -7,7 +7,6 @@
 	 * so each is a route with its own load and neither pays for the others.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -16,17 +15,11 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		timings: '/admin/observability/profiler',
-		memory: '/admin/observability/profiler/memory',
-		capture: '/admin/observability/profiler/capture',
-	};
-
 	const items = [
-		{ id: 'timings', label: 'Timings' },
-		{ id: 'memory', label: 'Memory' },
-		{ id: 'capture', label: 'Profiles' },
+		{ id: 'timings', label: 'Timings', href: '/admin/observability/profiler' },
+		{ id: 'memory', label: 'Memory', href: '/admin/observability/profiler/memory' },
+		{ id: 'capture', label: 'Profiles', href: '/admin/observability/profiler/capture' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Profiler" />

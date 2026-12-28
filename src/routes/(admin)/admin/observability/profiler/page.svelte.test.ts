@@ -113,7 +113,7 @@ describe('the profiler links under a finger', () => {
 describe('the timings page', () => {
 	it('carries the profiler tabs with Timings marked', () => {
 		const { getByRole } = render(ProfilerPage, props(page()));
-		expect(getByRole('tab', { name: 'Timings' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Timings' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('leaves the memory trend and the capture forms to their own tabs', () => {

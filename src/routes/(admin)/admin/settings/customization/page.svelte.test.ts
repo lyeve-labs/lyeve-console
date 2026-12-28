@@ -79,7 +79,7 @@ describe('customization when it could not be read', () => {
 describe('the brand tab', () => {
 	it('opens on the Brand tab of the customization strip', () => {
 		render(CustomizationPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Brand' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Brand' }).getAttribute('aria-current')).toBe('page');
 	});
 });
 

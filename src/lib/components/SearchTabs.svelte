@@ -7,7 +7,6 @@
 	 * only the results and each setting keeps its own load and form actions.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -16,17 +15,11 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		search: '/admin/search',
-		synonyms: '/admin/search/synonyms',
-		settings: '/admin/search/settings',
-	};
-
 	const items = [
-		{ id: 'search', label: 'Search' },
-		{ id: 'synonyms', label: 'Synonyms' },
-		{ id: 'settings', label: 'Settings' },
+		{ id: 'search', label: 'Search', href: '/admin/search' },
+		{ id: 'synonyms', label: 'Synonyms', href: '/admin/search/synonyms' },
+		{ id: 'settings', label: 'Settings', href: '/admin/search/settings' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Search" />

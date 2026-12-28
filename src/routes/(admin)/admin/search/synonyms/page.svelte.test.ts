@@ -41,7 +41,7 @@ describe('Synonyms page', () => {
 		render(SynonymsPage, { props: { data: data({ synonyms: ok({ groups, total: 1 }) }) as never, form: null } });
 		expect(screen.getByText('telly')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Delete the synonyms of tv' })).toBeTruthy();
-		expect(screen.getByRole('tab', { name: 'Synonyms' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Synonyms' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('says when more synonym groups exist than were listed', () => {

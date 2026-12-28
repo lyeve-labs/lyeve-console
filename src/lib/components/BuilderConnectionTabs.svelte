@@ -7,7 +7,6 @@
 	 * may open, so a person below owner has one page and no strip at all.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -18,17 +17,12 @@
 
 	let { active, owner }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		connections: '/admin/settings/connected-editors',
-		builder: '/admin/settings/connected-editors/builder',
-	};
-
 	const items = [
-		{ id: 'connections', label: 'Connections' },
-		{ id: 'builder', label: 'Builder settings' },
+		{ id: 'connections', label: 'Connections', href: '/admin/settings/connected-editors' },
+		{ id: 'builder', label: 'Builder settings', href: '/admin/settings/connected-editors/builder' },
 	];
 </script>
 
 {#if owner}
-	<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+	<Tabs {items} {active} label="Builder connections" />
 {/if}

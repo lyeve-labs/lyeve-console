@@ -6,7 +6,6 @@
 	 * every section but the instance-only controls inside them.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -15,19 +14,12 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		limits: '/admin/settings/rate-limits',
-		live: '/admin/settings/rate-limits/live',
-		tenant: '/admin/settings/rate-limits/tenant',
-		refusals: '/admin/settings/rate-limits/tenant/refusals'
-	};
-
 	const items = [
-		{ id: 'limits', label: 'Limits' },
-		{ id: 'live', label: 'Right now' },
-		{ id: 'tenant', label: 'Tenant controls' },
-		{ id: 'refusals', label: 'Refusal history' }
+		{ id: 'limits', label: 'Limits', href: '/admin/settings/rate-limits' },
+		{ id: 'live', label: 'Right now', href: '/admin/settings/rate-limits/live' },
+		{ id: 'tenant', label: 'Tenant controls', href: '/admin/settings/rate-limits/tenant' },
+		{ id: 'refusals', label: 'Refusal history', href: '/admin/settings/rate-limits/tenant/refusals' }
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Rate limits" />

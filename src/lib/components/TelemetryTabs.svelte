@@ -7,7 +7,6 @@
 	 * own form actions.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -16,15 +15,10 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		metrics: '/admin/observability/telemetry',
-		export: '/admin/observability/telemetry/export',
-	};
-
 	const items = [
-		{ id: 'metrics', label: 'Metrics' },
-		{ id: 'export', label: 'Export' },
+		{ id: 'metrics', label: 'Metrics', href: '/admin/observability/telemetry' },
+		{ id: 'export', label: 'Export', href: '/admin/observability/telemetry/export' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Telemetry" />

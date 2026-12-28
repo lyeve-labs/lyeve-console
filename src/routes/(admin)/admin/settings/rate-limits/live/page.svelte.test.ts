@@ -35,8 +35,8 @@ const bucket = {
 describe('the live counters page', () => {
 	it('carries the strip with Right now marked', () => {
 		const { getByRole } = setup();
-		expect(getByRole('tab', { name: 'Right now' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Limits' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Right now' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Limits' })).toBeTruthy();
 	});
 
 	it('counts the callers at their limit, and says when nobody is near one', () => {

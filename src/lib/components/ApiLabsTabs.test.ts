@@ -1,16 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (href: string) => goto(href) }));
+import { afterEach, describe, expect, it } from 'vitest';
 
 import ApiLabsTabs from './ApiLabsTabs.svelte';
 
-afterEach(() => {
-	cleanup();
-	goto.mockClear();
-});
+afterEach(cleanup);
 
 const labels = (tabs: HTMLElement[]) => tabs.map((t) => t.textContent?.trim());
 
@@ -21,20 +15,21 @@ const labels = (tabs: HTMLElement[]) => tabs.map((t) => t.textContent?.trim());
 describe('ApiLabsTabs', () => {
 	it('names every lab for a super admin', () => {
 		const { getAllByRole } = render(ApiLabsTabs, { props: { active: 'rest', superAdmin: true } });
-		expect(labels(getAllByRole('tab'))).toEqual(['REST', 'GraphQL', 'gRPC', 'Streams']);
+		expect(labels(getAllByRole('link'))).toEqual(['REST', 'GraphQL', 'gRPC', 'Streams']);
 	});
 
 	// The gRPC lab refuses every role below super admin, so a tab that only
 	// opens a refusal is left off.
 	it('hides the gRPC lab from a role below super admin', () => {
 		const { getAllByRole } = render(ApiLabsTabs, { props: { active: 'rest', superAdmin: false } });
-		expect(labels(getAllByRole('tab'))).toEqual(['REST', 'GraphQL', 'Streams']);
+		expect(labels(getAllByRole('link'))).toEqual(['REST', 'GraphQL', 'Streams']);
 	});
 
 	it('marks the lab that is on screen', () => {
 		const { getByRole } = render(ApiLabsTabs, { props: { active: 'streams', superAdmin: true } });
-		expect(getByRole('tab', { name: 'Streams' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'REST' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('navigation', { name: 'API labs' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Streams' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'REST' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it.each([
@@ -42,10 +37,8 @@ describe('ApiLabsTabs', () => {
 		['GraphQL', 'rest', '/admin/api-labs/graphql'],
 		['gRPC', 'rest', '/admin/api-labs/grpc'],
 		['Streams', 'rest', '/admin/api-labs/streams'],
-	] as const)('navigates to the %s lab rather than swapping a panel', async (label, active, href) => {
+	] as const)('links to the %s lab rather than swapping a panel', (label, active, href) => {
 		const { getByRole } = render(ApiLabsTabs, { props: { active, superAdmin: true } });
-		getByRole('tab', { name: label }).click();
-		await Promise.resolve();
-		expect(goto).toHaveBeenCalledWith(href);
+		expect(getByRole('link', { name: label }).getAttribute('href')).toBe(href);
 	});
 });

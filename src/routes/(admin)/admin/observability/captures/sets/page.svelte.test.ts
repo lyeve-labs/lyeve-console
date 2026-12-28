@@ -118,7 +118,7 @@ describe('no sets yet', () => {
 	it('sends the reader to the Captures tab to make one', () => {
 		const { container } = render(SetsPage, { props: props({ sets: [] }) });
 		expect(said(container)).toContain('Select captures on the Captures tab');
-		expect(screen.getByRole('link', { name: 'Captures' }).getAttribute('href')).toBe('/admin/observability/captures');
+		expect(screen.getAllByRole('link', { name: 'Captures' }).find((a) => a.matches('.link-inline'))?.getAttribute('href')).toBe('/admin/observability/captures');
 	});
 });
 
