@@ -27,16 +27,27 @@ export interface PendingStatement {
 	description: string;
 }
 
+/** One statement the database refused. The name and the version identify it. */
+export interface FailedStatement extends PendingStatement {
+	version: number;
+}
+
 /** What GET /api/admin/migrate answers with. */
 interface PendingResponse {
 	pending?: number | null;
 	items?: unknown;
+	failed?: unknown;
 }
 
-/** The queue: how many statements wait, and which. */
+/**
+ * The queue: how many statements wait, which, and which ones failed and left
+ * it. `failed` is absent when the engine does not list them, because an empty
+ * list would say that none did.
+ */
 export interface PendingMigrations {
 	pending: number | null;
 	items: PendingStatement[];
+	failed?: FailedStatement[];
 }
 
 /** What POST /api/admin/migrate/apply answers with. */
@@ -49,6 +60,10 @@ function isStatement(value: unknown): value is PendingStatement {
 	return typeof item?.schema_name === 'string' && typeof item?.description === 'string';
 }
 
+function isFailed(value: unknown): value is FailedStatement {
+	return isStatement(value) && Number.isInteger((value as Partial<FailedStatement>).version);
+}
+
 /**
  * Migrations written to the DDL log and not yet applied, with the statements
  * themselves so an apply can name what it runs. Throws if the engine refuses.
@@ -56,7 +71,8 @@ function isStatement(value: unknown): value is PendingStatement {
 export async function pendingMigrations(client: HttpClient): Promise<PendingMigrations> {
 	const res = await client.get<PendingResponse | null>('/api/admin/migrate');
 	const items = Array.isArray(res?.items) ? res.items.filter(isStatement) : [];
-	return { pending: count(res?.pending), items };
+	const failed = Array.isArray(res?.failed) ? res.failed.filter(isFailed) : undefined;
+	return { pending: count(res?.pending), items, failed };
 }
 
 /**
@@ -68,4 +84,16 @@ export async function pendingMigrations(client: HttpClient): Promise<PendingMigr
 export async function applyMigrations(client: HttpClient): Promise<number | null> {
 	const res = await client.post<AppliedResponse | null>('/api/admin/migrate/apply', undefined);
 	return count(res?.applied);
+}
+
+const failedPath = (name: string, version: number) => `/api/admin/migrate/failed/${encodeURIComponent(name)}/${version}`;
+
+/** Puts a failed statement back in the queue, where it waits for the next apply. */
+export async function retryMigration(client: HttpClient, name: string, version: number): Promise<void> {
+	await client.post(`${failedPath(name, version)}/retry`, undefined);
+}
+
+/** Takes a failed statement off the list without running it. */
+export async function dismissMigration(client: HttpClient, name: string, version: number): Promise<void> {
+	await client.post(`${failedPath(name, version)}/dismiss`, undefined);
 }

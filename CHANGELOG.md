@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The database status in the header no longer turns green after a migration failed. It says how many failed, and its dialog lists each one with buttons to try it again or dismiss it. It needs a later engine release than 0.70.0.
+- Applying the pending migrations is no longer announced as done when another server was applying them or a content type was being changed. The dialog stays open, says so and lists what is still queued.
 - When applying the pending migrations fails, the dialog stays open, gives the reason and lists what is still queued. The reason was drawn in the header, where it covered the button that opens or folds the sidebar in every window up to 1440 pixels wide.
 - In the comments of an entry, choosing Resolved while a reply box is open shows only the resolved threads. The open threads and the reply box stayed on the page until you left it.
 - With the assistant open beside the flow editor in a narrower window, the save status's hint opens above the status where there is room. It opened over the toolbar's second row, where it took the click meant for Focus mode, Test, Save or Undo.

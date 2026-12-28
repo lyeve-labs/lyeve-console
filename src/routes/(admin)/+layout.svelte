@@ -299,7 +299,7 @@
 		<!-- Absent for a session that cannot apply a migration: the engine refuses
 		     the write to anyone but an admin, so the control is not offered. -->
 		{#if data.migrations}
-			<DbStatus pending={data.migrations.pending} items={data.migrations.items} redirectTo={here} />
+			<DbStatus pending={data.migrations.pending} items={data.migrations.items} failed={data.migrations.failed} redirectTo={here} />
 		{/if}
 		<!-- Below sm the page title needs the room. The release notes move into
 		     the account menu, and the theme toggle is put away because the

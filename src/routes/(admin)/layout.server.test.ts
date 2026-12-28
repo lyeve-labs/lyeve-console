@@ -250,6 +250,15 @@ describe('the console frame', () => {
 			expect(result!.migrations).toEqual({ pending: 3, items: [] });
 		});
 
+		it('carries the statements that failed to the header', async () => {
+			const failed = [{ schema_name: 'posts', version: 3, description: 'drop column _posts.title' }];
+			const { fetch, cookies } = engine(() => json({ pending: 0, items: [], failed }));
+
+			const result = await load({ fetch, cookies, depends: vi.fn() } as never);
+
+			expect(result!.migrations).toEqual({ pending: 0, items: [], failed });
+		});
+
 		it('leaves the count unknown when the engine does not answer', async () => {
 			// Reading a failure as zero would paint the chip green and claim the
 			// database is in step with schemas nobody checked.
