@@ -46,8 +46,10 @@ describe('confirmWhenAsked', () => {
 		expect(out?.data).not.toHaveProperty('fields');
 	});
 
-	it('shows no field to an account whose only second factor is a passkey', async () => {
-		const sentence = "This account's only second factor is a passkey, which cannot confirm this change.";
+	it.each([
+		"This account's only second factor is a passkey, which cannot confirm this change.",
+		'This change needs a signed-in session whose account has a password or an authenticator app.',
+	])('shows no field to an account that cannot answer: %s', async (sentence) => {
 		const out = await run({}, refusing(403, sentence));
 		expect(out?.data).toEqual({ action: 'create', error: sentence });
 	});

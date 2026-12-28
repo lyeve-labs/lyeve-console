@@ -594,7 +594,7 @@ describe('setting an account password', () => {
 		['the account created none', () => json({ data: [], total_count: 0 }), null],
 		['an older engine ignores the creator and lists every key', () => json({ data: [{ id: 'k1' }], total_count: 9 }), null],
 		['the engine has no API keys', () => json({ error: 'not found' }, 404), null],
-		['the read fails', () => json({ error: 'dial tcp' }, 503), { state: 'failed' }],
+		['the read fails', () => json({ error: 'dial tcp' }, 503), { state: 'failed', otherTenant: '' }],
 	])('reports the password as set when %s', async (_name, keys, keysLeft) => {
 		expect(await submit(engine('', keys), { id: 'u1', new_password: 'correct horse battery' })).toEqual({ ok: true, passkeysRemoved: 0, keysLeft });
 	});
@@ -928,13 +928,13 @@ describe('the tenant a new account belongs to', () => {
 
 
 describe('deleting an account', () => {
-	function remove(reply: () => Response | Promise<Response>) {
-		const calls: { method: string; url: string }[] = [];
+	function remove(reply: () => Response | Promise<Response>, keys: () => Response = () => json({ data: [], total_count: 0 }), tenant = 't1') {
+		const calls: { method: string; url: string; tenant: string | null }[] = [];
 		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-			calls.push({ method: init?.method ?? 'GET', url: String(url) });
-			return reply();
+			calls.push({ method: init?.method ?? 'GET', url: String(url), tenant: new Headers(init?.headers).get('X-Tenant-ID') });
+			return String(url).startsWith('/api/admin/api-keys') ? keys() : reply();
 		}) as unknown as typeof globalThis.fetch;
-		const posted = form({ id: 'u1' });
+		const posted = form({ id: 'u1', tenant_id: tenant });
 		const event = mockEvent({
 			request: { formData: async () => posted, clone: () => ({ formData: async () => posted }) } as never,
 			fetch,
@@ -945,8 +945,28 @@ describe('deleting an account', () => {
 
 	it('deletes the named account', async () => {
 		const { calls, run } = remove(() => new Response(null, { status: 204 }));
-		expect(await run()).toEqual({ ok: true });
-		expect(calls).toEqual([{ method: 'DELETE', url: '/api/admin/users/u1' }]);
+		expect(await run()).toEqual({ ok: true, keysLeft: null });
+		expect(calls[0]).toMatchObject({ method: 'DELETE', url: '/api/admin/users/u1' });
+	});
+
+	// A key outlives the account that created it, so the answer counts them in
+	// the tenant the account belonged to.
+	it('counts the keys the account leaves working', async () => {
+		const { calls, run } = remove(() => new Response(null, { status: 204 }), () => json({ data: [{ id: 'k1', created_by: 'u1' }], total_count: 2 }), 'acme');
+		expect(await run()).toEqual({ ok: true, keysLeft: { state: 'found', count: 2, otherTenant: 'acme' } });
+		expect(calls[1].url).toContain('created_by=u1');
+		expect(calls[1].tenant).toBe('acme');
+	});
+
+	it('reports the account as deleted when its keys cannot be read', async () => {
+		const { run } = remove(() => new Response(null, { status: 204 }), () => json({ error: 'dial tcp' }, 503), 'acme');
+		expect(await run()).toEqual({ ok: true, keysLeft: { state: 'failed', otherTenant: 'acme' } });
+	});
+
+	it('reads no keys when the engine refuses the delete', async () => {
+		const { calls, run } = remove(() => json({ error: 'cannot delete the last super admin', code: 'conflict' }, 409));
+		await run();
+		expect(calls).toHaveLength(1);
 	});
 
 	it('relays the engine refusal on the page', async () => {

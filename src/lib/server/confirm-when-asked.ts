@@ -31,6 +31,7 @@ export async function confirmWhenAsked(
 		return null;
 	} catch (err) {
 		const refused = stepUpFailure(err, step ?? 'password');
+		if (refused?.noFactor) return fail(refused.status, { action, error: refused.message });
 		if (refused) {
 			return fail(refused.status, {
 				action,

@@ -7,7 +7,7 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
+import { DELETE_DETAIL, createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
 import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
 import { activeKeysCreatedBy } from '#lib/api/api-keys.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
@@ -125,18 +125,18 @@ function confirmationRefused(err: unknown, step: StepUpStep, action: string) {
 	return fail(refused.status, { action, error: 'Check the highlighted fields.', fields: { step_up: refused.message }, needsMfa: refused.needsMfa });
 }
 
-/** The API keys an account created that go on working after its password was set. */
-export type KeysLeft = { state: 'found'; count: number; otherTenant: string } | { state: 'failed' } | null;
+/** The API keys an account created that go on working after its password was set or it was deleted. */
+export type KeysLeft = { state: 'found'; count: number; otherTenant: string } | { state: 'failed'; otherTenant: string } | null;
 
 /**
  * The keys are read in the account's own tenant, which can differ from the
- * one the reader acts in. The password is already set, so a read that fails
- * is reported and fails nothing.
+ * one the reader acts in. The write already landed, so a read that fails is
+ * reported and fails nothing.
  */
 async function keysLeft(event: Parameters<Actions[string]>[0], account: string, tenant?: string, acting?: string): Promise<KeysLeft> {
 	const other = tenant && tenant !== acting ? tenant : '';
 	const read = await section(activeKeysCreatedBy(authedClient(event, other ? { 'X-Tenant-ID': other } : {}), account), '');
-	if (!read.ok) return read.gate.state === 'absent' ? null : { state: 'failed' };
+	if (!read.ok) return read.gate.state === 'absent' ? null : { state: 'failed', otherTenant: other };
 	return read.value > 0 ? { state: 'found', count: read.value, otherTenant: other } : null;
 }
 
@@ -313,18 +313,19 @@ export const actions: Actions = {
 	delete: asked(
 		{
 			question: 'Delete this user?',
-			detail: 'Their sessions end immediately and their audit trail is kept. This cannot be undone.',
+			detail: DELETE_DETAIL,
 			label: 'Delete',
 		},
 		async (event) => {
-			await requireRole(event, ['super_admin']);
+			const me = await requireRole(event, ['super_admin']);
 			const { request } = event;
 			const client = authedClient(event);
 			const form = await request.formData();
 			const id = String(form.get('id') ?? '');
+			const tenant = String(form.get('tenant_id') ?? '');
 			try {
 				await deleteUser(id, client);
-				return { ok: true };
+				return { ok: true, keysLeft: await keysLeft(event, id, tenant, me?.tenant_id) };
 			} catch (err) {
 				return tagged('delete', actionFailure(err, 'Could not delete the user. Try again.'));
 			}
