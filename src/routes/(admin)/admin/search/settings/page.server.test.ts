@@ -170,6 +170,61 @@ describe('the public schemas', () => {
 	});
 });
 
+describe('the rule of a public content type', () => {
+	const RULE = { source: 'search', fields: ['text'], conditions: [{ field: 'status', values: ['approved'] }] };
+	const event = (rule: unknown, routes = {}) => actionEvent({ schema: 'comments', rule: JSON.stringify(rule) }, routes);
+
+	it('saves the fields and the condition', async () => {
+		const { event: e, calls } = event(RULE);
+
+		expect(await actions.publicRule(e)).toEqual({ ruleSaved: 'comments' });
+		expect(calls).toEqual([
+			{
+				method: 'PUT',
+				path: '/api/admin/search/public-schemas/comments/rule',
+				body: { source: 'search', fields: ['text'], condition: { status: ['approved'] } },
+			},
+		]);
+	});
+
+	// A rule saved without a half-filled condition would show visitors more.
+	it.each([
+		[{ field: '', values: ['approved'] }, { 'field-0': 'Choose a field.' }],
+		[{ field: 'status', values: [] }, { 'values-0': 'Choose or enter at least one value.' }],
+	])('refuses the incomplete condition %j before it reaches the plugin', async (row, fields) => {
+		const { event: e, calls } = event({ ...RULE, conditions: [row] });
+
+		expect(await actions.publicRule(e)).toMatchObject({ status: 400, data: { action: 'publicRule', id: 'comments', fields } });
+		expect(calls).toEqual([]);
+	});
+
+	it('relays the reason the plugin refused', async () => {
+		const { event: e } = event(RULE, {
+			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: '"text" is private, so a public search rule may not name it', code: 'unprocessable' }, 422),
+		});
+
+		expect(((await actions.publicRule(e)) as Failure).data).toMatchObject({ id: 'comments', error: '"text" is private, so a public search rule may not name it' });
+	});
+
+	it('says a type that left the list can no longer be searched', async () => {
+		const { event: e } = event(RULE, {
+			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: 'not found', code: 'not_found' }, 404),
+		});
+
+		const { data } = (await actions.publicRule(e)) as Failure;
+		expect(data.id).toBe('comments');
+		expect(data.error).toContain('Visitors can no longer search this content type.');
+	});
+
+	it('keeps outage detail out of the message', async () => {
+		const { event: e } = event(RULE, {
+			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: 'pq: connection refused' }, 503),
+		});
+
+		expect(((await actions.publicRule(e)) as Failure).data.error).toBe('Could not save the rule. Try again.');
+	});
+});
+
 describe('rebuilding the index', () => {
 	it('reports how many entries were indexed', async () => {
 		authz.roles = ['super_admin'];
@@ -203,6 +258,7 @@ describe('rebuilding the index', () => {
 describe('the role check', () => {
 	const cases = [
 		['publicSchemas', { schemas: 'posts' }],
+		['publicRule', { schema: 'posts', rule: '{"source":"all","fields":[],"conditions":[]}' }],
 		['ranking', { title_weight: '1', body_weight: '1', tag_weight: '1' }],
 	] as const;
 

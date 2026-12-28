@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - With engine 0.70.0, the assistant panel shows a reply as it is written. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try. A screen reader hears each reply once, when it is complete.
 - A line under the assistant's message box says that the assistant is AI, not a person, and asks you to check its answers before you rely on them.
 - The permission rule editor shows a limit that keeps a role to the entries a person owns, or to entries whose parent they can read. It keeps the limit when you save and lets you set or remove it, where a save of such a rule was refused before. On an engine with several tenants it says that the rule applies in every one of them. Engine 0.70.0 does not report these limits, so the editor shows and saves them only with a later engine release.
+- The Settings tab of Search says what visitors can find in each public content type, and a new Edit rule button limits it. You choose the fields a search matches and the conditions an entry must meet, or let the search follow the permission rule for visitors.
 
 ### Changed
 
