@@ -22,6 +22,7 @@ import {
 import { applyMigrations, dismissMigration, pendingMigrations, retryMigration } from '#lib/api/migrate.ts';
 import { section, type Gate, type Section } from '#lib/api/gate.ts';
 import { rowsOf, statedTotal, type ListEnvelope } from '#lib/api/list.ts';
+import { errorCodeOf } from '#lib/api/limits.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { localPath } from '#lib/server/local-path.ts';
@@ -289,6 +290,7 @@ function webhooksOf(health: GlobalHealthStats): { total: number; unhealthy: numb
 export type { DeadLetter, LogEntry };
 
 const QUEUE_CHANGED = 'Someone changed the migration queue after you opened it. Review it again.';
+const QUEUE_BUSY = 'Could not finish applying the migrations because another change was in progress. Review the list, then try again.';
 
 /** Posts a decision about one failed statement, which only a super admin may make. */
 async function settleFailed(event: RequestEvent, settle: typeof retryMigration, fallback: string) {
@@ -335,8 +337,13 @@ export const actions: Actions = {
 			if (JSON.stringify(queue.items.map((item) => item.description)) !== String(form.get('expected') ?? '')) {
 				return fail(409, { error: QUEUE_CHANGED });
 			}
-			await applyMigrations(client);
+			// An engine that does not refuse a held lock answers that nothing ran,
+			// as it does for a run that only canceled drops. Work still queued
+			// tells the two apart.
+			const applied = await applyMigrations(client);
+			if (applied === 0 && (await pendingMigrations(client)).pending) return fail(409, { error: QUEUE_BUSY });
 		} catch (err) {
+			if (errorCodeOf(err) === 'SCHEMA_LOCK_HELD') return fail(409, { error: QUEUE_BUSY });
 			// The engine runs the queue in order and takes a statement that fails
 			// off it. One that does not list those leaves the reader to look for
 			// it in the history.

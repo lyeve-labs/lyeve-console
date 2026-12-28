@@ -290,7 +290,8 @@ const adminMigrateGroup: EndpointGroup = {
 			method: 'POST',
 			path: '/api/admin/migrate/apply',
 			summary: 'Apply pending migrations',
-			description: 'Runs the waiting statements in order and stops at the first that fails.',
+			description:
+				'Runs the waiting statements in order and stops at the first that fails. Answers 503 with the code SCHEMA_LOCK_HELD while another run or a content type change is in progress.',
 			auth: 'cookie',
 			roles: ['super_admin'],
 			response: {

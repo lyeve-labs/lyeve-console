@@ -40,8 +40,8 @@ const QUEUED = ['drop column _posts.title'];
  *
  * `apply` is what the engine answers the write with, so a case can make the
  * migration succeed or be refused with the sentence the engine would send.
- * `failed` is left out for an engine that does not list the statements that
- * failed.
+ * `left` is the queue after that, and `failed` is left out for an engine that
+ * does not list the statements that failed.
  */
 function applyEvent(
 	fields: Record<string, string>,
@@ -49,16 +49,22 @@ function applyEvent(
 		apply = json({ applied: 2 }),
 		user = superAdmin,
 		queued = QUEUED,
+		left = [],
 		failed,
-	}: { apply?: Response; user?: unknown; queued?: string[]; failed?: unknown[] } = {}
+	}: { apply?: Response; user?: unknown; queued?: string[]; left?: string[]; failed?: unknown[] } = {}
 ) {
+	let ran = false;
 	const seen: { url: string; method: string | undefined }[] = [];
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => {
 		seen.push({ url: String(url), method: init?.method });
 		if (String(url).includes('/api/admin/auth/me')) return json(user);
-		if (String(url).includes('/api/admin/migrate/apply')) return apply.clone();
+		if (String(url).includes('/api/admin/migrate/apply')) {
+			ran = true;
+			return apply.clone();
+		}
 		if (String(url).includes('/api/admin/migrate')) {
-			return json({ pending: queued.length, items: queued.map((description) => ({ schema_name: 'posts', description })), failed });
+			const now = ran ? left : queued;
+			return json({ pending: now.length, items: now.map((description) => ({ schema_name: 'posts', description })), failed });
 		}
 		return json({});
 	}) as unknown as typeof globalThis.fetch;
@@ -198,6 +204,41 @@ describe('admin dashboard applyMigrations action', () => {
 		const result = (await actions.applyMigrations(event)) as { data: { error: string } };
 
 		expect(result.data.error).toBe('Could not finish applying the migrations. If one of them failed, it is listed below.');
+	});
+
+	/*
+	 * Another run held the engine's lock, so nothing this reader confirmed was
+	 * run on their word. A redirect would announce it as applied.
+	 */
+	const busy = 'Could not finish applying the migrations because another change was in progress. Review the list, then try again.';
+
+	it('does not claim a run the engine refused because another holds the lock', async () => {
+		const { event } = applyEvent(
+			{ redirectTo: '/admin' },
+			{ apply: json({ error: 'another session holds a lock', code: 'SCHEMA_LOCK_HELD' }, 503), left: QUEUED }
+		);
+
+		const result = (await actions.applyMigrations(event)) as { status: number; data: { error: string } };
+
+		expect(result.status).toBe(409);
+		expect(result.data.error).toBe(busy);
+	});
+
+	// An engine without that refusal answers 200 and a count of nothing.
+	it('does not claim a run that applied nothing while the queue still waits', async () => {
+		const { event } = applyEvent({ redirectTo: '/admin' }, { apply: json({ applied: 0 }), left: QUEUED });
+
+		const result = (await actions.applyMigrations(event)) as { status: number; data: { error: string } };
+
+		expect(result.status).toBe(409);
+		expect(result.data.error).toBe(busy);
+	});
+
+	// The engine cancels a queued drop whose column is in use again.
+	it('succeeds when nothing ran because nothing is left to run', async () => {
+		const { event } = applyEvent({ redirectTo: '/admin' }, { apply: json({ applied: 0 }), left: [] });
+
+		expect((await catchRedirect(() => actions.applyMigrations(event))).status).toBe(303);
 	});
 
 	it('refuses a session that may not apply migrations', async () => {
