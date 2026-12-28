@@ -108,11 +108,11 @@ describe('providers that look fine and are not', () => {
 		expect(providerState(open)).toContain('unsigned');
 	});
 
-	it('names a provider that is failing its check or never started', () => {
+	it('names a provider that is out of use or not loaded', () => {
 		const health = [{ provider_id: 'down', status: 'unhealthy' as const }, { provider_id: 'new', status: 'unknown' as const }];
 		const state = (over: Partial<StorageProvider>) => [providerTone(provider(over), health), providerState(provider(over), health)];
-		expect(state({ id: 'down' })).toEqual(['danger', 'Failing its health check']);
-		expect(state({ id: 'absent' })).toEqual(['danger', 'Could not start']);
+		expect(state({ id: 'down' })).toEqual(['danger', 'Out of use after failed health checks']);
+		expect(state({ id: 'absent' })).toEqual(['danger', 'Not loaded']);
 		expect(state({ id: 'new' })).toEqual(['success', 'Ready']);
 		expect(state({ id: 'absent', enabled: false })).toEqual(['neutral', 'Disabled']);
 		expect(providerState(provider({ id: 'down' }))).toBe('Ready');

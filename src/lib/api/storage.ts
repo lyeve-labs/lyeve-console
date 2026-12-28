@@ -165,8 +165,8 @@ export function publiclyReadable(
 function outOfUse(p: StorageProvider, health: readonly ProviderHealth[] | null): string {
 	if (!health) return '';
 	const status = health.find((h) => h.provider_id === p.id)?.status;
-	if (!status) return 'Could not start';
-	return status === 'unhealthy' ? 'Failing its health check' : '';
+	if (!status) return 'Not loaded';
+	return status === 'unhealthy' ? 'Out of use after failed health checks' : '';
 }
 
 export function providerTone(p: StorageProvider, health: readonly ProviderHealth[] | null = null): StatusTone {

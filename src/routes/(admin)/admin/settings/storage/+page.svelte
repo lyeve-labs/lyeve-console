@@ -227,7 +227,7 @@
 			</p>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider here can receive uploads. Enable or fix one, then test it.
+				No provider here can receive uploads. Test one, correct its settings, then save it with Enabled on.
 			</Alert>
 		{/if}
 

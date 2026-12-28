@@ -66,7 +66,7 @@ describe('the provider that receives uploads', () => {
 		const { container, queryByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'unhealthy' }] }) });
 		expect(queryByText('Receiving uploads')).toBeNull();
 		expect(container.textContent).toContain('No provider here can receive uploads.');
-		expect(container.querySelector('tbody')?.textContent).toContain('Failing its health check');
+		expect(container.querySelector('tbody')?.textContent).toContain('Out of use after failed health checks');
 	});
 });
 
