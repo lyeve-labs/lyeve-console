@@ -2,6 +2,7 @@
 	/** The node a form was drawn for. A rename moves the id and keeps the object, so the form stays. */
 	export interface DrawnNode {
 		id: string;
+		type: string;
 	}
 </script>
 
@@ -47,8 +48,9 @@
 	const nodeWarnings = $derived(node ? warnings.filter((w) => w.node_id === node.id) : []);
 
 	function patch(next: Partial<FlowNode>) {
-		// Looked up again, because a field can also write as its form is removed.
-		if (nodeById(definition, held.id)) onchange(updateNode(definition, held.id, next));
+		// Looked up again, because a field can also write as its form is removed,
+		// and an undo can leave a node of another type under the same id.
+		if (nodeById(definition, held.id)?.type === held.type) onchange(updateNode(definition, held.id, next));
 	}
 
 	/** The engine writes a warning as a clause, and the inspector shows it as a sentence. */

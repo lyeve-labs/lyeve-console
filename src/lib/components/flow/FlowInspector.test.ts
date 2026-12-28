@@ -586,6 +586,18 @@ describe('FlowInspector as the selection moves', () => {
 		});
 	}
 
+	async function chooseCustom(container: HTMLElement, picker: string) {
+		await fireEvent.click(container.querySelector(picker) as HTMLElement);
+		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Custom value')) as HTMLElement);
+	}
+
+	/** A trigger that takes a content type, as two plugins may each contribute one. */
+	const watching = (type: string): NodeSpec => ({
+		...(fixtureCatalog.find((s) => s.type === 'trigger.http') as NodeSpec),
+		type,
+		config_schema: { type: 'object', properties: { schema: { type: 'string', 'x-source': 'content-schemas' } } },
+	});
+
 	/** The ids of the controls on screen, which name the node or trigger each one writes to. */
 	const controls = (container: HTMLElement) =>
 		[...container.querySelectorAll('[data-testid="node-config-form"] :is(input, textarea, button)[id]')].map((el) => el.id);
@@ -652,12 +664,56 @@ describe('FlowInspector as the selection moves', () => {
 
 	it('opens the picker of the next node on its own value, not on the custom one chosen before', async () => {
 		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
-		await fireEvent.click(container.querySelector('#node-orders-schema') as HTMLElement);
-		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Custom value')) as HTMLElement);
+		await chooseCustom(container, '#node-orders-schema');
 		expect(container.querySelector('#node-orders-schema-custom')).toBeTruthy();
 		await rerender({ selected: { kind: 'node', id: 'shipments' } });
 		expect(container.querySelector('#node-shipments-schema')).toBeTruthy();
 		expect(container.querySelector('#node-shipments-schema-custom')).toBeNull();
+	});
+
+	it.each([
+		[
+			'the other kind of event',
+			fixtureCatalog,
+			{ type: 'trigger.event', config: { kind: 'content', schema: 'orders', event: 'after_create' } },
+			{ type: 'trigger.event', config: { kind: 'system' } },
+		],
+		[
+			'another trigger',
+			[...fixtureCatalog, ...['trigger.one', 'trigger.two'].map(watching)],
+			{ type: 'trigger.one', config: { schema: 'orders' } },
+			{ type: 'trigger.two', config: {} },
+		],
+	])('opens the picker of %s on its own value, not on the custom one chosen before', async (_, catalog, before, after) => {
+		const { container, rerender } = inspector(null, { catalog, definition: { ...joinFlow, trigger: before } });
+		await chooseCustom(container, '#trigger-schema');
+		expect(container.querySelector('#trigger-schema-custom')).toBeTruthy();
+		await rerender({ definition: { ...joinFlow, trigger: after } });
+		expect(container.querySelector('#trigger-schema')).toBeTruthy();
+		expect(container.querySelector('#trigger-schema-custom')).toBeNull();
+	});
+
+	it('draws the form of the new type when an undo gives a node another type under the same id', async () => {
+		playMotion(60_000);
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await settled();
+		const orders = definition.nodes.find((n) => n.id === 'orders')!;
+		const respond = definition.nodes.find((n) => n.id === 'respond')!;
+		const retyped = { ...orders, type: respond.type, config: respond.config };
+		await rerender({ definition: { ...definition, nodes: definition.nodes.map((n) => (n === orders ? retyped : n)) } });
+		const own = inspector({ kind: 'node', id: 'respond' });
+		expect(controls(container)).toEqual(controls(own.container).map((id) => id.replace('node-respond-', 'node-orders-')));
+	});
+
+	it('draws one trigger at a time while the selected node is no longer in the flow', async () => {
+		playMotion(60_000);
+		const gone: Selection = { kind: 'node', id: 'gone' };
+		const { container, rerender } = inspector(gone, { definition: joinFlow });
+		await fireEvent.click(container.querySelector('#trigger-method') as HTMLElement);
+		await settled();
+		await rerender({ definition: { ...joinFlow, trigger: { type: 'trigger.cron', config: { schedule: '0 6 * * *' } } } });
+		expect(controls(container)).toContain('trigger-schedule');
+		expect(controls(container)).not.toContain('trigger-method');
 	});
 });
 
@@ -730,6 +786,18 @@ describe('FlowInspector writes to the node its fields were drawn for', () => {
 		expect(h.component.held().definition).toBe(without);
 	});
 
+	it('writes nothing into a node that took its id with another type', async () => {
+		const h = host();
+		const el = h.field('node-one-body');
+		const retyped = { ...flow, nodes: [{ ...flow.nodes[0], type: 'content.query', config: { schema: 'orders' } }, flow.nodes[1]] };
+		h.component.replace(retyped);
+		await tick();
+		el.value = '{"typed":true}';
+		el.dispatchEvent(new FocusEvent('blur'));
+		await tick();
+		expect(h.component.held().definition).toBe(retyped);
+	});
+
 	it('gives a new id to the node it was typed for and leaves the pressed one selected', async () => {
 		const h = host();
 		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
@@ -754,11 +822,23 @@ describe('FlowInspector writes to the node its fields were drawn for', () => {
 		expect(h.configs()).toEqual({ first: { body: { typed: true }, headers: { Accept: 'one' } }, two: flow.nodes[1].config });
 	});
 
+	it('draws a new form when a renamed node comes back with another type', async () => {
+		const h = host();
+		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
+		await fireEvent.change(h.field('node-id'), { target: { value: 'first' } });
+		const name = h.field('node-name');
+		const { definition } = h.component.held();
+		h.component.replace({ ...definition, nodes: [{ ...definition.nodes[0], type: 'content.query', config: {} }, definition.nodes[1]] });
+		await tick();
+		expect(h.field('node-name')).not.toBe(name);
+	});
+
 	it('keeps Advanced open from one node to the next', async () => {
 		const h = host();
 		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
 		h.component.select({ kind: 'node', id: 'two' });
 		await tick();
 		expect(h.field('node-id').value).toBe('two');
+		expect(h.container.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
 	});
 });

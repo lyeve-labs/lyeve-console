@@ -39,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The builder settings page keeps the values you saved after Save. A content type you had just ticked read unticked until you reloaded the page.
 - A screen reader meets each section of the flow palette once. Each category was announced as two nested regions.
 - The width lock in the header of the schema, flow and API reference panes shows its name on hover and keyboard focus.
-- In the flow editor, what you type for a node stays with that node. A JSON setting, a header or an id still being typed when you pressed another node was saved into the node you pressed, and pressing the trigger lost it. The settings panel also no longer keeps the fields of the node or trigger you selected before.
+- In the flow editor, what you type for a node stays with that node. A JSON setting, a header or an id still being typed when you pressed another node was saved into the node you pressed, and pressing the trigger lost it. The settings panel also no longer keeps the fields of the node or trigger you selected before, or of the type a node had before an undo.
 
 ### Removed
 

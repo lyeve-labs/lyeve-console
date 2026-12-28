@@ -147,15 +147,17 @@
 
 	// Each node gets a form of its own, because a picker's mode and a half-typed
 	// key are the form's own state. A rename is the same node, so its form stays.
+	// An undo can bring back another type under the same id, which is another form.
 	const nodeId = $derived(node?.id);
+	const nodeType = $derived(node?.type);
 	let renamed: DrawnNode | undefined;
 	const drawn = $derived.by(() => {
-		if (nodeId === undefined) return undefined;
-		return renamed?.id === nodeId ? renamed : { id: nodeId };
+		if (nodeId === undefined || nodeType === undefined) return undefined;
+		return renamed?.id === nodeId && renamed.type === nodeType ? renamed : { id: nodeId, type: nodeType };
 	});
 	let advanced = $state(false);
 
-	swapOn(() => drawn ?? selected?.kind ?? definition.trigger.type);
+	swapOn(() => drawn ?? (edge ? 'edge' : note ? 'note' : definition.trigger.type));
 
 	const nodeErrors = $derived(node ? errors.filter((e) => e.node_id === node.id) : []);
 	const flowErrors = $derived(errors.filter((e) => !e.node_id || e.node_id === 'trigger'));
