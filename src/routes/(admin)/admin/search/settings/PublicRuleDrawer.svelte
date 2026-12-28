@@ -10,13 +10,14 @@
 		Select,
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
+	import { tick } from 'svelte';
 	import type { Schema } from '@lyeve-labs/client';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '#lib/enhance.ts';
 	import { ICON } from '#lib/icon.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
-	import { MAX_CONDITIONS, type PublicRule } from '#lib/api/public-search.ts';
+	import { MAX_CONDITIONS, valuesText, type PublicRule } from '#lib/api/public-search.ts';
 	import type { Refusal } from '#lib/api/refusal.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -24,6 +25,7 @@
 	/** The rule of one public content type, opened through `edit`. */
 	let {
 		open = $bindable(false),
+		editing = $bindable(''),
 		permissionsAvailable,
 		canEditPermissions = false,
 		error = undefined,
@@ -31,9 +33,11 @@
 		refused = null,
 	}: {
 		open?: boolean;
+		/** The content type whose rule was opened last. */
+		editing?: string;
 		permissionsAvailable: boolean;
 		canEditPermissions?: boolean;
-		/** A failed save, already filtered by the page to this drawer and to after it opened. */
+		/** A failed save, already filtered by the page to this content type and to after it opened. */
 		error?: string;
 		fields?: Record<string, string>;
 		refused?: Refusal | null;
@@ -47,7 +51,7 @@
 		values: string[];
 		/** What the reader types for a text field, one value on each line. */
 		text: string;
-		/** A stored value a line cannot show, so the row is kept as it is. */
+		/** A stored value its control cannot show, so the row is kept as it is. */
 		kept: boolean;
 	}
 
@@ -58,6 +62,9 @@
 	let rows = $state<Row[]>([]);
 	let nextKey = 0;
 	let opener: Element | null = null;
+	/** Counts the openings, so a save that ends late knows its drawer is gone. */
+	let opening = 0;
+	let addRow = $state<HTMLElement>();
 
 	const publicFields = $derived((type?.fields ?? []).filter((f) => !f.private && !f.system));
 	const fieldOf = (name: string) => publicFields.find((f) => f.name === name);
@@ -82,8 +89,9 @@
 	const conditionOptions = (row: Row) =>
 		conditionNames.filter((n) => n === row.field || !rows.some((r) => r.field === n)).map((n) => ({ value: n, label: n }));
 
+	const storedValues = (field: string) => (stored && Object.hasOwn(stored.condition, field) ? stored.condition[field] : []);
 	const valueOptions = (row: Row) =>
-		[...new Set([...(fieldOf(row.field)?.options ?? []), ...(stored?.condition[row.field] ?? [])])].map((v) => ({ value: v, label: v }));
+		[...new Set([...(fieldOf(row.field)?.options ?? []), ...storedValues(row.field)])].map((v) => ({ value: v, label: v }));
 
 	const valuesOf = (row: Row) =>
 		row.kept || kindOf(row.field) !== 'text' ? row.values : [...new Set(row.text.split('\n').filter((line) => line.trim() !== ''))];
@@ -108,6 +116,8 @@
 	/** Opens the drawer on a content type's stored rule. */
 	export function edit(of: Schema, rule: PublicRule) {
 		opener = document.activeElement;
+		opening++;
+		editing = of.name;
 		type = of;
 		stored = rule;
 		source = rule.source;
@@ -117,7 +127,9 @@
 			field,
 			values: [...values],
 			text: values.join('\n'),
-			kept: values.some((v) => v.trim() === '' || /[\r\n]/.test(v)),
+			kept: values.some((v) =>
+				kindOf(field) === 'boolean' ? v !== 'true' && v !== 'false' : v.trim() === '' || /[\r\n]/.test(v),
+			),
 		}));
 		open = true;
 	}
@@ -129,10 +141,22 @@
 		row.kept = false;
 	}
 
-	const save = tracked(() => async ({ result, update }) => {
-		if (result.type !== 'failure') open = false;
-		await update({ reset: false });
-		if (result.type === 'success' && opener instanceof HTMLElement) opener.focus();
+	async function deleteRow(row: Row) {
+		rows = rows.filter((r) => r.key !== row.key);
+		await tick();
+		addRow?.querySelector('button')?.focus();
+	}
+
+	const save = tracked(() => {
+		const sentFrom = opening;
+		return async ({ result, update }) => {
+			// The reader may have closed this drawer, and opened another, before
+			// the answer came. Neither is this save's to close.
+			const stillOpen = open && opening === sentFrom;
+			if (stillOpen && result.type !== 'failure') open = false;
+			await update({ reset: false });
+			if (stillOpen && result.type === 'success' && opener instanceof HTMLElement) opener.focus();
+		};
 	});
 </script>
 
@@ -171,7 +195,7 @@
 							bind:value={() => row.field, (name) => changeField(row, name ?? '')}
 						/>
 						{#if row.kept}
-							<Alert tone="info">This condition has an empty value or one with a line break, which you cannot edit here. Saving keeps it.</Alert>
+							<Alert tone="info">This condition allows {valuesText(row.values)}, which you cannot edit here. Saving keeps it.</Alert>
 						{:else if row.field !== '' && kindOf(row.field) === 'boolean'}
 							<CheckboxGroup
 								label="Values"
@@ -200,14 +224,14 @@
 							/>
 						{/if}
 						<div>
-							<Button variant="ghost" size="sm" aria-label={row.field ? `Delete the condition on ${row.field}` : 'Delete the empty condition'} onclick={() => (rows = rows.filter((r) => r.key !== row.key))}>
+							<Button variant="ghost" size="sm" aria-label={row.field ? `Delete the condition on ${row.field}` : 'Delete the empty condition'} onclick={() => deleteRow(row)}>
 								<Trash2 size={ICON.sm} /> Delete
 							</Button>
 						</div>
 					</div>
 				{/each}
 				{#if rows.length < Math.min(MAX_CONDITIONS, conditionNames.length)}
-					<div>
+					<div bind:this={addRow}>
 						<Button variant="secondary" size="sm" onclick={() => rows.push({ key: nextKey++, field: '', values: [], text: '', kept: false })}>
 							<Plus size={ICON.sm} /> Add condition
 						</Button>

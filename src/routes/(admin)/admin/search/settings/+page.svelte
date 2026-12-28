@@ -28,9 +28,12 @@
 	const reindex = tracked(() => {});
 	const saveRanking = tracked(() => {});
 
+	// Compared as text, so a reload that brings the same list, such as the one
+	// after a rule is saved, keeps the choices nobody has saved yet.
+	const savedChoice = $derived(JSON.stringify(data.publicSearch.ok ? data.publicSearch.value.schemas : []));
 	let publicChoice = $state<string[]>([]);
 	$effect.pre(() => {
-		publicChoice = data.publicSearch.ok ? [...data.publicSearch.value.schemas] : [];
+		publicChoice = JSON.parse(savedChoice) as string[];
 	});
 	const savePublic: SubmitFunction = () => async ({ update }) => {
 		await update({ reset: false });
@@ -39,9 +42,14 @@
 	let ruleDrawer = $state<PublicRuleDrawer>();
 	let ruleOpen = $state(false);
 	const ruleFailures = drawerFailure(() => form, ['publicRule']);
+	let ruleOf = $state('');
 	const ruleFailure = $derived(
-		ruleFailures.drawer as { error?: string; fields?: Record<string, string>; refused?: Refusal } | null,
+		ruleFailures.drawer as { id?: string; error?: string; fields?: Record<string, string>; refused?: Refusal } | null,
 	);
+	// A save can fail after its drawer closed, so a failure shows in the drawer
+	// of its own content type and above the list otherwise.
+	const drawerRuleFailure = $derived(ruleOpen && ruleFailure?.id === ruleOf ? ruleFailure : null);
+	const RULE_INCOMPLETE = 'Could not save the rule. Complete each condition, then save again.';
 </script>
 
 <PageShell
@@ -76,14 +84,15 @@
 						<Alert tone="success" autoDismiss>Saved.</Alert>
 					{/if}
 					<!-- A searchable picker rather than a box per schema, which grows
-					     into a wall past a dozen. The picks travel as one field each. -->
+					     into a wall past a dozen. The picks travel as one field each. A
+					     listed type that was deleted stays on offer, so it can be removed. -->
 					<MultiSelect
 						id="public-schemas"
 						label="Searchable by anyone"
-						hint="Anyone can search the published entries of a chosen content type on your site's own host, without credentials, and see the title, slug, tags and a snippet. A search matches every field that is not private, and the snippet can quote any of them, until you limit it with a rule."
+						hint="Anyone can search the published entries of a chosen content type on your site's own host, without credentials, and see the title, slug, tags and a snippet. A search matches every field that is not private, and the snippet can quote any of them{data.publicSearch.value.rules ? ', until you limit it with a rule' : ''}."
 						placeholder="Choose content types"
 						searchable
-						options={data.schemas.value.map((t) => ({ value: t.name, label: t.name }))}
+						options={[...new Set([...data.schemas.value.map((t) => t.name), ...data.publicSearch.value.schemas])].map((n) => ({ value: n, label: n }))}
 						bind:value={publicChoice}
 					/>
 					{#each publicChoice as name (name)}
@@ -101,17 +110,17 @@
 						<SectionHeading level={3}>What visitors can find</SectionHeading>
 						{#if form && 'ruleSaved' in form}
 							<Alert tone="success" autoDismiss>Rule saved.</Alert>
-						{:else if ruleFailure?.error && !ruleOpen}
-							<Alert tone="danger">{ruleFailure.error}</Alert>
+						{:else if ruleFailure && !drawerRuleFailure}
+							<Alert tone="danger" title={ruleFailure.id}>{ruleFailure.error ?? RULE_INCOMPLETE}</Alert>
 						{/if}
 						<ul class="flex flex-col divide-y divide-line border-y border-line">
 							{#each listed as name (name)}
-								{@const rule = rules[name]}
+								{@const rule = Object.hasOwn(rules, name) ? rules[name] : undefined}
 								{@const type = types.find((t) => t.name === name)}
 								<li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
 									<div class="min-w-0 flex-1 basis-60">
 										<p class="break-words text-sm font-medium text-fg">{name}</p>
-										<p class="break-words text-xs text-muted">{rule ? exposureText(rule, type) : 'Could not load this rule. Reload the page to try again.'}</p>
+										<p class="break-words text-xs text-muted">{rule ? exposureText(rule, type, permissionsAvailable) : 'Could not load this rule. Reload the page to try again.'}</p>
 									</div>
 									{#if rule && type}
 										<Button
@@ -133,12 +142,15 @@
 					<PublicRuleDrawer
 						bind:this={ruleDrawer}
 						bind:open={ruleOpen}
+						bind:editing={ruleOf}
 						{permissionsAvailable}
 						canEditPermissions={data.canReindex}
-						error={ruleFailure?.error}
-						fields={ruleFailure?.fields}
-						refused={ruleFailure?.refused}
+						error={drawerRuleFailure?.error}
+						fields={drawerRuleFailure?.fields}
+						refused={drawerRuleFailure?.refused}
 					/>
+				{:else if listed.length > 0}
+					<p class="mt-6 text-xs text-muted">Limiting what visitors can find needs a newer version of the search plugin.</p>
 				{/if}
 			{/if}
 		</Card>

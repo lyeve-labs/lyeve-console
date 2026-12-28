@@ -71,34 +71,47 @@ function listed(items: string[], last: string): string {
 	return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1)}`;
 }
 
-function whyClosed(rule: PublicRule, type: Schema | undefined): string {
-	if (!type) return 'this content type no longer exists';
+/** The values a condition allows, each quoted so that a blank or an "or" inside one cannot mislead. */
+export function valuesText(values: string[]): string {
+	return listed(values.map((v) => (v === '' ? 'empty' : `"${v}"`)), 'or');
+}
+
+function whyClosed(rule: PublicRule, type: Schema | undefined, permissionsAvailable: boolean): string {
+	if (!type) return 'this content type was deleted or belongs to a plugin';
 	if (keepsPrivateRows(type)) return 'its entries belong to people or organizations';
+	if (rule.source === 'permissions' && !permissionsAvailable) return 'permission rules for visitors are not available on this engine';
 	if (rule.source === 'permissions' && !rule.effective.fields?.length) return 'no permission rule lets visitors read it';
 	return 'the search engine in use cannot apply its rule';
 }
 
 /** What visitors can find in one public type, in one sentence. */
-export function exposureText(rule: PublicRule, type: Schema | undefined): string {
+export function exposureText(rule: PublicRule, type: Schema | undefined, permissionsAvailable: boolean): string {
 	const { answers, restricted, hide_title } = rule.effective;
-	if (!answers) return `Visitors cannot search it, because ${whyClosed(rule, type)}.`;
+	if (!answers) return `Visitors cannot search it, because ${whyClosed(rule, type, permissionsAvailable)}.`;
 
 	const condition = Object.entries(rule.effective.condition ?? {});
 	const shut = condition.find(([, values]) => values.length === 0);
-	if (shut) return `Visitors find no entries, because the condition on ${shut[0]} allows no value.`;
+	if (shut) {
+		// A rule that still stores values for the field had them set aside,
+		// because the field was made private or removed after the save.
+		const setAside = Object.entries(rule.condition ?? {}).some(([field, values]) => field === shut[0] && values.length > 0);
+		return setAside
+			? `Visitors find no entries, because the condition uses ${shut[0]}, which is private or no longer exists.`
+			: `Visitors find no entries, because the condition on ${shut[0]} allows no value.`;
+	}
 
 	let what: string;
 	if (rule.source === 'all') {
 		what = restricted ? 'every field that is not private' : 'every field';
 	} else {
-		const names = [...(hide_title ? [] : ['title']), 'tags', ...(rule.effective.fields ?? []).filter((f) => f !== 'title')];
+		const names = [...(hide_title ? [] : ['title']), 'tags', ...(rule.effective.fields ?? []).filter((f) => f !== 'title' && f !== 'tags')];
 		const rest = names.length - NAMED_FIELDS;
 		what = listed(rest > 1 ? [...names.slice(0, NAMED_FIELDS), `${rest} more fields`] : names, 'and');
 	}
 	const which =
 		condition.length === 0
 			? 'every published entry'
-			: `published entries where ${condition.map(([field, values]) => `${field} is ${listed(values, 'or')}`).join(', and ')}`;
+			: `published entries where ${condition.map(([field, values]) => `${field} is ${valuesText(values)}`).join(', and ')}`;
 	return `Visitors can search ${what} in ${which}.`;
 }
 
@@ -131,11 +144,18 @@ export function postedRule(raw: string): { rule: PublicRuleInput; fields: Record
 	const fields: Record<string, string> = {};
 	if (source !== 'search') return { rule, fields };
 	rule.fields = value.fields;
+	const condition = new Map<string, string[]>();
 	for (const [i, row] of (value.conditions as Partial<ConditionRow>[]).entries()) {
-		if (typeof row?.field !== 'string' || !isNames(row.values) || Object.hasOwn(rule.condition, row.field)) return null;
-		if (row.field === '') fields[`field-${i}`] = 'Choose a field.';
-		else if (row.values.length === 0) fields[`values-${i}`] = 'Choose or enter at least one value.';
-		rule.condition[row.field] = row.values;
+		if (typeof row?.field !== 'string' || !isNames(row.values)) return null;
+		if (row.field === '') {
+			fields[`field-${i}`] = 'Choose a field.';
+			continue;
+		}
+		if (condition.has(row.field)) return null;
+		if (row.values.length === 0) fields[`values-${i}`] = 'Choose or enter at least one value.';
+		condition.set(row.field, row.values);
 	}
+	// Assigning a field named __proto__ to an object would lose it.
+	rule.condition = Object.fromEntries(condition);
 	return { rule, fields };
 }

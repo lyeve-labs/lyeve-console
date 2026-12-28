@@ -194,7 +194,7 @@ describe('the rule of a public content type', () => {
 	])('refuses the incomplete condition %j before it reaches the plugin', async (row, fields) => {
 		const { event: e, calls } = event({ ...RULE, conditions: [row] });
 
-		expect(await actions.publicRule(e)).toMatchObject({ status: 400, data: { action: 'publicRule', fields } });
+		expect(await actions.publicRule(e)).toMatchObject({ status: 400, data: { action: 'publicRule', id: 'comments', fields } });
 		expect(calls).toEqual([]);
 	});
 

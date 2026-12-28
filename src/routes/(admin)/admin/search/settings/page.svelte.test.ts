@@ -172,17 +172,19 @@ describe('What visitors can find', () => {
 
 	it('says what a search of each public type exposes', () => {
 		const { container } = page(listed('blog', limited(['summary'], { status: ['approved'] })));
-		expect(container.textContent).toContain('Visitors can search title, tags and summary in published entries where status is approved.');
+		expect(container.textContent).toContain('Visitors can search title, tags and summary in published entries where status is "approved".');
 	});
 
-	it('lists no rules for a plugin that has none', () => {
-		page(listed('blog', ALL, { rules: null }));
+	it('asks for a newer plugin where the plugin has no rules', () => {
+		const { container } = page(listed('blog', ALL, { rules: null }));
+		expect(container.textContent).toContain('Limiting what visitors can find needs a newer version of the search plugin.');
+		expect(container.textContent).not.toContain('until you limit it with a rule');
 		expect(screen.queryByRole('heading', { name: 'What visitors can find' })).toBeNull();
 	});
 
 	it('offers no editor for a public type that was deleted', () => {
 		const { container } = page(listed('gone', { ...ALL, effective: { answers: false, restricted: true, fields: [], condition: {} } }));
-		expect(container.textContent).toContain('Visitors cannot search it, because this content type no longer exists.');
+		expect(container.textContent).toContain('Visitors cannot search it, because this content type was deleted or belongs to a plugin.');
 		expect(screen.queryByRole('button', { name: /Edit the public search rule/ })).toBeNull();
 	});
 
@@ -202,11 +204,15 @@ describe('What visitors can find', () => {
 	});
 
 	// Split on its line break, the value would become two and admit more entries.
-	it.each([['a line break', 'one\ntwo'], ['nothing in it', '']])('keeps a stored value with %s as it is', async (_what, value) => {
-		page(listed('blog', limited([], { lang: [value] })));
+	it.each([
+		['a line break', 'lang', 'one\ntwo', 'allows "one'],
+		['nothing in it', 'lang', '', 'allows empty'],
+		['neither true nor false', 'pinned', 'yes', 'allows "yes"'],
+	])('shows and keeps a stored value with %s', async (_what, field, value, shown) => {
+		page(listed('blog', limited([], { [field]: [value] })));
 		await edit();
-		expect(document.body.textContent).toContain('This condition has an empty value or one with a line break');
-		expect(posted().conditions).toEqual([{ field: 'lang', values: [value] }]);
+		expect(document.body.textContent).toContain(`This condition ${shown}`);
+		expect(posted().conditions).toEqual([{ field, values: [value] }]);
 	});
 
 	it('posts a condition with no field rather than leaving it out', async () => {
@@ -218,6 +224,8 @@ describe('What visitors can find', () => {
 		screen.getByRole('button', { name: 'Delete the empty condition' }).click();
 		await tick();
 		expect(posted().conditions).toEqual([]);
+		await tick();
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add condition' }));
 	});
 
 	// The refusal names a row by its place, so it must not outlive the fault it
@@ -225,7 +233,7 @@ describe('What visitors can find', () => {
 	it('drops a refusal once the condition is filled in', async () => {
 		const { rerender } = page(listed('blog', limited([], { status: [] })));
 		await edit();
-		await rerender({ form: { action: 'publicRule', fields: { 'field-0': 'Choose a field.', 'values-0': 'Choose or enter at least one value.' } } as never });
+		await rerender({ form: { action: 'publicRule', id: 'blog', fields: { 'field-0': 'Choose a field.', 'values-0': 'Choose or enter at least one value.' } } as never });
 		const drawer = screen.getByRole('dialog');
 		expect(drawer.textContent).not.toContain('Choose a field.');
 		expect(drawer.textContent).toContain('Choose or enter at least one value.');
@@ -283,7 +291,7 @@ describe('What visitors can find', () => {
 	});
 
 	it('shows a failure in the drawer it belongs to, and not in one opened after it', async () => {
-		const failure = { action: 'publicRule', error: 'Could not save the rule. Try again.' };
+		const failure = { action: 'publicRule', id: 'blog', error: 'Could not save the rule. Try again.' };
 		const { rerender } = page(listed('blog'));
 		await edit();
 		await rerender({ form: failure as never });
@@ -292,6 +300,110 @@ describe('What visitors can find', () => {
 		page(listed('blog'), failure);
 		await edit();
 		expect(screen.getByRole('dialog').textContent).not.toContain(failure.error);
+	});
+
+	const NEWS = { name: 'news', fields: [text('title')] };
+	const two = () => ok({ schemas: ['blog', 'news'], rules: { blog: ALL, news: ALL }, permissionsAvailable: true });
+	const open = async (name: string) => {
+		screen.getByRole('button', { name: `Edit the public search rule of ${name}` }).click();
+		await tick();
+	};
+
+	it('leaves the drawer opened after it alone when a save ends late', async () => {
+		page(two(), null, { schemas: ok([BLOG, NEWS]) });
+		await open('blog');
+		const late = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		await open('news');
+		await late({ result: { type: 'success' }, update: async () => {} });
+		await tick();
+		expect(screen.getByRole('dialog', { name: 'Public search of news' })).toBeTruthy();
+	});
+
+	it.each([
+		['its reason', { error: 'Could not save the rule. Try again.' }, 'Could not save the rule. Try again.'],
+		['what to do', { fields: { 'field-0': 'Choose a field.' } }, 'Complete each condition, then save again.'],
+	])('shows a late failure above the list with its content type and %s', async (_what, failed, sentence) => {
+		const { rerender, container } = page(two(), null, { schemas: ok([BLOG, NEWS]) });
+		await open('news');
+		await rerender({ form: { action: 'publicRule', id: 'blog', ...failed } as never });
+		expect(screen.getByRole('dialog').textContent).not.toContain('Could not save');
+		expect(screen.getByRole('dialog').textContent).not.toContain('attention');
+		const alert = [...container.querySelectorAll('[role="alert"]')].find((a) => a.textContent?.includes(sentence));
+		expect(alert?.textContent).toContain('blog');
+	});
+
+	it('returns the focus to the button that opened a saved rule', async () => {
+		page(listed('blog'));
+		const button = screen.getByRole('button', { name: 'Edit the public search rule of blog' });
+		button.focus();
+		await edit();
+		const saved = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		// The drawer hands the focus back as it closes, and applying a success
+		// then moves it to the body.
+		const update = async () => {
+			await vi.waitFor(() => expect(document.activeElement).toBe(button));
+			button.blur();
+		};
+		await saved({ result: { type: 'success' }, update });
+		expect(document.activeElement).toBe(button);
+	});
+
+	it('keeps stored names the content type no longer has on offer, so they can be removed', async () => {
+		page(listed('blog', limited(['old_text'], { old_state: ['approved'] })));
+		await edit();
+		expect(posted()).toMatchObject({ fields: ['old_text'], conditions: [{ field: 'old_state', values: ['approved'] }] });
+		const names = async (label: RegExp) => {
+			screen.getByRole('combobox', { name: label }).click();
+			await tick();
+			return screen.getAllByRole('option').map((o) => o.textContent?.trim());
+		};
+		expect(await names(/^Fields/)).toContain('old_text');
+		screen.getByRole('combobox', { name: /^Fields/ }).click();
+		await tick();
+		expect(await names(/^Field(?!s)/)).toContain('old_state');
+	});
+
+	it('keeps a stored visitors rule selectable where the engine no longer has one', async () => {
+		page(listed('blog', { ...limited([], {}), source: 'permissions' }, { permissionsAvailable: false }));
+		await edit();
+		const radio = screen.getByRole('radio', { name: /What visitors can read/ }) as HTMLInputElement;
+		expect([radio.checked, radio.disabled]).toEqual([true, false]);
+	});
+
+	it('opens a content type whose option field is named constructor', async () => {
+		const odd = { name: 'odd', fields: [text('constructor', { options: ['a'] })] };
+		page(listed('odd', limited([], { constructor: ['a'] })), null, { schemas: ok([odd]) });
+		await open('odd');
+		expect(posted().conditions).toEqual([{ field: 'constructor', values: ['a'] }]);
+		cleanup();
+		page(listed('odd', limited([], {})), null, { schemas: ok([odd]) });
+		await open('odd');
+		screen.getByRole('button', { name: 'Add condition' }).click();
+		await tick();
+		screen.getByRole('combobox', { name: /^Field(?!s)/ }).click();
+		await tick();
+		screen.getByRole('option', { name: 'constructor' }).click();
+		await tick();
+		expect(screen.getByRole('combobox', { name: /^Values/ })).toBeTruthy();
+	});
+
+	it('keeps unsaved choices of public types when a rule is saved', async () => {
+		const choices = () => [...document.querySelectorAll<HTMLInputElement>('input[name="schemas"]')].map((i) => i.value);
+		const { rerender } = page(listed('blog'), null, { schemas: ok([BLOG, NEWS]) });
+		screen.getByRole('combobox', { name: /Searchable by anyone/ }).click();
+		await tick();
+		screen.getByRole('option', { name: 'news' }).click();
+		await tick();
+		expect(choices()).toEqual(['blog', 'news']);
+		await rerender({ data: data({ publicSearch: listed('blog', limited([], {})), schemas: ok([BLOG, NEWS]) }) as never });
+		expect(choices()).toEqual(['blog', 'news']);
+		await rerender({ data: data({ publicSearch: listed('news'), schemas: ok([BLOG, NEWS]) }) as never });
+		expect(choices()).toEqual(['news']);
+	});
+
+	it('shows a deleted public type in the picker, so it can be removed', () => {
+		page(listed('gone'));
+		expect(screen.getByRole('button', { name: /gone/ })).toBeTruthy();
 	});
 });
 

@@ -56,15 +56,15 @@ export const actions: Actions = {
 		if (!schema || !posted) {
 			return tagged('publicRule', fail(400, { error: 'This form is missing its rule. Reload the page and try again.' }));
 		}
-		if (Object.keys(posted.fields).length > 0) return tagged('publicRule', fail(400, { fields: posted.fields }));
+		if (Object.keys(posted.fields).length > 0) return tagged('publicRule', fail(400, { fields: posted.fields }), schema);
 		try {
 			await setPublicRule(authedClient(event), schema, posted.rule);
 			return { ruleSaved: schema };
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) {
-				return tagged('publicRule', fail(404, { error: 'Visitors can no longer search this content type. Reload the page to see the current list.' }));
+				return tagged('publicRule', fail(404, { error: 'Visitors can no longer search this content type. Reload the page to see the current list.' }), schema);
 			}
-			return tagged('publicRule', actionFailure(err, 'Could not save the rule. Try again.'));
+			return tagged('publicRule', actionFailure(err, 'Could not save the rule. Try again.'), schema);
 		}
 	},
 
