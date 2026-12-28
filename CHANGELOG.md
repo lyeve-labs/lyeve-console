@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The tabs that open another page, such as those on Cache, Audit log, Search and AI, are links. They open in a new tab with a middle click and work before the page's scripts have loaded, and a screen reader announces them as links and names the page that is open. They were buttons, so a middle click opened nothing and a click before the scripts had loaded was lost.
+- The Storage page marks the provider that receives new uploads the way the engine picks it. It passes over a provider that is out of use after failed health checks, and two providers with the same priority or cost weight no longer show the wrong one. A row says when its provider is out of use or not loaded, where it read Ready before, and the page says when it cannot load the health of the providers.
 - The database status in the header no longer turns green after a migration failed. It says how many failed, and its dialog lists each one with buttons to try it again or dismiss it. It needs a later engine release than 0.70.0.
 - Applying the pending migrations is no longer announced as done when another server was applying them or a content type was being changed. The dialog stays open, says so and lists what is still queued.
 - When applying the pending migrations fails, the dialog stays open, gives the reason and lists what is still queued. The reason was drawn in the header, where it covered the button that opens or folds the sidebar in every window up to 1440 pixels wide.

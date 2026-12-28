@@ -149,7 +149,7 @@
 	}
 
 	const save = submitter(() => (drawerOpen = false));
-	const active = $derived(activeProvider(data.providers));
+	const active = $derived(data.health && activeProvider(data.providers, data.health));
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
 
@@ -221,15 +221,15 @@
 			</Alert>
 		{/if}
 
-		{#if active}
+		{#if data.providers.length > 0 && !data.health}
+			<Alert tone="warn">Could not load the health of these providers. Reload the page to try again.</Alert>
+		{:else if active}
 			<p class="text-xs text-muted">
-				New uploads go to <span class="font-medium text-fg">{active.name}</span>, which has
-				{active.cost_weight > 0 ? 'the lowest cost weight' : 'the lowest priority number'} among
-				the providers that can take them.
+				New uploads go to <span class="font-medium text-fg">{active.name}</span>.
 			</p>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider can receive uploads. Each one is disabled or has credentials that cannot be decrypted.
+				No provider here can receive uploads. Test one, correct its settings, then save it with Enabled on.
 			</Alert>
 		{/if}
 
@@ -304,7 +304,7 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs text-faint">{targetLabel(p)}</td>
 							<td data-cell="nowrap">
-								<Badge tone={providerTone(p)} dot>{providerState(p)}</Badge>
+								<Badge tone={providerTone(p, data.health)} dot>{providerState(p, data.health)}</Badge>
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
 							<td>

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 
-import { actions } from './+page.server';
+import { actions, load } from './+page.server';
 
 type Call = { method: string; path: string; body: unknown };
 type Failure = { status: number; data: { error?: string; providerError?: string } };
@@ -43,6 +43,24 @@ function ping(healthy: boolean, error = '') {
 	return json({ provider_id: 'p1', provider_type: 's3', provider_name: 'Uploads', healthy, latency_ms: healthy ? 41.2 : 0, error });
 }
 const S3 = { provider_type: 's3', name: ' Uploads ', bucket: 'uploads', region: 'us-east-1', access_key: 'AK', secret_key: 'SK', priority: '5', enabled: 'on' };
+
+describe('loading the page', () => {
+	function loadEvent(health: Response) {
+		const fetch = vi.fn(async (url: string) =>
+			String(url).includes('/storage/health') ? health.clone() : json({ data: [{ id: 'p1', name: 'Uploads' }], total: 1 }),
+		);
+		return { fetch, cookies: cookies(), url: new URL('http://localhost/admin/settings/storage'), parent: async () => ({ plugins: [], user: { roles: ['super_admin'] } }) } as never;
+	}
+
+	it('returns what the last health check found', async () => {
+		const report = [{ provider_id: 'p1', status: 'unhealthy' }];
+		expect(await load(loadEvent(json({ providers: report })))).toMatchObject({ providers: [{ id: 'p1' }], health: report, gate: { state: 'ok' } });
+	});
+
+	it('still lists the providers when the health report fails', async () => {
+		expect(await load(loadEvent(OUTAGE))).toMatchObject({ providers: [{ id: 'p1' }], health: null, gate: { state: 'ok' } });
+	});
+});
 
 describe('storage writes by role', () => {
 	it.each([
