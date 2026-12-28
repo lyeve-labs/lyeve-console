@@ -742,7 +742,6 @@ describe('Users row actions', () => {
 // the page says which are left until the reader dismisses it.
 describe('API keys left after a set password or a delete', () => {
 	type After = (opts: { result: unknown; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
-	const superAdmin = () => accounts(1).map((a) => ({ ...a, roles: ['super_admin'] }));
 	const twoTenants = [{ slug: 't1', name: 'One' }, { slug: 'acme', name: 'Acme' }];
 
 	async function setPassword(keysLeft: unknown, over: Record<string, unknown> = {}) {
@@ -759,15 +758,15 @@ describe('API keys left after a set password or a delete', () => {
 
 	it('counts them, links to them and goes when dismissed', async () => {
 		const { container, getByRole } = await setPassword({ state: 'found', count: 2, otherTenant: '' });
-		expect(container.textContent).toContain('2 API keys user0@b.co created still work');
+		expect(container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
 		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
 		await fireEvent.click(getByRole('button', { name: 'Close' }));
-		expect(container.textContent).not.toContain('still work');
+		expect(container.textContent).not.toContain('not revoked');
 	});
 
 	it('names the tenant when the keys are not in this one', async () => {
 		const { container, queryByRole } = await setPassword({ state: 'found', count: 1, otherTenant: 'acme' });
-		expect(container.textContent).toContain('1 API key user0@b.co created still works');
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
 		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
 		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
 	});
@@ -788,33 +787,40 @@ describe('API keys left after a set password or a delete', () => {
 		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
 	});
 
-	it('says the other tenants were not checked when the account is a super admin', async () => {
-		const none = await setPassword(null, { users: superAdmin(), tenants: twoTenants });
+	it('says the other tenants were not checked on an install with several', async () => {
+		const none = await setPassword(null, { tenants: twoTenants });
 		expect(none.container.textContent).toContain('user0@b.co may have API keys in other tenants');
 		cleanup();
 		forms.submits.length = 0;
-		const found = await setPassword({ state: 'found', count: 1, otherTenant: '' }, { users: superAdmin(), tenants: twoTenants });
-		expect(found.container.textContent).toContain('so check the other tenants too');
+		const found = await setPassword({ state: 'found', count: 1, otherTenant: '' }, { tenants: twoTenants });
+		expect(found.container.textContent).toContain("Only the account's own tenant was checked");
 	});
 
-	it.each([
-		['the install has one tenant', { users: superAdmin(), tenants: [twoTenants[0]] }],
-		['the account is no super admin', { tenants: twoTenants }],
-	])('mentions no other tenant when %s', async (_name, over) => {
-		const { container } = await setPassword(null, over);
+	it('mentions no other tenant on an install with one', async () => {
+		const { container } = await setPassword(null, { tenants: [twoTenants[0]] });
 		expect(container.textContent).not.toContain('other tenant');
+	});
+
+	async function remove(container: HTMLElement, row: number, keysLeft: unknown) {
+		const node = container.querySelectorAll<HTMLFormElement>('form[action="?/delete"]')[row];
+		expect(new FormData(node).get('tenant_id')).toBe('t1');
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node });
+		await after({ result: { type: 'success', data: { ok: true, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+	}
+
+	it('keeps the notice of one account when the next is deleted', async () => {
+		const { container } = render(UsersPage, { props: props({ users: accounts(2) }) });
+		await remove(container, 0, { state: 'found', count: 3, otherTenant: '' });
+		await remove(container, 1, null);
+		expect(container.textContent).toContain('3 active API keys user0@b.co created are not revoked');
 	});
 
 	it('names the keys a deleted account leaves', async () => {
 		const { container, getByRole } = render(UsersPage, { props: props({ users: accounts(1) }) });
-		const node = container.querySelector<HTMLFormElement>('form[action="?/delete"]')!;
-		expect(new FormData(node).get('tenant_id')).toBe('t1');
-		const { submit } = forms.submits.find((f) => f.node === node)!;
-		const asked = (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node });
-		const after = await asked;
-		await after({ result: { type: 'success', data: { ok: true, keysLeft: { state: 'found', count: 1, otherTenant: '' } } }, update: vi.fn(async () => {}), formElement: node });
-		await tick();
-		expect(container.textContent).toContain('1 API key user0@b.co created still works');
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
 		expect(container.textContent).toContain('Deleting an account does not revoke API keys');
 		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
 	});

@@ -187,16 +187,18 @@
 	let newPassword = $state('');
 	// Each opening starts from the recommended choice, not the last account's.
 	let removePasskeys = $state(true);
-	// The API keys that outlive the last account's sessions, which a set
-	// password and a delete both end. The page names them until it is dismissed.
-	// Only the account's own tenant is counted, and a super admin can create
-	// keys in every tenant, so with several the page says what was not checked.
-	let keysLeft = $state<{ id: string; email: string; after: string; keys: KeysLeft; superAdmin: boolean } | null>(null);
+	// The API keys that outlive the sessions a set password and a delete both
+	// end, one notice for each account until it is dismissed. Only the account's
+	// own tenant is counted, and an account can create keys in every tenant it
+	// works in, so with several the page says what was not checked.
+	type Notice = { id: string; email: string; after: string; keys: KeysLeft };
+	let notices = $state<Notice[]>([]);
+
+	const dismiss = (id: string) => (notices = notices.filter((n) => n.id !== id));
 
 	function noteKeysLeft(user: User, after: string, data: Record<string, unknown> | undefined) {
-		const keys = (data?.keysLeft ?? null) as KeysLeft;
-		const superAdmin = user.roles.includes('super_admin');
-		keysLeft = keys || superAdmin ? { id: user.id, email: user.email, after, keys, superAdmin } : null;
+		dismiss(user.id);
+		notices.push({ id: user.id, email: user.email, after, keys: (data?.keysLeft ?? null) as KeysLeft });
 	}
 
 	/** Whether the install has a tenant beside the one that was counted. */
@@ -308,16 +310,15 @@
 	{/snippet}
 
 	<FormErrors message={pageFailure?.error} />
-	{#if keysLeft}
-		{@const { id, email: creator, after, keys, superAdmin } = keysLeft}
+	{#each notices as { id, email: creator, after, keys } (id)}
 		{#if keys}
 			<Alert
 				tone="warn"
 				title={keys.state === 'failed'
 					? `Could not check the API keys of ${creator}`
-					: `${formatCount(keys.count)} API ${plural(keys.count, 'key', 'keys')} ${creator} created still ${plural(keys.count, 'works', 'work')}`}
+					: `${formatCount(keys.count)} active API ${plural(keys.count, 'key', 'keys')} ${creator} created ${plural(keys.count, 'is', 'are')} not revoked`}
 				dismissible
-				ondismiss={() => (keysLeft = null)}
+				ondismiss={() => dismiss(id)}
 			>
 				{after} does not revoke API keys.
 				{#if keys.otherTenant}
@@ -325,23 +326,20 @@
 				{:else}
 					<a href="/admin/api-keys?created_by={id}&status=active" class="link-inline">Review the keys</a> and revoke any that should stop working.
 				{/if}
-				{#if superAdmin}
-					{#await data.tenants then tenants}
-						{#if severalTenants(tenants)}A super admin can create keys in every tenant, so check the other tenants too.{/if}
-					{/await}
-				{/if}
+				{#await data.tenants then tenants}
+					{#if severalTenants(tenants)}Only the account's own tenant was checked, so review the keys of any other tenant it worked in.{/if}
+				{/await}
 			</Alert>
-		{:else if superAdmin}
+		{:else}
 			{#await data.tenants then tenants}
 				{#if severalTenants(tenants)}
-					<Alert tone="warn" title="{creator} may have API keys in other tenants" dismissible ondismiss={() => (keysLeft = null)}>
-						{after} does not revoke API keys. A super admin can create keys in every tenant, and only the account's own tenant was checked.
-						Sign in to each other tenant to review them.
+					<Alert tone="info" title="{creator} may have API keys in other tenants" dismissible ondismiss={() => dismiss(id)}>
+						{after} does not revoke API keys. The account's own tenant has none it created, and the others were not checked.
 					</Alert>
 				{/if}
 			{/await}
 		{/if}
-	{/if}
+	{/each}
 	{#if data.waitingFailed}
 		<Alert tone="warn">Could not load which accounts wait for approval. Reload the page to try again.</Alert>
 	{/if}
