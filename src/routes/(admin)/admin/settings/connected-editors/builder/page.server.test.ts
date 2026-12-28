@@ -497,6 +497,7 @@ describe('server keys', () => {
 		});
 		const created = calls.find((c) => c.method === 'POST');
 		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null, password: 'mine' });
+		expect((created?.body as { scopes: string[] }).scopes).toEqual(expect.arrayContaining(['content.lyeve_builder_login:read', 'sites.members:write']));
 		expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: `${BASE}/sites/${SITE}/server-key`, body: { key_id: 'k9' } });
 	});
 
@@ -568,10 +569,20 @@ describe('server keys', () => {
 		const { event } = loadEvent({
 			...LISTED,
 			[`GET ${BASE}/server-keys`]: json({ server_keys: keys }),
-			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency' }], total_count: 1 }),
+			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency', scopes: [...SERVER_KEY_SCOPES] }], total_count: 1 }),
 		});
 		const out = (await load(event)) as Record<string, unknown>;
-		expect(out.serverKeys).toEqual({ ok: true, value: keys });
+		expect(out.serverKeys).toEqual({ ok: true, value: [{ ...keys[0], lacksSignIn: false }] });
+	});
+
+	it.each(['content.lyeve_builder_login:read', 'sites.members:write'])('marks a bound key made without %s', async (scope) => {
+		const { event } = loadEvent({
+			...LISTED,
+			[`GET ${BASE}/server-keys`]: json({ server_keys: [{ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }] }),
+			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency', scopes: SERVER_KEY_SCOPES.filter((s) => s !== scope) }], total_count: 1 }),
+		});
+		const out = (await load(event)) as { serverKeys: { value: { lacksSignIn?: boolean }[] } };
+		expect(out.serverKeys.value.map((k) => k.lacksSignIn)).toEqual([true]);
 	});
 
 	it('lists no server key for a site whose bound key was deleted', async () => {

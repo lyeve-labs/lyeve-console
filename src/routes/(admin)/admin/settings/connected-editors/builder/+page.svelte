@@ -551,9 +551,14 @@
 						<ul class="flex w-full max-w-xl flex-col gap-2 text-sm">
 							{#each siteOptions as site (site.value)}
 								{@const key = serverKeyOf(site.value)}
-								<li class="flex justify-between gap-4">
-									<span class="text-fg">{site.label}</span>
-									<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
+								<li class="flex flex-col gap-1">
+									<div class="flex justify-between gap-4">
+										<span class="text-fg">{site.label}</span>
+										<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
+									</div>
+									{#if key?.lacksSignIn}
+										<p class="text-warn">{SERVER_KEY_SAID.lacksSignIn}</p>
+									{/if}
 								</li>
 							{/each}
 						</ul>

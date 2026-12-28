@@ -592,6 +592,14 @@ describe('server keys', () => {
 		expect(buttons).toEqual([SERVER_KEY_SAID.label]);
 	});
 
+	it('asks for a new key only beside a key that cannot sign members in', () => {
+		const old = { ok: true, value: [{ ...KEYS.value[0], lacksSignIn: true }, { site: B, key_id: 'k8', bound_at: '2026-12-28T09:00:00Z', lacksSignIn: false }] };
+		render(Page, { props: props({ sites: SITES, serverKeys: old }) });
+		const rows = [...card().querySelectorAll('li')];
+		expect(rows[0]?.textContent).toContain('This server key does not support member sign-in. To let members sign in to this site, create a new server key below.');
+		expect(rows[1]?.textContent).not.toContain('member sign-in');
+	});
+
 	it('asks first, naming the site and how long its current key keeps working', async () => {
 		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }) });
 		const formData = new FormData();
@@ -600,7 +608,7 @@ describe('server keys', () => {
 		await forms.submits.get('?/createServerKey')!({ formData, cancel, action: new URL('http://admin'), formElement: card(), controller: new AbortController(), submitter: null });
 		expect(kit.confirm).toHaveBeenCalledWith(
 			'Create a new server key for Agency?',
-			'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+			'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts and sign members in.',
 			{ confirmLabel: SERVER_KEY_SAID.label },
 		);
 		expect(cancel).toHaveBeenCalled();
