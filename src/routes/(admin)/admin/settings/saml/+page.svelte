@@ -30,6 +30,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import type { ConfirmFailure } from '#lib/api/step-up.ts';
 	import {
 		certTone,
 		expiryLabel,
@@ -53,7 +55,7 @@
 	const unsaved = guardUnsaved();
 
 	// The drawer shows a failed save, and the rest show above the list.
-	type Failure = { error?: string; action?: string } | null;
+	type Failure = Partial<ConfirmFailure> | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
 
 	// An admin may read the providers. Every write is the super admin's, so an
@@ -89,6 +91,7 @@
 	let signAuthnRequests = $state(true);
 	let encryptAssertions = $state(false);
 	let enabled = $state(true);
+	let secret = $state('');
 
 	const EMAIL_NAME_ID = 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress';
 
@@ -141,6 +144,7 @@
 		enabled = true;
 		templateKey = '';
 		certHint = '';
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -163,6 +167,7 @@
 		signAuthnRequests = p.sign_authn_requests;
 		encryptAssertions = p.encrypt_assertions;
 		enabled = p.enabled;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -567,6 +572,15 @@
 					bind:checked={enabled}
 				/>
 			</div>
+			{#if failure.drawer?.step}
+				<StepUpField
+					id="saml-step"
+					mfa={failure.drawer.step === 'mfa_code'}
+					passwordName="current_password"
+					bind:value={secret}
+					error={failure.drawer.fields?.step_up}
+				/>
+			{/if}
 		</div>
 	</form>
 	{#snippet footer()}

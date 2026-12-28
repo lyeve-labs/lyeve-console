@@ -19,6 +19,7 @@ import {
 import { type Gate, GATE_OK, section } from '#lib/api/gate.ts';
 import { pageOf, pageWindow, pastEndOffset, searchOf, withOffset } from '#lib/api/list.ts';
 import { asked } from '#lib/server/asked.ts';
+import { confirmWhenAsked } from '#lib/server/confirm-when-asked.ts';
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -109,8 +110,9 @@ export const actions: Actions = {
 		if (!ssoUrl) return fail(400, { action: 'create', error: 'Enter the sign-on URL.' });
 		if (!idpCert) return fail(400, { action: 'create', error: "Paste the identity provider's signing certificate." });
 
-		try {
-			await createProvider(client, {
+		const failed = await confirmWhenAsked(form, 'create', (answer) =>
+			createProvider(client, {
+				...answer,
 				name,
 				entity_id: entityId,
 				sso_url: ssoUrl,
@@ -123,11 +125,8 @@ export const actions: Actions = {
 				encrypt_assertions: form.get('encrypt_assertions') === 'true',
 				attributes_mapping: attributeMap(String(form.get('attributes_mapping') ?? '')),
 				enabled: form.get('enabled') === 'true',
-			});
-		} catch (err) {
-			return tagged('create', actionFailure(err, 'Could not create the provider. Try again.'));
-		}
-		return { saved: name };
+			}), 'Could not create the provider. Try again.');
+		return failed ?? { saved: name };
 	},
 
 	update: async (event) => {
@@ -150,8 +149,9 @@ export const actions: Actions = {
 		// the empty string would wipe the only thing that verifies an assertion.
 		const idpCert = String(form.get('idp_cert') ?? '').trim();
 
-		try {
-			await updateProvider(client, id, {
+		const failed = await confirmWhenAsked(form, 'update', (answer) =>
+			updateProvider(client, id, {
+				...answer,
 				name,
 				entity_id: entityId,
 				sso_url: ssoUrl,
@@ -166,11 +166,8 @@ export const actions: Actions = {
 				encrypt_assertions: form.get('encrypt_assertions') === 'true',
 				attributes_mapping: attributeMap(String(form.get('attributes_mapping') ?? '')),
 				enabled: form.get('enabled') === 'true',
-			});
-		} catch (err) {
-			return tagged('update', actionFailure(err, 'Could not save the provider. Try again.'));
-		}
-		return { saved: name };
+			}), 'Could not save the provider. Try again.');
+		return failed ?? { saved: name };
 	},
 
 	delete: asked(

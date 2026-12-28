@@ -207,7 +207,7 @@
 	// page shows on the first. Both live in the URL, so the pager and a reload
 	// keep them.
 	const live = liveFilter(() => data.q);
-	const filtered = $derived(Boolean(data.q || data.status));
+	const filtered = $derived(Boolean(data.q || data.status || data.createdBy));
 	const statusOptions = $derived(
 		[
 			{ value: '', label: 'All' },
@@ -250,6 +250,7 @@
 		{#if keys.length > 0 || filtered}
 			<form method="GET" {@attach live.form}>
 				{#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
+				{#if data.createdBy}<input type="hidden" name="created_by" value={data.createdBy} />{/if}
 				<ListToolbar label="Filter API keys">
 					{#snippet search()}
 						<label for="key-search" class="sr-only">Search API keys</label>
@@ -266,6 +267,12 @@
 					{/snippet}
 				</ListToolbar>
 			</form>
+		{/if}
+
+		{#if data.createdBy}
+			<Alert tone="brand" title="Only the keys one account created">
+				<a href={filterHref(page.url, 'created_by', '')} class="link-inline">Show every key</a>
+			</Alert>
 		{/if}
 
 		{#if keys.length === 0 && filtered}
@@ -439,6 +446,7 @@
 			noun="keys"
 			href={pageHref('/admin/api-keys', data.limit, {
 				...(data.status ? { status: data.status } : {}),
+				...(data.createdBy ? { created_by: data.createdBy } : {}),
 				...(data.q ? { q: data.q } : {}),
 			})}
 		/>

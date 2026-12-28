@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { tick } from 'svelte';
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -406,5 +407,17 @@ describe('unsaved edits', () => {
 		const unload = new Event('beforeunload', { cancelable: true });
 		window.dispatchEvent(unload);
 		expect(unload.defaultPrevented).toBe(false);
+	});
+});
+
+describe('confirming a SAML provider save', () => {
+	it('shows the confirmation once the engine asks for it', async () => {
+		const { rerender } = render(SamlPage, { props: props() });
+		await fireEvent.click(screen.getAllByRole('button', { name: 'New provider' })[0]);
+		await tick();
+		const field = () => document.querySelector('form#saml-provider-form input[name="current_password"]');
+		expect(field()).toBeNull();
+		await rerender({ ...props(), form: { action: 'create', error: 'Confirm it is you, then save again.', fields: { step_up: 'Enter your current password.' }, step: 'password' } } as never);
+		expect(field()).toBeTruthy();
 	});
 });

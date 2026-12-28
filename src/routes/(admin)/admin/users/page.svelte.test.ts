@@ -737,3 +737,44 @@ describe('Users row actions', () => {
 		submitted.mockRestore();
 	});
 });
+
+// A key goes on working after a set password ends its creator's sessions, so
+// the page says which are left until the reader dismisses it.
+describe('API keys left after a set password', () => {
+	async function setPassword(keysLeft: unknown) {
+		const rendered = render(UsersPage, { props: props({ users: accounts(1) }) });
+		await rowAction('user0@b.co', 'Set password');
+		await tick();
+		const node = document.body.querySelector<HTMLFormElement>('#password-form')!;
+		type After = (opts: { result: unknown; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = (await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node })) as After;
+		await after({ result: { type: 'success', data: { ok: true, passkeysRemoved: 0, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+		return rendered;
+	}
+
+	it('counts them, links to them and goes when dismissed', async () => {
+		const { container, getByRole } = await setPassword({ state: 'found', count: 2, otherTenant: '' });
+		expect(container.textContent).toContain('2 API keys user0@b.co created still work');
+		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
+		await fireEvent.click(getByRole('button', { name: 'Close' }));
+		expect(container.textContent).not.toContain('still work');
+	});
+
+	it('names the tenant when the keys are not in this one', async () => {
+		const { container, queryByRole } = await setPassword({ state: 'found', count: 1, otherTenant: 'acme' });
+		expect(container.textContent).toContain('1 API key user0@b.co created still works');
+		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
+		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
+	});
+
+	it('says when the keys could not be checked, and nothing when there are none', async () => {
+		const failed = await setPassword({ state: 'failed' });
+		expect(failed.container.textContent).toContain('Could not check the API keys of user0@b.co');
+		cleanup();
+		forms.submits.length = 0;
+		const none = await setPassword(null);
+		expect(none.container.textContent).not.toContain('API key');
+	});
+});

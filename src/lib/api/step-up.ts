@@ -72,3 +72,11 @@ export function stepUpFailure(err: unknown, step: StepUpStep): StepUpFailure | n
 		needsMfa: !!r.needsMfa || step === 'mfa_code',
 	};
 }
+
+/** What a refused write answers. `step` is set once the engine has asked who is at the session. */
+export interface ConfirmFailure {
+	action: string;
+	error?: string;
+	fields?: { step_up?: string };
+	step?: StepUpStep;
+}

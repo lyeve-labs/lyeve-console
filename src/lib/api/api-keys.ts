@@ -1,6 +1,6 @@
 import type { HttpClient } from '@lyeve-labs/client';
 import type { APIKey, CreateAPIKeyResponse } from '@lyeve-labs/client';
-import { query, type ListEnvelope } from './list';
+import { query, rowsOf, totalOf, type ListEnvelope } from './list';
 
 const KEYS_URL = '/api/admin/api-keys';
 
@@ -14,9 +14,22 @@ export function listKeys(
 	client: HttpClient,
 	limit = 50,
 	offset = 0,
-	filter: { q?: string; status?: string } = {}
+	filter: { q?: string; status?: string; created_by?: string } = {}
 ): Promise<ListEnvelope<APIKey> | APIKey[]> {
-	return client.get<ListEnvelope<APIKey> | APIKey[]>(`${KEYS_URL}${query({ limit, offset, q: filter.q, status: filter.status })}`);
+	return client.get<ListEnvelope<APIKey> | APIKey[]>(`${KEYS_URL}${query({ limit, offset, ...filter })}`);
+}
+
+/**
+ * How many active keys an account created in its tenant. A key keeps working
+ * when its creator's sessions end, so whoever ends them is told what is left.
+ *
+ * An engine older than the creator filter ignores it and lists every key, so
+ * a first row that does not name the account counts as none.
+ */
+export async function activeKeysCreatedBy(client: HttpClient, account: string): Promise<number> {
+	const read = await listKeys(client, 1, 0, { created_by: account, status: 'active' });
+	const first = rowsOf(read)[0] as (APIKey & { created_by?: string | null }) | undefined;
+	return first?.created_by === account ? totalOf(read) : 0;
 }
 
 export interface KeyInput {

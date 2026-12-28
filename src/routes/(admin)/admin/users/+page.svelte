@@ -20,6 +20,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
+	import type { KeysLeft } from './+page.server';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { refreshAll } from '$app/navigation';
@@ -36,7 +37,7 @@
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { MEMBER_ROLE, ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
 	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
@@ -182,6 +183,9 @@
 	let newPassword = $state('');
 	// Each opening starts from the recommended choice, not the last account's.
 	let removePasskeys = $state(true);
+	// The API keys the last account created that still work. A key outlives the
+	// sessions a set password ends, so the page says so until it is dismissed.
+	let keysLeft = $state<{ id: string; email: string; keys: NonNullable<KeysLeft> } | null>(null);
 
 	function openSetPassword(user: User) {
 		passwordOpenedOver = form;
@@ -198,13 +202,15 @@
 	 * to find out they were signed out everywhere.
 	 */
 	const savePassword: SubmitFunction = () => {
-		const subject = passwordFor?.email ?? '';
+		const { id = '', email: subject = '' } = passwordFor ?? {};
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				passwordOpen = false;
 				newPassword = '';
 				await refreshAll();
-				const removed = passkeysRemovedText((result.data as { passkeysRemoved?: number } | undefined)?.passkeysRemoved);
+				const saved = result.data as { passkeysRemoved?: number; keysLeft?: KeysLeft } | undefined;
+				const removed = passkeysRemovedText(saved?.passkeysRemoved);
+				keysLeft = saved?.keysLeft ? { id, email: subject, keys: saved.keysLeft } : null;
 				toast.success(`Password set for ${subject}. Their sessions have ended.${removed ? ` ${removed}` : ''}`);
 			} else {
 				await update({ reset: false });
@@ -285,6 +291,28 @@
 	{/snippet}
 
 	<FormErrors message={pageFailure?.error} />
+	{#if keysLeft}
+		{@const { id, email: creator, keys } = keysLeft}
+		{#if keys.state === 'failed'}
+			<Alert tone="warn" title="Could not check the API keys of {creator}" dismissible ondismiss={() => (keysLeft = null)}>
+				Any API key they created still works. Review them on the <a href="/admin/api-keys?created_by={id}" class="link-inline">API keys page</a>.
+			</Alert>
+		{:else}
+			<Alert
+				tone="warn"
+				title="{formatCount(keys.count)} API {plural(keys.count, 'key', 'keys')} {creator} created still {plural(keys.count, 'works', 'work')}"
+				dismissible
+				ondismiss={() => (keysLeft = null)}
+			>
+				Setting a password does not revoke API keys.
+				{#if keys.otherTenant}
+					Sign in to the tenant {keys.otherTenant} to review them, and revoke any that should stop working.
+				{:else}
+					<a href="/admin/api-keys?created_by={id}&status=active" class="link-inline">Review the keys</a> and revoke any that should stop working.
+				{/if}
+			</Alert>
+		{/if}
+	{/if}
 	{#if data.waitingFailed}
 		<Alert tone="warn">Could not load which accounts wait for approval. Reload the page to try again.</Alert>
 	{/if}
