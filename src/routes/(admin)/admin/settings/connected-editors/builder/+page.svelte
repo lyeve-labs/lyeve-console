@@ -76,6 +76,7 @@
 	let allowedOn = $derived(settings?.allowed ?? false);
 	let lifetimeSetting = $derived(String(settings?.lifetime_days ?? 90));
 	let writes = $derived(settings?.writes_per_minute ?? 120);
+	let pageKb = $derived(Math.round((settings?.page_bytes ?? 0) / 1024));
 	// A schema allowed earlier and deleted since is not offered, so the next save drops it.
 	let shown = $derived((settings?.show_schemas ?? []).filter((s) => data.schemas.includes(s)));
 
@@ -299,7 +300,20 @@
 					error={errorOn('writes_per_minute')}
 				/>
 
-				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'forms', 'form_schemas', 'form_flows', 'form_static_sites'].includes(settingError.field)}
+				{#if settings.page_bytes !== undefined}
+					<NumberInput
+						id="page-size"
+						name="page_kb"
+						label="Largest page in KB"
+						bind:value={pageKb}
+						min={Math.ceil((settings.min_page_bytes ?? 1024) / 1024)}
+						max={Math.floor((settings.max_page_bytes ?? settings.page_bytes) / 1024)}
+						hint="Applies to each page and shared section. Large pages take longer to edit and to load for visitors."
+						error={errorOn('page_bytes')}
+					/>
+				{/if}
+
+				{#if settingError && !['allowed', 'lifetime_days', 'show_schemas', 'writes_per_minute', 'page_bytes', 'forms', 'form_schemas', 'form_flows', 'form_static_sites'].includes(settingError.field)}
 					<Alert tone="danger">{settingError.message}</Alert>
 				{/if}
 

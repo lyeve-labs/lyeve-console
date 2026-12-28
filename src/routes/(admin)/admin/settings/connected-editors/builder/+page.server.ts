@@ -199,6 +199,15 @@ function setting(form: FormData): { field: string; patch?: SettingsPatch; error?
 				return { field: 'writes_per_minute', error: 'Enter a whole number of writes a minute.' };
 			}
 			const patch: SettingsPatch = { lifetime_days: lifetime, writes_per_minute: writes };
+			// An engine that holds every page to one size answers no limit, so the form offers none.
+			const size = form.get('page_kb');
+			if (size !== null) {
+				const kb = Number(String(size).trim());
+				if (!String(size).trim() || !Number.isInteger(kb)) {
+					return { field: 'page_bytes', error: 'Enter a whole number of KB.' };
+				}
+				patch.page_bytes = kb * 1024;
+			}
 			// A form whose schema list failed to load offered none, and must not clear them.
 			if (form.get('schemas_offered')) patch.show_schemas = form.getAll('show_schemas').map(String).filter(Boolean);
 			return { field, patch };

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The builder settings page sets the largest page the builder can save, from 500 to 10,000 KB. It stays 1,000 KB until you change it. It needs a later engine release than 0.70.0.
 - The sign-in page can sign you in with a passkey on another device. It shows a QR code, and the device that scans it shows which site and network the sign-in came from before it asks for the passkey. A console that asks for a tenant at sign-in does not offer it. It needs a later engine release than 0.70.0.
 - A Requests page in the menu lets an editor, an admin or a super admin ask for time off, an expense, equipment or access. The form fills in the signed-in account's address as the requester, and a person whose role cannot read requests can still send one. The four content types come with the approvals preset, which needs a later engine release than 0.70.0.
 - An Organizations page under Access groups a tenant's accounts into organizations. An admin or a super admin creates, renames and deletes an organization, and adds or removes its accounts. A super admin can add any account of the tenant, and an admin can add a member of one of its sites. It needs a later engine release than 0.70.0.
