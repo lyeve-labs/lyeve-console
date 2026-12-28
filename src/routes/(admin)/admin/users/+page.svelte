@@ -174,7 +174,7 @@
 			if (!after) return;
 			return async (answer) => {
 				await after(answer);
-				if (answer.result.type === 'success') await noteKeysLeft(user, 'Deleting an account', answer.result.data);
+				if (answer.result.type === 'success') noteKeysLeft(user, 'Deleting an account', answer.result.data);
 			};
 		};
 	}
@@ -191,18 +191,35 @@
 	// end, one notice for each account until it is dismissed. Only the account's
 	// own tenant is counted, and an account can create keys in every tenant it
 	// works in, so with several the page says what was not checked.
-	type Notice = { id: string; email: string; after: string; keys: KeysLeft; severalTenants: boolean };
+	type Notice = { id: string; email: string; after: string; keys: KeysLeft; severalTenants: boolean; order: number };
 	let notices = $state<Notice[]>([]);
+	let noticed = 0;
 
 	const dismiss = (id: string) => (notices = notices.filter((n) => n.id !== id));
 
-	async function noteKeysLeft(user: User, after: string, result: Record<string, unknown> | undefined) {
+	function noteKeysLeft(user: User, after: string, result: Record<string, unknown> | undefined) {
 		dismiss(user.id);
 		const keys = (result?.keysLeft ?? null) as KeysLeft;
-		// Read once, because every reload of the page streams the tenants again.
-		const tenants = await data.tenants;
-		const severalTenants = tenants.ok ? tenants.value.length > 1 : tenants.gate.state !== 'absent';
-		if (keys || severalTenants) notices.push({ id: user.id, email: user.email, after, keys, severalTenants });
+		const order = ++noticed;
+		notices.push({ id: user.id, email: user.email, after, keys, severalTenants: false, order });
+		void addTenantNote(order);
+	}
+
+	/**
+	 * Marks the notice once the tenants arrive, so a count never waits for them.
+	 * They are read once, because every reload of the page streams them again.
+	 * A list that cannot be read counts as several.
+	 */
+	async function addTenantNote(order: number) {
+		let several = true;
+		try {
+			const tenants = await data.tenants;
+			several = tenants.ok ? tenants.value.length > 1 : tenants.gate.state !== 'absent';
+		} catch {
+			// The note says what was not checked, which holds here too.
+		}
+		const notice = notices.find((n) => n.order === order);
+		if (notice) notice.severalTenants = several;
 	}
 
 	function openSetPassword(user: User) {
@@ -230,7 +247,7 @@
 				const saved = result.data as { passkeysRemoved?: number } | undefined;
 				const removed = passkeysRemovedText(saved?.passkeysRemoved);
 				toast.success(`Password set for ${subject}. Their sessions have ended.${removed ? ` ${removed}` : ''}`);
-				if (user) await noteKeysLeft(user, 'Setting a password', result.data);
+				if (user) noteKeysLeft(user, 'Setting a password', result.data);
 			} else {
 				await update({ reset: false });
 			}
@@ -332,7 +349,7 @@
 						: "Only the account's own tenant was checked, so review the keys of any other tenant it worked in."}
 				{/if}
 			</Alert>
-		{:else}
+		{:else if severalTenants}
 			<Alert tone="info" title="{creator} may have API keys left" dismissible ondismiss={() => dismiss(id)}>
 				{after} does not revoke API keys. No active key in the account's own tenant names it as the creator. Older keys name no creator, and the
 				other tenants were not checked.

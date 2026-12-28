@@ -813,6 +813,28 @@ describe('API keys left after a set password or a delete', () => {
 		expect(container.textContent).toContain('user0@b.co may have API keys left');
 	});
 
+	it('shows a count while the tenants still load, and adds the note when they cannot be read', async () => {
+		const pending = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: new Promise(() => {}) });
+		expect(pending.container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
+		cleanup();
+		forms.submits.length = 0;
+		const lost = Promise.reject(new Error('connection lost'));
+		lost.catch(() => {});
+		const failed = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: lost });
+		await vi.waitFor(() => expect(failed.container.textContent).toContain("Only the account's own tenant was checked"));
+	});
+
+	it('shows one notice for an account written twice before the tenants arrive', async () => {
+		let arrive = (_: unknown) => {};
+		const tenants = new Promise((resolve) => (arrive = resolve));
+		const { container } = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants });
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		arrive({ ok: true, value: twoTenants });
+		await vi.waitFor(() => expect(container.textContent).toContain("Only the account's own tenant was checked"));
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).not.toContain('2 active API keys');
+	});
+
 	async function remove(container: HTMLElement, row: number, keysLeft: unknown) {
 		const node = container.querySelectorAll<HTMLFormElement>('form[action="?/delete"]')[row];
 		expect(new FormData(node).get('tenant_id')).toBe('t1');
