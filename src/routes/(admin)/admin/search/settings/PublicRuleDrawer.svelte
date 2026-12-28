@@ -11,6 +11,7 @@
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
 	import { tick } from 'svelte';
+	import { refreshAll } from '$app/navigation';
 	import type { Schema } from '@lyeve-labs/client';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -151,12 +152,18 @@
 			// The reader may have closed this drawer, and opened another, before
 			// the answer came. Neither is this save's to close.
 			const stillOpen = open && opening === sentFrom;
-			late = !stillOpen;
-			// Applying a success moves the focus to the body.
-			const focus = stillOpen ? opener : document.activeElement;
-			if (stillOpen && result.type !== 'failure') open = false;
-			await update({ reset: false });
-			if (result.type === 'success' && focus instanceof HTMLElement) focus.focus();
+			if (result.type === 'failure') {
+				late = !stillOpen;
+				await update({ reset: false });
+				return;
+			}
+			if (stillOpen) open = false;
+			// Applying a success moves the focus to the body. The data is read
+			// first, because the reader can open another drawer in that time.
+			await refreshAll();
+			const focus = stillOpen && !open ? opener : document.activeElement;
+			await update({ reset: false, refreshAll: false });
+			if (focus instanceof HTMLElement) focus.focus();
 		};
 	});
 </script>

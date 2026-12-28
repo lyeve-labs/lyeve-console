@@ -16,9 +16,12 @@ describe('getPublicSearch', () => {
 		expect(await read({ schemas: ['comments'], rules, permissions_available: true })).toEqual({ schemas: ['comments'], rules, permissionsAvailable: true });
 	});
 
-	it('leaves out a rule the page cannot be sent', async () => {
-		const stored = JSON.parse('{"__proto__":["a"]}') as Record<string, string[]>;
-		const rules = { news: rule('all'), comments: { ...rule('search'), condition: stored } };
+	const held = JSON.parse('{"__proto__":["a"]}') as Record<string, string[]>;
+	it.each([
+		['stored', { ...rule('search'), condition: held }],
+		['effective', rule('permissions', { condition: held })],
+	])('leaves out a rule whose %s condition the page cannot be sent', async (_which, comments) => {
+		const rules = { news: rule('all'), comments };
 		expect((await read({ schemas: ['comments', 'news'], rules })).rules).toEqual({ news: rules.news });
 	});
 

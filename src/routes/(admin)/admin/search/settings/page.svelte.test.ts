@@ -3,7 +3,8 @@ import { render, cleanup, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+const navigation = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: navigation.refreshAll }));
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>() }));
 vi.mock('$app/forms', () => ({
 	enhance: (node: HTMLFormElement, submit?: unknown) => {
@@ -346,6 +347,58 @@ describe('What visitors can find', () => {
 		expect(document.activeElement).toBe(radio);
 	});
 
+	it('leaves the focus in a drawer opened while the page reads its data again', async () => {
+		page(two(), null, { schemas: ok([BLOG, NEWS]) });
+		await open('blog');
+		const saved = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		let radio: HTMLElement | undefined;
+		navigation.refreshAll.mockImplementationOnce(async () => {
+			await open('news');
+			radio = screen.getByRole('radio', { name: /Only what you choose/ });
+			radio.focus();
+		});
+		await saved({ result: { type: 'success' }, update: async () => radio?.blur() });
+		expect(document.activeElement).toBe(radio);
+	});
+
+	it('shows a refusal that ends late above the list when its own drawer was opened again', async () => {
+		const { rerender, container } = page(listed('blog'));
+		await edit();
+		const late = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		screen.getByRole('button', { name: 'Cancel' }).click();
+		await tick();
+		await edit();
+		await late({ result: { type: 'failure' }, update: () => rerender({ form: { action: 'publicRule', id: 'blog', fields: { 'field-0': 'Choose a field.' } } as never }) });
+		expect(screen.getByRole('dialog').textContent).not.toContain('attention');
+		expect(container.textContent).toContain('Complete each condition, then save again.');
+	});
+
+	it('reports no failure while a corrected save that outlived its drawer is applied', async () => {
+		const { rerender, container } = page(listed('blog'));
+		await edit();
+		const form = document.querySelector('form[action="?/publicRule"]') as HTMLFormElement;
+		const refused = await send(form);
+		await refused({ result: { type: 'failure' }, update: () => rerender({ form: { action: 'publicRule', id: 'blog', error: 'Could not save the rule. Try again.' } as never }) });
+		const corrected = await send(form);
+		screen.getByRole('button', { name: 'Cancel' }).click();
+		await tick();
+		let shown: string | null = null;
+		await corrected({
+			result: { type: 'success' },
+			update: async () => {
+				await tick();
+				shown = container.textContent;
+			},
+		});
+		expect(shown).not.toContain('Could not save the rule');
+	});
+
+	it('says that a search may match the tags, not that it does', async () => {
+		page(listed('blog', limited([], {})));
+		await edit();
+		expect(screen.getByRole('dialog').textContent).toContain('Results also show the tags, and a search may match them.');
+	});
+
 	it('does not repeat above the list a refusal its drawer already showed', async () => {
 		const { rerender, container } = page(listed('blog'));
 		await edit();
@@ -360,7 +413,7 @@ describe('What visitors can find', () => {
 	it('says a rule did not load rather than reading another object for it', () => {
 		const odd = { name: 'constructor', fields: [text('title')] };
 		const { container } = page(ok({ schemas: ['constructor'], rules: {}, permissionsAvailable: true }), null, { schemas: ok([odd]) });
-		expect(container.textContent).toContain('Could not load this rule.');
+		expect(container.textContent).toContain('This rule cannot be shown here.');
 	});
 
 	it('returns the focus to the button that opened a saved rule', async () => {

@@ -119,7 +119,7 @@
 								<li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
 									<div class="min-w-0 flex-1 basis-60">
 										<p class="break-words text-sm font-medium text-fg">{name}</p>
-										<p class="break-words text-xs text-muted">{rule ? exposureText(rule, type, permissionsAvailable) : 'Could not load this rule. Reload the page to try again.'}</p>
+										<p class="break-words text-xs text-muted">{rule ? exposureText(rule, type, permissionsAvailable) : 'This rule cannot be shown here. To stop the public search of this content type, remove it above and save.'}</p>
 									</div>
 									{#if rule && type}
 										<Button
