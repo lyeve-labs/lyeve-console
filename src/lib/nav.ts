@@ -5,9 +5,9 @@
  * tree without rendering the layout, and the grouping is a decision a test can
  * pin.
  *
- * Seven destinations stay at depth 0 because they carry the daily work and
+ * Eight destinations stay at depth 0 because they carry the daily work and
  * must never sit behind a disclosure: Dashboard, Content, Schema builder,
- * Flows, Reviews, Media Library and Search. Content, the Schema builder and
+ * Flows, Reviews, Requests, Media Library and Search. Content, the Schema builder and
  * Flows lead, in a row and in the order a reader builds them: a schema, the
  * content in it, the flows that act on it. Flows sits here rather than under Delivery because
  * the tree files a page by how often it is opened, not by what it does, and
@@ -74,6 +74,7 @@ import ContactRound from '@lucide/svelte/icons/contact-round';
 import Database from '@lucide/svelte/icons/database';
 import Download from '@lucide/svelte/icons/download';
 import EyeOff from '@lucide/svelte/icons/eye-off';
+import FilePlus from '@lucide/svelte/icons/file-plus';
 import FileText from '@lucide/svelte/icons/file-text';
 import Fingerprint from '@lucide/svelte/icons/fingerprint';
 import Flame from '@lucide/svelte/icons/flame';
@@ -149,6 +150,8 @@ function group(node: Omit<NavNode, 'children'>, children: NavNode[]): NavNode[] 
 const PAGE_PLUGIN: Readonly<Record<string, PluginName>> = {
 	content: PLUGIN.content,
 	reviews: PLUGIN.review,
+	// A request is an entry of a content type the schema plugin installs.
+	requests: PLUGIN.schema,
 	schema: PLUGIN.schema,
 	media: PLUGIN.media,
 	flows: PLUGIN.flow,
@@ -263,6 +266,8 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 	// route, so a role the engine refuses there is never offered it.
 	const operatorOnly = (...nodes: NavNode[]): NavNode[] => (operator ? nodes : []);
 	const superAdminOnly = (...nodes: NavNode[]): NavNode[] => (superAdmin ? nodes : []);
+	// The content API takes a write from these three roles and no other.
+	const writerOnly = (...nodes: NavNode[]): NavNode[] => (operator || roles.includes('editor') ? nodes : []);
 
 	const dailyWork: NavNode[] = [
 		{ id: 'dashboard', label: 'Dashboard', href: '/admin', icon: Home, match: 'exact' },
@@ -287,6 +292,8 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		// A reviewer of any role reads their own assignments. The definitions
 		// are an admin's, and the page reads them only for an admin.
 		{ id: 'reviews', label: 'Reviews', href: '/admin/reviews', icon: ClipboardCheck, match: 'prefix' },
+		// What an employee asks for. Reviews is where an approver decides it.
+		...writerOnly({ id: 'requests', label: 'Requests', href: '/admin/requests', icon: FilePlus }),
 		...operatorOnly(
 			{ id: 'media', label: 'Media library', href: '/admin/media', icon: Images, match: 'prefix' },
 			{ id: 'search', label: 'Search', href: '/admin/search', icon: Search, match: 'prefix' },
@@ -928,6 +935,7 @@ const PAGE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
 	schema: ['content types', 'collections', 'models', 'fields'],
 	flows: ['workflows', 'automations'],
 	reviews: ['approvals'],
+	requests: ['time off', 'leave', 'vacation', 'expenses', 'equipment', 'access'],
 	media: ['assets', 'files', 'images', 'uploads'],
 	webhooks: ['callbacks'],
 	experiments: ['A/B tests', 'split tests'],
