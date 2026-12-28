@@ -45,6 +45,13 @@ describe('eventTone', () => {
 		expect(eventTone('after_create')).toBe('success');
 		expect(eventTone('before_create')).toBe('warn');
 	});
+
+	it('shows a named content or content type event as neutral', () => {
+		expect(eventTone('schema.deleted')).toBe('neutral');
+		expect(eventTone('schema.drop_applied')).toBe('neutral');
+		expect(eventTone('schema.retype_refused')).toBe('neutral');
+		expect(eventTone('content.validation_refused')).toBe('neutral');
+	});
 });
 
 describe('httpStatusTone', () => {
