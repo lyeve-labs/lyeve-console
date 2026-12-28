@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { SegmentedControl, motion } from '@lyeve-labs/ui-kit';
+	import { SegmentedControl } from '@lyeve-labs/ui-kit';
 	import Database from '@lucide/svelte/icons/database';
 	import Webhook from '@lucide/svelte/icons/webhook';
 	import NodeConfigForm from './NodeConfigForm.svelte';
 	import type { JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { eventKindOf, kindSchema, switchKind, type EventKind } from '#lib/flow/events.ts';
+	import { swapOn } from '#lib/flow/swap.svelte.ts';
 
 	/**
 	 * The event trigger: a choice between a content event, which names a
@@ -41,13 +42,7 @@
 	const kind = $derived(eventKindOf(value));
 	const shown = $derived(kindSchema(schema, kind));
 
-	// Each kind has fields of its own, so the old ones go in the frame the new
-	// ones arrive.
-	let drawn: EventKind | undefined;
-	$effect.pre(() => {
-		if (drawn && drawn !== kind) motion.swapPage();
-		drawn = kind;
-	});
+	swapOn(() => kind);
 
 	function pickKind(next: EventKind) {
 		if (next !== kind) onchange(switchKind(schema, value, next));

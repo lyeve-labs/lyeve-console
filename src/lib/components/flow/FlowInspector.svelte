@@ -1,21 +1,20 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea, motion } from '@lyeve-labs/ui-kit';
+	import { Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Lock from '@lucide/svelte/icons/lock';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 	import NodeConfigForm from './NodeConfigForm.svelte';
+	import NodeSettings, { type DrawnNode } from './NodeSettings.svelte';
 	import EventTriggerForm from './EventTriggerForm.svelte';
-	import InlineDataEditor from './InlineDataEditor.svelte';
 	import type { TablesState } from './TablesPanel.svelte';
 	import { isLocked, leadSentence, type DatasourceOption, type EventTypes, type FlowDefinition, type FlowOption, type NodeSpec, type SchemaOption, type Selection } from '#lib/flow/types.ts';
-	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode, upstreamOf } from '#lib/flow/graph.ts';
+	import { findEdge, fromPort, nodeById, removeEdge, removeNodes, removeNote, specFor, toPort, updateNode } from '#lib/flow/graph.ts';
 	import { categoryIcon, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { hasKnownKey, isLockedOption } from '#lib/flow/schema.ts';
-	import { isInlineDataSchema } from '#lib/flow/inline.ts';
 	import { isEventTriggerSchema } from '#lib/flow/events.ts';
 	import { flowEndpoints, slugError, type FlowEndpoint } from '#lib/flow/endpoints.ts';
-	import { FILL_NODE } from '#lib/flow/fill.ts';
+	import { swapOn } from '#lib/flow/swap.svelte.ts';
 	import { describeSchedule, formatNextRun, nextRun } from '#lib/flow/schedule.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { NOT_IN_LICENSE } from '#lib/flow/blocked.ts';
@@ -113,7 +112,6 @@
 
 	const node = $derived(selected?.kind === 'node' ? nodeById(definition, selected.id) : undefined);
 	const nodeSpec = $derived(node ? specFor(catalog, node.type) : undefined);
-	const upstream = $derived(node ? upstreamOf(definition, node.id) : []);
 	const edge = $derived(selected?.kind === 'edge' ? findEdge(definition, selected.id) : undefined);
 	const note = $derived(selected?.kind === 'note' ? (definition.notes ?? []).find((n) => n.id === selected?.id) : undefined);
 
@@ -147,25 +145,19 @@
 	}
 	const events = $derived(eventTypes?.system ?? []);
 
-	// What the settings on screen belong to. Another node or trigger type gets a
-	// form of its own, because a picker's mode and a half-typed key are the
-	// form's own state. The old form goes in the frame the new one arrives. An
-	// exit left to play would hold it there, still writing.
-	const subject = $derived(node ? `node ${node.id}` : (selected?.kind ?? definition.trigger.type));
-	let drawn = '';
-	$effect.pre(() => {
-		if (drawn && drawn !== subject) motion.swapPage();
-		drawn = subject;
+	// Each node gets a form of its own, because a picker's mode and a half-typed
+	// key are the form's own state. A rename is the same node, so its form stays.
+	const nodeId = $derived(node?.id);
+	let renamed: DrawnNode | undefined;
+	const drawn = $derived.by(() => {
+		if (nodeId === undefined) return undefined;
+		return renamed?.id === nodeId ? renamed : { id: nodeId };
 	});
+	let advanced = $state(false);
+
+	swapOn(() => drawn ?? selected?.kind ?? definition.trigger.type);
 
 	const nodeErrors = $derived(node ? errors.filter((e) => e.node_id === node.id) : []);
-	const nodeWarnings = $derived(node ? warnings.filter((w) => w.node_id === node.id) : []);
-
-	/** The engine writes a warning as a clause, and the inspector shows it as a sentence. */
-	function asSentence(message: string): string {
-		const s = message.charAt(0).toUpperCase() + message.slice(1);
-		return s.endsWith('.') ? s : `${s}.`;
-	}
 	const flowErrors = $derived(errors.filter((e) => !e.node_id || e.node_id === 'trigger'));
 
 	// What no field can show: a path outside the config, or a config key the
@@ -186,6 +178,24 @@
 
 	function patchSettings(patch: Partial<FlowDefinition['settings']>) {
 		onchange({ ...definition, settings: { ...definition.settings, ...patch } });
+	}
+
+	function rename(target: DrawnNode, id: string) {
+		const from = target.id;
+		if (!id || id === from || nodeById(definition, id) || !nodeById(definition, from)) return;
+		const next = updateNode(definition, from, { id });
+		target.id = id;
+		renamed = target;
+		onchange({
+			...next,
+			edges: next.edges.map((ed) => ({
+				...ed,
+				from: ed.from === from ? id : ed.from,
+				to: ed.to === from ? id : ed.to,
+			})),
+		});
+		// The field writes as it loses focus, and by then another node may be selected.
+		if (selected?.kind === 'node' && selected.id === from) onselect({ kind: 'node', id });
 	}
 
 	function deleteSelection() {
@@ -217,7 +227,7 @@
 </script>
 
 <div class="flex flex-col gap-4 p-4" data-testid="flow-inspector">
-	{#if node}
+	{#if node && drawn}
 		{@const Icon = categoryIcon(nodeSpec?.category)}
 		<div class="flex items-center gap-2" data-testid="inspector-header">
 			<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-2 {categoryText(nodeSpec?.category)}">
@@ -254,90 +264,26 @@
 		{#if nodeSpec?.description}
 			<p class="text-xs text-muted" data-testid="node-description">{leadSentence(nodeSpec.description)}</p>
 		{/if}
-		<Input
-			id="node-name"
-			label="Name"
-			value={node.name ?? ''}
-			oninput={(e) => onchange(updateNode(definition, node.id, { name: e.currentTarget.value }))}
-		/>
-		{#key node.id}
-			{#if nodeSpec && isInlineDataSchema(nodeSpec.config_schema)}
-				<InlineDataEditor
-					schema={nodeSpec.config_schema}
-					value={node.config}
-					errors={nodeErrors}
-					idPrefix="node-{node.id}"
-					onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
-				/>
-			{:else if nodeSpec}
-				<NodeConfigForm
-					schema={nodeSpec.config_schema}
-					value={node.config}
-					errors={nodeErrors}
-					idPrefix="node-{node.id}"
-					{schemas}
-					{datasources}
-					{datasourcesGate}
-					{flows}
-					selfId={flowId}
-					{events}
-					{tables}
-					{onintrospect}
-					fillNode={node.type === FILL_NODE}
-					onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
-				/>
-			{:else}
-				<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
-			{/if}
+		{#key drawn}
+			<NodeSettings
+				{drawn}
+				{definition}
+				{catalog}
+				{errors}
+				{warnings}
+				{schemas}
+				{datasources}
+				{datasourcesGate}
+				{flows}
+				selfId={flowId}
+				{events}
+				{tables}
+				{onintrospect}
+				bind:advanced
+				{onchange}
+				onrename={rename}
+			/>
 		{/key}
-		{#if nodeWarnings.length > 0}
-			<div data-testid="node-warnings">
-				<Alert tone="warn">
-					{#each nodeWarnings as w (w.path + w.message)}
-						<p>{asSentence(w.message)}</p>
-					{/each}
-				</Alert>
-			</div>
-		{/if}
-		{#if upstream.length > 0}
-			<!-- What an expression in the form above can name, so the reader
-			     does not have to look up each id on the canvas. -->
-			<div class="flex flex-col gap-1" data-testid="upstream-outputs">
-				<SectionHeading level={3} variant="eyebrow">Upstream outputs</SectionHeading>
-				<ul class="flex flex-col gap-1 text-xs">
-					{#each upstream as u (u.id)}
-						<li><code class="font-mono text-fg">nodes.{u.id}.output</code>{#if u.name}<span class="ml-2 text-faint">{u.name}</span>{/if}</li>
-					{/each}
-				</ul>
-			</div>
-		{/if}
-		<!-- The id is what expressions and edges name the node by. It is set
-		     once and read everywhere, so it folds away under the settings the
-		     reader came to change. -->
-		<Collapsible label="Advanced" class="-mx-1">
-			<div class="px-1 pb-1 pt-2">
-				<Input
-					id="node-id"
-					label="Id"
-					value={node.id}
-					hint="Referenced as nodes.{node.id}.output. Change it before wiring edges."
-					onchange={(e) => {
-						const id = e.currentTarget.value.trim();
-						if (!id || id === node.id || nodeById(definition, id)) return;
-						const renamed = updateNode(definition, node.id, { id });
-						onchange({
-							...renamed,
-							edges: renamed.edges.map((ed) => ({
-								...ed,
-								from: ed.from === node.id ? id : ed.from,
-								to: ed.to === node.id ? id : ed.to,
-							})),
-						});
-						onselect({ kind: 'node', id });
-					}}
-				/>
-			</div>
-		</Collapsible>
 		{@render orphans(orphanNodeErrors)}
 		{@render remove('Delete node')}
 	{:else if edge}
