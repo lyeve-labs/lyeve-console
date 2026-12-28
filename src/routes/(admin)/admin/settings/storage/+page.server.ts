@@ -34,8 +34,8 @@ export const load: PageServerLoad = async (event) => {
 	let gate: Gate = notRunning(plugins, PLUGIN.storage) ? { state: 'absent' } : GATE_OK;
 	if (gate.state === 'ok') {
 		try {
-			// Health only decides which provider the page marks, so the list still
-			// shows without it.
+			// The list still shows without the health report, and the page says
+			// the report is missing.
 			const [list, report] = await Promise.all([listProviders(client), listHealth(client).catch(() => null)]);
 			providers = rowsOf(list);
 			health = report;

@@ -115,20 +115,17 @@ export function testMessage(result: TestResult | null | undefined): string {
  * health check has passed come before those it has not reached. Among them the
  * lowest cost weight above zero wins, and only when none carries a weight does
  * the lowest priority number win. A tie goes to the lower id.
- *
- * Without a health report, every enabled provider with readable credentials
- * counts as checked.
  */
 export function activeProvider(
 	providers: readonly StorageProvider[],
-	health: readonly ProviderHealth[] | null = null,
+	health: readonly ProviderHealth[],
 ): StorageProvider | null {
-	const status = health && new Map(health.map((h) => [h.provider_id, h.status]));
+	const status = new Map(health.map((h) => [h.provider_id, h.status]));
 	const usable = providers
 		.filter((p) => p.enabled && !p.credentials_unavailable)
-		.filter((p) => !status || (status.has(p.id) && status.get(p.id) !== 'unhealthy'))
+		.filter((p) => status.has(p.id) && status.get(p.id) !== 'unhealthy')
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1));
-	const checked = status ? usable.filter((p) => status.get(p.id) !== 'unknown') : usable;
+	const checked = usable.filter((p) => status.get(p.id) !== 'unknown');
 	const weighted = checked.filter((p) => p.cost_weight > 0);
 	if (weighted.length > 0) {
 		return weighted.reduce((best, p) => (p.cost_weight < best.cost_weight ? p : best));

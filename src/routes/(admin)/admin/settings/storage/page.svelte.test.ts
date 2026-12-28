@@ -62,11 +62,22 @@ describe('the provider that receives uploads', () => {
 		expect(getByText('Receiving uploads')).toBeTruthy();
 	});
 
+	it('says so and marks none when the health report could not be loaded', () => {
+		const { container, queryByText } = render(StoragePage, { props: props({ health: null }) });
+		expect(container.textContent).toContain('Could not load the health of these providers.');
+		expect(container.textContent).not.toContain('No provider here can receive uploads.');
+		expect(queryByText('Receiving uploads')).toBeNull();
+	});
+
 	it('marks none while the only provider fails its health check, and names it on its row', () => {
 		const { container, queryByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'unhealthy' }] }) });
 		expect(queryByText('Receiving uploads')).toBeNull();
 		expect(container.textContent).toContain('No provider here can receive uploads.');
 		expect(container.querySelector('tbody')?.textContent).toContain('Out of use after failed health checks');
+		const state = (health: unknown) => render(StoragePage, { props: props({ health }) }).container.querySelector('tbody td:nth-child(3) span')?.className;
+		const failing = state([{ provider_id: 'p1', status: 'unhealthy' }]);
+		cleanup();
+		expect(failing).not.toBe(state([{ provider_id: 'p1', status: 'healthy' }]));
 	});
 });
 
