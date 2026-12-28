@@ -27,6 +27,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import type { ConfirmFailure } from '#lib/api/step-up.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
@@ -42,7 +44,7 @@
 	const shownRoles = (p: OAuthProvider) => (p.default_roles_apply ? p.default_roles.join(', ') : '');
 
 	// The drawer shows a failed save, and a failed delete shows above the list.
-	type Failure = { error?: string; action?: string } | null;
+	type Failure = Partial<ConfirmFailure> | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
 
 	// One drawer for both writes: a null target is a new provider.
@@ -84,6 +86,7 @@
 	let rolesClaim = $state('');
 	let defaultRoles = $state('');
 	let enabled = $state(false);
+	let secret = $state('');
 
 	function openCreate() {
 		editing = null;
@@ -95,6 +98,7 @@
 		rolesClaim = 'roles';
 		defaultRoles = '';
 		enabled = false;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -109,6 +113,7 @@
 		rolesClaim = p.roles_claim;
 		defaultRoles = shownRoles(p);
 		enabled = p.enabled;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -312,6 +317,15 @@
 			<input type="hidden" name="enabled" value={enabled ? 'true' : 'false'} />
 			<Toggle id="provider-enabled" bind:checked={enabled} label="Enabled" />
 		</div>
+		{#if failure.drawer?.step}
+			<StepUpField
+				id="provider-step"
+				mfa={failure.drawer.step === 'mfa_code'}
+				passwordName="current_password"
+				bind:value={secret}
+				error={failure.drawer.fields?.step_up}
+			/>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>

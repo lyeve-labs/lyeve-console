@@ -20,6 +20,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
+	import type { KeysLeft } from './+page.server';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { refreshAll } from '$app/navigation';
@@ -35,8 +36,8 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { MEMBER_ROLE, ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
-	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { DELETE_DETAIL, accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
+	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
@@ -166,12 +167,16 @@
 	 * account it is about to destroy. enhance awaits this before it sends
 	 * anything, so canceling here means the request is never made.
 	 */
-	function deleteAccount(email: string): SubmitFunction {
-		return confirmed(
-			`Delete user ${email}?`,
-			'Their sessions end immediately and their audit trail is kept. This cannot be undone.',
-			{ confirmLabel: 'Delete', success: `${email} deleted.` },
-		);
+	function deleteAccount(user: User): SubmitFunction {
+		const ask = confirmed(`Delete user ${user.email}?`, DELETE_DETAIL, { confirmLabel: 'Delete', success: `${user.email} deleted.` });
+		return async (input) => {
+			const after = await ask(input);
+			if (!after) return;
+			return async (answer) => {
+				await after(answer);
+				if (answer.result.type === 'success') noteKeysLeft(user, 'Deleting an account', answer.result.data);
+			};
+		};
 	}
 
 	// The password drawer is its own, not a third mode of the one above: it
@@ -182,6 +187,40 @@
 	let newPassword = $state('');
 	// Each opening starts from the recommended choice, not the last account's.
 	let removePasskeys = $state(true);
+	// The API keys that outlive the sessions a set password and a delete both
+	// end, one notice for each account until it is dismissed. Only the account's
+	// own tenant is counted, and an account can create keys in every tenant it
+	// works in, so with several the page says what was not checked.
+	type Notice = { id: string; email: string; after: string; keys: KeysLeft; severalTenants: boolean; order: number };
+	let notices = $state<Notice[]>([]);
+	let noticed = 0;
+
+	const dismiss = (id: string) => (notices = notices.filter((n) => n.id !== id));
+
+	function noteKeysLeft(user: User, after: string, result: Record<string, unknown> | undefined) {
+		dismiss(user.id);
+		const keys = (result?.keysLeft ?? null) as KeysLeft;
+		const order = ++noticed;
+		notices.push({ id: user.id, email: user.email, after, keys, severalTenants: false, order });
+		void addTenantNote(order);
+	}
+
+	/**
+	 * Marks the notice once the tenants arrive, so a count never waits for them.
+	 * They are read once, because every reload of the page streams them again.
+	 * A list that cannot be read counts as several.
+	 */
+	async function addTenantNote(order: number) {
+		let several = true;
+		try {
+			const tenants = await data.tenants;
+			several = tenants.ok ? tenants.value.length > 1 : tenants.gate.state !== 'absent';
+		} catch {
+			// The note says what was not checked, which holds here too.
+		}
+		const notice = notices.find((n) => n.order === order);
+		if (notice) notice.severalTenants = several;
+	}
 
 	function openSetPassword(user: User) {
 		passwordOpenedOver = form;
@@ -198,14 +237,17 @@
 	 * to find out they were signed out everywhere.
 	 */
 	const savePassword: SubmitFunction = () => {
-		const subject = passwordFor?.email ?? '';
+		const user = passwordFor;
+		const subject = user?.email ?? '';
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				passwordOpen = false;
 				newPassword = '';
 				await refreshAll();
-				const removed = passkeysRemovedText((result.data as { passkeysRemoved?: number } | undefined)?.passkeysRemoved);
+				const saved = result.data as { passkeysRemoved?: number } | undefined;
+				const removed = passkeysRemovedText(saved?.passkeysRemoved);
 				toast.success(`Password set for ${subject}. Their sessions have ended.${removed ? ` ${removed}` : ''}`);
+				if (user) noteKeysLeft(user, 'Setting a password', result.data);
 			} else {
 				await update({ reset: false });
 			}
@@ -285,6 +327,35 @@
 	{/snippet}
 
 	<FormErrors message={pageFailure?.error} />
+	{#each notices as { id, email: creator, after, keys, severalTenants } (id)}
+		{#if keys}
+			<Alert
+				tone="warn"
+				title={keys.state === 'failed'
+					? `Could not check the API keys of ${creator}`
+					: `${formatCount(keys.count)} active API ${plural(keys.count, 'key', 'keys')} ${creator} created ${plural(keys.count, 'is', 'are')} not revoked`}
+				dismissible
+				ondismiss={() => dismiss(id)}
+			>
+				{after} does not revoke API keys.
+				{#if keys.otherTenant}
+					Sign in to the tenant {keys.otherTenant} to review them, and revoke any that should stop working.
+				{:else}
+					<a href="/admin/api-keys?created_by={id}&status=active" class="link-inline">Review the keys</a> and revoke any that should stop working.
+				{/if}
+				{#if severalTenants}
+					{keys.state === 'failed'
+						? 'Review the keys of any other tenant the account worked in too.'
+						: "Only the account's own tenant was checked, so review the keys of any other tenant it worked in."}
+				{/if}
+			</Alert>
+		{:else if severalTenants}
+			<Alert tone="info" title="{creator} may have API keys left" dismissible ondismiss={() => dismiss(id)}>
+				{after} does not revoke API keys. No active key in the account's own tenant names it as the creator. Older keys name no creator, and the
+				other tenants were not checked.
+			</Alert>
+		{/if}
+	{/each}
 	{#if data.waitingFailed}
 		<Alert tone="warn">Could not load which accounts wait for approval. Reload the page to try again.</Alert>
 	{/if}
@@ -394,9 +465,10 @@
 										action="?/delete"
 										class="hidden"
 										bind:this={deleteForms[user.id]}
-										use:enhance={deleteAccount(user.email)}
+										use:enhance={deleteAccount(user)}
 									>
 										<input type="hidden" name="id" value={user.id} />
+										<input type="hidden" name="tenant_id" value={user.tenant_id} />
 									</form>
 								</div>
 							</td>

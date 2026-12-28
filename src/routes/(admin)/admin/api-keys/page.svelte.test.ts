@@ -373,3 +373,19 @@ describe('API key roles', () => {
 		expect(row.textContent).not.toContain('super_admin');
 	});
 });
+
+describe('API keys of one account', () => {
+	const creator = '00000000-0000-4000-8000-0000000000a1';
+
+	it('says the list is narrowed, and keeps the account through a search', () => {
+		const { container, getByRole } = setup([key({})], { createdBy: creator });
+		expect(container.textContent).toContain('Only the keys one account created');
+		expect(getByRole('link', { name: 'Show every key' })).toBeTruthy();
+		expect(container.querySelector<HTMLInputElement>('input[name="created_by"]')?.value).toBe(creator);
+	});
+
+	it('says no key matches when the account created none', () => {
+		const { container } = setup([], { createdBy: creator });
+		expect(container.textContent).toContain('No keys match these filters');
+	});
+});

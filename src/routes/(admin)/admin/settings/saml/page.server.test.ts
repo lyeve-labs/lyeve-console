@@ -106,6 +106,17 @@ describe('SAML writes', () => {
 		expect(calls).toEqual([]);
 	});
 
+	it.each(['create', 'update'] as const)('asks for the confirmation on %s when the engine does, and then sends it', async (name) => {
+		const asked = json({ error: 'mfa_code is required: this account has MFA enrolled.', code: 'forbidden' }, 403);
+		const first = write({ id: 'p1', ...PROVIDER }, asked);
+		expect(await actions[name](first.event)).toMatchObject({ status: 403, data: { action: name, step: 'mfa_code' } });
+		expect(first.calls[0].body).not.toHaveProperty('mfa_code');
+
+		const second = write({ id: 'p1', ...PROVIDER, step: 'password', current_password: 'mine' });
+		expect(await actions[name](second.event)).toEqual({ saved: 'Okta' });
+		expect(second.calls[0].body).toMatchObject({ current_password: 'mine', name: 'Okta' });
+	});
+
 	it('creates a provider and keeps only the attribute lines that name a pair', async () => {
 		const { event, calls } = write(PROVIDER);
 		expect(await actions.create(event)).toEqual({ saved: 'Okta' });

@@ -22,7 +22,7 @@ vi.mock('$app/state', () => appState);
 const kit = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 	const real = await importOriginal<Record<string, unknown>>();
-	return { ...real, toast: { ...(real.toast as object), success: kit.toastSuccess } };
+	return { ...real, confirm: async () => true, toast: { ...(real.toast as object), success: kit.toastSuccess } };
 });
 
 import UsersPage from './+page.svelte';
@@ -735,5 +735,127 @@ describe('Users row actions', () => {
 		expect(form.getAttribute('action')).toBe('?/delete');
 		expect(new FormData(form).get('id')).toBe('u1');
 		submitted.mockRestore();
+	});
+});
+
+// A key goes on working after a set password ends its creator's sessions, so
+// the page says which are left until the reader dismisses it.
+describe('API keys left after a set password or a delete', () => {
+	type After = (opts: { result: unknown; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
+	const twoTenants = [{ slug: 't1', name: 'One' }, { slug: 'acme', name: 'Acme' }];
+
+	async function setPassword(keysLeft: unknown, over: Record<string, unknown> = {}) {
+		const rendered = render(UsersPage, { props: props({ users: accounts(1), ...over }) });
+		await rowAction('user0@b.co', 'Set password');
+		await tick();
+		const node = document.body.querySelector<HTMLFormElement>('#password-form')!;
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = (await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node })) as After;
+		await after({ result: { type: 'success', data: { ok: true, passkeysRemoved: 0, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+		return rendered;
+	}
+
+	it('counts them, links to them and goes when dismissed', async () => {
+		const { container, getByRole } = await setPassword({ state: 'found', count: 2, otherTenant: '' });
+		expect(container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
+		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
+		await fireEvent.click(getByRole('button', { name: 'Close' }));
+		expect(container.textContent).not.toContain('not revoked');
+	});
+
+	it('names the tenant when the keys are not in this one', async () => {
+		const { container, queryByRole } = await setPassword({ state: 'found', count: 1, otherTenant: 'acme' });
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
+		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
+	});
+
+	it('says when the keys could not be checked, and nothing when there are none', async () => {
+		const failed = await setPassword({ state: 'failed', otherTenant: '' });
+		expect(failed.container.textContent).toContain('Could not check the API keys of user0@b.co');
+		expect(failed.queryByRole('link', { name: 'Review the keys' })).not.toBeNull();
+		cleanup();
+		forms.submits.length = 0;
+		const none = await setPassword(null);
+		expect(none.container.textContent).not.toContain('API key');
+	});
+
+	it('links to no list when the keys it could not check are in another tenant', async () => {
+		const { container, queryByRole } = await setPassword({ state: 'failed', otherTenant: 'acme' });
+		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
+		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
+	});
+
+	it('says the other tenants were not checked on an install with several', async () => {
+		const none = await setPassword(null, { tenants: twoTenants });
+		expect(none.container.textContent).toContain('user0@b.co may have API keys left');
+		expect(none.container.textContent).toMatch(/names it as the creator\. Older keys name no creator, and the\s+other tenants were not checked/);
+		cleanup();
+		forms.submits.length = 0;
+		const found = await setPassword({ state: 'found', count: 1, otherTenant: '' }, { tenants: twoTenants });
+		expect(found.container.textContent).toContain("Only the account's own tenant was checked");
+		cleanup();
+		forms.submits.length = 0;
+		const failed = await setPassword({ state: 'failed', otherTenant: '' }, { tenants: twoTenants });
+		expect(failed.container.textContent).toContain('any other tenant the account worked in too');
+		expect(failed.container.textContent).not.toContain('was checked');
+	});
+
+	it('mentions no other tenant on an install with one', async () => {
+		const { container } = await setPassword(null, { tenants: [twoTenants[0]] });
+		expect(container.textContent).not.toContain('API key');
+	});
+
+	it('keeps the notice on screen while a reload streams the tenants again', async () => {
+		const { container, rerender } = await setPassword(null, { tenants: twoTenants });
+		await rerender(props({ users: accounts(1), tenants: new Promise(() => {}) }));
+		expect(container.textContent).toContain('user0@b.co may have API keys left');
+	});
+
+	it('shows a count while the tenants still load, and adds the note when they cannot be read', async () => {
+		const pending = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: new Promise(() => {}) });
+		expect(pending.container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
+		cleanup();
+		forms.submits.length = 0;
+		const lost = Promise.reject(new Error('connection lost'));
+		lost.catch(() => {});
+		const failed = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: lost });
+		await vi.waitFor(() => expect(failed.container.textContent).toContain("Only the account's own tenant was checked"));
+	});
+
+	it('shows one notice for an account written twice before the tenants arrive', async () => {
+		let arrive = (_: unknown) => {};
+		const tenants = new Promise((resolve) => (arrive = resolve));
+		const { container } = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants });
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		arrive({ ok: true, value: twoTenants });
+		await vi.waitFor(() => expect(container.textContent).toContain("Only the account's own tenant was checked"));
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).not.toContain('2 active API keys');
+	});
+
+	async function remove(container: HTMLElement, row: number, keysLeft: unknown) {
+		const node = container.querySelectorAll<HTMLFormElement>('form[action="?/delete"]')[row];
+		expect(new FormData(node).get('tenant_id')).toBe('t1');
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node });
+		await after({ result: { type: 'success', data: { ok: true, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+	}
+
+	it('keeps the notice of one account when the next is deleted', async () => {
+		const { container } = render(UsersPage, { props: props({ users: accounts(2) }) });
+		await remove(container, 0, { state: 'found', count: 3, otherTenant: '' });
+		await remove(container, 1, null);
+		expect(container.textContent).toContain('3 active API keys user0@b.co created are not revoked');
+	});
+
+	it('names the keys a deleted account leaves', async () => {
+		const { container, getByRole } = render(UsersPage, { props: props({ users: accounts(1) }) });
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).toContain('Deleting an account does not revoke API keys');
+		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
 	});
 });

@@ -53,6 +53,8 @@ const STEP_UP_REFUSAL =
 export interface StepUpFailure {
 	status: number;
 	message: string;
+	/** The account has nothing to confirm with, so no answer in the field helps. */
+	noFactor: boolean;
 	/** The engine asked for a code, so the field switches to one. */
 	needsMfa: boolean;
 }
@@ -69,6 +71,15 @@ export function stepUpFailure(err: unknown, step: StepUpStep): StepUpFailure | n
 	return {
 		status: err.status,
 		message: r.fields.mfa_code ?? r.fields.password ?? r.error,
+		noFactor: /signed-in session/i.test(message),
 		needsMfa: !!r.needsMfa || step === 'mfa_code',
 	};
+}
+
+/** What a refused write answers. `step` is set once the engine has asked who is at the session. */
+export interface ConfirmFailure {
+	action: string;
+	error?: string;
+	fields?: { step_up?: string };
+	step?: StepUpStep;
 }

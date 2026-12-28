@@ -12,6 +12,10 @@ import { formatCount } from '#lib/format.ts';
  */
 export type ListedUser = User & { tenant_local?: boolean };
 
+/** What deleting an account takes and leaves, asked before the delete. */
+export const DELETE_DETAIL =
+	'Their sessions end immediately. API keys they created keep working, and their audit trail is kept. This cannot be undone.';
+
 /**
  * Replaces an account's password. Only a super admin may call it, and the
  * engine ends every session the account held, so the operator has to be told

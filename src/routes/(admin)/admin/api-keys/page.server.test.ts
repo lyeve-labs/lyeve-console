@@ -38,6 +38,18 @@ describe('API keys load', () => {
 		});
 	});
 
+	it.each([
+		['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1'],
+		['not-an-id', ''],
+	])('narrows the list to the creator %s names', async (sent, kept) => {
+		const asked: string[] = [];
+		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));
+		const out = await load(event(answer, `?created_by=${sent}`));
+		const url = new URL(asked.find((p) => p.startsWith('/api/admin/api-keys'))!, 'http://e');
+		expect(url.searchParams.get('created_by') ?? '').toBe(kept);
+		expect(out).toMatchObject({ createdBy: kept });
+	});
+
 	it('sends the search and the status to the engine and back to the page', async () => {
 		const asked: string[] = [];
 		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));

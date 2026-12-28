@@ -126,3 +126,20 @@ describe('OAuth providers page', () => {
 	});
 
 });
+
+describe('confirming a provider save', () => {
+	const asked = (step: string) => ({ action: 'create', error: 'Confirm it is you, then save again.', fields: { step_up: 'Enter your current password.' }, step });
+
+	it('shows no confirmation until the engine asks, and then the factor it asked for', async () => {
+		const data = { providers: { ok: true, value: [provider('google')] } };
+		const { getByRole, rerender } = setup([provider('google')]);
+		await fireEvent.click(getByRole('button', { name: 'New provider' }));
+		const field = (name: string) => document.body.querySelector(`#provider-form input[name="${name}"]`);
+		expect(field('step')).toBeNull();
+		await rerender({ data, form: asked('password') } as never);
+		expect(field('current_password')).toBeTruthy();
+		await rerender({ data, form: asked('mfa_code') } as never);
+		expect(field('mfa_code')).toBeTruthy();
+		expect(field('current_password')).toBeNull();
+	});
+});
