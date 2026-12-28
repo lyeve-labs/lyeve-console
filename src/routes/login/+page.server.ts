@@ -12,8 +12,18 @@ import { LANDING } from '#lib/landing.ts';
 import { challengeFrom } from '#lib/captcha.ts';
 import { organizationFromUrl } from '#lib/organization.ts';
 import { askedOrganization, asksOrganization } from '#lib/server/sign-in-organization.ts';
-import { outageFor } from '#lib/outage.ts';
+import { BUSY, outageFor } from '#lib/outage.ts';
 import { retryAfterMinutes } from '#lib/sign-in-refusal.ts';
+import { isOutage } from '#lib/api/gate.ts';
+import {
+	CROSS_DEVICE_START,
+	crossDeviceStatus,
+	opensApprovalPage,
+	startCrossDevice,
+	type CrossDeviceStatus,
+} from '#lib/api/cross-device.ts';
+import { clearCrossDeviceCookie, pendingCrossDevice, setCrossDeviceCookie } from '#lib/server/cross-device-cookie.ts';
+import { CROSS_DEVICE_DEPENDENCY, CROSS_DEVICE_FIELD, type CrossDeviceWait } from '#lib/cross-device.ts';
 
 const SIGN_IN_UNAVAILABLE = outageFor('you cannot sign in yet');
 
@@ -82,6 +92,43 @@ async function signInRoutes(fetch: typeof globalThis.fetch): Promise<Set<string>
 	}
 }
 
+/** The sentence for a cross-device call that failed for a reason other than the sign-in itself. */
+function crossDeviceFailure(e: unknown, unavailable: string, failed: string): string {
+	if (e instanceof ApiError && e.status === 429) return BUSY.body;
+	return isOutage(e) ? outageFor(unavailable) : failed;
+}
+
+/**
+ * Where the sign-in this browser started for another device stands, or null
+ * when it started none. An approved one opens the session here and leaves the
+ * page. The cookie outlives a status that could not be read, because the
+ * sign-in may still be waiting.
+ */
+async function crossDeviceWait(event: Parameters<PageServerLoad>[0]): Promise<CrossDeviceWait | null> {
+	const pending = pendingCrossDevice(event);
+	if (!pending) return null;
+	let answer: CrossDeviceStatus;
+	try {
+		answer = await crossDeviceStatus(createClient(event.fetch), pending.parentId);
+	} catch (e) {
+		const status = e instanceof ApiError ? e.status : 0;
+		if (status === 401 || status === 404) {
+			clearCrossDeviceCookie(event);
+			return { state: status === 401 ? 'refused' : 'expired' };
+		}
+		return {
+			state: 'failed',
+			error: crossDeviceFailure(e, 'this sign-in was not checked', 'Could not check this sign-in.'),
+		};
+	}
+	if (answer.status === 'pending') return { state: 'pending', expiresAt: pending.expiresAt };
+	clearCrossDeviceCookie(event);
+	if (answer.status !== 'completed' || !answer.token) return { state: 'expired' };
+	setSessionCookie(event, answer.token);
+	setRefreshCookie(event, undefined);
+	redirect(302, returnTo(event.url));
+}
+
 export const load: PageServerLoad = async (event) => {
 	const { fetch, cookies } = event;
 
@@ -98,6 +145,25 @@ export const load: PageServerLoad = async (event) => {
 			redirect(302, returnTo(event.url));
 		}
 		clearSessionCookie(event);
+	}
+
+	event.depends(CROSS_DEVICE_DEPENDENCY);
+	const crossDevice = await crossDeviceWait(event);
+	const organization = asksOrganization();
+	if (crossDevice) {
+		// The wait takes the place of the form and is read every two seconds,
+		// so the ways in that the form lists are not asked for.
+		return {
+			oauthProviders: [],
+			samlProviders: [],
+			passwordReset: false,
+			magicLink: false,
+			ended: false,
+			organization,
+			carried: '',
+			crossDevice,
+			crossDeviceOffered: false,
+		};
 	}
 
 	// Sign-in buttons come from the plugins' own public routes. Either may
@@ -117,7 +183,6 @@ export const load: PageServerLoad = async (event) => {
 
 	// A link that names the organization fills the field in, and the reader can
 	// change or clear it. A console that does not ask for one carries none on.
-	const organization = asksOrganization();
 	return {
 		oauthProviders,
 		samlProviders,
@@ -126,6 +191,11 @@ export const load: PageServerLoad = async (event) => {
 		ended: event.url?.searchParams.has('ended') === true,
 		organization,
 		carried: organization ? organizationFromUrl(event.url) : '',
+		crossDevice,
+		// The engine picks the tenant of a cross-device sign-in from the host
+		// alone, so a console that asks for an organization cannot name one for
+		// it and does not offer it.
+		crossDeviceOffered: !organization && mounted?.has(`POST ${CROSS_DEVICE_START}`) === true,
 	};
 };
 
@@ -136,9 +206,37 @@ export const load: PageServerLoad = async (event) => {
  */
 const WRONG_CREDENTIALS = 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.';
 
+/** Starts a sign-in that a passkey on another device approves. */
+async function startCrossDeviceSignIn(event: Parameters<Actions[string]>[0]) {
+	if (asksOrganization()) return fail(400, { error: 'You cannot sign in with another device here. Use your email and password.' });
+	try {
+		const started = await startCrossDevice(createClient(event.fetch));
+		if (!opensApprovalPage(started)) {
+			return fail(400, { error: 'Signing in with another device needs a newer version of the MFA plugin.' });
+		}
+		setCrossDeviceCookie(event, { parentId: started.session_id, expiresAt: started.expires_at });
+	} catch (e) {
+		const error = crossDeviceFailure(
+			e,
+			'you cannot sign in with another device yet',
+			'Could not start the sign-in on another device. Try again.'
+		);
+		return fail(e instanceof ApiError ? e.status : 503, { error });
+	}
+}
+
 export const actions: Actions = {
 	default: async (event) => {
-		const { request, fetch, cookies } = event;
+		const { request, fetch } = event;
+		const form = await request.formData();
+
+		// SvelteKit allows no named action beside a default one, and a named one
+		// would drop the page's `next` from the address, so a field names the step.
+		const crossDevice = form.get(CROSS_DEVICE_FIELD);
+		if (crossDevice === 'stop') {
+			clearCrossDeviceCookie(event);
+			return;
+		}
 
 		// Rate limit login attempts per IP to deter credential stuffing.
 		const ip = clientAddressOf(event);
@@ -146,6 +244,8 @@ export const actions: Actions = {
 		if (!limit.allowed) {
 			return fail(429, { retryAfterMinutes: retryAfterMinutes(limit.retryAfterSec) });
 		}
+
+		if (crossDevice === 'start') return startCrossDeviceSignIn(event);
 
 		// A refusal for too many attempts states its wait in Retry-After, and
 		// the client's error keeps only the body, so the header is kept here.
@@ -156,7 +256,6 @@ export const actions: Actions = {
 			return res;
 		};
 
-		const form = await request.formData();
 		const challengeToken = form.get('challenge_token') as string | null;
 
 		// A challenge token means the password was already accepted, so only the code is checked.

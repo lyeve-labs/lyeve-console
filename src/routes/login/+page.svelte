@@ -10,6 +10,8 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import OrganizationField from '#lib/components/OrganizationField.svelte';
+	import CrossDeviceSignIn from '#lib/components/CrossDeviceSignIn.svelte';
+	import { CROSS_DEVICE_FIELD } from '#lib/cross-device.ts';
 	import { withOrganization } from '#lib/organization.ts';
 	import { SESSION_ENDED } from '#lib/session.ts';
 	import { signInRefusal } from '#lib/sign-in-refusal.ts';
@@ -18,6 +20,7 @@
 
 	const signIn = submitter();
 	const verify = submitter();
+	const otherDevice = submitter();
 
 	// Set by the widget once the visitor passes the check. Sign in waits for it,
 	// because the engine refuses a challenged attempt that carries no token.
@@ -54,7 +57,13 @@
 
 <PageTitle title="Sign in" />
 
-<AuthShell title={form?.mfa_required ? 'Two-factor verification' : 'Sign in to your account'}>
+<AuthShell
+	title={form?.mfa_required
+		? 'Two-factor verification'
+		: data.crossDevice
+			? 'Sign in with another device'
+			: 'Sign in to your account'}
+>
 	{#if form?.mfa_required}
 		<form method="POST" use:enhance={verify.enhance} class="space-y-5">
 			{#if form?.error}
@@ -82,6 +91,8 @@
 				Back to sign in
 			</Button>
 		</form>
+	{:else if data.crossDevice}
+		<CrossDeviceSignIn wait={data.crossDevice} error={refusal || form?.error} />
 	{:else}
 		<form method="POST" use:enhance={signIn.enhance} class="space-y-5">
 			{#if refusal}
@@ -142,6 +153,15 @@
 
 		{#if data.magicLink}
 			<Button href={withOrganization('/login/magic-link', data.carried)} variant="ghost" size="sm" full class="mt-3">Email me a sign-in link</Button>
+		{/if}
+
+		{#if data.crossDeviceOffered}
+			<form method="POST" use:enhance={otherDevice.enhance} class="mt-3">
+				<input type="hidden" name={CROSS_DEVICE_FIELD} value="start" />
+				<Button type="submit" variant="secondary" full loading={otherDevice.pending}>
+					Sign in with a passkey on another device
+				</Button>
+			</form>
 		{/if}
 
 		{#if data.oauthProviders.length > 0 || data.samlProviders.length > 0}

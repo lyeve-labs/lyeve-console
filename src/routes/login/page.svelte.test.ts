@@ -358,4 +358,21 @@ describe('the sign-in links under a finger', () => {
 		const { getByRole } = render(LoginPage, props());
 		expect(hasHitArea(getByRole('link', { name: 'Forgot password?' }))).toBe(true);
 	});
+
+	it('offers a passkey on another device only where the engine and the console allow it', () => {
+		const NAME = 'Sign in with a passkey on another device';
+		expect(render(LoginPage, { props: props() }).queryByRole('button', { name: NAME })).toBeNull();
+		cleanup();
+		const data = { oauthProviders: [], samlProviders: [], passwordReset: true, magicLink: true, organization: false, carried: '' };
+		const { getByRole } = render(LoginPage, { props: props({ data: { ...data, crossDeviceOffered: true } }) });
+		const field = getByRole('button', { name: NAME }).closest('form')!.querySelector('input[name="cross_device"]');
+		expect((field as HTMLInputElement).value).toBe('start');
+	});
+
+	it('shows the wait for another device in place of the password form', () => {
+		const data = { oauthProviders: [], samlProviders: [], crossDevice: { state: 'expired' } };
+		const { container, getByRole } = render(LoginPage, { props: props({ data }) });
+		expect(getByRole('heading', { level: 1 }).textContent).toBe('Sign in with another device');
+		expect(container.querySelector('#password')).toBeNull();
+	});
 });
