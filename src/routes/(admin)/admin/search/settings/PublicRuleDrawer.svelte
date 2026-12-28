@@ -158,6 +158,12 @@
 				return;
 			}
 			if (stillOpen) open = false;
+			// An ended session or a dropped connection fails the read as well,
+			// and that would replace the error page this result shows.
+			if (result.type !== 'success') {
+				await update({ reset: false });
+				return;
+			}
 			// Applying a success moves the focus to the body. The data is read
 			// first, because the reader can open another drawer in that time.
 			await refreshAll();

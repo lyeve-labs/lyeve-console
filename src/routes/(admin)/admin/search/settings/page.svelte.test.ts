@@ -361,6 +361,17 @@ describe('What visitors can find', () => {
 		expect(document.activeElement).toBe(radio);
 	});
 
+	it.each(['error', 'redirect'])('reads no data again when a save ends in %s', async (type) => {
+		page(listed('blog'));
+		await edit();
+		const ended = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
+		navigation.refreshAll.mockClear();
+		const update = vi.fn(async () => {});
+		await ended({ result: { type }, update });
+		expect(navigation.refreshAll).not.toHaveBeenCalled();
+		expect(update).toHaveBeenCalledWith({ reset: false });
+	});
+
 	it('shows a refusal that ends late above the list when its own drawer was opened again', async () => {
 		const { rerender, container } = page(listed('blog'));
 		await edit();
@@ -410,7 +421,7 @@ describe('What visitors can find', () => {
 		expect(container.textContent).not.toContain('Complete each condition');
 	});
 
-	it('says a rule did not load rather than reading another object for it', () => {
+	it('says a rule cannot be shown rather than reading another object for it', () => {
 		const odd = { name: 'constructor', fields: [text('title')] };
 		const { container } = page(ok({ schemas: ['constructor'], rules: {}, permissionsAvailable: true }), null, { schemas: ok([odd]) });
 		expect(container.textContent).toContain('This rule cannot be shown here.');

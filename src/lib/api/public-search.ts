@@ -52,7 +52,7 @@ export async function getPublicSearch(client: HttpClient): Promise<PublicSearch>
 		permissions_available?: boolean;
 	}>('/api/admin/search/public-schemas');
 	// SvelteKit cannot send an object with a __proto__ key to the page, so a
-	// rule that holds one is left out, and the page says it did not load.
+	// rule that holds one is left out, and the page says it cannot be shown.
 	const rules = res.rules && Object.fromEntries(Object.entries(res.rules).filter(([, rule]) => !holdsProto(rule)));
 	return { schemas: res.schemas ?? [], rules: rules ?? null, permissionsAvailable: res.permissions_available === true };
 }
