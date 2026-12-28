@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SegmentedControl } from '@lyeve-labs/ui-kit';
+	import { SegmentedControl, motion } from '@lyeve-labs/ui-kit';
 	import Database from '@lucide/svelte/icons/database';
 	import Webhook from '@lucide/svelte/icons/webhook';
 	import NodeConfigForm from './NodeConfigForm.svelte';
@@ -41,6 +41,14 @@
 	const kind = $derived(eventKindOf(value));
 	const shown = $derived(kindSchema(schema, kind));
 
+	// Each kind has fields of its own, so the old ones go in the frame the new
+	// ones arrive.
+	let drawn: EventKind | undefined;
+	$effect.pre(() => {
+		if (drawn && drawn !== kind) motion.swapPage();
+		drawn = kind;
+	});
+
 	function pickKind(next: EventKind) {
 		if (next !== kind) onchange(switchKind(schema, value, next));
 	}
@@ -48,5 +56,7 @@
 
 <div class="flex flex-col gap-3" data-testid="event-trigger-form">
 	<SegmentedControl label="Kind" options={KINDS} value={kind} size="sm" onchange={pickKind} hint={KIND_HINTS[kind]} />
-	<NodeConfigForm schema={shown} {value} {path} {errors} {idPrefix} {schemas} {events} {onchange} />
+	{#key kind}
+		<NodeConfigForm schema={shown} {value} {path} {errors} {idPrefix} {schemas} {events} {onchange} />
+	{/key}
 </div>

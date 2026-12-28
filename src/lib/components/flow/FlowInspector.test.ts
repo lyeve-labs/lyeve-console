@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FlowInspector from './FlowInspector.svelte';
 import { tick } from 'svelte';
-import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '#lib/flow/fixtures.ts';
+import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, respondingFlow, withLocked } from '#lib/flow/fixtures.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
 
@@ -546,5 +546,102 @@ describe('FlowInspector and the Fill fields with AI node', () => {
 		await fireEvent.click(container.querySelector('#node-fill-fields') as HTMLElement);
 		const offered = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim());
 		expect(offered).toEqual(['title']);
+	});
+});
+
+describe('FlowInspector as the selection moves', () => {
+	const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+
+	afterEach(() => {
+		if (original) Object.defineProperty(Element.prototype, 'animate', original);
+		else delete (Element.prototype as { animate?: unknown }).animate;
+		vi.unstubAllGlobals();
+	});
+
+	/** Plays each exit and ends it after `ms`, as a browser does, so what stays behind is stuck. */
+	function playMotion(ms = 10) {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+		Object.defineProperty(Element.prototype, 'animate', {
+			configurable: true,
+			writable: true,
+			value: () => {
+				const animation = { onfinish: null as (() => void) | null, cancel() {}, playState: 'running', currentTime: 0, effect: null };
+				setTimeout(() => animation.onfinish?.(), ms);
+				return animation;
+			},
+		});
+	}
+
+	const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+	const definition = {
+		...respondingFlow,
+		nodes: respondingFlow.nodes.map((n) => (n.id === 'orders' ? { ...n, config: { ...n.config, filters: { status: 'paid' } } } : n)),
+	};
+
+	function inspector(selected: Selection, extra: Record<string, unknown> = {}) {
+		return render(FlowInspector, {
+			props: { definition, catalog: fixtureCatalog, schemas: fixtureSchemas, eventTypes: fixtureEventTypes, selected, onchange: vi.fn(), onselect: vi.fn(), ...extra },
+		});
+	}
+
+	/** The ids of the controls on screen, which name the node or trigger each one writes to. */
+	const controls = (container: HTMLElement) =>
+		[...container.querySelectorAll('[data-testid="node-config-form"] :is(input, textarea, button)[id]')].map((el) => el.id);
+
+	it('drops every field of the node before, whose filter fades out', async () => {
+		playMotion();
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		expect(controls(container)).toContain('node-orders-limit');
+		await settled();
+		await rerender({ selected: { kind: 'node', id: 'respond' } });
+		await settled();
+		expect(controls(container).length).toBeGreaterThan(0);
+		expect(controls(container).filter((id) => !id.startsWith('node-respond-'))).toEqual([]);
+	});
+
+	it('draws one node at a time while an exit would still be playing', async () => {
+		playMotion(60_000);
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await settled();
+		await rerender({ selected: { kind: 'node', id: 'respond' } });
+		expect(controls(container).filter((id) => !id.startsWith('node-respond-'))).toEqual([]);
+		await rerender({ selected: null });
+		expect(controls(container).filter((id) => !id.startsWith('trigger-'))).toEqual([]);
+	});
+
+	it('draws one trigger, and one kind of event, at a time', async () => {
+		playMotion(60_000);
+		const withTrigger = (type: string, config: Record<string, unknown>) => ({ ...joinFlow, trigger: { type, config } });
+		const { container, rerender } = inspector(null, {
+			definition: withTrigger('trigger.event', { schema: 'orders', event: 'after_create' }),
+		});
+		await fireEvent.click(container.querySelector('#trigger-event') as HTMLElement);
+		await settled();
+		await rerender({ definition: withTrigger('trigger.event', { kind: 'system' }) });
+		expect(controls(container)).not.toContain('trigger-event');
+		expect(controls(container)).toContain('trigger-name');
+		await fireEvent.click(container.querySelector('#trigger-name') as HTMLElement);
+		await settled();
+		await rerender({ definition: withTrigger('trigger.http', { method: 'GET', auth: 'auth' }) });
+		expect(controls(container)).not.toContain('trigger-name');
+		expect(controls(container)).toContain('trigger-method');
+	});
+
+	it('leaves a half-typed key behind with the node it was typed for', async () => {
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' }, { schemas: [] });
+		await fireEvent.input(container.querySelector('#node-orders-filters-new') as HTMLElement, { target: { value: 'region' } });
+		await rerender({ selected: { kind: 'node', id: 'shipments' } });
+		expect((container.querySelector('#node-shipments-filters-new') as HTMLInputElement).value).toBe('');
+	});
+
+	it('opens the picker of the next node on its own value, not on the custom one chosen before', async () => {
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await fireEvent.click(container.querySelector('#node-orders-schema') as HTMLElement);
+		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Custom value')) as HTMLElement);
+		expect(container.querySelector('#node-orders-schema-custom')).toBeTruthy();
+		await rerender({ selected: { kind: 'node', id: 'shipments' } });
+		expect(container.querySelector('#node-shipments-schema')).toBeTruthy();
+		expect(container.querySelector('#node-shipments-schema-custom')).toBeNull();
 	});
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Collapsible, CopyField, Input, NumberInput, RadioGroup, SectionHeading, Select, Textarea, motion } from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Lock from '@lucide/svelte/icons/lock';
 	import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
@@ -147,6 +147,17 @@
 	}
 	const events = $derived(eventTypes?.system ?? []);
 
+	// What the settings on screen belong to. Another node or trigger type gets a
+	// form of its own, because a picker's mode and a half-typed key are the
+	// form's own state. The old form goes in the frame the new one arrives. An
+	// exit left to play would hold it there, still writing.
+	const subject = $derived(node ? `node ${node.id}` : (selected?.kind ?? definition.trigger.type));
+	let drawn = '';
+	$effect.pre(() => {
+		if (drawn && drawn !== subject) motion.swapPage();
+		drawn = subject;
+	});
+
 	const nodeErrors = $derived(node ? errors.filter((e) => e.node_id === node.id) : []);
 	const nodeWarnings = $derived(node ? warnings.filter((w) => w.node_id === node.id) : []);
 
@@ -249,34 +260,36 @@
 			value={node.name ?? ''}
 			oninput={(e) => onchange(updateNode(definition, node.id, { name: e.currentTarget.value }))}
 		/>
-		{#if nodeSpec && isInlineDataSchema(nodeSpec.config_schema)}
-			<InlineDataEditor
-				schema={nodeSpec.config_schema}
-				value={node.config}
-				errors={nodeErrors}
-				idPrefix="node-{node.id}"
-				onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
-			/>
-		{:else if nodeSpec}
-			<NodeConfigForm
-				schema={nodeSpec.config_schema}
-				value={node.config}
-				errors={nodeErrors}
-				idPrefix="node-{node.id}"
-				{schemas}
-				{datasources}
-				{datasourcesGate}
-				{flows}
-				selfId={flowId}
-				{events}
-				{tables}
-				{onintrospect}
-				fillNode={node.type === FILL_NODE}
-				onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
-			/>
-		{:else}
-			<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
-		{/if}
+		{#key node.id}
+			{#if nodeSpec && isInlineDataSchema(nodeSpec.config_schema)}
+				<InlineDataEditor
+					schema={nodeSpec.config_schema}
+					value={node.config}
+					errors={nodeErrors}
+					idPrefix="node-{node.id}"
+					onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
+				/>
+			{:else if nodeSpec}
+				<NodeConfigForm
+					schema={nodeSpec.config_schema}
+					value={node.config}
+					errors={nodeErrors}
+					idPrefix="node-{node.id}"
+					{schemas}
+					{datasources}
+					{datasourcesGate}
+					{flows}
+					selfId={flowId}
+					{events}
+					{tables}
+					{onintrospect}
+					fillNode={node.type === FILL_NODE}
+					onchange={(config) => onchange(updateNode(definition, node.id, { config }))}
+				/>
+			{:else}
+				<p class="text-sm text-danger">{node.type} is not a known node type, so its settings cannot be edited here.</p>
+			{/if}
+		{/key}
 		{#if nodeWarnings.length > 0}
 			<div data-testid="node-warnings">
 				<Alert tone="warn">
@@ -353,51 +366,53 @@
 				<span>{LOCKED}. A flow that uses this trigger cannot be saved.</span>
 			</p>
 		{/if}
-		{#if triggerSpec && isEventTriggerSchema(triggerSpec.config_schema)}
-			<EventTriggerForm
-				schema={triggerSpec.config_schema}
-				value={definition.trigger.config}
-				path="/trigger/config"
-				errors={flowErrors}
-				idPrefix="trigger"
-				{schemas}
-				{events}
-				onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
-			/>
-		{:else if triggerSpec}
-			{#if triggerSpec.plugin}
-				{@const Icon = categoryIcon(triggerSpec.plugin)}
-				<!-- A contributed trigger says whose it is, the way a contributed
-				     node's palette section does: it goes when the plugin does. -->
-				<div class="flex items-center gap-2" data-testid="trigger-plugin">
-					<Icon size={ICON.sm} class="shrink-0 {categoryText(triggerSpec.plugin)}" />
-					<span class="min-w-0 truncate text-sm font-medium text-fg">{triggerSpec.label}</span>
-					<Badge size="sm">plugin</Badge>
-					<span class="truncate text-xs text-faint">{pluginLabel(triggerSpec.plugin)}</span>
-				</div>
+		{#key definition.trigger.type}
+			{#if triggerSpec && isEventTriggerSchema(triggerSpec.config_schema)}
+				<EventTriggerForm
+					schema={triggerSpec.config_schema}
+					value={definition.trigger.config}
+					path="/trigger/config"
+					errors={flowErrors}
+					idPrefix="trigger"
+					{schemas}
+					{events}
+					onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
+				/>
+			{:else if triggerSpec}
+				{#if triggerSpec.plugin}
+					{@const Icon = categoryIcon(triggerSpec.plugin)}
+					<!-- A contributed trigger says whose it is, the way a contributed
+					     node's palette section does: it goes when the plugin does. -->
+					<div class="flex items-center gap-2" data-testid="trigger-plugin">
+						<Icon size={ICON.sm} class="shrink-0 {categoryText(triggerSpec.plugin)}" />
+						<span class="min-w-0 truncate text-sm font-medium text-fg">{triggerSpec.label}</span>
+						<Badge size="sm">plugin</Badge>
+						<span class="truncate text-xs text-faint">{pluginLabel(triggerSpec.plugin)}</span>
+					</div>
+				{/if}
+				<p class="text-xs text-muted" data-testid="trigger-description">{leadSentence(triggerSpec.description)}</p>
+				<NodeConfigForm
+					schema={triggerSpec.config_schema}
+					value={definition.trigger.config}
+					path="/trigger/config"
+					errors={flowErrors}
+					idPrefix="trigger"
+					{schemas}
+					{datasources}
+					{datasourcesGate}
+					{flows}
+					selfId={flowId}
+					{events}
+					onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
+				/>
+				{#if schedule}
+					<p class="flex flex-col gap-1 text-xs text-muted" data-testid="flow-schedule">
+						{#if schedule.words}<span>{schedule.words}</span>{/if}
+						{#if schedule.next}<span>Next run: {schedule.next}</span>{/if}
+					</p>
+				{/if}
 			{/if}
-			<p class="text-xs text-muted" data-testid="trigger-description">{leadSentence(triggerSpec.description)}</p>
-			<NodeConfigForm
-				schema={triggerSpec.config_schema}
-				value={definition.trigger.config}
-				path="/trigger/config"
-				errors={flowErrors}
-				idPrefix="trigger"
-				{schemas}
-				{datasources}
-				{datasourcesGate}
-				{flows}
-				selfId={flowId}
-				{events}
-				onchange={(config) => onchange({ ...definition, trigger: { ...definition.trigger, config } })}
-			/>
-			{#if schedule}
-				<p class="flex flex-col gap-1 text-xs text-muted" data-testid="flow-schedule">
-					{#if schedule.words}<span>{schedule.words}</span>{/if}
-					{#if schedule.next}<span>Next run: {schedule.next}</span>{/if}
-				</p>
-			{/if}
-		{/if}
+		{/key}
 		{#if endpoints.length > 0}
 			<div class="flex flex-col gap-3" data-testid="flow-endpoints">
 				<SectionHeading level={2} variant="eyebrow">Endpoints</SectionHeading>
