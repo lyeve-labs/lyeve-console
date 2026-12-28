@@ -33,14 +33,15 @@ const ADMIN = ['admin'];
 const SUPER = ['super_admin'];
 
 describe('adminNav role gate', () => {
-	it('gives an admin and a super admin the seven daily destinations at depth 0', () => {
+	it('gives an admin and a super admin the eight daily destinations at depth 0', () => {
 		for (const roles of [ADMIN, SUPER]) {
-			expect(ids(adminNav(roles)).slice(0, 7)).toEqual([
+			expect(ids(adminNav(roles)).slice(0, 8)).toEqual([
 				'dashboard',
 				'content',
 				'schema',
 				'flows',
 				'reviews',
+				'requests',
 				'media',
 				'search',
 			]);
@@ -67,7 +68,7 @@ describe('adminNav role gate', () => {
 
 	it('gives a role with neither tier the pages any reader may open and nothing privileged', () => {
 		const tree = adminNav(EDITOR);
-		expect(ids(tree)).toEqual(['dashboard', 'schema', 'flows', 'reviews', 'delivery', 'settings']);
+		expect(ids(tree)).toEqual(['dashboard', 'schema', 'flows', 'reviews', 'requests', 'delivery', 'settings']);
 		// The token exchange is open to every account. The rest of Delivery
 		// opens on reads the engine serves to an admin.
 		expect(ids(find(tree, 'delivery').children ?? [])).toEqual(['api-access']);
@@ -115,7 +116,7 @@ describe('adminNav role gate', () => {
 		]);
 	});
 
-	it('gives a super admin every section and all seventy-four destinations', () => {
+	it('gives a super admin every section and all seventy-five destinations', () => {
 		const tree = adminNav(SUPER);
 		expect(ids(tree)).toEqual([
 			'dashboard',
@@ -123,6 +124,7 @@ describe('adminNav role gate', () => {
 			'schema',
 			'flows',
 			'reviews',
+			'requests',
 			'media',
 			'search',
 			'delivery',
@@ -131,7 +133,7 @@ describe('adminNav role gate', () => {
 			'insight',
 			'settings',
 		]);
-		expect(labels(tree)).toHaveLength(74);
+		expect(labels(tree)).toHaveLength(75);
 		expect(ids(find(tree, 'settings').children ?? [])).toEqual([
 			'email',
 			'recommendations',
@@ -178,7 +180,7 @@ describe('adminNav reach by role', () => {
 	// Each entry is listed to the roles the engine answers on the read its
 	// page opens with. Listed to anybody else, it would open on a page the
 	// engine refuses, drawn as an empty one.
-	const ADMIN_DAILY = ['dashboard', 'content', 'schema', 'flows', 'reviews', 'media', 'search'];
+	const ADMIN_DAILY = ['dashboard', 'content', 'schema', 'flows', 'reviews', 'requests', 'media', 'search'];
 	const READER_DAILY = ['dashboard', 'schema', 'flows', 'reviews'];
 	const DELIVERY = [
 		'api-access',
@@ -216,7 +218,6 @@ describe('adminNav reach by role', () => {
 	});
 
 	it.each([
-		{ who: 'an editor', roles: EDITOR },
 		{ who: 'a viewer', roles: VIEWER },
 		{ who: 'a custom role', roles: TRANSLATOR },
 	])('gives $who only the pages any signed-in reader may open', ({ roles }) => {
@@ -227,6 +228,13 @@ describe('adminNav reach by role', () => {
 		expect(delivery(tree)).toEqual(['api-access']);
 		// Access, Operations and Insight hold nothing this role may open, so
 		// none of the three is drawn.
+		expect(sections(tree)).toEqual(['delivery', 'settings']);
+	});
+
+	it('gives an editor those pages and Requests, which writes content', () => {
+		const tree = adminNav(EDITOR);
+		expect(daily(tree)).toEqual([...READER_DAILY, 'requests']);
+		expect(delivery(tree)).toEqual(['api-access']);
 		expect(sections(tree)).toEqual(['delivery', 'settings']);
 	});
 
@@ -323,6 +331,11 @@ describe('adminNav plugin gate', () => {
 		for (const id of ['permissions', 'telemetry', 'profiler']) expect(without, id).not.toContain(id);
 		const withThem = present(adminNav(SUPER, { plugins: named([...RUNNING, 'permissions', 'telemetry', 'profiler']) }));
 		for (const id of ['permissions', 'telemetry', 'profiler']) expect(withThem, id).toContain(id);
+	});
+
+	it('drops Requests while the schema plugin, whose content types it writes, does not run', () => {
+		expect(present(adminNav(EDITOR, { plugins: named(['schema']) }))).toContain('requests');
+		expect(present(adminNav(EDITOR, { plugins: named(['content', 'review']) }))).not.toContain('requests');
 	});
 
 	it('keeps privacy requests, which the engine serves itself', () => {
