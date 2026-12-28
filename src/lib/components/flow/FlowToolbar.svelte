@@ -186,7 +186,9 @@
 			{/snippet}
 		</Dropdown>
 		<Input id="flow-name" aria-label="Flow name" value={name} class="w-32 @min-[1280px]/flowbar:w-40 @min-[1760px]/flowbar:w-56" oninput={(e) => onname(e.currentTarget.value)} />
-		<Tooltip text={pillHint} position="bottom">
+		<!-- Above, because a toolbar of two rows holds buttons right below the
+		     status, and a hint over one takes its click. -->
+		<Tooltip text={pillHint} position="top">
 			<span class="inline-flex items-center gap-2" data-testid="flow-status">
 				{#if slug}
 					<code class="hidden truncate font-mono text-xs text-faint @min-[1760px]/flowbar:inline">{slug}</code>

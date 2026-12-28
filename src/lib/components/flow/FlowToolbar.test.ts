@@ -144,3 +144,18 @@ describe('FlowToolbar controls that leave a narrow row', () => {
 		}
 	});
 });
+
+describe('FlowToolbar status hint', () => {
+	// The kit places a hint from its trigger's box. Below the status is the
+	// toolbar's second row beside a docked assistant.
+	it('opens above the status, clear of a second row of buttons', async () => {
+		vi.stubGlobal('innerHeight', 900);
+		const view = setup(664);
+		const trigger = view.getByTestId('flow-status').parentElement as HTMLElement;
+		trigger.getBoundingClientRect = () => new DOMRect(455, 72, 140, 22);
+		await fireEvent.mouseEnter(trigger);
+		const hint = view.getByText('Published', { selector: '[role=tooltip]' });
+		expect(hint.classList).not.toContain('invisible');
+		expect(parseFloat(hint.style.top)).toBeLessThan(72);
+	});
+});
