@@ -14,7 +14,7 @@ import type { StatusTone } from '@lyeve-labs/ui-kit';
 import { gateOf, type Gate } from './gate';
 import { errorCodeOf } from './limits';
 import { rowsOf, totalOf, type ListEnvelope } from './list';
-import { listKeys } from './api-keys';
+import { listKeys, scopesOf } from './api-keys';
 import { couldNotLoad } from '../outage';
 
 const CONNECTIONS_URL = '/api/admin/builder/connections';
@@ -144,21 +144,37 @@ export interface ServerKey {
 	site: string;
 	key_id: string;
 	bound_at: string;
+	/** Whether the key lacks a scope member sign-in needs. Absent when the keys could not be read. */
+	lacksSignIn?: boolean;
 }
+
+/** Reads the template of a site's sign-in page. */
+const SIGN_IN_PAGE_SCOPE = 'content.lyeve_builder_login:read';
+/** Calls the routes that sign a site's members in. */
+const MEMBERS_SCOPE = 'sites.members:write';
 
 /**
  * The scopes of a site's server key: what a server that draws pages on
- * request reads, and the refused form posts of its own site. A refused post
- * answers only the key bound to the site that collected it.
+ * request reads, the refused form posts of its own site, and the sign-in of
+ * the site's members. A refused post and a member route answer only the key
+ * bound to the site.
  */
 export const SERVER_KEY_SCOPES = [
 	'content.lyeve_builder_sites:read',
 	'content.lyeve_builder_pages:read',
 	'content.lyeve_builder_sections:read',
 	'content.lyeve_builder_themes:read',
+	SIGN_IN_PAGE_SCOPE,
 	'builder.form_refusals:read',
 	'builder.sheet:read',
+	MEMBERS_SCOPE,
 ] as const;
+
+/** Whether a key was made without a scope member sign-in needs. A key's scopes never change, so only a new key adds one. */
+export function lacksSignIn(key: APIKey): boolean {
+	const held = scopesOf(key);
+	return !held.includes(SIGN_IN_PAGE_SCOPE) || !held.includes(MEMBERS_SCOPE);
+}
 
 const SERVER_KEY_PREFIX = 'Server key: ';
 
@@ -193,9 +209,10 @@ export const SERVER_KEY_SAID = {
 	unconfirmed: 'Check whether the server key was created, then try again.',
 	bindUnconfirmed: 'Could not confirm the site uses the new server key. Create the key again, then delete any unused server key on the API keys page.',
 	detail: "If the site has a server key, it keeps working until you delete it on the API keys page, so you can deploy the new key first.",
-	replaces: 'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+	replaces: 'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts and sign members in.',
 	replaced: 'The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
 	first: "Set the new key on the site's server and deploy it.",
+	lacksSignIn: 'This server key does not support member sign-in. To let members sign in to this site, create a new server key below.',
 	label: 'Create server key',
 } as const;
 

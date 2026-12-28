@@ -33,6 +33,7 @@ import {
 	SERVER_KEY_SCOPES,
 	SITE_NOT_FOUND,
 	bindServerKey,
+	lacksSignIn,
 	listServerKeys,
 	namedServerKeys,
 	revokePreviousFormKey,
@@ -126,10 +127,14 @@ export const load: PageServerLoad = async (event) => {
 		listServerKeys(client).then(async (bound) => {
 			if (bound.length === 0) return bound;
 			const live = await namedServerKeys(client, 'active').then(
-				(keys) => new Set(keys.map((k) => k.id)),
+				(keys) => new Map(keys.map((k) => [k.id, k])),
 				() => null,
 			);
-			return live ? bound.filter((k) => live.has(k.key_id)) : bound;
+			if (!live) return bound;
+			return bound.flatMap((b) => {
+				const key = live.get(b.key_id);
+				return key ? [{ ...b, lacksSignIn: lacksSignIn(key) }] : [];
+			});
 		}),
 		'Could not load server keys.',
 	);
@@ -286,7 +291,7 @@ export const actions: Actions = {
 		(form) => !!String(form.get('site') ?? '').trim(),
 	),
 
-	// Creates an API key that reads what a site's server needs, binds it to
+	// Creates an API key with the scopes a site's server needs, binds it to
 	// the site as its server key and shows it once. A key the bind refuses is
 	// deleted, so no unbound key is left behind with the refusal scope. The
 	// key the bind replaced keeps its other read scopes, so a site that reads
