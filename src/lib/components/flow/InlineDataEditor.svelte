@@ -6,6 +6,7 @@
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { errorsForField, propertyList } from '#lib/flow/schema.ts';
 	import { INLINE_FORMATS, isInlineFormat, previewCount, type InlineFormat } from '#lib/flow/inline.ts';
+	import { swapOn } from '#lib/flow/swap.svelte.ts';
 
 	/**
 	 * The inspector for data typed in place. The format decides the editor:
@@ -34,6 +35,8 @@
 	const format = $derived<InlineFormat>(isInlineFormat(value.format) ? value.format : 'json');
 	const content = $derived(typeof value.content === 'string' ? value.content : '');
 	const header = $derived(value.header !== false);
+
+	swapOn(() => format === 'table');
 
 	const columns = $derived(Array.isArray(value.columns) ? value.columns.map(String) : []);
 	const rows = $derived(
