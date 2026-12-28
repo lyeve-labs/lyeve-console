@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tracked } from '#lib/forms.svelte.ts';
+	import { drawerFailure, tracked } from '#lib/forms.svelte.ts';
 	import {
 		Alert,
 		Button,
@@ -17,7 +17,10 @@
 	import Database from '@lucide/svelte/icons/database';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import SearchTabs from '#lib/components/SearchTabs.svelte';
+	import { exposureText } from '#lib/api/public-search.ts';
+	import type { Refusal } from '#lib/api/refusal.ts';
 	import { ICON } from '#lib/icon.ts';
+	import PublicRuleDrawer from './PublicRuleDrawer.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -27,11 +30,18 @@
 
 	let publicChoice = $state<string[]>([]);
 	$effect.pre(() => {
-		publicChoice = data.publicSchemas.ok ? [...data.publicSchemas.value] : [];
+		publicChoice = data.publicSearch.ok ? [...data.publicSearch.value.schemas] : [];
 	});
 	const savePublic: SubmitFunction = () => async ({ update }) => {
 		await update({ reset: false });
 	};
+
+	let ruleDrawer = $state<PublicRuleDrawer>();
+	let ruleOpen = $state(false);
+	const ruleFailures = drawerFailure(() => form, ['publicRule']);
+	const ruleFailure = $derived(
+		ruleFailures.drawer as { error?: string; fields?: Record<string, string>; refused?: Refusal } | null,
+	);
 </script>
 
 <PageShell
@@ -47,8 +57,8 @@
 			{#snippet header()}
 				<SectionHeading level={2}>Public search</SectionHeading>
 			{/snippet}
-			{#if !data.publicSchemas.ok}
-				<GateNotice gate={data.publicSchemas.gate} title="Public search" absent="Public search is not included in this build." />
+			{#if !data.publicSearch.ok}
+				<GateNotice gate={data.publicSearch.gate} title="Public search" absent="Public search is not included in this build." />
 			{:else if !data.schemas.ok}
 				<GateNotice gate={data.schemas.gate} title="The content types" absent="The content type list is not included in this build." />
 			{:else if data.schemas.value.length === 0}
@@ -70,10 +80,10 @@
 					<MultiSelect
 						id="public-schemas"
 						label="Searchable by anyone"
-						hint="Anyone can search the published entries of a chosen content type on your site's own host, without credentials, and see the title, slug, tags and a snippet. A query matches every field, and the snippet can quote any of them, so choose only content types whose fields can all be public."
+						hint="Anyone can search the published entries of a chosen content type on your site's own host, without credentials, and see the title, slug, tags and a snippet. A search matches every field that is not private, and the snippet can quote any of them, until you limit it with a rule."
 						placeholder="Choose content types"
 						searchable
-						options={data.schemas.value.map((n) => ({ value: n, label: n }))}
+						options={data.schemas.value.map((t) => ({ value: t.name, label: t.name }))}
 						bind:value={publicChoice}
 					/>
 					{#each publicChoice as name (name)}
@@ -84,6 +94,52 @@
 					{/if}
 					<div><Button variant="primary" size="sm" type="submit">Save</Button></div>
 				</form>
+				{@const types = data.schemas.value}
+				{@const { schemas: listed, rules, permissionsAvailable } = data.publicSearch.value}
+				{#if rules && listed.length > 0}
+					<div class="mt-6 flex flex-col gap-3">
+						<SectionHeading level={3}>What visitors can find</SectionHeading>
+						{#if form && 'ruleSaved' in form}
+							<Alert tone="success" autoDismiss>Rule saved.</Alert>
+						{:else if ruleFailure?.error && !ruleOpen}
+							<Alert tone="danger">{ruleFailure.error}</Alert>
+						{/if}
+						<ul class="flex flex-col divide-y divide-line border-y border-line">
+							{#each listed as name (name)}
+								{@const rule = rules[name]}
+								{@const type = types.find((t) => t.name === name)}
+								<li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+									<div class="min-w-0 flex-1 basis-60">
+										<p class="break-words text-sm font-medium text-fg">{name}</p>
+										<p class="break-words text-xs text-muted">{rule ? exposureText(rule, type) : 'Could not load this rule. Reload the page to try again.'}</p>
+									</div>
+									{#if rule && type}
+										<Button
+											variant="secondary"
+											size="sm"
+											aria-label="Edit the public search rule of {name}"
+											onclick={() => {
+												ruleFailures.opened();
+												ruleDrawer?.edit(type, rule);
+											}}
+										>
+											Edit rule
+										</Button>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+					<PublicRuleDrawer
+						bind:this={ruleDrawer}
+						bind:open={ruleOpen}
+						{permissionsAvailable}
+						canEditPermissions={data.canReindex}
+						error={ruleFailure?.error}
+						fields={ruleFailure?.fields}
+						refused={ruleFailure?.refused}
+					/>
+				{/if}
 			{/if}
 		</Card>
 

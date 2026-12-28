@@ -29,6 +29,31 @@ async function send(form: HTMLFormElement): Promise<After> {
 
 const ok = (value: unknown) => ({ ok: true, value });
 
+const text = (name: string, more: Record<string, unknown> = {}) => ({ name, field_type: 'text', ...more });
+const BLOG = {
+	name: 'blog',
+	fields: [
+		text('title'),
+		text('summary'),
+		text('author_email', { private: true }),
+		text('status', { options: ['pending', 'approved'] }),
+		text('lang'),
+		{ name: 'pinned', field_type: 'boolean' },
+		{ name: 'likes', field_type: 'integer' },
+	],
+};
+const ALL = { source: 'all', fields: [], condition: {}, effective: { answers: true, restricted: false, fields: null, condition: null } };
+
+/** The public list as the load answers it, each type with the rule given or no limit. */
+function listed(name?: string, rule: Record<string, unknown> = ALL, more: Record<string, unknown> = {}) {
+	return ok({ schemas: name ? [name] : [], rules: name ? { [name]: rule } : {}, permissionsAvailable: true, ...more });
+}
+
+/** A rule limited to chosen fields and entries, with what it applies now. */
+function limited(fields: string[], condition: Record<string, string[]>) {
+	return { source: 'search', fields, condition, effective: { answers: true, restricted: true, fields, condition } };
+}
+
 function data(overrides: Record<string, unknown> = {}) {
 	return {
 		ranking: ok({
@@ -41,8 +66,8 @@ function data(overrides: Record<string, unknown> = {}) {
 			created_at: '',
 			updated_at: '',
 		}),
-		publicSchemas: ok([]),
-		schemas: ok(['blog']),
+		publicSearch: listed(),
+		schemas: ok([BLOG]),
 		canReindex: false,
 		...overrides,
 	};
@@ -57,7 +82,7 @@ function skippedLevels(): string[] {
 describe('Search settings refusals', () => {
 	it('names public search in lower case inside the role refusal', () => {
 		const { container } = render(SettingsPage, {
-			props: { data: data({ publicSchemas: { ok: false, gate: { state: 'forbidden' } } }) as never, form: null },
+			props: { data: data({ publicSearch: { ok: false, gate: { state: 'forbidden' } } }) as never, form: null },
 		});
 		expect(container.textContent).toContain('Your role cannot open public search.');
 	});
@@ -72,7 +97,7 @@ describe('Search settings refusals', () => {
 
 describe('Search settings', () => {
 	it('puts its settings cards one level under the page title', () => {
-		render(SettingsPage, { props: { data: data({ publicSchemas: ok(['blog']), canReindex: true }) as never, form: null } });
+		render(SettingsPage, { props: { data: data({ publicSearch: listed('blog'), canReindex: true }) as never, form: null } });
 		expect(document.querySelector('h1')).not.toBeNull();
 		expect(skippedLevels()).toEqual([]);
 		for (const name of ['Public search', 'Ranking weights', 'Index']) {
@@ -82,7 +107,7 @@ describe('Search settings', () => {
 
 	it('offers each schema for public search in a searchable picker', () => {
 		const { container } = render(SettingsPage, {
-			props: { data: data({ publicSchemas: ok(['blog']) }) as never, form: null },
+			props: { data: data({ publicSearch: listed('blog') }) as never, form: null },
 		});
 		expect(container.querySelector('input[type="hidden"][name="schemas"]')?.getAttribute('value')).toBe('blog');
 		expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
@@ -120,20 +145,153 @@ describe('Search settings public request', () => {
 	// The field shows the request it copies, so what lands on the clipboard
 	// is what the reader read.
 	it('shows the example request in a field that copies exactly that', () => {
-		render(SettingsPage, { props: { data: data({ publicSchemas: ok(['blog']) }) as never, form: null } });
+		render(SettingsPage, { props: { data: data({ publicSearch: listed('blog') }) as never, form: null } });
 		const field = screen.getByLabelText('Example GET request') as HTMLTextAreaElement;
 		expect(field.value).toBe('/api/v1/search/blog?q=kettle');
 		expect(field.readOnly).toBe(true);
 		expect(screen.getByRole('button', { name: 'Copy the request' })).toBeTruthy();
 	});
 
-	// A public query matches every field and its snippet can quote any of
-	// them, so the picker must not promise that the body stays private.
-	it('says a public schema exposes every field to a query', () => {
+	// The snippet can quote any field that is matched, so the picker must not
+	// promise that the body stays out of the results.
+	it('says which fields a search of a new public type matches', () => {
 		const { container } = render(SettingsPage, { props: { data: data() as never, form: null } });
-		const text = container.textContent ?? '';
-		expect(text).toContain('A query matches every field, and the snippet can quote any of them');
-		expect(text).not.toContain('never the stored body');
+		expect(container.textContent).toContain('A search matches every field that is not private, and the snippet can quote any of them');
+	});
+});
+
+describe('What visitors can find', () => {
+	const page = (publicSearch: unknown, form: unknown = null, more = {}) =>
+		render(SettingsPage, { props: { data: data({ publicSearch, ...more }) as never, form: form as never } });
+	const edit = async () => {
+		screen.getByRole('button', { name: 'Edit the public search rule of blog' }).click();
+		await tick();
+	};
+	/** What the open drawer would post as the rule. */
+	const posted = () => JSON.parse((document.querySelector('input[name="rule"]') as HTMLInputElement).value);
+
+	it('says what a search of each public type exposes', () => {
+		const { container } = page(listed('blog', limited(['summary'], { status: ['approved'] })));
+		expect(container.textContent).toContain('Visitors can search title, tags and summary in published entries where status is approved.');
+	});
+
+	it('lists no rules for a plugin that has none', () => {
+		page(listed('blog', ALL, { rules: null }));
+		expect(screen.queryByRole('heading', { name: 'What visitors can find' })).toBeNull();
+	});
+
+	it('offers no editor for a public type that was deleted', () => {
+		const { container } = page(listed('gone', { ...ALL, effective: { answers: false, restricted: true, fields: [], condition: {} } }));
+		expect(container.textContent).toContain('Visitors cannot search it, because this content type no longer exists.');
+		expect(screen.queryByRole('button', { name: /Edit the public search rule/ })).toBeNull();
+	});
+
+	it('opens on the stored rule and posts it back unchanged', async () => {
+		page(listed('blog', limited(['summary'], { status: ['approved'], pinned: ['true'], lang: ['en', 'de'] })));
+		await edit();
+		expect((document.querySelector('input[name="schema"]') as HTMLInputElement).value).toBe('blog');
+		expect(posted()).toEqual({
+			source: 'search',
+			fields: ['summary'],
+			conditions: [
+				{ field: 'status', values: ['approved'] },
+				{ field: 'pinned', values: ['true'] },
+				{ field: 'lang', values: ['en', 'de'] },
+			],
+		});
+	});
+
+	// Split on its line break, the value would become two and admit more entries.
+	it.each([['a line break', 'one\ntwo'], ['nothing in it', '']])('keeps a stored value with %s as it is', async (_what, value) => {
+		page(listed('blog', limited([], { lang: [value] })));
+		await edit();
+		expect(document.body.textContent).toContain('This condition has an empty value or one with a line break');
+		expect(posted().conditions).toEqual([{ field: 'lang', values: [value] }]);
+	});
+
+	it('posts a condition with no field rather than leaving it out', async () => {
+		page(listed('blog', limited([], {})));
+		await edit();
+		screen.getByRole('button', { name: 'Add condition' }).click();
+		await tick();
+		expect(posted().conditions).toEqual([{ field: '', values: [] }]);
+		screen.getByRole('button', { name: 'Delete the empty condition' }).click();
+		await tick();
+		expect(posted().conditions).toEqual([]);
+	});
+
+	// The refusal names a row by its place, so it must not outlive the fault it
+	// reports or land on the row that moves up.
+	it('drops a refusal once the condition is filled in', async () => {
+		const { rerender } = page(listed('blog', limited([], { status: [] })));
+		await edit();
+		await rerender({ form: { action: 'publicRule', fields: { 'field-0': 'Choose a field.', 'values-0': 'Choose or enter at least one value.' } } as never });
+		const drawer = screen.getByRole('dialog');
+		expect(drawer.textContent).not.toContain('Choose a field.');
+		expect(drawer.textContent).toContain('Choose or enter at least one value.');
+		screen.getByRole('combobox', { name: /^Values/ }).click();
+		await tick();
+		screen.getByRole('option', { name: 'approved' }).click();
+		await tick();
+		expect(drawer.textContent).not.toContain('Choose or enter at least one value.');
+	});
+
+	it('offers no private field, and only text and boolean fields for a condition', async () => {
+		page(listed('blog', limited([], {})));
+		await edit();
+		screen.getByRole('button', { name: 'Add condition' }).click();
+		await tick();
+		const offered = async (label: RegExp) => {
+			screen.getByRole('combobox', { name: label }).click();
+			await tick();
+			return screen.getAllByRole('option').map((o) => o.textContent?.trim());
+		};
+		expect(await offered(/^Fields/)).toEqual(['summary', 'status', 'lang', 'pinned', 'likes']);
+		screen.getByRole('combobox', { name: /^Fields/ }).click();
+		await tick();
+		expect(await offered(/^Field(?!s)/)).toEqual(['title', 'summary', 'status', 'lang', 'pinned']);
+	});
+
+	it('offers the visitors rule only where the engine has one', async () => {
+		page(listed('blog', ALL, { permissionsAvailable: false }));
+		await edit();
+		expect((screen.getByRole('radio', { name: /What visitors can read/ }) as HTMLInputElement).disabled).toBe(true);
+	});
+
+	it('links Permissions for a super admin only', async () => {
+		const rule = { ...limited(['summary'], {}), source: 'permissions' };
+		page(listed('blog', rule));
+		await edit();
+		expect(screen.queryByRole('link', { name: 'Open Permissions' })).toBeNull();
+		cleanup();
+		page(listed('blog', rule), null, { canReindex: true });
+		await edit();
+		expect(screen.getByRole('link', { name: 'Open Permissions' }).getAttribute('href')).toBe('/admin/settings/permissions');
+	});
+
+	it('keeps the drawer open on a refused save and closes it on a saved one', async () => {
+		page(listed('blog'));
+		await edit();
+		const form = document.querySelector('form[action="?/publicRule"]') as HTMLFormElement;
+		const refused = await send(form);
+		await refused({ result: { type: 'failure' }, update: async () => {} });
+		await tick();
+		expect(screen.getByRole('dialog', { name: 'Public search of blog' })).toBeTruthy();
+		const saved = await send(form);
+		await saved({ result: { type: 'success' }, update: async () => {} });
+		await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+
+	it('shows a failure in the drawer it belongs to, and not in one opened after it', async () => {
+		const failure = { action: 'publicRule', error: 'Could not save the rule. Try again.' };
+		const { rerender } = page(listed('blog'));
+		await edit();
+		await rerender({ form: failure as never });
+		expect(screen.getByRole('dialog').textContent).toContain(failure.error);
+		cleanup();
+		page(listed('blog'), failure);
+		await edit();
+		expect(screen.getByRole('dialog').textContent).not.toContain(failure.error);
 	});
 });
 

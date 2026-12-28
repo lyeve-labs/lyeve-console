@@ -1,7 +1,7 @@
 /**
- * What the search plugin is set to do for this tenant: which schemas anyone
- * may search, how fields weigh against each other, which terms stand for
- * others, and what people have been searching for.
+ * What the search plugin is set to do for this tenant: how fields weigh
+ * against each other, which terms stand for others, and what people have
+ * been searching for.
  */
 import type { HttpClient } from '@lyeve-labs/client';
 import { rowsOf } from './list';
@@ -20,14 +20,6 @@ export interface RankingWeights {
 	title_weight: number;
 	body_weight: number;
 	tag_weight: number;
-}
-
-export function getPublicSchemas(client: HttpClient): Promise<string[]> {
-	return client.get<{ schemas: string[] }>('/api/admin/search/public-schemas').then((r) => r.schemas ?? []);
-}
-
-export function setPublicSchemas(client: HttpClient, schemas: string[]): Promise<string[]> {
-	return client.put<{ schemas: string[] }>('/api/admin/search/public-schemas', { schemas }).then((r) => r.schemas ?? []);
 }
 
 export function getSearchAnalytics(client: HttpClient): Promise<SearchAnalytics> {
