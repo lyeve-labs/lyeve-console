@@ -1,4 +1,5 @@
 import type { HttpClient, SchemaField } from '@lyeve-labs/client';
+import { isRichTextDocument, type RichTextDocument } from '#lib/utils/content-form.ts';
 import { record } from './narrow';
 
 /** Where a translation is in its life. */
@@ -13,7 +14,8 @@ export interface Translation {
 	id?: string;
 	entry_id?: string;
 	locale: string;
-	title: string;
+	/** The title's text, or its document where the content type stores the title as one. */
+	title: string | RichTextDocument;
 	body: Record<string, unknown>;
 	meta?: Record<string, unknown>;
 	translation_status: TranslationStatus;
@@ -22,7 +24,7 @@ export interface Translation {
 
 /** What the plugin sends and accepts for a translation's content. */
 export interface TranslationInput {
-	title?: string;
+	title?: string | RichTextDocument;
 	body?: Record<string, unknown>;
 	translation_status?: TranslationStatus;
 }
@@ -50,7 +52,7 @@ export function toTranslation(raw: Record<string, unknown>): Translation {
 		id: typeof raw.id === 'string' ? raw.id : undefined,
 		entry_id: typeof raw.entry_id === 'string' ? raw.entry_id : undefined,
 		locale: String(raw.locale ?? ''),
-		title: typeof raw.title === 'string' ? raw.title : '',
+		title: typeof raw.title === 'string' || isRichTextDocument(raw.title) ? raw.title : '',
 		body: record(raw.body),
 		meta: raw.meta === undefined ? undefined : record(raw.meta),
 		translation_status:
@@ -173,17 +175,37 @@ export function completenessOf(
 	return { done, total, percent: total === 0 ? 100 : Math.round((done / total) * 100), missing };
 }
 
+/** The value a translation holds for one field. The title column stands over the body's title. */
+function storedValue(t: Translation | undefined, name: string): unknown {
+	return name === 'title' ? (t?.title ?? t?.body?.title) : t?.body?.[name];
+}
+
 /**
  * Flatten a translation into the editor's field map, the way the entry
- * itself is flattened: body first, then the title column over it.
+ * itself is flattened: body first, then the title column over it. A rich
+ * text value stored as a document is edited as the HTML drawn from it.
  */
 export function translationValues(t: Translation | undefined, fields: SchemaField[]): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const f of fields) {
-		const v = f.name === 'title' ? (t?.title ?? t?.body?.title) : t?.body?.[f.name];
-		out[f.name] = typeof v === 'string' ? v : '';
+		const v = storedValue(t, f.name);
+		out[f.name] = isRichTextDocument(v) ? v.html : typeof v === 'string' ? v : '';
 	}
 	return out;
+}
+
+/**
+ * The field map as a save sends it. The editor shows only the HTML of a
+ * document, which can hold what HTML cannot carry, so a field left unedited
+ * goes back as its stored document.
+ */
+export function withStoredDocuments(values: Record<string, string>, t: Translation | undefined): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(values).map(([name, html]) => {
+			const kept = storedValue(t, name);
+			return [name, isRichTextDocument(kept) && kept.html === html ? kept : html];
+		}),
+	);
 }
 
 /**
@@ -198,8 +220,9 @@ export function translationInput(values: Record<string, unknown>): TranslationIn
 	// body key over the source, so an empty string would reach the reader as an
 	// empty field instead of the source's value.
 	for (const [k, v] of Object.entries(values)) {
-		if (typeof v === 'string' && v.trim() !== '') body[k] = v;
+		const text = isRichTextDocument(v) ? v.html : v;
+		if (typeof text === 'string' && text.trim() !== '') body[k] = v;
 	}
-	const title = body.title;
-	return { ...(typeof title === 'string' ? { title } : {}), body };
+	const title = body.title as TranslationInput['title'];
+	return { ...(title === undefined ? {} : { title }), body };
 }

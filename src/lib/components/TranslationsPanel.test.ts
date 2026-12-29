@@ -87,6 +87,21 @@ describe('TranslationsPanel', () => {
 		expect(JSON.parse(hidden('data').value)).toEqual({ title: '' });
 	});
 
+	it('gives a rich text field a label its editor is named by', () => {
+		mount([row('fr', 'draft', 'Bonjour')], { fields: [field('title', 'text'), field('body', 'rich_text')] });
+		expect(document.getElementById('translation-fr-body-label')?.textContent).toContain('body');
+	});
+
+	it('counts a document rich text value as written and saves it back unchanged', () => {
+		const stored = { document: { type: 'doc', content: [] }, html: '<p>Salut</p>' };
+		mount([{ ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body: stored } }], {
+			fields: [field('title', 'text'), field('body', 'rich_text')],
+		});
+		expect(screen.getByTestId('completeness-fr').textContent).toContain('2 of 2');
+		expect(screen.queryByText(/while this is empty/)).toBeNull();
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: 'Bonjour', body: stored });
+	});
+
 	it('keeps an edit when switching tabs and back', async () => {
 		mount([]);
 		const title = screen.getByRole('textbox', { name: /^title/ }) as HTMLInputElement;

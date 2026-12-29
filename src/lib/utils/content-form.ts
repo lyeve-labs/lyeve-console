@@ -229,9 +229,9 @@ export function optionChoices(
 }
 
 /** A rich_text value stored as a document, as the API reads it back. */
-type RichTextDocument = { document: unknown; html: string };
+export type RichTextDocument = { document: unknown; html: string };
 
-function isRichTextDocument(v: unknown): v is RichTextDocument {
+export function isRichTextDocument(v: unknown): v is RichTextDocument {
 	return v !== null && typeof v === 'object' && 'document' in v && typeof (v as { html?: unknown }).html === 'string';
 }
 
