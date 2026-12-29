@@ -194,8 +194,8 @@ export function providerState(p: StorageProvider, health: readonly ProviderHealt
 	if (!p.enabled) return 'Disabled';
 	const why = outOfUse(p, health);
 	if (why) return why;
-	if (!inRegion(p, region)) return `Outside ${region}`;
 	if (p.local_public_unsigned) return 'Serving unsigned URLs';
+	if (!inRegion(p, region)) return `Outside ${region}`;
 	return health ? 'Ready' : 'Health unknown';
 }
 

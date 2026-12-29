@@ -121,6 +121,7 @@ describe('which provider receives uploads', () => {
 			expect(providerState(us, up, 'us-east-1')).toBe('Ready');
 			expect(providerState(us, up)).toBe('Ready');
 			expect(providerState(us, [], 'eu-west-1')).toBe('Not loaded');
+			expect(providerState({ ...us, local_public_unsigned: true }, up, 'eu-west-1')).toBe('Serving unsigned URLs');
 		});
 	});
 
