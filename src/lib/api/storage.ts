@@ -77,7 +77,7 @@ export interface ProviderHealth {
 
 export interface HealthReport {
 	providers: ProviderHealth[];
-	/** The region the tenant's uploads are pinned to. Absent without a pin, and from an engine that does not report one. */
+	/** The region the tenant's uploads are pinned to. Empty without a pin, and absent from an engine that does not report one. */
 	region?: string;
 }
 
@@ -186,7 +186,7 @@ export function providerTone(p: StorageProvider, health: readonly ProviderHealth
 	if (!p.enabled) return 'neutral';
 	if (outOfUse(p, health)) return 'danger';
 	if (p.local_public_unsigned || !inRegion(p, region)) return 'warn';
-	return 'success';
+	return health ? 'success' : 'neutral';
 }
 
 export function providerState(p: StorageProvider, health: readonly ProviderHealth[] | null = null, region = ''): string {
@@ -196,7 +196,7 @@ export function providerState(p: StorageProvider, health: readonly ProviderHealt
 	if (why) return why;
 	if (!inRegion(p, region)) return `Outside ${region}`;
 	if (p.local_public_unsigned) return 'Serving unsigned URLs';
-	return 'Ready';
+	return health ? 'Ready' : 'Health unknown';
 }
 
 /** Where a provider writes, as a reader would describe it. */

@@ -100,12 +100,14 @@ describe('a tenant pinned to a region', () => {
 		expect(said).not.toContain('New uploads go to');
 		expect(said).not.toContain('Receiving uploads');
 		expect(said).toContain("This tenant's uploads must stay in eu-west-1, and no provider here in that region can receive them.");
+		expect(said).toContain('save it with Enabled on');
 	});
 
 	it('does not promise the engine directory to a tenant with no provider', () => {
 		const said = text({ providers: [], health: [] });
 		expect(said).not.toContain("Uploads are written to the engine's own directory.");
 		expect(said).toContain("This tenant's uploads must stay in eu-west-1.");
+		expect(said).toContain('They go to a provider the default tenant has in that region');
 		cleanup();
 		expect(text({ providers: [], health: null, region: '' })).not.toContain("Uploads are written to the engine's own directory.");
 		cleanup();

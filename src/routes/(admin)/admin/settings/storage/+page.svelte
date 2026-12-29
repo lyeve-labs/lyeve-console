@@ -153,7 +153,7 @@
 	// The engine's directory has no region, so a pinned tenant never uploads
 	// there. Without a health report the pin is unknown, and neither is named.
 	const emptyNote = $derived.by(() => {
-		if (data.region) return `This tenant's uploads must stay in ${data.region}. Add a provider with that region to receive them.`;
+		if (data.region) return `This tenant's uploads must stay in ${data.region}. They go to a provider the default tenant has in that region, and are refused if there is none. Add a provider with that region to choose where they are kept.`;
 		if (!data.health) return 'Add an object store to choose where uploads are kept.';
 		return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
 	});
@@ -239,7 +239,7 @@
 			</p>
 		{:else if data.providers.length > 0 && data.region}
 			<Alert tone="danger">
-				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. Add a provider with {data.region} as its region, or test the one that has it and correct its settings.
+				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
 			</Alert>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">

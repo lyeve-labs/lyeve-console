@@ -94,6 +94,15 @@ describe('which provider receives uploads', () => {
 			expect(pinned(providers, '')).toBe('us');
 		});
 
+		it('chooses by cost before priority inside the region, as the engine does', () => {
+			const providers = [
+				provider({ id: 'us', priority: 5, region: 'us-east-1', cost_weight: 0.5 }),
+				provider({ id: 'first', priority: 0, region: 'eu-west-1', cost_weight: 0 }),
+				provider({ id: 'cheap', priority: 9, region: 'eu-west-1', cost_weight: 1 }),
+			];
+			expect(pinned(providers, 'eu-west-1')).toBe('cheap');
+		});
+
 		it('names none when no provider is set to the region', () => {
 			const providers = [provider({ id: 'us', region: 'us-east-1' }), provider({ id: 'none', region: undefined })];
 			expect(pinned(providers, 'eu-west-1')).toBeUndefined();
@@ -154,7 +163,13 @@ describe('providers that look fine and are not', () => {
 		expect(state({ id: 'absent' })).toEqual(['danger', 'Not loaded']);
 		expect(state({ id: 'new' })).toEqual(['success', 'Ready']);
 		expect(state({ id: 'absent', enabled: false })).toEqual(['neutral', 'Disabled']);
-		expect(providerState(provider({ id: 'down' }))).toBe('Ready');
+	});
+
+	it('does not call a provider ready without a health report', () => {
+		const state = (over: Partial<StorageProvider>) => [providerTone(provider(over), null), providerState(provider(over), null)];
+		expect(state({})).toEqual(['neutral', 'Health unknown']);
+		expect(state({ enabled: false })).toEqual(['neutral', 'Disabled']);
+		expect(state({ local_public_unsigned: true })).toEqual(['warn', 'Serving unsigned URLs']);
 	});
 
 	// Broken credentials outrank a warning: it cannot serve anything at all.
