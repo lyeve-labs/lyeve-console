@@ -53,6 +53,7 @@ describe('ImportRowsDrawer', () => {
 		setup(read());
 		expect(screen.getByRole('heading', { name: 'Import of articles.csv' })).toBeTruthy();
 		const text = said();
+		expect(text).toContain('Finished with rows rejected, 1 row skipped');
 		expect(text).toContain('Web address, csv');
 		expect(text).toContain('Update it');
 		expect(text).toContain('Entry slug');

@@ -16,6 +16,7 @@ import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import type { ListEnvelope } from './list';
 import { csrfHeaders } from './csrf';
 import { outageFor } from '../outage';
+import { formatCount, plural } from '../format';
 
 const IMPORTS_URL = '/api/admin/imports';
 
@@ -543,30 +544,60 @@ export async function rollbackJob(client: HttpClient, id: string): Promise<void>
  * A job completes successfully having skipped every row it could not parse,
  * so 'completed' beside four thousand errored rows is a job that imported
  * nothing and reported success. That reading is the reason this exists.
+ *
+ * Skipping a row whose key an entry already holds is what a create-only
+ * import is for, so skipped rows are counted and never called a failure.
  */
-export type ImportOutcome = 'clean' | 'partial' | 'nothing' | 'running' | 'stopped' | 'rolled_back' | 'failed';
+export type ImportOutcome =
+	| 'clean'
+	| 'skipped'
+	| 'unchanged'
+	| 'partial'
+	| 'nothing'
+	| 'checked'
+	| 'running'
+	| 'stopped'
+	| 'rolled_back'
+	| 'failed';
 
 export function outcome(job: ImportJob): ImportOutcome {
 	if (job.status === 'running' || job.status === 'pending') return 'running';
 	if (job.status === 'failed') return 'failed';
 	if (job.status === 'rolled_back') return 'rolled_back';
 	if (job.status === 'canceled') return 'stopped';
-	if (job.errored_rows <= 0) return 'clean';
-	return written(job) > 0 ? 'partial' : 'nothing';
+	// The plugin counts the rows a dry run passes as skipped, since it writes
+	// none of them, so only the rejected count says how a dry run went.
+	if (job.dry_run) return job.errored_rows > 0 ? 'partial' : 'checked';
+	if (job.errored_rows > 0) return written(job) > 0 ? 'partial' : 'nothing';
+	if (written(job) === 0) return 'unchanged';
+	return job.skipped_rows > 0 ? 'skipped' : 'clean';
 }
 
 export const OUTCOME_LABELS: Readonly<Record<ImportOutcome, string>> = {
 	clean: 'Every row imported',
+	skipped: 'Imported',
+	unchanged: 'Finished with nothing imported',
 	partial: 'Finished with rows rejected',
 	nothing: 'Finished with nothing imported',
+	checked: 'Every row passes',
 	running: 'Running',
 	stopped: 'Stopped',
 	rolled_back: 'Rolled back',
 	failed: 'Failed',
 };
 
+const COUNTS_SKIPPED: readonly ImportOutcome[] = ['skipped', 'unchanged', 'partial', 'nothing'];
+
+/** The outcome in words, with the rows a finished import skipped. */
+export function outcomeLabel(job: ImportJob): string {
+	const o = outcome(job);
+	const label = OUTCOME_LABELS[o];
+	if (job.dry_run || job.skipped_rows <= 0 || !COUNTS_SKIPPED.includes(o)) return label;
+	return `${label}, ${formatCount(job.skipped_rows)} ${plural(job.skipped_rows, 'row')} skipped`;
+}
+
 export function outcomeTone(o: ImportOutcome): StatusTone {
-	if (o === 'clean') return 'success';
+	if (o === 'clean' || o === 'skipped') return 'success';
 	if (o === 'failed' || o === 'nothing') return 'danger';
 	if (o === 'partial') return 'warn';
 	return 'neutral';

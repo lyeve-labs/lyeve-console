@@ -281,3 +281,61 @@ describe('a wizard request that the engine did not answer in its own words', () 
 		expect((document.getElementById('import-url') as HTMLInputElement).value).toBe('https://example.com/orders.csv');
 	});
 });
+
+// The dry run's answer has no count of the rows the import would skip, so
+// the check says that it cannot tell them from the rows it would import.
+describe('the check of a create-only import', () => {
+	const orders = {
+		id: 't2',
+		name: 'Orders by date',
+		content_type: 'order',
+		mode: 'create' as const,
+		upsert_key: 'placed_at',
+		field_mappings: [{ source_field: 'placed_at', target_field: 'placed_at' }],
+		created_at: '2026-10-01T00:00:00Z',
+		updated_at: '2026-10-01T00:00:00Z',
+	};
+
+	async function check(over: Record<string, unknown>, result: Record<string, unknown>): Promise<string> {
+		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) =>
+				url.endsWith('/preview')
+					? json({ source_format: 'csv', source_name: 'orders.csv', columns: ['placed_at'], rows: [], total_rows: 2, errors: [], export: false, schemas: {} })
+					: json({ total_rows: 2, valid_rows: 2, error_rows: 0, errors: [], ...result }),
+			),
+		);
+		const chosen = { ...orders, ...over };
+		render(ImportWizard, { props: { open: true, schemas, templates: [chosen], onstarted: vi.fn() } });
+		await fireEvent.click(document.getElementById('import-template') as HTMLElement);
+		await fireEvent.click(screen.getByRole('option', { name: 'Orders by date (order)' }));
+		await fireEvent.click(screen.getByRole('radio', { name: 'From a web address' }));
+		await fireEvent.input(document.getElementById('import-url') as HTMLInputElement, {
+			target: { value: 'https://example.com/orders.csv' },
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Read the file' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Dry run' }));
+		await screen.findByText('Rows in the file');
+		return (document.body.textContent ?? '').replace(/\s+/g, ' ');
+	}
+
+	it('says a row that matches an entry is skipped when the import has a key', async () => {
+		expect(await check({}, {})).toContain('Would import or skip');
+		// The notice draws its words after the region that reads them out.
+		await screen.findByText(/Every row passes\. Rows that match an existing entry are skipped, and a dry run does not count them\./);
+	});
+
+	it('says so beside rejected rows too', async () => {
+		const text = await check({}, { total_rows: 3, valid_rows: 2, error_rows: 1, errors: [{ row_index: 1, message: 'bad date' }] });
+		expect(text).toContain('Import now to add the 2 good rows, except those that match an existing entry.');
+	});
+
+	it('promises every row when no key can match one', async () => {
+		const text = await check({ upsert_key: '' }, {});
+		await screen.findByText(/Every row passes\./);
+		expect(text).toContain('Would import');
+		expect(text).not.toContain('or skip');
+		expect(document.body.textContent).not.toContain('are skipped');
+	});
+});

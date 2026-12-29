@@ -66,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The header's buttons no longer cover the one that opens or folds the sidebar in windows of 640 to 1024 pixels. They did so most of all while a migration was pending, and the page scrolled sideways. In a window narrower than 1280 pixels, Assistant now shows its icon alone, with its name on hover, and a pending migration shows its count.
 - The privacy pages say that the required checks and the list of roles also decide who can erase their own account. They named only the export, although the engine has applied both to an erasure since 0.58.0.
 - The hint for a SAML provider's attribute mapping gives the order the form saves, `field=claim`, with an example. It showed the reverse, and sign-in ignored a mapping written that way.
+- An import that skipped every row no longer reads as Every row imported. The history and the details of an import say how many rows it skipped, and an import that wrote nothing says so. A dry run of a create-only import with a key field says that rows matching an existing entry are skipped and that it does not count them.
 
 ### Removed
 
