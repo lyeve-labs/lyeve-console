@@ -35,6 +35,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { drawnPastEnd } from './row-overflow.mjs';
 
 const args = process.argv.slice(2);
 function flag(name, fallback) {
@@ -288,7 +289,14 @@ function measure(width) {
 		if (el.scrollWidth <= el.clientWidth + 1) continue;
 		if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') continue;
 		if (!el.querySelector('button, a[href], input, select')) continue;
-		rigid.push({ name: name(el), over: el.scrollWidth - el.clientWidth });
+		const content = document.createRange();
+		content.selectNodeContents(el);
+		rigid.push({
+			name: name(el),
+			over: el.scrollWidth - el.clientWidth,
+			row: el.getBoundingClientRect().right,
+			drawn: content.getBoundingClientRect().right,
+		});
 	}
 
 	// Open dialogs taller than the window with nothing inside them scrolling.
@@ -393,15 +401,20 @@ async function checkDrawer(page) {
 	if ((await open.count()) === 0) return { present: false };
 	await open.first().click();
 	const dialog = page.locator('[role="dialog"][aria-label="Navigation"]');
-	const opened = await dialog.isVisible().catch(() => false);
-	if (!opened) return { present: true, opens: false, closes: false };
+	// The drawer slides in and out, so its state is read once it settles.
+	const settles = (state) =>
+		dialog.waitFor({ state, timeout: 1000 }).then(
+			() => true,
+			() => false,
+		);
+	if (!(await settles('visible'))) return { present: true, opens: false, closes: false };
 	await page.keyboard.press('Escape');
-	const closedByKey = !(await dialog.isVisible().catch(() => false));
+	const closedByKey = await settles('hidden');
 	if (!closedByKey) {
 		const close = page.getByRole('button', { name: 'Close navigation' });
 		if ((await close.count()) > 0) await close.first().click();
 	}
-	const closed = !(await dialog.isVisible().catch(() => false));
+	const closed = await settles('hidden');
 	return { present: true, opens: true, closedByEscape: closedByKey, closes: closed };
 }
 
@@ -468,6 +481,7 @@ async function main() {
 					const resp = await page.goto(CONSOLE_URL + p, { waitUntil: 'networkidle', timeout: 30000 });
 					await page.waitForTimeout(250);
 					const m = await page.evaluate(measure, width);
+					m.rigidRows = m.rigidRows.filter(drawnPastEnd);
 					m.status = resp ? resp.status() : null;
 					m.pattern = pattern;
 					m.errors = errors;
