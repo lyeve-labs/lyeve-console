@@ -107,6 +107,11 @@ describe('recommendationText', () => {
 });
 
 describe('invalidText', () => {
+	it('names a masked value and its field instead of the settings', () => {
+		const body = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'memory', errors: [{ field: 'memory', message: 'x', code: 'masked_value', rule: 'masked_value' }] };
+		expect(invalidText(422, body)).toBe(`${body.error} The field is memory.`);
+	});
+
 	const mismatch =
 		'Could not save the settings, because this console and the engine are on different versions. Reload the page. If this happens again, update the console to match the engine.';
 

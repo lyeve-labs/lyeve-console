@@ -17,6 +17,7 @@ import { isOutage, section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { ROLES, customRolesOf, rolesInWords } from '#lib/roles.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 /** The engine's own page size when a request names none. */
@@ -201,6 +202,10 @@ export const actions: Actions = {
 			// 422 is the password policy, whose sentence names the rule.
 			if (err instanceof ApiError && err.status === 422) {
 				const code = errorCodeOf(err);
+				const masked = maskedValueOf(err);
+				if (masked?.path === 'email') {
+					return fail(422, { action: 'create', error: 'Check the highlighted field.', fields: { email: masked.message } });
+				}
 				if (code === 'VALIDATION_EMAIL') {
 					return fail(422, { action: 'create', error: 'Check the highlighted field.', fields: { email: 'Enter a valid email address.' } });
 				}

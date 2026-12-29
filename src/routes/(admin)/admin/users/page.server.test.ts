@@ -450,6 +450,19 @@ describe('creating an account', () => {
 		});
 	});
 
+	it('puts a masked email on the email field, not on the password', async () => {
+		const refused = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'email', errors: [{ field: 'email', message: 'x', code: 'masked_value', rule: 'masked_value' }] };
+		const fetch = vi.fn(async () => json(refused, 422)) as unknown as typeof globalThis.fetch;
+
+		const result = await actions.create(mockEvent({
+			request: { formData: () => Promise.resolve(form({ email: 'a@b', password: 'longenoughpassword' })) } as never,
+			fetch,
+			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
+		}) as never);
+
+		expect(result).toMatchObject({ status: 422, data: { action: 'create', fields: { email: refused.error } } });
+	});
+
 	// The engine also answers 422 when its store refuses the address, which
 	// the browser's email check can let through.
 	it('puts the engine email refusal on the email field', async () => {

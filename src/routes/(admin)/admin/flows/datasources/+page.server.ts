@@ -20,6 +20,7 @@ import {
 	type DatasourceKind,
 } from '#lib/api/flows.ts';
 import { SSL_MODES, authFromForm } from '#lib/flow/datasources.ts';
+import { maskedValueOf, maskedValueText } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 const KINDS: DatasourceKind[] = ['postgres', 'mysql', 'mssql', 'http', 'google_sheets'];
@@ -69,6 +70,8 @@ const NAME_RULE = 'Start the name with a lower case letter, and use up to 40 low
  */
 function invalidFailure(err: unknown) {
 	if (!(err instanceof ApiError) || err.status !== 422) return null;
+	const masked = maskedValueOf(err);
+	if (masked) return fail(422, { action: 'save', error: maskedValueText(masked), nameError: '' });
 	const errors = validationErrors(err.message);
 	const nameError = errors.some((e) => e.path === '/name') ? NAME_RULE : '';
 	const rest = errors.filter((e) => e.path !== '/name').map((e) => e.message);

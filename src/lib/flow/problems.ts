@@ -1,4 +1,5 @@
 import type { ValidationError } from '#lib/api/flows.ts';
+import type { MaskedValueRefusal } from '#lib/api/masked-value.ts';
 import type { ProblemItem } from '#lib/components/ProblemsMenu.svelte';
 import { nodeById, specFor } from './graph';
 import { TRIGGER_ID, type FlowDefinition, type NodeSpec } from './types';
@@ -54,4 +55,20 @@ export function describeError(err: ValidationError, def: FlowDefinition, catalog
 	else if (FRAGMENT.test(message)) what = sentence(`${words(field)}: ${message}`);
 	else what = sentence(message);
 	return { key: `${index}:${err.node_id ?? ''}${err.path}`, where, what };
+}
+
+/**
+ * A masked value in a definition as a validation problem, so the canvas marks
+ * the node that holds it. The path counts nodes by position, inside the
+ * definition or inside the save around it.
+ */
+export function maskedProblem({ path }: MaskedValueRefusal, def: FlowDefinition): ValidationError {
+	const message = 'has a masked value. Enter the value in full.';
+	const at = path.replace(/^definition\./, '').split('.');
+	// A value of a plain list is marked as the field that holds the list. A
+	// position before a key stays, because it says which row or connection.
+	const field = (from: number) => `/${at.slice(from).join('/').replace(/(\/\d+)+$/, '')}`;
+	if (at[0] === 'nodes') return { node_id: def.nodes?.[Number(at[1])]?.id, path: field(2), message };
+	if (at[0] === 'trigger') return { node_id: TRIGGER_ID, path: field(1), message };
+	return { path: field(0), message };
 }

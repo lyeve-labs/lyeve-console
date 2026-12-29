@@ -44,6 +44,8 @@ import {
 import { unfillableFields } from '#lib/flow/fill.ts';
 import { emptyDefinition, type FlowDefinition, type SchemaOption } from '#lib/flow/types.ts';
 import { RUN_QUESTION, parseTrigger } from '#lib/flow/test-run.ts';
+import { maskedProblem } from '#lib/flow/problems.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 import { normalizeDefinition } from '#lib/flow/graph.ts';
 import type { HttpClient } from '@lyeve-labs/client';
@@ -195,7 +197,10 @@ function conflictText(errors: ValidationError[]): string {
 	return 'This conflicts with another flow.';
 }
 
-function refused(err: unknown, fallback: string) {
+/** `definition` is what the write sent, so a masked value in it is marked on its node. */
+function refused(err: unknown, fallback: string, definition?: FlowDefinition) {
+	const masked = maskedValueOf(err);
+	if (masked) return fail(422, { error: masked.message, errors: definition ? [maskedProblem(masked, definition)] : [] });
 	if (err instanceof ApiError && err.status === 422) {
 		return fail(422, { error: 'Fix the problems in the definition.', errors: validationErrors(err.message) });
 	}
@@ -265,7 +270,7 @@ export const actions: Actions = {
 			});
 			return { saved: { updated_at: flow.updated_at, status: flow.status, version: flow.version, slug: flow.slug } };
 		} catch (err) {
-			return refused(err, 'Could not save the draft. Try again.');
+			return refused(err, 'Could not save the draft. Try again.', definition);
 		}
 	},
 
@@ -280,9 +285,10 @@ export const actions: Actions = {
 		const client = flowClient(event);
 		const data = await event.request.formData();
 		const raw = String(data.get('definition') ?? '').trim();
+		let definition: FlowDefinition | undefined;
 		try {
 			if (raw) {
-				const definition = JSON.parse(raw) as FlowDefinition;
+				definition = JSON.parse(raw) as FlowDefinition;
 				await saveDraft(client, event.params.id, {
 					name: definition.name,
 					...(definition.slug ? { slug: definition.slug } : {}),
@@ -293,7 +299,7 @@ export const actions: Actions = {
 			const flow = await publishFlow(client, event.params.id);
 			return { published: { version: flow.version, status: flow.status, slug: flow.slug } };
 		} catch (err) {
-			return refused(err, 'Could not publish the flow. Try again.');
+			return refused(err, 'Could not publish the flow. Try again.', definition);
 		}
 	},
 
@@ -365,6 +371,8 @@ export const actions: Actions = {
 				unresolved: result.unresolved_datasources ?? [],
 			};
 		} catch (err) {
+			const masked = maskedValueOf(err);
+			if (masked) return fail(422, { action: 'import', error: masked.message, errors: [] });
 			if (err instanceof ImportError && err.status === 422) {
 				return fail(422, { action: 'import', error: 'Fix the problems in the definition.', errors: validationErrors(err.body) });
 			}

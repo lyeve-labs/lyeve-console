@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A flow, a datasource, an account or a runtime setting refused for a masked value names that as the cause, and the flow canvas marks the node that holds it. The flow editor asked you to fix the definition instead.
 - A review can be assigned or escalated to the account made at setup. The pickers left it out in the default tenant once a second account existed.
 - Content history says how much more space versions take when they are larger than full copies. It said 0.0% less.
 - A rich text field whose editor could not load says so and offers Reload, and a save leaves its text as it is. It looked like an empty field before. The two-factor page does the same for its QR code, and the secret beside it still works.
