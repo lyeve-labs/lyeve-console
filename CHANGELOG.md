@@ -58,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pressing a problem in the flow editor while the inspector is folded brings its node into view beside the inspector.
 - The Focus mode button no longer shows in a window narrower than 768 pixels, where it changes nothing.
 - The header's buttons no longer cover the one that opens or folds the sidebar in windows of 640 to 1024 pixels. They did so most of all while a migration was pending, and the page scrolled sideways. In a window narrower than 1280 pixels, Assistant now shows its icon alone, with its name on hover, and a pending migration shows its count.
+- The hint for a SAML provider's attribute mapping gives the order the form saves, `field=claim`, with an example. It showed the reverse, and sign-in ignored a mapping written that way.
 
 ### Removed
 
