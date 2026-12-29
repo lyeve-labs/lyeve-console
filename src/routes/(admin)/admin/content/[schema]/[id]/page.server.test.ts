@@ -1325,6 +1325,33 @@ describe('content editor load, mentions', () => {
 		expect(out.comments.people.map((p) => p.id)).toEqual(['setup', 'ana', 'bo']);
 	});
 
+	// The review plugin takes an account with no tenant in the default tenant,
+	// and the content plugin still refuses to mention it.
+	it('offers the account made at setup to a review in the default tenant, and not to a mention', async () => {
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/api/admin/users')) return json([{ id: 'setup', email: 'setup@test.invalid', tenant_id: '' }]);
+			if (path.includes('/api/admin/tenant-members/default')) {
+				return json({ members: [{ id: 'ana', email: 'ana@test.invalid', disabled: false, home: true, roles: ['editor'] }], total: 1 });
+			}
+			if (path.includes('/comments')) return json({ data: [] });
+			if (path.includes('/revisions')) return json([]);
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			if (path.includes('/api/admin/workflow') || path.includes('/api/admin/review')) return json({ error: 'not found' }, 404);
+			return json({ ...entry, tenant_id: 'default' });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({
+				user: { id: 'setup', roles: ['super_admin'] },
+				plugins: { state: 'named', running: ['multitenant', 'review'], withheld: [] },
+			}),
+		} as never)) as { comments: { mentionable: { id: string }[] }; review: { people: { id: string }[] } };
+		expect(out.review.people.map((p) => p.id)).toEqual(['setup', 'ana']);
+		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
+	});
+
 	// The directory is one page of every tenant's accounts, oldest first, so a
 	// tenant created after two hundred others has none of its people on it.
 	// The tenancy plugin lists the entry's tenant alone. A member whose home is
