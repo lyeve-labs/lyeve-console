@@ -282,8 +282,9 @@ describe('a wizard request that the engine did not answer in its own words', () 
 	});
 });
 
-// The dry run's answer has no count of the rows the import would skip, so
-// the check says that it cannot tell them from the rows it would import.
+// An engine that sends dry_run_counts says how many rows the import would
+// skip. An older one sends none, so the check says that it cannot tell them
+// from the rows it would import.
 describe('the check of a create-only import', () => {
 	const orders = {
 		id: 't2',
@@ -329,6 +330,41 @@ describe('the check of a create-only import', () => {
 	it('says so beside rejected rows too', async () => {
 		const text = await check({}, { total_rows: 3, valid_rows: 2, error_rows: 1, errors: [{ row_index: 1, message: 'bad date' }] });
 		expect(text).toContain('Import now to add the 2 good rows, except those that match an existing entry.');
+	});
+
+	it('counts the skipped rows apart when the engine does', async () => {
+		const text = await check({}, { total_rows: 5, valid_rows: 5, dry_run_counts: { create: 3, update: 0, skip: 2, refuse: 0 } });
+		expect(text).toMatch(/Would import ?3/);
+		expect(text).toMatch(/Would be skipped ?2/);
+		expect(text).not.toContain('or skip');
+		await screen.findByText(/Every row passes\. 2 rows match an existing entry or an earlier row, and will be skipped\./);
+		expect(document.body.textContent).not.toContain('cannot say how many');
+		expect(screen.getByRole('button', { name: 'Import 3 rows' }).hasAttribute('disabled')).toBe(false);
+	});
+
+	it('counts one skipped row beside rejected rows', async () => {
+		const text = await check(
+			{},
+			{
+				total_rows: 4,
+				valid_rows: 3,
+				error_rows: 1,
+				errors: [{ row_index: 1, message: 'bad date' }],
+				dry_run_counts: { create: 2, update: 0, skip: 1, refuse: 1 },
+			},
+		);
+		expect(text).toContain('Import now to add the 2 good rows. 1 row matches an existing entry or an earlier row, and will be skipped.');
+	});
+
+	it('offers no import when every row would be skipped', async () => {
+		await check({}, { dry_run_counts: { create: 0, update: 0, skip: 2, refuse: 0 } });
+		expect(screen.getByRole('button', { name: 'Import 0 rows' }).hasAttribute('disabled')).toBe(true);
+	});
+
+	it('counts created and updated rows together in an update', async () => {
+		const text = await check({ mode: 'upsert' }, { dry_run_counts: { create: 1, update: 1, skip: 0, refuse: 0 } });
+		expect(text).toMatch(/Would import ?2/);
+		expect(text).not.toContain('Would be skipped');
 	});
 
 	it('promises every row when no key can match one', async () => {

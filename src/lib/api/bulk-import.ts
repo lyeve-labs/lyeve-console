@@ -372,6 +372,8 @@ export interface ValidateResult {
 	valid_rows: number;
 	error_rows: number;
 	errors: RowError[];
+	/** What the import would do with each row. An older engine sends none. */
+	dry_run_counts?: { create: number; update: number; skip: number; refuse: number };
 }
 
 /**
