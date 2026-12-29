@@ -80,7 +80,7 @@
 		if ('removed' in form) return 'Entry removed from the release.';
 		if ('scheduled' in form) return 'Release scheduled.';
 		if ('unscheduled' in form) return 'Schedule removed. The release is a draft again.';
-		if ('published' in form) return 'Release published.';
+		if ('published' in form && form.published) return 'Release published.';
 		if ('canceled' in form) return 'Release canceled.';
 		return '';
 	});
@@ -217,6 +217,9 @@
 			{#if success}
 				<Alert tone="success" autoDismiss>{success}</Alert>
 			{/if}
+			{#if release.status === 'publishing' && form && 'published' in form}
+				<Alert tone="brand" announce>This release is still being published. You do not need to publish it again.</Alert>
+			{/if}
 			{#if release.status === 'failed' && release.failure_reason}
 				<Alert tone="danger" title="The release did not publish">{release.failure_reason}</Alert>
 			{/if}
@@ -242,6 +245,8 @@
 							Schedule
 						</Button>
 					</form>
+				{:else if release.status === 'publishing'}
+					<p class="text-sm text-muted">Publishing now. Some entries may not be live yet. Reload the page in a few minutes to check.</p>
 				{:else}
 					<p class="text-sm text-muted">
 						{release.published_at ? `Published ${formatDateTime(release.published_at)}.` : 'This release will not be published.'}

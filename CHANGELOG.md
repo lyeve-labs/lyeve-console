@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A release that is still being published says so after you publish it, and when you open it. The page said it was published, and its Schedule card said it would not be.
 - The sign-in form keeps the email and organization you typed when a sign-in is refused. A wrong password emptied the email.
 - Creating the first super admin shows only what is wrong now. A refusal from an earlier try stayed on the page beside the new message.
 - Data residency lists a region that was created but could not be closed to new tenants. It was missing until you reloaded the page.
