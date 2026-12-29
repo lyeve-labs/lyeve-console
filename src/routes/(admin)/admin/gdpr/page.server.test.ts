@@ -200,6 +200,12 @@ describe('the export step-up save', () => {
 		expect(out.data.error).not.toContain('10.0.0.4');
 	});
 
+	it('names the export and the erasure when a save fails', async () => {
+		engine.put.mockRejectedValue(new ApiError(500, 'boom'));
+		const out = (await actions.stepUp(factorsEvent(['code']))) as Failure;
+		expect(out.data.error).toBe('Could not save the export and erasure requirements. Try again.');
+	});
+
 	it('carries a license refusal with its status and its way forward', async () => {
 		engine.put.mockRejectedValue(new ApiError(402, 'payment required', { error: 'payment_required', feature: 'analytics', plugin: 'analytics' }));
 		const out = (await actions.stepUp(factorsEvent(['code']))) as { status: number; data: { action: string; refused?: { kind: string } } };

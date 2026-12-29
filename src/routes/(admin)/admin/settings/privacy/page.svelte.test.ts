@@ -124,13 +124,21 @@ describe('privacy settings: what a person may include', () => {
 	});
 });
 
-describe('privacy settings: who may export', () => {
+describe('privacy settings: who may export or erase', () => {
 	it('shows every role as chosen when the stored list is empty, and offers no role list', () => {
 		const { container } = render(PrivacyPage, { props: props({ exportRoles: { ok: true, value: { roles: [] } } }) });
 		const scope = container.querySelector('input[name="scope"]') as HTMLInputElement;
 		expect(scope.value).toBe('every');
 		expect(container.querySelector('input[name="roles"]')).toBeNull();
-		expect(said(container)).toContain('An administrator can always export.');
+		expect(said(container)).toContain('An administrator can always do both.');
+	});
+
+	it('names the erasure beside the export, and who the choice never stops', () => {
+		const { container, getByRole } = render(PrivacyPage, { props: props({ exportRoles: { ok: true, value: { roles: ['editor'] } } }) });
+		expect(getByRole('heading', { name: 'Exporting or erasing their own data' })).toBeTruthy();
+		expect(said(container)).toContain('Who may export or erase their own data');
+		expect(said(container)).toContain('Roles that may export or erase');
+		expect(said(container)).toContain('A site member can always erase their own account.');
 	});
 
 	it("offers the user editor's roles less the two that always export, and keeps a custom one already chosen", () => {
@@ -153,7 +161,7 @@ describe('privacy settings: who may export', () => {
 		const { container } = render(PrivacyPage, {
 			props: props({ exportRoles: { ok: true, value: { roles: [] } } }, { action: 'roles', saved: true }),
 		});
-		await vi.waitFor(() => expect(said(container)).toContain('Saved. The next export follows this choice.'));
+		await vi.waitFor(() => expect(said(container)).toContain('Saved. The next export or erasure follows this choice.'));
 		expect(said(container)).not.toContain('Saved. The next erasure');
 	});
 

@@ -166,7 +166,7 @@ describe('an export some plugins could not finish', () => {
 	});
 });
 
-describe('what a person proves before exporting', () => {
+describe('what a person proves before exporting or erasing', () => {
 	const stepUp = (factors: string[], form: unknown = null) => ({
 		data: { stepUp: { ok: true, value: { factors } } } as never,
 		form: form as never,
@@ -176,8 +176,15 @@ describe('what a person proves before exporting', () => {
 		const { container } = render(GdprPage, { props: stepUp(['password', 'email']) });
 		const ticked = [...container.querySelectorAll('input[name="factors"]:checked')].map((i) => (i as HTMLInputElement).value);
 		expect(ticked).toEqual(['password', 'email']);
-		expect(said(container)).toContain('Someone without two-factor authentication set up cannot export while this is ticked.');
+		expect(said(container)).toContain('Someone without two-factor authentication set up cannot export or erase their own data while this is ticked.');
 		expect(said(container)).toContain('With nothing ticked, being signed in is enough.');
+	});
+
+	it('names the erasure beside the export, and what a site member always confirms', () => {
+		const { container, getByRole } = render(GdprPage, { props: stepUp([]) });
+		expect(getByRole('heading', { name: 'Before a person exports or erases their own data' })).toBeTruthy();
+		expect(said(container)).toContain('download a copy of their own data or erase their own account');
+		expect(said(container)).toContain('A site member always confirms their password.');
 	});
 
 	it('ticks nothing when no step is required', () => {
@@ -187,7 +194,7 @@ describe('what a person proves before exporting', () => {
 
 	it('leaves the setting out while its routes do not answer', () => {
 		const { container } = render(GdprPage, { props: { data: { stepUp: null } as never, form: null as never } });
-		expect(said(container)).not.toContain('Before a person exports their own data');
+		expect(said(container)).not.toContain('Before a person exports or erases their own data');
 	});
 
 	it('draws a failed read as a failure with a way to try again', () => {
@@ -201,7 +208,7 @@ describe('what a person proves before exporting', () => {
 
 	it('confirms a save', async () => {
 		const { container } = render(GdprPage, { props: stepUp(['code'], { action: 'stepUp', ok: true }) });
-		await vi.waitFor(() => expect(said(container)).toContain('Export requirements saved. They apply to the next export on every tenant.'));
+		await vi.waitFor(() => expect(said(container)).toContain('Requirements saved. They apply on every tenant, the next time a person exports or erases their own data.'));
 	});
 
 	it('says why the section is empty while its plugin is stopped', () => {
@@ -226,7 +233,7 @@ describe('what a person proves before exporting', () => {
 		});
 		await vi.waitFor(() => expect(said(container)).toContain('Email is not set up'));
 		await twoFrames();
-		expect(said(container)).not.toContain('Export requirements saved.');
+		expect(said(container)).not.toContain('Requirements saved.');
 	});
 });
 

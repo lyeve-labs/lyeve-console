@@ -260,6 +260,12 @@ describe('privacy settings: export roles save', () => {
 		expect(engine.put).toHaveBeenCalledWith(ROLES_URL, { roles: ['admin'] });
 	});
 
+	it('names the export and the erasure when a save fails', async () => {
+		engine.put.mockRejectedValue(new ApiError(500, 'boom'));
+		const result = (await actions.roles(formWith([['scope', 'every']]))) as { data: { error: string } };
+		expect(result.data.error).toBe('Could not save who may export or erase. Try again.');
+	});
+
 	it('refuses a role name past 64 characters without asking the engine', async () => {
 		const result = (await actions.roles(formWith([['scope', 'chosen'], ['roles', 'r'.repeat(65)]]))) as { status: number };
 		expect(engine.put).not.toHaveBeenCalled();
@@ -274,8 +280,9 @@ describe('privacy settings: export roles save', () => {
 	});
 
 	it('refuses a scope it does not know', async () => {
-		const result = (await actions.roles(formWith([['scope', 'some']]))) as { status: number };
+		const result = (await actions.roles(formWith([['scope', 'some']]))) as { status: number; data: { error: string } };
 		expect(engine.put).not.toHaveBeenCalled();
 		expect(result.status).toBe(400);
+		expect(result.data.error).toBe('Choose who may export or erase.');
 	});
 });

@@ -24,7 +24,7 @@ export const load: PageServerLoad = async (event) => {
 		? { ok: false, stopped: whyNotRunning(PLUGIN.productAnalytics, plugins, pluginStatus) }
 		: await installSetting(
 				readStepUp(authedClient(event)),
-				'Could not load the export requirements.',
+				'Could not load the export and erasure requirements.',
 			);
 	return { stepUp };
 };
@@ -70,7 +70,7 @@ export const actions: Actions = {
 			// answers 503, never a client error.
 			const failed = actionFailure(
 				err,
-				'Could not save the export requirements. Try again.',
+				'Could not save the export and erasure requirements. Try again.',
 				isOutage(err) ? 503 : 400,
 			);
 			return fail(failed.status, { action: 'stepUp' as const, ...failed.data });
