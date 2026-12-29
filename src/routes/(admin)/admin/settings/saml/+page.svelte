@@ -506,7 +506,7 @@
 				id="saml-attributes"
 				name="attributes_mapping"
 				label="Attribute mapping"
-				hint="One per line, as field=claim. With email=mail, the email comes from your provider's mail claim. A line with no equals sign is ignored."
+				hint="One field=claim pair per line, such as email=mail when your provider sends the address as mail. A line with no equals sign is ignored."
 				rows={4}
 				bind:value={attributes}
 			/>

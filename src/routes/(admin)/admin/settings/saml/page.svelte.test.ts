@@ -269,8 +269,8 @@ describe('the form', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /new provider/i }));
 		const field = screen.getByLabelText('Attribute mapping');
 		const hint = document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
-		expect(hint).toContain('as field=claim');
-		expect(hint).toContain('email=mail');
+		expect(hint).toContain('field=claim');
+		expect(hint).toContain('such as email=mail');
 	});
 
 	it('shows the action error where the form is', () => {
