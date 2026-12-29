@@ -323,7 +323,7 @@ describe('the check of a create-only import', () => {
 	it('says a row that matches an entry is skipped when the import has a key', async () => {
 		expect(await check({}, {})).toContain('Would import or skip');
 		// The notice draws its words after the region that reads them out.
-		await screen.findByText(/Every row passes\. Rows that match an existing entry are skipped, and a dry run does not count them\./);
+		await screen.findByText(/Every row passes\. Rows that match an existing entry are skipped\. A dry run cannot say how many\./);
 	});
 
 	it('says so beside rejected rows too', async () => {

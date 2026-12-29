@@ -593,7 +593,7 @@
 				<Alert tone="success" announce>
 					Every row passes.
 					{#if mode === 'upsert'}Rows that match an existing entry are updated.{/if}
-					{#if maySkip}Rows that match an existing entry are skipped, and a dry run does not count them.{/if}
+					{#if maySkip}Rows that match an existing entry are skipped. A dry run cannot say how many.{/if}
 				</Alert>
 			{/if}
 			<p class="flex items-center gap-2 text-xs text-muted">
