@@ -23,9 +23,9 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { confirmed, drawerFailure, submitter } from '#lib/forms.svelte.ts';
-	import { BUDGET_PERIODS, RESOURCE_TYPES, type ResourceType } from '#lib/api/cost.ts';
+	import { BUDGET_PERIODS, RESOURCE_TYPES, type BudgetPeriod, type ResourceType } from '#lib/api/cost.ts';
 	import { formatDate, NO_VALUE } from '#lib/format.ts';
-	import { lastDay } from '#lib/cost/forms.ts';
+	import { coversWholeMonths, lastDay, periodDays } from '#lib/cost/forms.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
@@ -43,6 +43,9 @@
 	const submit = submitter(() => (open = false));
 
 	const budgets = $derived(data.budgets.ok ? data.budgets.value : null);
+	const cutBudgets = $derived(
+		(budgets ?? []).filter((b) => Date.parse(b.period_end) > Date.now() && !coversWholeMonths(b.period_start, b.period_end)),
+	);
 
 	const RESOURCE_LABEL: Record<ResourceType, string> = {
 		database: 'Database',
@@ -72,25 +75,31 @@
 	let budgetName = $state('');
 	let budgetAmount = $state('');
 	let budgetCurrency = $state('USD');
-	let budgetPeriod = $state('monthly');
+	let budgetPeriod = $state<BudgetPeriod>('monthly');
 	let budgetResource = $state<string | null>('');
 	let budgetThresholds = $state('50, 80, 100');
 	let budgetStart = $state('');
 	let budgetEnd = $state('');
+	// A day a person chose stays when the period changes.
+	let daysChosen = $state(false);
+
+	function followPeriod(period: BudgetPeriod) {
+		if (daysChosen) return;
+		const days = periodDays(period, new Date());
+		budgetStart = days.first;
+		budgetEnd = days.last;
+	}
 
 	function openCreate() {
 		failure.opened();
-		const now = new Date();
-		const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-		const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
 		budgetName = '';
 		budgetAmount = '';
 		budgetCurrency = 'USD';
 		budgetPeriod = 'monthly';
 		budgetResource = '';
 		budgetThresholds = '50, 80, 100';
-		budgetStart = first.toISOString().slice(0, 10);
-		budgetEnd = last.toISOString().slice(0, 10);
+		daysChosen = false;
+		followPeriod('monthly');
 		open = true;
 	}
 
@@ -146,6 +155,13 @@
 				<Alert tone={listFailure.locked ? 'warn' : 'danger'}>{listFailure.error}</Alert>
 			{:else if saved}
 				<Alert tone="success" autoDismiss>Budgets saved.</Alert>
+			{/if}
+			{#if cutBudgets.length > 0}
+				<Alert tone="warn">
+					Some budgets start or end partway through a month: {cutBudgets.map((b) => b.name).join(', ')}. Metered costs for a
+					month that is only partly covered are not counted. Delete each one and create it again with whole months, unless you
+					use it only for costs you post yourself.
+				</Alert>
 			{/if}
 			{#if budgets && budgets.length > 0}
 				<Table actions label="Budgets" class={RAISE_PINNED_CELL}>
@@ -251,7 +267,7 @@
 			/>
 		</div>
 		<div class="grid gap-4 sm:grid-cols-2">
-			<SegmentedControl name="period" label="Period" options={periodOptions} bind:value={budgetPeriod} />
+			<SegmentedControl name="period" label="Period" options={periodOptions} bind:value={budgetPeriod} onchange={followPeriod} />
 			<Select
 				id="budget-resource"
 				name="resource_type"
@@ -261,8 +277,8 @@
 			/>
 		</div>
 		<div class="grid gap-4 sm:grid-cols-2">
-			<DatePicker id="budget-start" label="First day" bind:value={budgetStart} required />
-			<DatePicker id="budget-end" label="Last day" bind:value={budgetEnd} required />
+			<DatePicker id="budget-start" label="First day" hint="The first day of a month." bind:value={budgetStart} onchange={() => (daysChosen = true)} required />
+			<DatePicker id="budget-end" label="Last day" hint="The last day of a month." bind:value={budgetEnd} onchange={() => (daysChosen = true)} required />
 		</div>
 		<Input
 			id="budget-thresholds"
