@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The page editor under Customization keeps everything you have not saved when a save is refused or gets no answer. The blocks added since the last save were cleared before.
+- A logo or tab icon address you typed stays in its field when its save is refused, or when you save another form on the Customization page.
 - The Quotas table compares a tenant's request limit with every request its quota counted, with an API key or not. It counted only requests made with an API key, so a blocked tenant could show 0 used. The column and the limit's field are now called Requests, and API calls means requests made with an API key. It needs engine 0.58.0 or later, and an older one shows the limit alone.
 - After Save, a setting's field on the Configuration, Email and AI settings pages keeps the value you saved, and Save is off until you change it again. The field went empty although the value was stored. A credential's field still empties, because a stored credential is never shown.
 - The Storage page follows the region a tenant's data must stay in. It names only a provider in that region as the one that receives new uploads, marks the others as outside it, and says when no provider there can receive any. Before, it could name a provider in another region while the engine refused the uploads. While the health of the providers cannot be loaded, a row reads Health unknown rather than Ready. The region needs a later engine release than 0.70.0.
