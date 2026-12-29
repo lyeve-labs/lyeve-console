@@ -70,8 +70,12 @@
 			: 'Find it in the output the engine wrote when it started, on the line that holds setup_token, for example with: docker logs <engine container> 2>&1 | grep setup_token. Copy the value that follows setup_token.',
 	);
 
-	const formError = $derived(form && 'error' in form ? (form.error as string) : null);
-	const serverFields = $derived(fieldErrors(form));
+	// A new submit sets the last answer aside, because a form the page itself
+	// refuses never posts and so gets no answer to replace it.
+	let setAside = $state.raw<ActionData>(null);
+	const answer = $derived(form === setAside ? null : form);
+	const formError = $derived(answer && 'error' in answer ? (answer.error as string) : null);
+	const serverFields = $derived(fieldErrors(answer));
 
 	// The browser's own bubble for a `required` field disappears on the next
 	// click and is never announced a second time, so the page validates before
@@ -118,6 +122,7 @@
 	// so a refused form is canceled here, the one place enhance asks before it
 	// sends.
 	const createAdmin: SubmitFunction = (input) => {
+		setAside = form;
 		if (!validate(input.formElement)) {
 			input.cancel();
 			return;
