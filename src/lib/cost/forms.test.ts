@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBudget, parsePrice } from './forms';
+import { coversWholeMonths, parseBudget, parsePrice, periodDays } from './forms';
 
 function form(fields: Record<string, string>): FormData {
 	const f = new FormData();
@@ -44,6 +44,37 @@ describe('parseBudget', () => {
 		});
 		expect(parseBudget(form({ ...base, period_end: '2026-08-01' }))).toEqual({ error: 'Choose an end date after the start date.' });
 		expect(parseBudget(form({ ...base, period_start: '' }))).toEqual({ error: 'Choose the first and last day of the budget window.' });
+	});
+
+	it('refuses a window that cuts a month, whose metered costs would not count', () => {
+		const base = { name: 'x', amount: '1', period: 'monthly' };
+		const error = 'Choose whole months: the first day of a month, and the last day of that month or a later one.';
+		for (const [period_start, period_end] of [
+			['2026-12-15', '2027-01-14'],
+			['2026-12-02', '2026-12-31'],
+			['2026-12-01', '2026-12-30'],
+		]) {
+			expect(parseBudget(form({ ...base, period_start, period_end }))).toEqual({ error });
+		}
+		expect('budget' in parseBudget(form({ ...base, period_start: '2028-02-01', period_end: '2028-02-29' }))).toBe(true);
+	});
+});
+
+describe('periodDays', () => {
+	it('gives the first and last day of the month, quarter or year the date is in, in UTC', () => {
+		const now = new Date('2026-12-31T23:30:00Z');
+		expect(periodDays('monthly', now)).toEqual({ first: '2026-12-01', last: '2026-12-31' });
+		expect(periodDays('quarterly', now)).toEqual({ first: '2026-10-01', last: '2026-12-31' });
+		expect(periodDays('annual', now)).toEqual({ first: '2026-01-01', last: '2026-12-31' });
+		expect(periodDays('quarterly', new Date('2028-02-10T00:00:00Z'))).toEqual({ first: '2028-01-01', last: '2028-03-31' });
+	});
+});
+
+describe('coversWholeMonths', () => {
+	it('is true only for a window between two month starts in UTC', () => {
+		expect(coversWholeMonths('2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z')).toBe(true);
+		expect(coversWholeMonths('2026-12-15T00:00:00Z', '2027-01-01T00:00:00Z')).toBe(false);
+		expect(coversWholeMonths('2026-12-01T00:00:00Z', '2027-01-01T07:00:00Z')).toBe(false);
 	});
 });
 

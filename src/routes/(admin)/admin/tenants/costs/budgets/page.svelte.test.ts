@@ -130,6 +130,56 @@ describe('the budget controls', () => {
 	});
 });
 
+describe('the budget window', () => {
+	afterEach(() => void vi.useRealTimers());
+
+	const days = () => {
+		const posted = new FormData(document.body.querySelector('form#budget-form') as HTMLFormElement);
+		return [posted.get('period_start'), posted.get('period_end')];
+	};
+	const openDrawer = async () => {
+		vi.useFakeTimers({ now: new Date('2026-11-20T12:00:00Z'), toFake: ['Date'] });
+		render(BudgetsPage, { props: { data: data(), form: null } });
+		await fireEvent.click(screen.getAllByRole('button', { name: /New budget/ })[0]);
+	};
+
+	it('follows the period', async () => {
+		await openDrawer();
+		expect(days()).toEqual(['2026-11-01', '2026-11-30']);
+		await fireEvent.click(screen.getByRole('radio', { name: 'Quarterly' }));
+		expect(days()).toEqual(['2026-10-01', '2026-12-31']);
+		await fireEvent.click(screen.getByRole('radio', { name: 'Annual' }));
+		expect(days()).toEqual(['2026-01-01', '2026-12-31']);
+	});
+
+	it.each([
+		['First day', 'Previous month', '2026-10-01', ['2026-10-01', '2026-11-30']],
+		['Last day', 'Next month', '2026-12-31', ['2026-11-01', '2026-12-31']],
+	])('keeps the %s a person chose when the period changes, until the drawer opens again', async (field, turn, day, chosen) => {
+		await openDrawer();
+		await fireEvent.click(screen.getByRole('combobox', { name: new RegExp(field) }));
+		await fireEvent.click(screen.getByRole('button', { name: turn }));
+		await fireEvent.click(document.body.querySelector(`[aria-label="${day}"]`) as HTMLElement);
+		expect(days()).toEqual(chosen);
+		await fireEvent.click(screen.getByRole('radio', { name: 'Annual' }));
+		expect(days()).toEqual(chosen);
+		await fireEvent.click(screen.getAllByRole('button', { name: /New budget/, hidden: true })[0]);
+		expect(days()).toEqual(['2026-11-01', '2026-11-30']);
+	});
+
+	it('names the listed budgets that cut a month and have not ended', () => {
+		vi.useFakeTimers({ now: new Date('2026-09-20T12:00:00Z'), toFake: ['Date'] });
+		const cut = { ...budgets[0], id: 'b2', name: 'Mid month', period_start: '2026-09-15T00:00:00Z', period_end: '2026-10-15T00:00:00Z' };
+		const ended = { ...cut, id: 'b3', name: 'Last summer', period_start: '2026-06-15T00:00:00Z', period_end: '2026-07-15T00:00:00Z' };
+		const { rerender } = render(BudgetsPage, { props: { data: data({ budgets: { ok: true, value: [...budgets, cut, ended] } }), form: null } });
+		const warning = screen.getByText(/start or end partway through a month/).textContent;
+		expect(warning).toContain('partway through a month: Mid month. Metered costs');
+		return rerender({ data: data(), form: null }).then(() => {
+			expect(screen.queryByText(/start or end partway through a month/)).toBeNull();
+		});
+	});
+});
+
 // The tab strip names the open view, so no heading under it says it again.
 describe('the open tab', () => {
 	it('is named once, by the tab', () => {
