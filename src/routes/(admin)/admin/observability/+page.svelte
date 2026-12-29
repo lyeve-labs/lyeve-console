@@ -39,7 +39,7 @@
 
 <PageShell
 	title="Observability"
-	description="Check connection pool health and endpoint latency."
+	description={data.latency ? 'Check connection pool health and endpoint latency.' : 'Check connection pool health.'}
 	width="wide"
 >
 	{#snippet actions()}
@@ -110,73 +110,76 @@
 		{/if}
 	</Card>
 
-	<section class="flex flex-col gap-4">
-		<div class="flex items-center gap-2">
-			<SectionHeading level={2}>Latency rankings</SectionHeading>
-		</div>
+	{#if data.latency}
+		{@const latency = data.latency}
+		<section class="flex flex-col gap-4">
+			<div class="flex items-center gap-2">
+				<SectionHeading level={2}>Latency rankings</SectionHeading>
+			</div>
 
-		<ListToolbar label="Latency rankings">
-			{#snippet search()}
-				{#if data.latency.ok}
-					<span class="text-xs text-muted">{data.latency.value.total} endpoints tracked</span>
-				{/if}
-			{/snippet}
-			{#snippet filters()}
-				<!-- A depth is a page address. It replaces the entry in the history
-				     and keeps the reader where they were on the page. -->
-				<div id="latency-top" data-sveltekit-reset="false" data-sveltekit-replacestate>
-					<SegmentedControl label="Rows" labelHidden size="sm" options={topOptions} value={String(data.top)} />
-				</div>
-			{/snippet}
-		</ListToolbar>
-
-		{#if !data.latency.ok}
-			<GateNotice
-				gate={data.latency.gate}
-				title="the latency rankings"
-				absent="Latency rankings are not included in this build."
-			/>
-		{:else if data.latency.value.slowest.length === 0}
-			<EmptyState title="No latency data yet" description="Endpoints appear here after they serve requests.">
-				{#snippet iconSnippet()}
-					<Gauge size={ICON.lg} />
+			<ListToolbar label="Latency rankings">
+				{#snippet search()}
+					{#if latency.ok}
+						<span class="text-xs text-muted">{latency.value.total} endpoints tracked</span>
+					{/if}
 				{/snippet}
-			</EmptyState>
-		{:else}
-			<Table label="Latency rankings">
-				<thead>
-					<tr>
-						<th scope="col" class="w-8">#</th>
-						<th scope="col">Method</th>
-						<th scope="col">Path</th>
-						<th scope="col" class="text-right">Count</th>
-						<th scope="col" class="text-right">Min</th>
-						<th scope="col" class="text-right">Avg</th>
-						<th scope="col" class="text-right">P50</th>
-						<th scope="col" class="text-right">P95</th>
-						<th scope="col" class="text-right">P99</th>
-						<th scope="col" class="text-right">Max</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.latency.value.slowest as entry, i (`${entry.method} ${entry.path}`)}
+				{#snippet filters()}
+					<!-- A depth is a page address. It replaces the entry in the history
+					     and keeps the reader where they were on the page. -->
+					<div id="latency-top" data-sveltekit-reset="false" data-sveltekit-replacestate>
+						<SegmentedControl label="Rows" labelHidden size="sm" options={topOptions} value={String(data.top)} />
+					</div>
+				{/snippet}
+			</ListToolbar>
+
+			{#if !latency.ok}
+				<GateNotice
+					gate={latency.gate}
+					title="the latency rankings"
+					absent="Latency rankings are not included in this build."
+				/>
+			{:else if latency.value.slowest.length === 0}
+				<EmptyState title="No latency data yet" description="Endpoints appear here after they serve requests.">
+					{#snippet iconSnippet()}
+						<Gauge size={ICON.lg} />
+					{/snippet}
+				</EmptyState>
+			{:else}
+				<Table label="Latency rankings">
+					<thead>
 						<tr>
-							<td data-cell="nowrap"><span class="text-faint">{i + 1}</span></td>
-							<td><Badge tone="neutral">{entry.method}</Badge></td>
-							<td data-cell="nowrap" class="font-mono text-xs">{entry.path}</td>
-							<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{entry.count}</span></td>
-							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.min_us / 1000)}</td>
-							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.avg_us / 1000)}</td>
-							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.p50_us / 1000)}</td>
-							<td class="text-right">
-								<Badge tone={latencyVariant(entry.p95_us)}>{formatMillis(entry.p95_us / 1000)}</Badge>
-							</td>
-							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.p99_us / 1000)}</td>
-							<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.max_us / 1000)}</td>
+							<th scope="col" class="w-8">#</th>
+							<th scope="col">Method</th>
+							<th scope="col">Path</th>
+							<th scope="col" class="text-right">Count</th>
+							<th scope="col" class="text-right">Min</th>
+							<th scope="col" class="text-right">Avg</th>
+							<th scope="col" class="text-right">P50</th>
+							<th scope="col" class="text-right">P95</th>
+							<th scope="col" class="text-right">P99</th>
+							<th scope="col" class="text-right">Max</th>
 						</tr>
-					{/each}
-				</tbody>
-			</Table>
-		{/if}
-	</section>
+					</thead>
+					<tbody>
+						{#each latency.value.slowest as entry, i (`${entry.method} ${entry.path}`)}
+							<tr>
+								<td data-cell="nowrap"><span class="text-faint">{i + 1}</span></td>
+								<td><Badge tone="neutral">{entry.method}</Badge></td>
+								<td data-cell="nowrap" class="font-mono text-xs">{entry.path}</td>
+								<td data-cell="nowrap" class="text-right text-xs"><span class="text-faint">{entry.count}</span></td>
+								<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.min_us / 1000)}</td>
+								<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.avg_us / 1000)}</td>
+								<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.p50_us / 1000)}</td>
+								<td class="text-right">
+									<Badge tone={latencyVariant(entry.p95_us)}>{formatMillis(entry.p95_us / 1000)}</Badge>
+								</td>
+								<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.p99_us / 1000)}</td>
+								<td data-cell="nowrap" class="text-right font-mono text-xs">{formatMillis(entry.max_us / 1000)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</Table>
+			{/if}
+		</section>
+	{/if}
 </PageShell>
