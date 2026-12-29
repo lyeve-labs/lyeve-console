@@ -276,7 +276,7 @@ describe('the tenant delete question', () => {
 		expect(dialog).not.toBeNull();
 		expect(document.body.textContent).toContain('Delete Tenant 0?');
 		expect(dialog?.textContent).toContain(
-			'All of its data, users and media files are deleted. Any backups and exports of it stay in your storage until you remove them. This cannot be undone.',
+			'All of its data, users and media files are deleted. Any other files, such as backups, exports and audit log archives, stay in your storage until you remove them. This cannot be undone.',
 		);
 		expect((dialog?.querySelector('input[name="id"]') as HTMLInputElement).value).toBe('t0');
 		expect((dialog?.querySelector('input[name="confirmed"]') as HTMLInputElement).value).toBe('yes');
