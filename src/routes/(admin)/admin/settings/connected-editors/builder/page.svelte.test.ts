@@ -61,6 +61,7 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 			flows: null,
 			formsPreset: null,
 			sites: null,
+			canCreateServerKey: true,
 			...over,
 		} as never,
 		form: form as never,
@@ -598,6 +599,22 @@ describe('server keys', () => {
 		const rows = [...card().querySelectorAll('li')];
 		expect(rows[0]?.textContent).toContain('This server key does not support member sign-in. To let members sign in to this site, create a new server key below.');
 		expect(rows[1]?.textContent).not.toContain('member sign-in');
+	});
+
+	it('says a key with no role cannot read pages, and leaves out the sign-in line a new key settles too', () => {
+		const old = { ok: true, value: [{ ...KEYS.value[0], lacksRole: true, lacksSignIn: true }] };
+		render(Page, { props: props({ sites: SITES, serverKeys: old }) });
+		const row = card().querySelector('li');
+		expect(row?.textContent).toContain(SERVER_KEY_SAID.lacksRole);
+		expect(row?.textContent).not.toContain('member sign-in');
+	});
+
+	it('offers no form to a person who cannot create a server key, and says who can', () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canCreateServerKey: false }) });
+		expect(card().querySelector('button[type="submit"]')).toBeNull();
+		expect(card().querySelector('[name="site"]')).toBeNull();
+		expect(card().textContent).toContain(SERVER_KEY_SAID.needsRole);
+		expect(card().querySelectorAll('li')).toHaveLength(2);
 	});
 
 	it('asks first, naming the site and how long its current key keeps working', async () => {

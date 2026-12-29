@@ -15,6 +15,7 @@
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { refreshAll } from '$app/navigation';
 	import type { SubmitFunction } from '$app/forms';
 	import Globe from '@lucide/svelte/icons/globe';
 	import MapPin from '@lucide/svelte/icons/map-pin';
@@ -104,6 +105,9 @@
 			const closeFailed = result.type === 'failure' && result.data?.action === 'close';
 			if (result.type !== 'failure' || closeFailed) open = false;
 			await update();
+			// The region exists although the action failed, and a failure does
+			// not reload the list.
+			if (closeFailed) await refreshAll();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
 	};

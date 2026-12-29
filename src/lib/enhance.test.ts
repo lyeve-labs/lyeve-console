@@ -2,11 +2,11 @@ import { globSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 
-const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined }));
+const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined, destroy: vi.fn() }));
 vi.mock('$app/forms', () => ({
 	enhance: (_form: HTMLFormElement, submit: SubmitFunction) => {
 		kit.submit = submit;
-		return { destroy() {} };
+		return { destroy: kit.destroy };
 	},
 }));
 
@@ -42,6 +42,36 @@ describe('enhance', () => {
 
 	it('applies the result in place when the handler returns no callback', async () => {
 		expect(await post(() => {})).toEqual([{ navigate: false }]);
+	});
+
+	/*
+	 * A form writes `use:enhance={remove(row.name)}`, and Svelte hands the
+	 * action a new handler each time the value inside changes.
+	 */
+	it('runs the newest handler it was given', async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		const action = enhance({} as HTMLFormElement, first);
+		action.update(second);
+		await kit.submit!({ cancel: vi.fn() } as unknown as Parameters<SubmitFunction>[0]);
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledTimes(1);
+	});
+
+	it('finishes a post with the handler that started it', async () => {
+		const done = vi.fn(async () => {});
+		const action = enhance({} as HTMLFormElement, () => done);
+		const after = await kit.submit!({ cancel: vi.fn() } as unknown as Parameters<SubmitFunction>[0]);
+		const late = vi.fn();
+		action.update(late);
+		await (after as (opts: unknown) => Promise<void>)({ result: { type: 'success', status: 200 }, update: vi.fn() });
+		expect(done).toHaveBeenCalledTimes(1);
+		expect(late).not.toHaveBeenCalled();
+	});
+
+	it('takes its listener off with the form', () => {
+		enhance({} as HTMLFormElement).destroy();
+		expect(kit.destroy).toHaveBeenCalledTimes(1);
 	});
 
 	/*

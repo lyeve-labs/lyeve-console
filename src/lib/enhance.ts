@@ -12,11 +12,18 @@ import { applyingResult } from './unsaved.svelte.ts';
  * `navigate: false`, so the result applies to the page as it stands. A
  * redirect the action answers with is still followed, and a call that names
  * `navigate` itself keeps its choice.
+ *
+ * SvelteKit's `enhance` keeps the handler it was first given. A form that
+ * builds its handler from a value, such as `use:enhance={remove(row.name)}`,
+ * would go on naming the first value after the row changes, so `update` takes
+ * the handler Svelte passes when that value changes. A post already sent
+ * finishes with the handler that started it.
  */
 export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}) {
-	return kitEnhance(form, async (input) => {
+	let current = submit;
+	const { destroy } = kitEnhance(form, async (input) => {
 		let canceled = false;
-		const after = await submit({
+		const after = await current({
 			...input,
 			cancel: () => {
 				canceled = true;
@@ -33,4 +40,10 @@ export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}
 			});
 		};
 	});
+	return {
+		destroy,
+		update(next: SubmitFunction = () => {}) {
+			current = next;
+		},
+	};
 }

@@ -40,6 +40,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The sign-in form keeps the email and organization you typed when a sign-in is refused. A wrong password emptied the email.
+- Creating the first super admin shows only what is wrong now. A refusal from an earlier try stayed on the page beside the new message.
+- Data residency lists a region that was created but could not be closed to new tenants. It was missing until you reloaded the page.
+- The ranking weights stay in their boxes after you save them. The boxes were empty until you reloaded the page.
+- **Create server key** makes a key that can read the site's pages. It had no role, so the engine refused every page the site's server asked for. The page marks a server key that has no role, so you can replace it. An admin now needs the editor role as well to create one, because the engine lets only a super admin give a role they do not hold.
+- The New provider form on Storage opens with **Enabled** off, so you can test a provider before it receives uploads.
+- Content history no longer saves Selected types with no content type chosen. Clearing the last one while that mode was already on saved without an error, and no content type kept versions from then on.
+- A question or message about a row names the row as it is now. The question before a tag purge never named the tag you chose, a tenant enabled or disabled a second time showed the wrong message, and a renamed row kept its old name.
 - Saving a Google Cloud, Azure or local storage provider keeps its region. The form had no field for it, so every save erased a region set through the API, and uploads of a tenant that must stay in that region were then refused. The form now has an optional Region field for these three types.
 - A new budget's **First day** and **Last day** follow the period, so a quarterly or annual budget covers this quarter or year until you choose a day yourself. They stayed on the current month before. The form asks for whole months, because a budget counts a month's metered costs only when it covers the whole month. The Budgets page names each budget that starts or ends partway through a month and has not ended, so you can delete it and create it again with whole months.
 - The page editor under Customization keeps everything you have not saved when a save is refused or gets no answer. The blocks added since the last save were cleared before.

@@ -144,6 +144,8 @@ export interface ServerKey {
 	site: string;
 	key_id: string;
 	bound_at: string;
+	/** Whether the key holds no role, so the engine refuses it every page. Absent when the keys could not be read. */
+	lacksRole?: boolean;
 	/** Whether the key lacks a scope member sign-in needs. Absent when the keys could not be read. */
 	lacksSignIn?: boolean;
 }
@@ -169,6 +171,21 @@ export const SERVER_KEY_SCOPES = [
 	'builder.sheet:read',
 	MEMBERS_SCOPE,
 ] as const;
+
+/**
+ * The roles of a site's server key. The engine asks for a role with a rule on
+ * a content type as well as for the scope, and the builder writes its rules
+ * for the editor role. The scopes above hold the key to reading.
+ */
+export const SERVER_KEY_ROLES = ['editor'] as const;
+
+/** Who can create a server key. The engine lets a person give a key only the roles they hold, and a super admin any role. */
+export const SERVER_KEY_CREATORS = [...SERVER_KEY_ROLES, 'super_admin'];
+
+/** Whether a key was made with no role. A key's roles never change, so only a new key adds one. */
+export function lacksRole(key: APIKey): boolean {
+	return !key.roles?.length;
+}
 
 /** Whether a key was made without a scope member sign-in needs. A key's scopes never change, so only a new key adds one. */
 export function lacksSignIn(key: APIKey): boolean {
@@ -213,6 +230,8 @@ export const SERVER_KEY_SAID = {
 	replaced: 'The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
 	first: "Set the new key on the site's server and deploy it.",
 	lacksSignIn: 'This server key does not support member sign-in. To let members sign in to this site, create a new server key below.',
+	lacksRole: "This server key has no role, so the site's server cannot read its pages with it. Create a new server key below, then deploy it.",
+	needsRole: 'To create a server key, your account needs the editor role as well. Ask a super admin to give you the role or to create the key.',
 	label: 'Create server key',
 } as const;
 

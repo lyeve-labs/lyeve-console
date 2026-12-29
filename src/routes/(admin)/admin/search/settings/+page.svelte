@@ -26,7 +26,8 @@
 
 	// A rebuild reads every entry, so it can take a while.
 	const reindex = tracked(() => {});
-	const saveRanking = tracked(() => {});
+	// A reset empties the boxes, which reads as weights that were not kept.
+	const saveRanking = tracked(() => async ({ update }) => update({ reset: false }));
 
 	// Compared as text, so a reload that brings the same list, such as the one
 	// after a rule is saved, keeps the choices nobody has saved yet.

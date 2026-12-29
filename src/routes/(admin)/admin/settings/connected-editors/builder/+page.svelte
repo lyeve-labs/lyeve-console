@@ -556,30 +556,36 @@
 										<span class="text-fg">{site.label}</span>
 										<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
 									</div>
-									{#if key?.lacksSignIn}
+									{#if key?.lacksRole}
+										<p class="text-warn">{SERVER_KEY_SAID.lacksRole}</p>
+									{:else if key?.lacksSignIn}
 										<p class="text-warn">{SERVER_KEY_SAID.lacksSignIn}</p>
 									{/if}
 								</li>
 							{/each}
 						</ul>
-						<Select
-							id="server-key-site"
-							name="site"
-							label="Site"
-							placeholder="Choose a site"
-							bind:value={serverKeySite}
-							options={siteOptions}
-							searchable={siteOptions.length > 10}
-							class="w-full max-w-sm"
-							error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
-						/>
-						<div class="w-full max-w-sm">
-							<StepUpField id="server-key-step" {mfa} bind:value={serverKeySecret} error={answer.serverKeyStepUp} />
-						</div>
-						{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
-							<Alert tone="danger">{answer.serverKeyError}</Alert>
+						{#if data.canCreateServerKey}
+							<Select
+								id="server-key-site"
+								name="site"
+								label="Site"
+								placeholder="Choose a site"
+								bind:value={serverKeySite}
+								options={siteOptions}
+								searchable={siteOptions.length > 10}
+								class="w-full max-w-sm"
+								error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
+							/>
+							<div class="w-full max-w-sm">
+								<StepUpField id="server-key-step" {mfa} bind:value={serverKeySecret} error={answer.serverKeyStepUp} />
+							</div>
+							{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
+								<Alert tone="danger">{answer.serverKeyError}</Alert>
+							{/if}
+							<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online || !serverKeySecret}>{SERVER_KEY_SAID.label}</Button>
+						{:else}
+							<p class="text-sm text-muted">{SERVER_KEY_SAID.needsRole}</p>
 						{/if}
-						<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online || !serverKeySecret}>{SERVER_KEY_SAID.label}</Button>
 					{/if}
 				</form>
 			</Card>

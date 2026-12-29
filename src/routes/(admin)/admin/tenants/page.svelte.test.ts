@@ -83,6 +83,15 @@ describe('Tenants enable and disable', () => {
 		expect(forms.success).toHaveBeenLastCalledWith('Tenant 0 disabled.');
 	});
 
+	it('names the tenant and its state as they are at the second press, not as first drawn', async () => {
+		const { container, rerender } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
+		await rerender(props({ tenants: [{ ...tenants(1)[0], name: 'Renamed', enabled: false }] }));
+		const form = container.querySelector('form[action="?/toggle"]') as HTMLFormElement;
+		const after = (await forms.submits.get(form)?.({})) as (o: unknown) => Promise<void>;
+		await after({ result: { type: 'success' }, update: async () => {} });
+		expect(forms.success).toHaveBeenLastCalledWith('Renamed enabled.');
+	});
+
 	it('stops waiting when applying the result throws', async () => {
 		const { container, getByRole } = render(TenantsPage, { props: props({ tenants: tenants(1) }) });
 		const form = container.querySelector('form[action="?/toggle"]') as HTMLFormElement;

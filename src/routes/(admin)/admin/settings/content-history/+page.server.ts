@@ -40,6 +40,8 @@ export const load: PageServerLoad = async (event) => {
 	return { settings, usage, schemas, readsOlder: readsOlderVersions(entitlements) };
 };
 
+const CHOOSE_A_TYPE = 'Choose at least one content type, or keep history for all types.';
+
 /** A whole number from 0 to `max`, or null for anything else. */
 function wholeUpTo(raw: string, max: number): number | null {
 	const text = raw.trim();
@@ -66,7 +68,7 @@ function readChanges(form: FormData): { changes: Partial<HistorySettings>; field
 	if (form.get('schemas_sent') !== null) {
 		changes.schemas = form.getAll('schemas').map(String).filter(Boolean);
 		if (changes.history_mode === 'selected' && changes.schemas.length === 0) {
-			fields.schemas = 'Choose at least one content type, or keep history for all types.';
+			fields.schemas = CHOOSE_A_TYPE;
 		}
 	}
 	const numbers: [keyof HistorySettings & ('keep_days' | 'keep_versions' | 'activity_keep_days'), number, string][] = [
@@ -96,8 +98,17 @@ export const actions: Actions = {
 		if (Object.keys(fields).length > 0) return fail(400, { action: 'save', error: 'Check the highlighted fields.', fields });
 		// Nothing changed, so nothing is written.
 		if (Object.keys(changes).length === 0) return { action: 'save', saved: true };
+		const client = authedClient(event);
 		try {
-			await saveHistorySettings(authedClient(event), changes);
+			// The form posts the mode only when it changes, so an emptied
+			// selection is held against the stored one.
+			if (changes.schemas?.length === 0 && changes.history_mode === undefined) {
+				const { settings } = await readHistorySettings(client);
+				if (settings.history_mode === 'selected') {
+					return fail(400, { action: 'save', error: 'Check the highlighted fields.', fields: { schemas: CHOOSE_A_TYPE } });
+				}
+			}
+			await saveHistorySettings(client, changes);
 			return { action: 'save', saved: true };
 		} catch (err) {
 			// The environment changed after the page was read and now fixes a

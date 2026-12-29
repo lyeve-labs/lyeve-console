@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const authz = vi.hoisted(() => ({ requireRole: vi.fn(async (_event: unknown, _roles: string[]) => ({ id: 'u1', roles: ['super_admin'] })) }));
 vi.mock('#lib/server/authz.ts', async () => {
 	const { createClient } = await vi.importActual<typeof import('@lyeve-labs/client')>('@lyeve-labs/client');
-	return { authedClient: (event: { fetch: typeof fetch }) => createClient(event.fetch) };
+	return { authedClient: (event: { fetch: typeof fetch }) => createClient(event.fetch), requireRole: authz.requireRole };
 });
 
 import { actions, load } from './+page.server';
@@ -496,9 +497,30 @@ describe('server keys', () => {
 			serverKeyCreated: { site: SITE, name: 'Server key: Agency', raw_key: 'lyeve_secret', replaced: false },
 		});
 		const created = calls.find((c) => c.method === 'POST');
-		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: [], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null, password: 'mine' });
+		expect(created?.body).toEqual({ name: 'Server key: Agency', roles: ['editor'], schemas: [], scopes: [...SERVER_KEY_SCOPES], expires_at: null, password: 'mine' });
 		expect((created?.body as { scopes: string[] }).scopes).toEqual(expect.arrayContaining(['content.lyeve_builder_login:read', 'sites.members:write']));
 		expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', path: `${BASE}/sites/${SITE}/server-key`, body: { key_id: 'k9' } });
+	});
+
+	it('gives the key no scope that writes content, because its role could', () => {
+		expect(SERVER_KEY_SCOPES.filter((s) => s.startsWith('content') && !s.endsWith(':read'))).toEqual([]);
+	});
+
+	it('creates no key for a person who cannot give it the role it needs', async () => {
+		authz.requireRole.mockRejectedValueOnce(new Error('refused'));
+		const { event, calls } = act({ site: SITE, confirmed: 'yes', password: 'mine' }, { ...sites, [BIND]: BOUND });
+		await expect(actions.createServerKey(event)).rejects.toThrow('refused');
+		expect(authz.requireRole).toHaveBeenLastCalledWith(event, ['editor', 'super_admin']);
+		expect(calls).toEqual([]);
+	});
+
+	it.each([
+		[['admin'], false],
+		[['admin', 'editor'], true],
+		[['super_admin'], true],
+	])('says whether %j can create a server key', async (roles, can) => {
+		const { event } = loadEvent(LISTED, { roles });
+		expect(((await load(event)) as Record<string, unknown>).canCreateServerKey).toBe(can);
 	});
 
 	it('asks before it creates a key', async () => {
@@ -569,10 +591,20 @@ describe('server keys', () => {
 		const { event } = loadEvent({
 			...LISTED,
 			[`GET ${BASE}/server-keys`]: json({ server_keys: keys }),
-			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency', scopes: [...SERVER_KEY_SCOPES] }], total_count: 1 }),
+			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency', roles: ['editor'], scopes: [...SERVER_KEY_SCOPES] }], total_count: 1 }),
 		});
 		const out = (await load(event)) as Record<string, unknown>;
-		expect(out.serverKeys).toEqual({ ok: true, value: [{ ...keys[0], lacksSignIn: false }] });
+		expect(out.serverKeys).toEqual({ ok: true, value: [{ ...keys[0], lacksRole: false, lacksSignIn: false }] });
+	});
+
+	it.each([[[]], [undefined]])('marks a bound key whose roles are %j', async (roles) => {
+		const { event } = loadEvent({
+			...LISTED,
+			[`GET ${BASE}/server-keys`]: json({ server_keys: [{ site: SITE, key_id: 'k9', bound_at: '2026-11-18T09:00:00Z' }] }),
+			'GET /api/admin/api-keys': json({ data: [{ id: 'k9', name: 'Server key: Agency', roles, scopes: [...SERVER_KEY_SCOPES] }], total_count: 1 }),
+		});
+		const out = (await load(event)) as { serverKeys: { value: { lacksRole?: boolean }[] } };
+		expect(out.serverKeys.value.map((k) => k.lacksRole)).toEqual([true]);
 	});
 
 	it.each(['content.lyeve_builder_login:read', 'sites.members:write'])('marks a bound key made without %s', async (scope) => {
