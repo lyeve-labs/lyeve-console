@@ -37,6 +37,7 @@ function props({
 	env = { history: 'console', activity: 'console' },
 	readsOlder = false,
 	gate = null as unknown,
+	storedBytes = 16384,
 	form = null as unknown,
 } = {}) {
 	return {
@@ -49,7 +50,7 @@ function props({
 				value: {
 					commits: 120,
 					objects: 300,
-					stored_bytes: 16384,
+					stored_bytes: storedBytes,
 					logical_bytes: 65536,
 					legacy_rows: 40,
 					legacy_bytes: 2048,
@@ -166,6 +167,13 @@ describe('content history settings', () => {
 		expect(said(usage)).toContain('64.0 KB');
 		expect(said(usage)).toContain('75.0% less than full copies');
 		expect(said(usage)).toContain('120');
+	});
+
+	it('says how much more space versions take when they are larger than full copies', () => {
+		const { container } = render(Page, { props: props({ storedBytes: 98304 }) });
+		const usage = container.querySelector('[data-testid="history-usage"]') as HTMLElement;
+		expect(said(usage)).toContain('50.0% more than full copies');
+		expect(said(usage)).not.toContain('less than full copies');
 	});
 
 	it('says an older engine does not keep the settings, instead of failing', () => {

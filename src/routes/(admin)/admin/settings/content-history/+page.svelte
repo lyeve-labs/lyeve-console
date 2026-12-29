@@ -166,9 +166,12 @@
 	const deleteLabel = $derived(typeOptions.find((t) => t.value === deleteSchema)?.label ?? deleteSchema);
 
 	const usage = $derived(data.usage.ok ? data.usage.value : null);
-	const saved = $derived(
-		usage && usage.logical_bytes > 0 ? Math.max(0, 1 - usage.stored_bytes / usage.logical_bytes) : null,
-	);
+	// Short versions can take more space than full copies, and the line then says so.
+	const againstCopies = $derived.by(() => {
+		if (!usage || usage.logical_bytes <= 0) return undefined;
+		const saved = 1 - usage.stored_bytes / usage.logical_bytes;
+		return `${formatPercent(Math.abs(saved))} ${saved < 0 ? 'more' : 'less'} than full copies`;
+	});
 </script>
 
 <PageShell
@@ -366,7 +369,7 @@
 					<Stat
 						label="Stored"
 						value={formatBytes(usage.stored_bytes)}
-						sub={saved === null ? undefined : `${formatPercent(saved)} less than full copies`}
+						sub={againstCopies}
 					/>
 					<Stat label="As full copies" value={formatBytes(usage.logical_bytes)} sub="Size if every version were stored in full" />
 					<Stat
