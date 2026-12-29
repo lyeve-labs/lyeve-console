@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The sign-in form keeps the email and organization you typed when a sign-in is refused. A wrong password emptied the email.
 - Creating the first super admin shows only what is wrong now. A refusal from an earlier try stayed on the page beside the new message.
 - Data residency lists a region that was created but could not be closed to new tenants. It was missing until you reloaded the page.
 - The ranking weights stay in their boxes after you save them. The boxes were empty until you reloaded the page.

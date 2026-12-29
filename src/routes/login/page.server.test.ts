@@ -250,7 +250,7 @@ describe('signing in', () => {
 			fetch: vi.fn() as never,
 			cookies: mockCookies(),
 		}) as never);
-		expect(result).toEqual({ error: 'Enter your email and password.', tenant: '' });
+		expect(result).toEqual({ error: 'Enter your email and password.', email: '', tenant: '' });
 	});
 
 	// An adapter behind a proxy it was not told about cannot name the
@@ -380,7 +380,7 @@ describe('signing in', () => {
 		}) as never) as { status: number; data: { error: string } };
 
 		expect(result.status).toBe(503);
-		expect(result.data.error).toBe('The engine is unavailable, so you cannot sign in yet. Try again in a moment.');
+		expect(result.data).toEqual({ error: 'The engine is unavailable, so you cannot sign in yet. Try again in a moment.', email: 'a@b.co', tenant: '' });
 	});
 
 	// The engine rate-limits login at 5 attempts. Reporting that as a bad
@@ -420,6 +420,7 @@ describe('signing in', () => {
 
 		expect(result.status).toBe(503);
 		expect(result.data.error).toMatch(/unavailable/i);
+		expect(result.data).toMatchObject({ email: 'a@b.co' });
 	});
 
 	it('still reports a rejected credential as a rejected credential', async () => {
@@ -436,7 +437,7 @@ describe('signing in', () => {
 			cookies: mockCookies(),
 		}) as never);
 
-		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', email: 'a@b.co', tenant: '' });
 	});
 
 	// The engine asks for a challenge after three failures and pauses sign-in
@@ -695,7 +696,7 @@ describe('a sign-in the engine challenges', () => {
 
 		const result = await submit({ email: 'a@b.co', password: 'wrong' }, fetch);
 
-		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', email: 'a@b.co', tenant: '' });
 	});
 });
 
@@ -742,7 +743,7 @@ describe('naming the organization at sign-in', () => {
 
 		const result = await submit({ email: 'a@b.co', password: 'wrong', tenant: 'acme' }, fetch);
 
-		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: 'acme' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', email: 'a@b.co', tenant: 'acme' });
 	});
 
 	it('refuses a name the engine would not read, without calling it', async () => {
@@ -755,7 +756,7 @@ describe('naming the organization at sign-in', () => {
 
 		expect(result.status).toBe(400);
 		expect(result.data.error).toMatch(/short name your administrator gave you/);
-		expect(result.data.tenant).toBe('acme corp');
+		expect(result.data).toMatchObject({ email: 'a@b.co', tenant: 'acme corp' });
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
@@ -838,7 +839,7 @@ describe('a sign-in refused for too many attempts', () => {
 		const result = await refused(() =>
 			json({ error: 'Incorrect email or password.', code: 'AUTH_INVALID_CREDENTIALS', request_id: 'r1' }, 401)
 		);
-		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', tenant: '' });
+		expect(result).toEqual({ error: 'Incorrect email or password. After several failed attempts, sign-in pauses for a while.', email: 'a@b.co', tenant: '' });
 	});
 
 	it('names the minutes left on the console limit', async () => {
@@ -858,7 +859,7 @@ describe('a sign-in refused for too many attempts', () => {
 		for (let i = 0; i < 20; i++) last = await attempt();
 		expect(fetch).toHaveBeenCalledTimes(10);
 		expect(last?.status).toBe(429);
-		expect(last?.data).toEqual({ retryAfterMinutes: 1 });
+		expect(last?.data).toEqual({ retryAfterMinutes: 1, email: 'a@b.co', tenant: '' });
 	});
 
 	it('MFA step: names the minutes from Retry-After', async () => {

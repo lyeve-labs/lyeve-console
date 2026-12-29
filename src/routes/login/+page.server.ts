@@ -238,11 +238,15 @@ export const actions: Actions = {
 			return;
 		}
 
+		// What was typed goes back with every refusal, so nobody types it twice.
+		const email = String(form.get('email') ?? '');
+		const typed = String(form.get('tenant') ?? '').trim();
+
 		// Rate limit login attempts per IP to deter credential stuffing.
 		const ip = clientAddressOf(event);
 		const limit = checkRateLimit(ip);
 		if (!limit.allowed) {
-			return fail(429, { retryAfterMinutes: retryAfterMinutes(limit.retryAfterSec) });
+			return fail(429, { retryAfterMinutes: retryAfterMinutes(limit.retryAfterSec), email, tenant: typed });
 		}
 
 		if (crossDevice === 'start') return startCrossDeviceSignIn(event);
@@ -274,18 +278,16 @@ export const actions: Actions = {
 			redirect(302, returnTo(event.url));
 		}
 
-		const email = form.get('email') as string;
 		const password = form.get('password') as string;
 
-		const typed = String(form.get('tenant') ?? '').trim();
 		if (!email || !password) {
-			return { error: 'Enter your email and password.', tenant: typed };
+			return { error: 'Enter your email and password.', email, tenant: typed };
 		}
 		// Only the shape is checked. Whether the organization exists is never
 		// asked, and a wrong one is refused by the engine exactly as a wrong
 		// password is.
 		const organization = askedOrganization(form);
-		if (!organization.ok) return fail(400, { error: organization.error, tenant: typed });
+		if (!organization.ok) return fail(400, { error: organization.error, email, tenant: typed });
 
 		// The captcha plugin reads the token from the login body itself, so it
 		// travels beside the credentials rather than in a header. Absent until
@@ -334,12 +336,12 @@ export const actions: Actions = {
 					return fail(429, { retryAfterMinutes: retryAfterMinutes(answer.retryAfter), email, tenant: typed });
 				}
 				if (e.status >= 500) {
-					return fail(e.status, { error: SIGN_IN_UNAVAILABLE });
+					return fail(e.status, { error: SIGN_IN_UNAVAILABLE, email, tenant: typed });
 				}
 			} else {
-				return fail(503, { error: SIGN_IN_UNAVAILABLE });
+				return fail(503, { error: SIGN_IN_UNAVAILABLE, email, tenant: typed });
 			}
-			return { error: WRONG_CREDENTIALS, tenant: typed };
+			return { error: WRONG_CREDENTIALS, email, tenant: typed };
 		}
 
 		redirect(302, returnTo(event.url));
