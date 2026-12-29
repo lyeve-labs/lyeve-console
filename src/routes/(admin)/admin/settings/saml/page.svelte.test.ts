@@ -262,6 +262,17 @@ describe('the form', () => {
 		expect(said(container)).toContain('Edit it after creating to turn one off.');
 	});
 
+	// The server action stores the text before the equals sign as the field, so
+	// a hint in the other order has every mapping saved backward.
+	it('gives the mapping order the save reads, with an example', async () => {
+		render(SamlPage, { props: props() });
+		await fireEvent.click(screen.getByRole('button', { name: /new provider/i }));
+		const field = screen.getByLabelText('Attribute mapping');
+		const hint = document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+		expect(hint).toContain('field=claim');
+		expect(hint).toContain('such as email=mail');
+	});
+
 	it('shows the action error where the form is', () => {
 		const { container } = render(SamlPage, {
 			props: props({}, { error: 'Could not create the provider. Try again.' }),
