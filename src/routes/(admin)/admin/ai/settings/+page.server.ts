@@ -89,12 +89,12 @@ export const actions: Actions = {
 			return fail(400, { scope: 'config', key, error: 'Enter a duration in hours, minutes or seconds, such as 720h. The minimum is 1h.' });
 		}
 		try {
-			const result = await authedClient(event).put<ConfigRefusal>('/api/admin/config', {
+			const result = await authedClient(event).put<ConfigRefusal & { saved?: { value?: string }[] }>('/api/admin/config', {
 				values: { [key]: value },
 			});
 			const refusal = refusalOf(result);
 			if (refusal) return fail(409, { scope: 'config', key, error: refusal });
-			return { scope: 'config', key, success: true };
+			return { scope: 'config', key, success: true, value: result.saved?.[0]?.value ?? '' };
 		} catch (err) {
 			// The engine answers a save it refuses whole with 409 and the same
 			// refused list, with no error field to relay.

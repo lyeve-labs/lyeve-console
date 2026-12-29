@@ -143,7 +143,7 @@ describe('configuration save', () => {
 	});
 
 	it('sends one setting', async () => {
-		const put = vi.fn(async () => ({ saved: [{ key: 'STORAGE_DRIVER' }] }));
+		const put = vi.fn(async () => ({ saved: [{ key: 'STORAGE_DRIVER', value: 's3' }] }));
 		mockedCreateClient.mockReturnValue({ put } as never);
 
 		const result = await actions.save({
@@ -155,7 +155,20 @@ describe('configuration save', () => {
 		expect(put).toHaveBeenCalledWith('/api/admin/config', {
 			values: { STORAGE_DRIVER: 's3' },
 		});
-		expect(result).toEqual({ success: true, key: 'STORAGE_DRIVER' });
+		expect(result).toEqual({ success: true, key: 'STORAGE_DRIVER', value: 's3' });
+	});
+
+	it('never answers with a credential, even one the engine takes for a plain setting', async () => {
+		const put = vi.fn(async () => ({ saved: [{ key: 'RELAY_SIGNING', value: 'hunter2' }] }));
+		mockedCreateClient.mockReturnValue({ put } as never);
+
+		const result = await actions.save({
+			request: request({ key: 'RELAY_SIGNING', value: 'hunter2', secret: 'true' }),
+			fetch: vi.fn(),
+			cookies: authed(),
+		} as never);
+
+		expect(result).toEqual({ success: true, key: 'RELAY_SIGNING', value: '' });
 	});
 
 	// A blank secret is how the engine is told to unset one, so an empty
