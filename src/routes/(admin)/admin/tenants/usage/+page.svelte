@@ -225,7 +225,7 @@
 			/>
 			<Stat
 				size="sm"
-				label="Requests waiting"
+				label="Quota requests waiting"
 				value={data.requests.ok ? formatCount(waiting.length) : '?'}
 				tone={waiting.length > 0 ? 'warn' : 'neutral'}
 			/>
@@ -247,7 +247,7 @@
 			<SectionHeading level={2}>Usage this month</SectionHeading>
 			<p class="text-xs text-muted" data-testid="usage-scope">
 				API calls and bandwidth count requests made with an API key only. Requests from a signed-in
-				session are not counted.
+				session are not counted here.
 			</p>
 			{#if !data.usage.ok}
 				<GateNotice gate={data.usage.gate} title="what each tenant used" absent="Usage per tenant is not included in this build. The quotas below show their limits only." />
@@ -318,11 +318,16 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
+				<p class="text-xs text-muted" data-testid="quota-scope">
+					Requests count traffic with an API key, from a signed-in session or with no sign-in, but
+					only while a tenant has a request limit. Counting stops once the limit is reached.
+					Bandwidth counts requests made with an API key only.
+				</p>
 				<Table actions={isSuperAdmin} label="Quotas" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
-							<th scope="col">API calls</th>
+							<th scope="col">Requests</th>
 							<th scope="col">Storage</th>
 							<th scope="col">Bandwidth</th>
 							<th scope="col">Enforcement</th>
@@ -334,7 +339,8 @@
 					<tbody>
 						{#each data.quotas as q (q.id)}
 							{@const used = usageByTenant.get(q.tenant_id)}
-							{@const callPct = used ? usedPct(used.api_calls, q.requests_limit) : null}
+							{@const counted = q.requests_limit > 0 ? used?.requests_used : undefined}
+							{@const requestPct = counted === undefined ? null : usedPct(counted, q.requests_limit)}
 							{@const storePct = used ? usedPct(used.storage_bytes, q.storage_bytes_limit) : null}
 							{@const bandPct = used ? usedPct(used.bandwidth_bytes, q.bandwidth_bytes_limit) : null}
 							<tr>
@@ -352,12 +358,12 @@
 									{/if}
 								</td>
 								<td data-cell="nowrap">
-									<Badge tone={usageTone(callPct)}>
-										{callPct === null ? limitLabel(q.requests_limit) : `${callPct}%`}
+									<Badge tone={usageTone(requestPct)}>
+										{requestPct === null ? limitLabel(q.requests_limit) : `${requestPct}%`}
 									</Badge>
-									{#if used}
+									{#if counted !== undefined}
 										<div class="text-xs text-faint">
-											{formatCount(used.api_calls)} used
+											{formatCount(counted)} used
 										</div>
 									{/if}
 								</td>
@@ -447,7 +453,7 @@
 								</td>
 								<td class="text-xs text-faint">
 									{#if r.requests_limit}
-										<div>{formatCount(r.requests_limit)} API calls</div>
+										<div>{formatCount(r.requests_limit)} requests</div>
 									{/if}
 									{#if r.storage_bytes_limit}
 										<div>{formatBytes(r.storage_bytes_limit)} storage</div>
@@ -521,7 +527,7 @@
 		<input type="hidden" name="requests_limit" value={requestsLimit} />
 		<input type="hidden" name="storage_bytes_limit" value={keptBytes(storageGib, shownStorageGib, editing?.storage_bytes_limit ?? 0)} />
 		<input type="hidden" name="bandwidth_bytes_limit" value={keptBytes(bandwidthGib, shownBandwidthGib, editing?.bandwidth_bytes_limit ?? 0)} />
-		<NumberInput id="quota-requests" label="API calls a month" min={0} disabled={paidRefusal !== null} bind:value={requestsLimit} />
+		<NumberInput id="quota-requests" label="Requests a month" min={0} disabled={paidRefusal !== null} bind:value={requestsLimit} />
 		<div class="grid gap-4 sm:grid-cols-2">
 			<NumberInput id="quota-storage" label="Storage (GB)" min={0} disabled={paidRefusal !== null} bind:value={storageGib} />
 			<NumberInput id="quota-bandwidth" label="Bandwidth a month (GB)" min={0} disabled={paidRefusal !== null} bind:value={bandwidthGib} />
