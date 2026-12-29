@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The New provider form on Storage opens with **Enabled** off, so you can test a provider before it receives uploads.
 - Content history no longer saves Selected types with no content type chosen. Clearing the last one while that mode was already on saved without an error, and no content type kept versions from then on.
 - A question or message about a row names the row as it is now. The question before a tag purge never named the tag you chose, a tenant enabled or disabled a second time showed the wrong message, and a renamed row kept its old name.
 - Saving a Google Cloud, Azure or local storage provider keeps its region. The form had no field for it, so every save erased a region set through the API, and uploads of a tenant that must stay in that region were then refused. The form now has an optional Region field for these three types.

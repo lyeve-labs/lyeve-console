@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup } from '@testing-library/svelte';
+import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
@@ -53,6 +53,26 @@ describe('Storage controls by role', () => {
 
 		const admin = render(StoragePage, { props: props({ providers: [], canConfigure: false }) });
 		expect(admin.queryByRole('button', { name: /new provider/i })).toBeNull();
+	});
+});
+
+// A provider that is on takes uploads as soon as it is saved, and the page
+// says to test one first.
+describe('the New provider form', () => {
+	const enabled = () => (document.querySelector('input[type="hidden"][name="enabled"]') as HTMLInputElement).value;
+
+	it('opens with Enabled off', async () => {
+		const { getByRole } = render(StoragePage, { props: props() });
+		await fireEvent.click(getByRole('button', { name: /new provider/i }));
+		expect(enabled()).toBe('false');
+	});
+
+	it('opens with Enabled off after an enabled provider was edited', async () => {
+		const { getByRole } = render(StoragePage, { props: props() });
+		await fireEvent.click(getByRole('button', { name: 'Edit Uploads bucket' }));
+		expect(enabled()).toBe('true');
+		await fireEvent.click(getByRole('button', { name: /new provider/i }));
+		expect(enabled()).toBe('false');
 	});
 });
 

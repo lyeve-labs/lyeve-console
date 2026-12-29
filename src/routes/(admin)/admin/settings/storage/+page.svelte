@@ -74,7 +74,7 @@
 	let values = $state<Record<string, string>>(providerValues());
 	let useSSL = $state(true);
 	let pathStyle = $state(false);
-	let enabled = $state(true);
+	let enabled = $state(false);
 	let priority = $state(0);
 	let publicUnsigned = $state(false);
 
@@ -88,7 +88,9 @@
 		values = providerValues();
 		useSSL = true;
 		pathStyle = false;
-		enabled = true;
+		// A provider takes uploads as soon as it is saved with Enabled on, so a
+		// new one waits until it has been tested.
+		enabled = false;
 		priority = 0;
 		publicUnsigned = false;
 		failure.opened();
