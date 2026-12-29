@@ -178,6 +178,27 @@ describe('content history save', () => {
 		expect(engine.put).not.toHaveBeenCalled();
 	});
 
+	it('refuses to empty the selection while the stored mode is Selected types', async () => {
+		routeReads(SETTINGS);
+		const out = (await actions.save(formEvent({ schemas_sent: '1' }))) as Failed;
+		expect(out.status).toBe(400);
+		expect(out.data.fields?.schemas).toMatch(/at least one content type/);
+		expect(engine.put).not.toHaveBeenCalled();
+	});
+
+	it('empties the selection while the stored mode keeps no selection', async () => {
+		routeReads({ ...SETTINGS, settings: { ...SETTINGS.settings, history_mode: 'all' } });
+		expect(await actions.save(formEvent({ schemas_sent: '1' }))).toEqual({ action: 'save', saved: true });
+		expect(engine.put).toHaveBeenCalledWith('/api/admin/content/history/settings', { schemas: [] });
+	});
+
+	it('writes no empty selection when the stored mode cannot be read', async () => {
+		routeReads(new ApiError(503, 'database unavailable'));
+		const out = (await actions.save(formEvent({ schemas_sent: '1' }))) as Failed;
+		expect(out.data.error).toBe('Could not save content history settings. Try again.');
+		expect(engine.put).not.toHaveBeenCalled();
+	});
+
 	it('sends the retention values as whole numbers, with 0 for no limit', async () => {
 		await actions.save(
 			formEvent({ keep_days: '0', keep_versions: '25', activity: 'off', activity_keep_days: '180' }),
