@@ -270,6 +270,51 @@ describe('What the usage figures count', () => {
 		const { getByTestId } = render(UsagePage, { props: props() });
 		const line = said(getByTestId('usage-scope'));
 		expect(line).toContain('requests made with an API key only');
-		expect(line).toContain('Requests from a signed-in session are not counted.');
+		expect(line).toContain('Requests from a signed-in session are not counted in this table.');
+	});
+});
+
+describe('The request limit of a quota', () => {
+	const quota = {
+		id: 'q-acme',
+		tenant_id: 'acme',
+		requests_limit: 4,
+		storage_bytes_limit: 0,
+		bandwidth_bytes_limit: 0,
+		is_hard_limit: true,
+		block_on_exceeded: true,
+		grace_period_hours: 0,
+		warn_at_pct_80: true,
+		warn_at_pct_90: true,
+		blocked_at: '2026-12-20T10:00:00Z',
+	};
+	const used = { tenant_id: 'acme', billing_period: '2026-12', api_calls: 0, storage_bytes: 0, bandwidth_bytes: 0, content_count: 0, media_count: 0 };
+
+	function requestsCell(limit: number, usage: Record<string, unknown>): string {
+		const { getByRole } = render(UsagePage, {
+			props: props({ quotas: [{ ...quota, requests_limit: limit }], quotaTotal: 1, usage: { ok: true, value: [usage] } }),
+		});
+		const table = getByRole('region', { name: 'Quotas' });
+		const column = [...table.querySelectorAll('thead th')].findIndex((th) => said(th as HTMLElement).trim() === 'Requests');
+		return said(table.querySelectorAll('tbody tr td')[column] as HTMLElement).trim();
+	}
+
+	it('is set against every request the quota counted, not the API-key ones', () => {
+		const cell = requestsCell(4, { ...used, api_calls: 1, requests_used: 4 });
+		expect(cell).toContain('100%');
+		expect(cell).toContain('4 used');
+	});
+
+	it('shows no count for a tenant without a request limit, because none is kept', () => {
+		expect(requestsCell(0, { ...used, api_calls: 72, requests_used: 0 })).toBe('Unchecked');
+	});
+
+	it('shows the limit alone when the engine does not report the count', () => {
+		expect(requestsCell(4, { ...used, api_calls: 72 })).toBe('4');
+	});
+
+	it('says which requests the quota counts', () => {
+		const { getByTestId } = render(UsagePage, { props: props({ quotas: [quota], quotaTotal: 1 }) });
+		expect(said(getByTestId('quota-scope'))).toContain('Requests include those from a signed-in session');
 	});
 });

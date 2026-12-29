@@ -73,7 +73,14 @@ export function requesterName(id: string, people: Readonly<Record<string, string
 export interface TenantUsage {
 	tenant_id: string;
 	billing_period: string;
+	/** Requests made with an API key only. */
 	api_calls: number;
+	/**
+	 * Every request the tenant's quota counted, signed-in ones included, which
+	 * is the count its request limit is enforced against. It moves only while
+	 * the tenant has a request limit, and engines before 0.58.0 leave it out.
+	 */
+	requests_used?: number;
 	storage_bytes: number;
 	bandwidth_bytes: number;
 	content_count: number;
@@ -244,7 +251,7 @@ export function hasAnyLimit(q: Quota): boolean {
 export function uncheckedDimensions(q: Quota): string[] {
 	if (!hasAnyLimit(q)) return [];
 	const out: string[] = [];
-	if (q.requests_limit <= 0) out.push('API calls');
+	if (q.requests_limit <= 0) out.push('requests');
 	if (q.storage_bytes_limit <= 0) out.push('storage');
 	if (q.bandwidth_bytes_limit <= 0) out.push('bandwidth');
 	return out;
