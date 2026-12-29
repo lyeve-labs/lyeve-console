@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
-import { authedClient } from '#lib/server/authz.ts';
+import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning, runs } from '#lib/plugins.ts';
 import { forbiddenText, gateOf, GATE_OK, isOutage, section, type Gate, type Section } from '#lib/api/gate.ts';
@@ -29,10 +29,13 @@ import {
 	WITHHELD,
 	STATIC_SITES_REFUSED,
 	FORM_KEY_SAID,
+	SERVER_KEY_CREATORS,
+	SERVER_KEY_ROLES,
 	SERVER_KEY_SAID,
 	SERVER_KEY_SCOPES,
 	SITE_NOT_FOUND,
 	bindServerKey,
+	lacksRole,
 	lacksSignIn,
 	listServerKeys,
 	namedServerKeys,
@@ -104,6 +107,7 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null as Section<boolean> | null,
 			sites: null as Section<SiteOption[]> | null,
 			serverKeys: null as Section<ServerKey[]> | null,
+			canCreateServerKey: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -133,7 +137,7 @@ export const load: PageServerLoad = async (event) => {
 			if (!live) return bound;
 			return bound.flatMap((b) => {
 				const key = live.get(b.key_id);
-				return key ? [{ ...b, lacksSignIn: lacksSignIn(key) }] : [];
+				return key ? [{ ...b, lacksRole: lacksRole(key), lacksSignIn: lacksSignIn(key) }] : [];
 			});
 		}),
 		'Could not load server keys.',
@@ -157,6 +161,7 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null,
 			sites: null,
 			serverKeys: null,
+			canCreateServerKey: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -174,6 +179,7 @@ export const load: PageServerLoad = async (event) => {
 		formsPreset: formsPreset ? await formsPreset : null,
 		sites: await sites,
 		serverKeys: await serverKeys,
+		canCreateServerKey: SERVER_KEY_CREATORS.some((r) => user.roles.includes(r)),
 		// Which confirmation creating a server key asks for.
 		mfaEnrolled: await mfa,
 	};
@@ -299,6 +305,7 @@ export const actions: Actions = {
 	createServerKey: asked(
 		{ question: 'Create a new server key for this site?', detail: SERVER_KEY_SAID.detail, label: SERVER_KEY_SAID.label },
 		async (event) => {
+			await requireRole(event, SERVER_KEY_CREATORS);
 			const form = await event.request.formData();
 			const site = String(form.get('site') ?? '').trim();
 			if (!site) return fail(400, { serverKeyError: SERVER_KEY_SAID.chooseSite });
@@ -321,7 +328,7 @@ export const actions: Actions = {
 				previous = bound.find((k) => k.site === site)?.key_id;
 				created = await createKey(client, {
 					name: serverKeyName(name),
-					roles: [],
+					roles: [...SERVER_KEY_ROLES],
 					schemas: [],
 					scopes: [...SERVER_KEY_SCOPES],
 					expires_at: null,
