@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A question or message about a row names the row as it is now. The question before a tag purge never named the tag you chose, a tenant enabled or disabled a second time showed the wrong message, and a renamed row kept its old name.
 - Saving a Google Cloud, Azure or local storage provider keeps its region. The form had no field for it, so every save erased a region set through the API, and uploads of a tenant that must stay in that region were then refused. The form now has an optional Region field for these three types.
 - A new budget's **First day** and **Last day** follow the period, so a quarterly or annual budget covers this quarter or year until you choose a day yourself. They stayed on the current month before. The form asks for whole months, because a budget counts a month's metered costs only when it covers the whole month. The Budgets page names each budget that starts or ends partway through a month and has not ended, so you can delete it and create it again with whole months.
 - The page editor under Customization keeps everything you have not saved when a save is refused or gets no answer. The blocks added since the last save were cleared before.

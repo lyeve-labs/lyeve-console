@@ -2,7 +2,22 @@
 import { render, cleanup, screen, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+// enhance keeps each form's submit handler, so a case can run the one a purge
+// would run and read the question it asks.
+const forms = vi.hoisted(() => ({
+	submits: new Map<HTMLFormElement, (input: unknown) => unknown>(),
+	confirm: vi.fn(async () => false),
+}));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+vi.mock('@lyeve-labs/ui-kit', async (original) => ({
+	...(await original<typeof import('@lyeve-labs/ui-kit')>()),
+	confirm: forms.confirm,
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import RulesPage from './+page.svelte';
@@ -143,6 +158,21 @@ describe('purge by tag', () => {
 		expect(button.disabled).toBe(false);
 		expect(posted()).toBe('kiosk_notice');
 		expect(button.form?.getAttribute('action')).toBe('?/purge');
+	});
+
+	it('names the chosen tag in the question, and the next one after a change', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice']]) });
+		const form = (screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement).form as HTMLFormElement;
+		for (const tag of ['kiosk_notice', 'posts']) {
+			await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+			await fireEvent.click(screen.getByRole('option', { name: tag }));
+			await forms.submits.get(form)?.({ cancel: vi.fn(), formData: new FormData() });
+			expect(forms.confirm).toHaveBeenLastCalledWith(
+				`Purge the responses tagged ${tag}?`,
+				expect.any(String),
+				expect.objectContaining({ confirmLabel: 'Purge' }),
+			);
+		}
 	});
 
 	it('draws no tag field when no rule has a tag', () => {
