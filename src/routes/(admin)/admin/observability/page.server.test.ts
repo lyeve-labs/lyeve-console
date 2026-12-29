@@ -64,6 +64,20 @@ describe('observability load', () => {
 		expect(result).not.toHaveProperty('logTail');
 	});
 
+	// The engine answers the latency rankings to a super admin alone, so an
+	// admin's page neither asks for them nor shows a section that can only fail.
+	it('reads the latency rankings for a super admin and for no other role', async () => {
+		const latency = vi.fn(() => json({ slowest: [], total: 7 }));
+		const routes = { ...views, '/debug/latency': latency };
+		const forAdmin = (await load(loadEvent(routes, ['admin']))) as Loaded;
+		expect(forAdmin.latency).toBeNull();
+		expect(forAdmin.poolHealth.ok).toBe(true);
+		expect(latency).not.toHaveBeenCalled();
+
+		const forSuperAdmin = (await load(loadEvent(routes, ['admin', 'super_admin']))) as Loaded;
+		expect(forSuperAdmin.latency).toEqual({ ok: true, value: { slowest: [], total: 7 } });
+	});
+
 	it('refuses a role below admin before any read', async () => {
 		await expect(load(loadEvent(views, ['editor']))).rejects.toMatchObject({
 			status: 403,

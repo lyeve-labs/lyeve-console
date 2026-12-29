@@ -112,6 +112,13 @@ describe('Page shape', () => {
 		expect(getAllByRole('button', { name: /refresh/i })).toHaveLength(1);
 	});
 
+	it('shows the pool alone when the session may not read the rankings', () => {
+		const { container } = render(ObservabilityPage, { props: props({ latency: null }) });
+		expect(container.textContent).toContain('Connection pool');
+		expect(container.textContent).not.toMatch(/latency rankings|endpoint latency/i);
+		expect(container.querySelector('#latency-top')).toBeNull();
+	});
+
 	it('keeps the row count in the rankings toolbar', () => {
 		const { container } = render(ObservabilityPage, { props: props({ latency: ok({ slowest: [], total: 7 }) }) });
 		const bar = [...container.querySelectorAll('[role="toolbar"]')].find((el) => el.getAttribute('aria-label') === 'Latency rankings');

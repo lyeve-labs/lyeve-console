@@ -71,13 +71,17 @@ export const load: PageServerLoad = async (event) => {
 
 	const client = authedClient(event);
 
+	// The rankings time every tenant's requests, so the engine answers them to a
+	// super admin alone. The page leaves the section out for anyone else.
+	const superAdmin = user.roles.includes('super_admin');
+
 	// The row count is a query parameter, so the ranking a person is looking at
 	// is a link, and refreshing the page keeps the depth they chose.
 	const top = latencyTop(url.searchParams.get('top'));
 
 	const [poolHealth, latency, views] = await Promise.all([
 		section(client.get<PoolHealth>('/api/admin/pool/health'), FAILED.pool),
-		section(client.get<LatencyResponse>(`/api/admin/debug/latency?top=${top}`), FAILED.latency),
+		superAdmin ? section(client.get<LatencyResponse>(`/api/admin/debug/latency?top=${top}`), FAILED.latency) : null,
 		readGoroutineEngine(client),
 	]);
 
