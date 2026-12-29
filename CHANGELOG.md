@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The ranking weights stay in their boxes after you save them. The boxes were empty until you reloaded the page.
 - **Create server key** makes a key that can read the site's pages. It had no role, so the engine refused every page the site's server asked for. The page marks a server key that has no role, so you can replace it. An admin now needs the editor role as well to create one, because the engine lets only a super admin give a role they do not hold.
 - The New provider form on Storage opens with **Enabled** off, so you can test a provider before it receives uploads.
 - Content history no longer saves Selected types with no content type chosen. Clearing the last one while that mode was already on saved without an error, and no content type kept versions from then on.

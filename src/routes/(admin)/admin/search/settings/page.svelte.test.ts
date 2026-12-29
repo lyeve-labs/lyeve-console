@@ -114,6 +114,17 @@ describe('Search settings', () => {
 		expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 	});
 
+	// SvelteKit resets a form after a success, which empties boxes whose values
+	// were set by the page rather than written in its markup.
+	it('keeps the saved weights in their boxes', async () => {
+		const { container } = render(SettingsPage, { props: { data: data() as never, form: null } });
+		const form = container.querySelector('form[action="?/ranking"]') as HTMLFormElement;
+		const after = await send(form);
+		const update = vi.fn(async () => {});
+		await after({ result: { type: 'success' }, update });
+		expect(update).toHaveBeenCalledWith(expect.objectContaining({ reset: false }));
+	});
+
 	it('offers no weights and no Save when the ranking read failed', () => {
 		const { getByText, queryByLabelText } = render(SettingsPage, {
 			props: { data: data({ ranking: { ok: false, gate: { state: 'unavailable' } } }) as never, form: null },
