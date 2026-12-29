@@ -76,8 +76,8 @@ export interface TenantUsage {
 	/** Requests made with an API key only. */
 	api_calls: number;
 	/**
-	 * Every request the tenant's quota counted, signed-in ones included, which
-	 * is the count its request limit is enforced against. It moves only while
+	 * Every request the tenant's quota counted, with an API key or not, which is
+	 * the count its request limit is enforced against. It moves only while
 	 * the tenant has a request limit, and engines before 0.58.0 leave it out.
 	 */
 	requests_used?: number;
@@ -280,8 +280,11 @@ export function usageTone(pct: number | null): StatusTone {
 	return 'success';
 }
 
-/** A limit as written, with zero spelled out rather than shown as a number. */
+/**
+ * A limit that stands where a share cannot be worked out. It says it is the
+ * limit, so it never reads as the amount used, and zero is spelled out.
+ */
 export function limitLabel(limit: number, asBytes = false): string {
 	if (limit <= 0) return 'Unchecked';
-	return asBytes ? formatBytes(limit) : formatCount(limit);
+	return `Limit ${asBytes ? formatBytes(limit) : formatCount(limit)}`;
 }

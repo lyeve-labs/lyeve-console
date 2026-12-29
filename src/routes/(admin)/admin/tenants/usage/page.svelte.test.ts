@@ -270,7 +270,7 @@ describe('What the usage figures count', () => {
 		const { getByTestId } = render(UsagePage, { props: props() });
 		const line = said(getByTestId('usage-scope'));
 		expect(line).toContain('requests made with an API key only');
-		expect(line).toContain('Requests from a signed-in session are not counted in this table.');
+		expect(line).toContain('Requests from a signed-in session are not counted here.');
 	});
 });
 
@@ -290,9 +290,9 @@ describe('The request limit of a quota', () => {
 	};
 	const used = { tenant_id: 'acme', billing_period: '2026-12', api_calls: 0, storage_bytes: 0, bandwidth_bytes: 0, content_count: 0, media_count: 0 };
 
-	function requestsCell(limit: number, usage: Record<string, unknown>): string {
+	function requestsCell(limit: number, usage?: Record<string, unknown>): string {
 		const { getByRole } = render(UsagePage, {
-			props: props({ quotas: [{ ...quota, requests_limit: limit }], quotaTotal: 1, usage: { ok: true, value: [usage] } }),
+			props: props({ quotas: [{ ...quota, requests_limit: limit }], quotaTotal: 1, usage: usage ? { ok: true, value: [usage] } : { ok: false, gate: { state: 'unavailable' } } }),
 		});
 		const table = getByRole('region', { name: 'Quotas' });
 		const column = [...table.querySelectorAll('thead th')].findIndex((th) => said(th as HTMLElement).trim() === 'Requests');
@@ -309,12 +309,26 @@ describe('The request limit of a quota', () => {
 		expect(requestsCell(0, { ...used, api_calls: 72, requests_used: 0 })).toBe('Unchecked');
 	});
 
+	// Lowering a limit leaves the month's count where it was.
+	it('shows a count above a limit that was lowered', () => {
+		const cell = requestsCell(4, { ...used, requests_used: 121 });
+		expect(cell).toContain('3025%');
+		expect(cell).toContain('121 used');
+	});
+
+	it('names the limit as one when the usage read failed', () => {
+		expect(requestsCell(100_000)).toBe('Limit 100,000');
+	});
+
 	it('shows the limit alone when the engine does not report the count', () => {
-		expect(requestsCell(4, { ...used, api_calls: 72 })).toBe('4');
+		expect(requestsCell(4, { ...used, api_calls: 72 })).toBe('Limit 4');
 	});
 
 	it('says which requests the quota counts', () => {
 		const { getByTestId } = render(UsagePage, { props: props({ quotas: [quota], quotaTotal: 1 }) });
-		expect(said(getByTestId('quota-scope'))).toContain('Requests include those from a signed-in session');
+		const line = said(getByTestId('quota-scope'));
+		expect(line).toContain('Requests count traffic with an API key, from a signed-in session or with no sign-in');
+		expect(line).toContain('Counting stops once the limit is reached.');
+		expect(line).toContain('Bandwidth counts requests made with an API key only.');
 	});
 });

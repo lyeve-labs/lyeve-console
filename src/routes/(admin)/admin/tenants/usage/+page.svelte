@@ -225,7 +225,7 @@
 			/>
 			<Stat
 				size="sm"
-				label="Requests waiting"
+				label="Quota requests waiting"
 				value={data.requests.ok ? formatCount(waiting.length) : '?'}
 				tone={waiting.length > 0 ? 'warn' : 'neutral'}
 			/>
@@ -247,7 +247,7 @@
 			<SectionHeading level={2}>Usage this month</SectionHeading>
 			<p class="text-xs text-muted" data-testid="usage-scope">
 				API calls and bandwidth count requests made with an API key only. Requests from a signed-in
-				session are not counted in this table.
+				session are not counted here.
 			</p>
 			{#if !data.usage.ok}
 				<GateNotice gate={data.usage.gate} title="what each tenant used" absent="Usage per tenant is not included in this build. The quotas below show their limits only." />
@@ -319,9 +319,9 @@
 				</EmptyState>
 			{:else}
 				<p class="text-xs text-muted" data-testid="quota-scope">
-					Requests include those from a signed-in session, so they can be higher than the API calls
-					above. They are counted only while a tenant has a request limit, and the count stops at
-					that limit.
+					Requests count traffic with an API key, from a signed-in session or with no sign-in, but
+					only while a tenant has a request limit. Counting stops once the limit is reached.
+					Bandwidth counts requests made with an API key only.
 				</p>
 				<Table actions={isSuperAdmin} label="Quotas" class={RAISE_PINNED_CELL}>
 					<thead>
