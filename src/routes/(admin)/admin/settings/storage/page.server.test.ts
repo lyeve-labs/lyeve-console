@@ -57,6 +57,11 @@ describe('loading the page', () => {
 		expect(await load(loadEvent(json({ providers: report })))).toMatchObject({ providers: [{ id: 'p1' }], health: report, gate: { state: 'ok' } });
 	});
 
+	it("returns the region the tenant's uploads are pinned to, and none from an engine that does not report one", async () => {
+		expect(await load(loadEvent(json({ providers: [], region: 'eu-west-1' })))).toMatchObject({ region: 'eu-west-1' });
+		expect(await load(loadEvent(json({ providers: [] })))).toMatchObject({ region: '' });
+	});
+
 	it('still lists the providers when the health report fails', async () => {
 		expect(await load(loadEvent(OUTAGE))).toMatchObject({ providers: [{ id: 'p1' }], health: null, gate: { state: 'ok' } });
 	});

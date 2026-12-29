@@ -8,8 +8,8 @@ import {
 	createProvider,
 	deleteProvider,
 	providerBodyFrom,
+	readHealth,
 	updateProvider,
-	listHealth,
 	listProviders,
 	testMessage,
 	testPassed,
@@ -30,21 +30,23 @@ export const load: PageServerLoad = async (event) => {
 	const client = authedClient(event);
 	let providers: StorageProvider[] = [];
 	let health: ProviderHealth[] | null = null;
+	let region = '';
 	// The shell says why the page is unavailable while its plugin does not run.
 	let gate: Gate = notRunning(plugins, PLUGIN.storage) ? { state: 'absent' } : GATE_OK;
 	if (gate.state === 'ok') {
 		try {
 			// The list still shows without the health report, and the page says
 			// the report is missing.
-			const [list, report] = await Promise.all([listProviders(client), listHealth(client).catch(() => null)]);
+			const [list, report] = await Promise.all([listProviders(client), readHealth(client).catch(() => null)]);
 			providers = rowsOf(list);
-			health = report;
+			health = report?.providers ?? null;
+			region = report?.region ?? '';
 		} catch (err) {
 			gate = gateOf(err, 'Could not load storage providers.');
 		}
 	}
 
-	return { providers, health, gate, canConfigure };
+	return { providers, health, region, gate, canConfigure };
 };
 
 export const actions: Actions = {
