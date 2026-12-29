@@ -245,6 +245,21 @@ export interface ProviderField {
 }
 
 /**
+ * The region of a type whose driver needs none. The plugin still matches it
+ * against the region a tenant is pinned to, and a save without it erases the
+ * stored one.
+ */
+function optionalRegion(place: string): ProviderField {
+	return {
+		key: 'region',
+		label: 'Region',
+		hint: `Optional. The region the ${place} is in. A tenant whose uploads must stay in one region uses only providers set to exactly that region.`,
+		required: false,
+		placeholder: 'eu-west-1',
+	};
+}
+
+/**
  * What each provider type asks for. It mirrors what the plugin refuses to
  * create without, so the form never offers a save the engine will reject for
  * a missing field.
@@ -268,11 +283,13 @@ export const PROVIDER_FIELDS: Readonly<Record<ProviderType, readonly ProviderFie
 	],
 	gcs: [
 		{ key: 'bucket', label: 'Bucket', hint: 'The Cloud Storage bucket objects are written to.', required: true },
+		optionalRegion('bucket'),
 		{ key: 'secret_key', label: 'Service account key', hint: 'The service account JSON, with Storage Object Admin on this bucket. Stored encrypted.', required: true, secret: true, multiline: true },
 		{ key: 'cdn_base_url', label: 'CDN base URL', hint: 'Optional. A CDN in front of the bucket.', required: false },
 	],
 	azure_blob: [
 		{ key: 'bucket', label: 'Container', hint: 'The blob container objects are written to.', required: true },
+		optionalRegion('container'),
 		{ key: 'access_key', label: 'Storage account name', hint: 'The account the container belongs to.', required: true },
 		{ key: 'secret_key', label: 'Account key', hint: 'One of the account access keys. Stored encrypted.', required: true, secret: true },
 		// The plugin stores what a save sends, so an endpoint missing from the
@@ -282,6 +299,7 @@ export const PROVIDER_FIELDS: Readonly<Record<ProviderType, readonly ProviderFie
 	],
 	local: [
 		{ key: 'endpoint', label: 'Directory', hint: 'A directory on the engine host, absolute or relative to where it runs. Replicas need it on shared storage.', required: true, placeholder: '/var/lib/lyeve/uploads' },
+		optionalRegion('directory'),
 		{ key: 'cdn_base_url', label: 'Public base URL', hint: 'Optional. Where a CDN or web server serves this directory.', required: false, placeholder: 'https://files.example.com' },
 	],
 };

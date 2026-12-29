@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Saving a Google Cloud, Azure or local storage provider keeps its region. The form had no field for it, so every save erased a region set through the API, and uploads of a tenant that must stay in that region were then refused. The form now has an optional Region field for these three types.
 - The page editor under Customization keeps everything you have not saved when a save is refused or gets no answer. The blocks added since the last save were cleared before.
 - A logo or tab icon address you typed stays in its field when its save is refused, or when you save another form on the Customization page.
 - The Quotas table compares a tenant's request limit with every request its quota counted, with an API key or not. It counted only requests made with an API key, so a blocked tenant could show 0 used. The column and the limit's field are now called Requests, and API calls means requests made with an API key. It needs engine 0.58.0 or later, and an older one shows the limit alone.

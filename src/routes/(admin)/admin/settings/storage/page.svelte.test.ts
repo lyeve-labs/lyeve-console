@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 
 import StoragePage from './+page.svelte';
-import type { StorageProvider } from '#lib/api/storage.ts';
+import { providerBodyFrom, type StorageProvider } from '#lib/api/storage.ts';
 import { outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
@@ -155,6 +155,55 @@ describe('an edit save', () => {
 		const drawer = document.body.querySelector('form#provider-form') as HTMLFormElement;
 		expect(new FormData(drawer).get('endpoint')).toBe('https://files.example.com');
 		expect((drawer.querySelector('#provider-endpoint') as HTMLInputElement).required).toBe(false);
+	});
+
+	const cdn_base_url = 'https://cdn.example.com';
+	const flags = { use_ssl: false, path_style: true, cost_weight: 0.4, priority: 7, enabled: false, local_public_unsigned: false };
+	const stored: Record<string, Partial<StorageProvider>> = {
+		s3: { ...flags, region: 'eu-west-1', bucket: 'b', endpoint: 'https://s3.example.com', cdn_base_url },
+		minio: { ...flags, region: 'eu-west-1', bucket: 'b', endpoint: 'https://minio.example.com', cdn_base_url },
+		gcs: { ...flags, region: 'eu-west-1', bucket: 'b', cdn_base_url },
+		azure_blob: { ...flags, region: 'eu-west-1', bucket: 'b', endpoint: 'https://files.example.com', cdn_base_url },
+		local: { ...flags, region: 'eu-west-1', endpoint: '/data', cdn_base_url, local_public_unsigned: true },
+	};
+
+	/** The body a save sends after an edit types over the named fields. */
+	async function savedBody(type: string, over: Partial<StorageProvider>, typed: Record<string, string> = {}) {
+		const row = { ...provider, provider_type: type, name: 'Store', ...stored[type], ...over };
+		const { getByRole } = render(StoragePage, { props: props({ providers: [row] }) });
+		getByRole('button', { name: 'Edit Store' }).click();
+		await new Promise((r) => setTimeout(r, 0));
+		const drawer = document.body.querySelector('form#provider-form') as HTMLFormElement;
+		for (const [key, value] of Object.entries(typed)) {
+			const input = drawer.querySelector(`#provider-${key}`) as HTMLInputElement;
+			input.value = value;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		return providerBodyFrom(new FormData(drawer), false);
+	}
+
+	it.each(Object.keys(stored))('sends every stored setting of a %s provider back when only its name changes', async (type) => {
+		expect(await savedBody(type, {}, { name: 'Renamed' })).toEqual({ body: { provider_type: type, name: 'Renamed', ...stored[type] } });
+	});
+
+	it.each(Object.keys(stored))('sends the region typed over the stored one of a %s provider', async (type) => {
+		expect(await savedBody(type, {}, { region: 'us-east-1' })).toMatchObject({ body: { region: 'us-east-1' } });
+	});
+
+	it.each(['gcs', 'azure_blob', 'local'])('saves a %s provider whose region is cleared or was never set', async (type) => {
+		const cleared = await savedBody(type, {}, { region: '' });
+		cleanup();
+		const never = await savedBody(type, { region: undefined });
+		for (const sent of [cleared, never]) {
+			expect(sent).toHaveProperty('body');
+			expect((sent as { body: object }).body).not.toHaveProperty('region');
+		}
+	});
+
+	it.each(['s3', 'minio'])('asks for the region of a %s provider when it is cleared or was never set', async (type) => {
+		expect(await savedBody(type, {}, { region: '' })).toEqual({ error: 'Enter region.' });
+		cleanup();
+		expect(await savedBody(type, { region: undefined })).toEqual({ error: 'Enter region.' });
 	});
 });
 
