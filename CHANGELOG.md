@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A rich text field whose editor could not load says so and offers Reload, and a save leaves its text as it is. It looked like an empty field before. The two-factor page does the same for its QR code, and the secret beside it still works.
 - An entry whose linked entries your role cannot view says so. It asked you to reload the page, which could not help.
 - The Translations panel shows a rich text field stored as a document. It opened empty and counted as not translated, and a save removed the translation of that field. A save now keeps the stored document when you did not edit it.
 - A release that is still being published says so after you publish it, and when you open it. The page said it was published, and its Schedule card said it would not be.

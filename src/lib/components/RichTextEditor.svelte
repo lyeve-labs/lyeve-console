@@ -18,7 +18,7 @@
 	import Unlink from '@lucide/svelte/icons/unlink';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Redo2 from '@lucide/svelte/icons/redo-2';
-	import { Button, Input, assistField, closeDialog, dismissDialog, openDialog } from '@lyeve-labs/ui-kit';
+	import { Alert, Button, Input, assistField, closeDialog, dismissDialog, openDialog } from '@lyeve-labs/ui-kit';
 	import { ICON } from '#lib/icon.ts';
 	import AssistChoice from './AssistChoice.svelte';
 
@@ -55,6 +55,10 @@
 		noAI?: boolean;
 	} = $props();
 
+	// A browser keeps a module it could not fetch as failed until the page
+	// reloads, so the field offers Reload and nothing that tries again in place.
+	let failed = $state(false);
+
 	// The kit's controls register themselves, and this editor is not one of
 	// them. A suggestion is HTML, written into `value`, which the effect
 	// below hands to the editor.
@@ -72,8 +76,9 @@
 		get required() {
 			return required;
 		},
+		// A suggestion would change text the reader cannot see.
 		get noAI() {
-			return noAI;
+			return noAI || failed;
 		},
 		get value() {
 			return value ?? '';
@@ -84,7 +89,7 @@
 	});
 	const hintId = $derived(id ? `${id}-hint` : undefined);
 
-	let editorEl: HTMLDivElement;
+	let editorEl = $state<HTMLDivElement>();
 	let editor = $state<Editor | null>(null);
 
 	let editorState = $state({
@@ -169,6 +174,9 @@
 			});
 			editor = instance;
 			syncState();
+		}).catch((err: unknown) => {
+			console.error('rich text editor did not load', err);
+			failed = true;
 		});
 
 		return () => {
@@ -244,6 +252,16 @@
 	<Button size="sm" onclick={() => closeDialog(true)}>Save</Button>
 {/snippet}
 
+{#if failed}
+	<div {id}>
+		<Alert tone="danger">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p>Could not load the text editor. Reload the page to try again.{value ? ' Saving leaves this text as it is.' : ''}</p>
+				<Button variant="secondary" size="sm" onclick={() => location.reload()}>Reload</Button>
+			</div>
+		</Alert>
+	</div>
+{:else}
 <AssistChoice field={assist} />
 <!-- The editable part takes focus inside the frame, so the frame's border
      turns the focus color through focus-within, the 1px edge a kit field
@@ -360,6 +378,7 @@
 	<!-- ProseMirror mount point -->
 	<div bind:this={editorEl} {id} class="rte bg-surface-2 text-fg text-sm min-h-40"></div>
 </div>
+{/if}
 {#if hint}
 	<p id={hintId} class="text-xs text-muted">{hint}</p>
 {/if}

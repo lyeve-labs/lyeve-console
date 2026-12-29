@@ -60,6 +60,7 @@
 	let disableCode = $state('');
 	let replaceCode = $state('');
 	let qrDataUrl = $state('');
+	let qrFailed = $state(false);
 
 	// Only the browser draws the code, so the generator is loaded here and
 	// never on the server. qrcode is CommonJS, which the dev server's SSR
@@ -71,10 +72,15 @@
 			return;
 		}
 		let current = true;
+		qrFailed = false;
 		import('qrcode')
 			.then(({ default: QRCode }) => QRCode.toDataURL(uri, { width: QR_SIZE, margin: 1 }))
 			.then((url) => {
 				if (current) qrDataUrl = url;
+			})
+			.catch((err: unknown) => {
+				console.error('QR code did not load', err);
+				if (current) qrFailed = true;
 			});
 		return () => {
 			current = false;
@@ -151,7 +157,14 @@
 						<!-- The code carries the same secret as the field below it, and that
 						     field is the accessible equivalent, so the image is decorative. -->
 						<div class="flex justify-center">
-							{#if qrDataUrl}
+							{#if qrFailed}
+								<Alert tone="danger" class="w-full">
+									<div class="flex flex-wrap items-center justify-between gap-3">
+										<p>Could not load the QR code. Enter the secret below by hand, or reload the page and start again.</p>
+										<Button variant="secondary" size="sm" onclick={() => location.reload()}>Reload</Button>
+									</div>
+								</Alert>
+							{:else if qrDataUrl}
 								<img
 									src={qrDataUrl}
 									alt=""
