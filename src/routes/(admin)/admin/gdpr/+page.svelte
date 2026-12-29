@@ -23,12 +23,12 @@
 			value: 'password',
 			label: 'Their password',
 			description:
-				'They type their password again. Someone who signs in only through an identity provider has no password here, and cannot export while this is ticked.',
+				'They type their password again. Someone who signs in only through an identity provider has no password here, and cannot export or erase their own data while this is ticked.',
 		},
 		{
 			value: 'code',
 			label: 'A code from their authenticator app',
-			description: 'Someone without two-factor authentication set up cannot export while this is ticked.',
+			description: 'Someone without two-factor authentication set up cannot export or erase their own data while this is ticked.',
 		},
 		{
 			value: 'email',
@@ -303,18 +303,18 @@
 	</section>
 
 	{#if data.stepUp}
-		<section class="flex flex-col gap-4" aria-label="Before a person exports their own data">
+		<section class="flex flex-col gap-4" aria-label="Before a person exports or erases their own data">
 			<div class="flex flex-col gap-1">
-				<SectionHeading level={2}>Before a person exports their own data</SectionHeading>
+				<SectionHeading level={2}>Before a person exports or erases their own data</SectionHeading>
 				<p class="text-sm text-muted">
-					Signed-in people can download a copy of their own data. Choose what they must confirm first. This
-					applies to every tenant on this engine.
+					Signed-in people can download a copy of their own data or erase their own account. Choose what they
+					must confirm first. This applies to every tenant on this engine.
 				</p>
 			</div>
 			{#if 'stopped' in data.stepUp}
 				<!-- Only a super admin opens this page, and may read the plugin list. -->
 				<NotRunning
-					title="Identity check before export"
+					title="Identity check before export or erasure"
 					plugin={PLUGIN.productAnalytics}
 					reason={data.stepUp.stopped}
 					operator
@@ -322,8 +322,8 @@
 			{:else if !data.stepUp.ok}
 				<GateNotice
 					gate={data.stepUp.gate}
-					title="Identity check before export"
-					absent="Export requirements are not included in this build. Being signed in is enough to export."
+					title="Identity check before export or erasure"
+					absent="Export and erasure requirements are not included in this build. Being signed in is enough to do either."
 				/>
 			{:else}
 				<Card>
@@ -331,14 +331,14 @@
 						<CheckboxGroup
 							name="factors"
 							label="Required checks"
-							hint="Every ticked step is required. With nothing ticked, being signed in is enough."
+							hint="Every ticked step is required. With nothing ticked, being signed in is enough. A site member always confirms their password."
 							options={FACTOR_OPTIONS}
 							bind:value={factors}
 						/>
 						{#if stepUpResult?.error}
 							<FormErrors message={stepUpResult.error} refused={stepUpResult.refused} />
 						{:else if stepUpResult?.ok}
-							<Alert tone="success" autoDismiss>Export requirements saved. They apply to the next export on every tenant.</Alert>
+							<Alert tone="success" autoDismiss>Requirements saved. They apply on every tenant, the next time a person exports or erases their own data.</Alert>
 						{/if}
 						<div class="flex justify-end">
 							<Button type="submit" variant="primary" loading={saveStepUp.pending}>Save</Button>

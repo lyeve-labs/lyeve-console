@@ -88,10 +88,11 @@ export async function saveFormErasure(client: HttpClient, mode: FormErasureMode)
 
 /**
  * The self-service export: the sections a person may include when they
- * export their own data, and the roles that may export. A section is the data
- * one part of the instance keeps, or the account itself. Only what the tenant
- * leaves out is stored, so a section that appears later is offered until
- * someone leaves it out too.
+ * export their own data, and the roles that may export. The same roles decide
+ * who may erase their own account. A section is the data one part of the
+ * instance keeps, or the account itself. Only what the tenant leaves out is
+ * stored, so a section that appears later is offered until someone leaves it
+ * out too.
  */
 const EXPORT_SECTIONS_URL = '/api/admin/analytics/gdpr/export-sections';
 const EXPORT_ROLES_URL = '/api/admin/analytics/gdpr/export-roles';
@@ -100,7 +101,7 @@ const EXPORT_ROLES_URL = '/api/admin/analytics/gdpr/export-roles';
 export const MAX_EXPORT_ROLES = 64;
 export const MAX_ROLE_LENGTH = 64;
 
-/** The roles that may always export, whatever the tenant chooses. */
+/** The roles that may always export or erase, whatever the tenant chooses. */
 export const ALWAYS_EXPORT: readonly string[] = ['admin', 'super_admin'];
 
 export interface ExportSections {

@@ -126,7 +126,7 @@
 
 <PageShell
 	title="Privacy"
-	description="Choose what happens to a person's data when they ask to be erased, and what they can export themselves."
+	description="Choose what happens to a person's data when they ask to be erased, and what they can export or erase themselves."
 	width="wide"
 	back={{ href: '/admin/settings', label: 'Settings' }}
 >
@@ -177,17 +177,17 @@
 	{/if}
 
 	{#if showsExport}
-		<section class="flex flex-col gap-4" aria-label="Exporting their own data">
+		<section class="flex flex-col gap-4" aria-label="Exporting or erasing their own data">
 			<div class="flex flex-col gap-1">
-				<SectionHeading level={2}>Exporting their own data</SectionHeading>
+				<SectionHeading level={2}>Exporting or erasing their own data</SectionHeading>
 				<p class="text-sm text-muted">
-					People signed in to this tenant can download a copy of their own data. Choose what they may include and who may do it.
+					People signed in to this tenant can download a copy of their own data or erase their own account. Choose what an export may include and who may do either.
 				</p>
 			</div>
 
 			{#if exportStopped}
 				<!-- One plugin serves both export settings, so one notice says why both are missing. -->
-				<NotRunning title="Exporting their own data" plugin={PLUGIN.productAnalytics} reason={exportStopped} operator />
+				<NotRunning title="Exporting or erasing their own data" plugin={PLUGIN.productAnalytics} reason={exportStopped} operator />
 			{/if}
 
 			{#if data.exportSections && !('stopped' in data.exportSections)}
@@ -235,16 +235,16 @@
 				{#if !data.exportRoles.ok}
 					<GateNotice
 						gate={data.exportRoles.gate}
-						title="Who may export"
-						absent="Choosing who may export is not included in this build. Every role can export."
+						title="Who may export or erase"
+						absent="Choosing who may export or erase is not included in this build. Every role can do both."
 					/>
 				{:else}
 					<Card pad="md">
 						<form method="POST" action="?/roles" use:enhance={saveRoles.enhance} class="flex flex-col gap-4">
 							<SegmentedControl
 								name="scope"
-								label="Who may export their own data"
-								hint="An administrator can always export."
+								label="Who may export or erase their own data"
+								hint="An administrator can always do both. A site member can always erase their own account."
 								options={SCOPE_OPTIONS}
 								bind:value={scope}
 							/>
@@ -253,8 +253,8 @@
 									<div class="min-h-0">
 										<CheckboxGroup
 											name="roles"
-											label="Roles that may export"
-											hint="If no role is checked, only an administrator can export."
+											label="Roles that may export or erase"
+											hint="If no role is checked, only administrators can export, and only administrators and site members can erase."
 											orientation="horizontal"
 											options={roleOptions}
 											bind:value={roles}
@@ -262,7 +262,7 @@
 									</div>
 								</div>
 							{/if}
-							{@render saved(rolesResult, 'Saved. The next export follows this choice.')}
+							{@render saved(rolesResult, 'Saved. The next export or erasure follows this choice.')}
 							<div class="flex justify-end">
 								<Button variant="primary" type="submit" loading={saveRoles.pending}>Save</Button>
 							</div>
