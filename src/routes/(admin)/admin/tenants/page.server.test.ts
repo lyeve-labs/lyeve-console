@@ -393,8 +393,7 @@ function writeEvent(
 	roles = ['super_admin'],
 ) {
 	const form = new FormData();
-	form.set('confirmed', 'yes');
-	for (const [key, value] of Object.entries(fields)) form.append(key, value);
+	for (const [key, value] of Object.entries({ confirmed: 'yes', ...fields })) form.append(key, value);
 	const fetch = vi.fn(async (url: string, init?: RequestInit) =>
 		init?.method && init.method !== 'GET'
 			? answer(String(url), init)
@@ -501,6 +500,18 @@ describe('admin/tenants update, toggle and delete', () => {
 		const event = writeEvent({ id: 't1', password: 'mine' }, () => new Response(null, { status: 204 }));
 		expect(await actions.delete(event)).toBeUndefined();
 		expect(writtenBody(event)).toEqual({ password: 'mine' });
+	});
+
+	it('says what goes with the tenant and what stays when the delete is not confirmed', async () => {
+		const answer = vi.fn(() => new Response(null, { status: 204 }));
+		expect(await actions.delete(writeEvent({ id: 't1', confirmed: '' }, answer))).toMatchObject({
+			unconfirmed: {
+				question: 'Delete this tenant?',
+				detail:
+					'All of its data, users and media files are deleted. Any backups and exports of it stay in your storage until you remove them. This cannot be undone.',
+			},
+		});
+		expect(answer).not.toHaveBeenCalled();
 	});
 
 	it('asks for the password before deleting anything', async () => {

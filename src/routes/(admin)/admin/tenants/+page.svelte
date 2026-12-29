@@ -407,7 +407,7 @@
 			<input type="hidden" name="id" value={deleting.id} />
 			<input type="hidden" name="confirmed" value="yes" />
 			<p class="text-sm text-fg">
-				All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them. This cannot be undone.
+				All of its data, users and media files are deleted. Any backups and exports of it stay in your storage until you remove them. This cannot be undone.
 			</p>
 			<FormErrors message={deleteFailure?.fields?.step_up ? undefined : deleteFailure?.error || undefined} />
 			<StepUpField id="tenant-delete-step" {mfa} bind:value={secret} error={deleteFailure?.fields?.step_up} />

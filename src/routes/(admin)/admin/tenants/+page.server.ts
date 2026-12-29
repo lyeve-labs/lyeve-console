@@ -169,7 +169,7 @@ export const actions: Actions = {
 	delete: asked(
 		{
 			question: 'Delete this tenant?',
-			detail: "All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them.",
+			detail: 'All of its data, users and media files are deleted. Any backups and exports of it stay in your storage until you remove them. This cannot be undone.',
 			label: 'Delete',
 		},
 		async (event) => {

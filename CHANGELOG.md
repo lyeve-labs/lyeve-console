@@ -69,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The privacy pages say that the required checks and the list of roles also decide who can erase their own account. They named only the export, although the engine has applied both to an erasure since 0.58.0.
 - The hint for a SAML provider's attribute mapping gives the order the form saves, `field=claim`, with an example. It showed the reverse, and sign-in ignored a mapping written that way.
 - An import that skipped every row no longer reads as Every row imported. The history and the details of an import say how many rows it skipped, and an import that wrote nothing says so. A dry run of a create-only import with a key field says that rows matching an existing entry are skipped and that it cannot say how many.
+- The question before a tenant is deleted says that its media files are deleted too, and that backups and exports stay in your storage until you remove them. It said every stored file stays, but engines since 0.58.0 delete the media files.
 
 ### Removed
 
