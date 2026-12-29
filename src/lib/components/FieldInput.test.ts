@@ -677,6 +677,17 @@ describe('FieldInput', () => {
 		expect(queryByText('No linked entries yet.')).toBeNull();
 	});
 
+	it('names the role when it may not read the linked type, and offers no reload', () => {
+		const { getByText, queryByText } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'has_many', relation_to: 'comments' }),
+				inverse: { state: 'forbidden', type: 'Comments' },
+			},
+		});
+		expect(getByText('Your role cannot view entries of Comments.')).toBeTruthy();
+		expect(queryByText(/Reload the page/)).toBeNull();
+	});
+
 	it('says a relation with no key to read cannot be shown, and who can fix it', () => {
 		const { getByText, queryByText } = render(FieldInput, {
 			props: {

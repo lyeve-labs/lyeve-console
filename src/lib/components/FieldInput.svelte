@@ -369,6 +369,8 @@
 		<div {id} class="rounded-md border border-line bg-surface-2 px-3 py-2 text-sm" data-testid="inverse-relation">
 			{#if !inverse}
 				<p class="text-faint">Linked entries show here after you create this entry.</p>
+			{:else if inverse.state === 'forbidden'}
+				<p class="text-muted">Your role cannot view entries of {inverse.type}.</p>
 			{:else if inverse.state === 'failed'}
 				<p class="text-danger">Could not load the linked entries. Reload the page to try again.</p>
 			{:else if inverse.state === 'unresolved'}

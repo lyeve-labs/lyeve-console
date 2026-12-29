@@ -887,6 +887,19 @@ describe('content editor load, has_one and has_many entries', () => {
 		expect(inverse.comments).toEqual({ state: 'failed' });
 	});
 
+	// A reload cannot change what the reader's role may read, so the panel is
+	// told the role refused and names the type.
+	it('says the reader\'s role refused the entries of the target type', async () => {
+		const { inverse } = await loadInverse({ ...comments, display_name: 'Comments' }, () => json({ error: 'forbidden' }, 403));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'Comments' });
+	});
+
+	it('says the reader\'s role refused the target type itself', async () => {
+		const { ApiError } = await import('@lyeve-labs/client');
+		const { inverse } = await loadInverse(new ApiError(403, 'forbidden'), () => json({ data: [] }));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'comments' });
+	});
+
 	it('says a target type that could not be read failed', async () => {
 		const { ApiError } = await import('@lyeve-labs/client');
 		const { inverse } = await loadInverse(new ApiError(503, 'down'), () => json({ data: [] }));

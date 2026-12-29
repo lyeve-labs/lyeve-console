@@ -688,6 +688,26 @@ describe('content entry editor under the reader\'s access rules', () => {
 			'This relation is incomplete, so its linked entries cannot be shown. Ask an administrator to fix it in the schema builder.',
 		);
 	});
+
+	it('names the role, and no reload, when the role may not read the linked type', () => {
+		render(EntryPage, {
+			props: {
+				data: data({
+					schemaDef: {
+						name: 'author',
+						display_name: 'Authors',
+						fields: [{ name: 'posts', field_type: 'relation', relation_type: 'has_many', relation_to: 'post' }],
+					},
+					access: { hidden: [], actions: ['read'] },
+					item: { ...data().item, data: { _status: 'published' } },
+					inverse: { posts: { state: 'forbidden', type: 'Posts' } },
+				}),
+				form: null,
+			},
+		});
+
+		expect(shown('Posts')).toBe('Your role cannot view entries of Posts.');
+	});
 });
 
 describe('content entry editor, history travel', () => {
