@@ -58,9 +58,18 @@
 	let sending = $state(false);
 	const submit: SubmitFunction = () => {
 		sending = true;
-		return async ({ update }) => {
+		const sent = draft;
+		// Read before the reload, which can redraw a credential's row as plain.
+		const credential = secret;
+		return async ({ result: outcome, update }) => {
 			try {
-				await update();
+				// A reset would empty the field, which reads as a value that was
+				// not kept.
+				await update({ reset: false });
+				// The answer carries the value as it was stored. The page's own
+				// copy can still be the old one here, because a second save
+				// drops the first one's reload. What was typed since stays.
+				if (outcome.type === 'success' && draft === sent) draft = credential ? '' : String(outcome.data?.value ?? sent);
 			} finally {
 				sending = false;
 			}

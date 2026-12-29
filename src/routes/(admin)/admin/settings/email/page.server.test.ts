@@ -214,10 +214,17 @@ describe('admin/settings/email fallback transport', () => {
 
 	it('takes a mail setting', async () => {
 		const { event, calls } = superAdminAction(form({ key: 'SMTP_HOST', value: 'relay.internal', secret: 'false' }), {
-			'/admin/config': () => json({}),
+			'/admin/config': () => json({ saved: [{ key: 'SMTP_HOST', source: 'admin', value: 'relay.internal', editable: true }] }),
 		});
-		expect(await actions.saveSetting(event)).toEqual({ success: true, key: 'SMTP_HOST' });
+		expect(await actions.saveSetting(event)).toEqual({ success: true, key: 'SMTP_HOST', value: 'relay.internal' });
 		expect(sent(calls, 'PUT')).toEqual({ values: { SMTP_HOST: 'relay.internal' } });
+	});
+
+	it('never answers with a credential it stored', async () => {
+		const { event } = superAdminAction(form({ key: 'SMTP_PASS', value: 'hunter2', secret: 'true' }), {
+			'/admin/config': () => json({ saved: [{ key: 'SMTP_PASS', source: 'admin', value: 'hunter2', editable: true }] }),
+		});
+		expect(await actions.saveSetting(event)).toEqual({ success: true, key: 'SMTP_PASS', value: '' });
 	});
 
 	it('refuses a key this page does not own', async () => {

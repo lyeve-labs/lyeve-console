@@ -112,4 +112,129 @@ describe('SettingRow', () => {
 		expect(view.getByTestId('setting-saved-SMTP_HOST')).toBe(live);
 		expect(live.textContent).toBe('Saved.');
 	});
+
+	/*
+	 * SvelteKit resets a form after a successful post, which empties a bound
+	 * field, so the update here resets the form as SvelteKit's own does.
+	 */
+	type View = { container: HTMLElement; rerender: (props: Record<string, unknown>) => Promise<void> };
+	async function save(view: View, reload: Record<string, unknown>, result: ActionResult) {
+		const form = view.container.querySelector('form')!;
+		const formData = new FormData(form);
+		const finish = (await forms.submit!({ formData, formElement: form } as never)) as (arg: {
+			result: ActionResult;
+			formData: FormData;
+			update: (opts?: { reset?: boolean }) => Promise<void>;
+		}) => Promise<void>;
+		return () =>
+			finish({
+				result,
+				formData,
+				update: async (opts) => {
+					if (result.type === 'success' && opts?.reset !== false) form.reset();
+					await view.rerender(reload);
+				},
+			});
+	}
+	const stored = (value: string): ActionResult => ({ type: 'success', status: 200, location: '/admin/settings', data: { success: true, value } });
+	const field = (view: View) => view.container.querySelector<HTMLInputElement>('input[name="value"]')!;
+	const button = (view: View) => view.container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+	it('keeps the saved value in the field and disables Save', async () => {
+		const view = render(SettingRow, { props: { ...base, value: 'mail.example' } });
+		await fireEvent.input(field(view), { target: { value: 'smtp.example' } });
+		const finish = await save(view, { value: 'smtp.example' }, stored('smtp.example'));
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('smtp.example');
+		expect(button(view).disabled).toBe(true);
+	});
+
+	it('shows the value as it was stored when that differs from what was typed', async () => {
+		const view = render(SettingRow, { props: { ...base, value: '720h' } });
+		await fireEvent.input(field(view), { target: { value: ' 168h ' } });
+		const finish = await save(view, { value: '168h' }, stored('168h'));
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('168h');
+		expect(button(view).disabled).toBe(true);
+	});
+
+	it('keeps what was typed while the save was in flight', async () => {
+		const view = render(SettingRow, { props: { ...base, value: 'mail.example' } });
+		await fireEvent.input(field(view), { target: { value: 'smtp.example' } });
+		const finish = await save(view, { value: 'smtp.example' }, stored('smtp.example'));
+		await fireEvent.input(field(view), { target: { value: 'smtp.example.org' } });
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('smtp.example.org');
+		expect(button(view).disabled).toBe(false);
+	});
+
+	/*
+	 * A second save starts a reload of its own, and SvelteKit then drops the
+	 * first one's, so the first save finishes with the old value on the page.
+	 */
+	it('keeps the saved value when a second save drops the first one\'s reload', async () => {
+		const view = render(SettingRow, { props: { ...base, value: '168h' } });
+		await fireEvent.input(field(view), { target: { value: '169h' } });
+		const first = await save(view, {}, stored('169h'));
+		const second = await save(view, { value: '169h' }, stored('169h'));
+		await first();
+		await tick();
+		expect(field(view).value).toBe('169h');
+		await second();
+		await tick();
+		expect(field(view).value).toBe('169h');
+		expect(button(view).disabled).toBe(true);
+	});
+
+	it('disables Save once a reload that comes late brings the saved value', async () => {
+		const view = render(SettingRow, { props: { ...base, value: '' } });
+		await fireEvent.input(field(view), { target: { value: '168h' } });
+		const finish = await save(view, {}, stored('168h'));
+		await finish();
+		await view.rerender({ value: '168h' });
+		expect(field(view).value).toBe('168h');
+		expect(button(view).disabled).toBe(true);
+	});
+
+	it('keeps a refused value so it can be corrected', async () => {
+		const view = render(SettingRow, { props: { ...base, value: 'mail.example' } });
+		await fireEvent.input(field(view), { target: { value: 'nope' } });
+		const finish = await save(view, {}, { type: 'failure', status: 409, location: '/admin/settings' });
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('nope');
+		expect(button(view).disabled).toBe(false);
+	});
+
+	it('empties a secret once it is stored', async () => {
+		const view = render(SettingRow, { props: { ...base, name: 'SMTP_PASS', secret: true, value: null } });
+		await fireEvent.input(field(view), { target: { value: 'hunter2' } });
+		const finish = await save(view, {}, stored('hunter2'));
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('');
+		expect(button(view).disabled).toBe(true);
+	});
+
+	it('empties a secret whose row the reload draws as plain', async () => {
+		const view = render(SettingRow, { props: { ...base, name: 'RELAY_SIGNING', secret: true, value: null } });
+		await fireEvent.input(field(view), { target: { value: 'hunter2' } });
+		const finish = await save(view, { secret: false }, stored('hunter2'));
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('');
+	});
+
+	it('keeps a refused secret so it can be corrected', async () => {
+		const view = render(SettingRow, { props: { ...base, name: 'SMTP_PASS', secret: true, value: null } });
+		await fireEvent.input(field(view), { target: { value: 'hunter2' } });
+		const finish = await save(view, {}, { type: 'failure', status: 409, location: '/admin/settings' });
+		await finish();
+		await tick();
+		expect(field(view).value).toBe('hunter2');
+		expect(button(view).disabled).toBe(false);
+	});
 });

@@ -123,8 +123,8 @@ describe('admin/ai/settings actions', () => {
 	});
 
 	it('writes the retention window through the configuration route and refuses a bad duration', async () => {
-		const ok = actionEvent({ '/api/admin/config': () => json({ saved: [] }) }, formOf({ key: 'ai_transcript_retention', value: '168h' }), { path });
-		expect(await actions.config(ok.event)).toEqual({ scope: 'config', key: 'ai_transcript_retention', success: true });
+		const ok = actionEvent({ '/api/admin/config': () => json({ saved: [{ key: 'AI_TRANSCRIPT_RETENTION', value: '168h' }] }) }, formOf({ key: 'ai_transcript_retention', value: '168h' }), { path });
+		expect(await actions.config(ok.event)).toEqual({ scope: 'config', key: 'ai_transcript_retention', success: true, value: '168h' });
 		expect(sentBody(ok.calls, '/api/admin/config')).toEqual({ values: { ai_transcript_retention: '168h' } });
 
 		const bad = actionEvent({}, formOf({ key: 'ai_transcript_retention', value: 'a week' }), { path });
