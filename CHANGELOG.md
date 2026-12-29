@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Storage page follows the region a tenant's data must stay in. It names only a provider in that region as the one that receives new uploads, marks the others as outside it, and says when no provider there can receive any. Before, it could name a provider in another region while the engine refused the uploads. It needs a later engine release than 0.70.0.
 - The Observability page shows the latency rankings to a super admin only. The engine refuses them to every other role since 0.60.0, so an admin was shown a table that always failed to load.
 - The tabs that open another page, such as those on Cache, Audit log, Search and AI, are links. They open in a new tab with a middle click and work before the page's scripts have loaded, and a screen reader announces them as links and names the page that is open. They were buttons, so a middle click opened nothing and a click before the scripts had loaded was lost.
 - The Storage page marks the provider that receives new uploads the way the engine picks it. It passes over a provider that is out of use after failed health checks, and two providers with the same priority or cost weight no longer show the wrong one. A row says when its provider is out of use or not loaded, where it read Ready before, and the page says when it cannot load the health of the providers.

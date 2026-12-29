@@ -81,6 +81,38 @@ describe('the provider that receives uploads', () => {
 	});
 });
 
+describe('a tenant pinned to a region', () => {
+	const us = { ...provider, id: 'us', name: 'Virginia bucket', region: 'us-east-1', priority: 0 };
+	const eu = { ...provider, id: 'eu', name: 'Ireland bucket', region: 'eu-west-1', priority: 9 };
+	const health = [{ provider_id: 'us', status: 'healthy' }, { provider_id: 'eu', status: 'healthy' }];
+	const text = (over: Record<string, unknown>) =>
+		(render(StoragePage, { props: props({ health, region: 'eu-west-1', ...over }) }).container.textContent ?? '').replace(/\s+/g, ' ');
+
+	it('names the provider in the region over a better one elsewhere', () => {
+		const said = text({ providers: [us, eu] });
+		expect(said).toContain('New uploads go to Ireland bucket.');
+		expect(said).toContain("This tenant's uploads must stay in eu-west-1");
+		expect(said).toContain('Outside eu-west-1');
+	});
+
+	it('names no provider when none is in the region, and says what to add', () => {
+		const said = text({ providers: [us] });
+		expect(said).not.toContain('New uploads go to');
+		expect(said).not.toContain('Receiving uploads');
+		expect(said).toContain("This tenant's uploads must stay in eu-west-1, and no provider here in that region can receive them.");
+	});
+
+	it('does not promise the engine directory to a tenant with no provider', () => {
+		const said = text({ providers: [], health: [] });
+		expect(said).not.toContain("Uploads are written to the engine's own directory.");
+		expect(said).toContain("This tenant's uploads must stay in eu-west-1.");
+		cleanup();
+		expect(text({ providers: [], health: null, region: '' })).not.toContain("Uploads are written to the engine's own directory.");
+		cleanup();
+		expect(text({ providers: [], health: [], region: '' })).toContain("Uploads are written to the engine's own directory.");
+	});
+});
+
 describe('the provider drawer', () => {
 	const failed = { action: 'create', providerError: 'Could not create the provider. Try again.' };
 

@@ -75,9 +75,14 @@ export interface ProviderHealth {
 	status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy';
 }
 
-export async function listHealth(client: HttpClient): Promise<ProviderHealth[]> {
-	const { providers } = await client.get<{ providers: ProviderHealth[] }>(HEALTH_URL);
-	return providers;
+export interface HealthReport {
+	providers: ProviderHealth[];
+	/** The region the tenant's uploads are pinned to. Absent without a pin, and from an engine that does not report one. */
+	region?: string;
+}
+
+export async function readHealth(client: HttpClient): Promise<HealthReport> {
+	return client.get<HealthReport>(HEALTH_URL);
 }
 
 export async function testProvider(client: HttpClient, id: string): Promise<TestResult> {
@@ -115,15 +120,20 @@ export function testMessage(result: TestResult | null | undefined): string {
  * health check has passed come before those it has not reached. Among them the
  * lowest cost weight above zero wins, and only when none carries a weight does
  * the lowest priority number win. A tie goes to the lower id.
+ *
+ * A tenant pinned to a region is offered only the providers set to it. With
+ * none there, the engine refuses the upload rather than writing elsewhere.
  */
 export function activeProvider(
 	providers: readonly StorageProvider[],
 	health: readonly ProviderHealth[],
+	region = '',
 ): StorageProvider | null {
 	const status = new Map(health.map((h) => [h.provider_id, h.status]));
 	const usable = providers
 		.filter((p) => p.enabled && !p.credentials_unavailable)
 		.filter((p) => status.has(p.id) && status.get(p.id) !== 'unhealthy')
+		.filter((p) => inRegion(p, region))
 		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1));
 	const checked = usable.filter((p) => status.get(p.id) !== 'unknown');
 	const weighted = checked.filter((p) => p.cost_weight > 0);
@@ -158,6 +168,11 @@ export function publiclyReadable(
 	return providers.filter((p) => p.local_public_unsigned);
 }
 
+/** Whether a tenant pinned to region may upload to a provider. An empty region is no pin. */
+function inRegion(p: StorageProvider, region: string): boolean {
+	return !region || p.region === region;
+}
+
 /** Why an enabled provider takes no upload, or nothing when it can. */
 function outOfUse(p: StorageProvider, health: readonly ProviderHealth[] | null): string {
 	if (!health) return '';
@@ -166,19 +181,20 @@ function outOfUse(p: StorageProvider, health: readonly ProviderHealth[] | null):
 	return status === 'unhealthy' ? 'Out of use after failed health checks' : '';
 }
 
-export function providerTone(p: StorageProvider, health: readonly ProviderHealth[] | null = null): StatusTone {
+export function providerTone(p: StorageProvider, health: readonly ProviderHealth[] | null = null, region = ''): StatusTone {
 	if (p.credentials_unavailable) return 'danger';
 	if (!p.enabled) return 'neutral';
 	if (outOfUse(p, health)) return 'danger';
-	if (p.local_public_unsigned) return 'warn';
+	if (p.local_public_unsigned || !inRegion(p, region)) return 'warn';
 	return 'success';
 }
 
-export function providerState(p: StorageProvider, health: readonly ProviderHealth[] | null = null): string {
+export function providerState(p: StorageProvider, health: readonly ProviderHealth[] | null = null, region = ''): string {
 	if (p.credentials_unavailable) return 'Credentials cannot be decrypted';
 	if (!p.enabled) return 'Disabled';
 	const why = outOfUse(p, health);
 	if (why) return why;
+	if (!inRegion(p, region)) return `Outside ${region}`;
 	if (p.local_public_unsigned) return 'Serving unsigned URLs';
 	return 'Ready';
 }

@@ -149,7 +149,14 @@
 	}
 
 	const save = submitter(() => (drawerOpen = false));
-	const active = $derived(data.health && activeProvider(data.providers, data.health));
+	const active = $derived(data.health && activeProvider(data.providers, data.health, data.region));
+	// The engine's directory has no region, so a pinned tenant never uploads
+	// there. Without a health report the pin is unknown, and neither is named.
+	const emptyNote = $derived.by(() => {
+		if (data.region) return `This tenant's uploads must stay in ${data.region}. Add a provider with that region to receive them.`;
+		if (!data.health) return 'Add an object store to choose where uploads are kept.';
+		return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
+	});
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
 
@@ -226,7 +233,14 @@
 		{:else if active}
 			<p class="text-xs text-muted">
 				New uploads go to <span class="font-medium text-fg">{active.name}</span>.
+				{#if data.region}
+					This tenant's uploads must stay in {data.region}, so a provider in another region receives none.
+				{/if}
 			</p>
+		{:else if data.providers.length > 0 && data.region}
+			<Alert tone="danger">
+				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. Add a provider with {data.region} as its region, or test the one that has it and correct its settings.
+			</Alert>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
 				No provider here can receive uploads. Test one, correct its settings, then save it with Enabled on.
@@ -248,7 +262,7 @@
 					again. Test a provider before you enable it, because a provider with wrong credentials fails every upload it receives.
 				</p>
 				<p>
-					Each tenant uploads to its own providers. A tenant with none uses the default tenant's providers, and if there are none, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. Every store keeps each tenant's files under a separate prefix.
+					Each tenant uploads to its own providers. A tenant with none uses the default tenant's providers, and if there are none, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. When a tenant's data must stay in one region, only providers set to that region receive its uploads, and an upload is refused if there are none. Every store keeps each tenant's files under a separate prefix.
 				</p>
 				<p>
 					Providers are saved in this engine's database. While this page is available,
@@ -268,7 +282,7 @@
 		{#if data.providers.length === 0}
 			<EmptyState
 				title="No providers yet"
-				description="Uploads are written to the engine's own directory. Add an object store to keep them elsewhere."
+				description={emptyNote}
 			>
 				{#snippet iconSnippet()}
 					<HardDrive size={ICON.lg} />
@@ -304,7 +318,7 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs text-faint">{targetLabel(p)}</td>
 							<td data-cell="nowrap">
-								<Badge tone={providerTone(p, data.health)} dot>{providerState(p, data.health)}</Badge>
+								<Badge tone={providerTone(p, data.health, data.region)} dot>{providerState(p, data.health, data.region)}</Badge>
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
 							<td>

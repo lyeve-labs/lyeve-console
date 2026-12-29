@@ -84,6 +84,37 @@ describe('which provider receives uploads', () => {
 		expect(activeProvider(providers.slice(0, 2), health)).toBeNull();
 	});
 
+	describe('for a tenant pinned to a region', () => {
+		const pinned = (providers: StorageProvider[], region: string) =>
+			activeProvider(providers, providers.map((p) => ({ provider_id: p.id, status: 'healthy' as const })), region)?.id;
+
+		it('passes over a better provider in another region', () => {
+			const providers = [provider({ id: 'us', priority: 0, region: 'us-east-1' }), provider({ id: 'eu', priority: 9, region: 'eu-west-1' })];
+			expect(pinned(providers, 'eu-west-1')).toBe('eu');
+			expect(pinned(providers, '')).toBe('us');
+		});
+
+		it('names none when no provider is set to the region', () => {
+			const providers = [provider({ id: 'us', region: 'us-east-1' }), provider({ id: 'none', region: undefined })];
+			expect(pinned(providers, 'eu-west-1')).toBeUndefined();
+		});
+
+		it('names none while the only provider in the region is failing', () => {
+			const providers = [provider({ id: 'us', region: 'us-east-1' }), provider({ id: 'eu', region: 'eu-west-1' })];
+			const health = [{ provider_id: 'us', status: 'healthy' as const }, { provider_id: 'eu', status: 'unhealthy' as const }];
+			expect(activeProvider(providers, health, 'eu-west-1')).toBeNull();
+		});
+
+		it('says on a row that its provider is outside the region, after any fault of its own', () => {
+			const up = [{ provider_id: 'us', status: 'healthy' as const }];
+			const us = provider({ id: 'us', region: 'us-east-1' });
+			expect([providerTone(us, up, 'eu-west-1'), providerState(us, up, 'eu-west-1')]).toEqual(['warn', 'Outside eu-west-1']);
+			expect(providerState(us, up, 'us-east-1')).toBe('Ready');
+			expect(providerState(us, up)).toBe('Ready');
+			expect(providerState(us, [], 'eu-west-1')).toBe('Not loaded');
+		});
+	});
+
 	it('still counts a provider with a failed check or two', () => {
 		const providers = [provider({ id: 'shaky', priority: 0 }), provider({ id: 'steady', priority: 9 })];
 		const health = [{ provider_id: 'shaky', status: 'degraded' as const }, { provider_id: 'steady', status: 'healthy' as const }];
