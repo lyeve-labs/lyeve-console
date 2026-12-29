@@ -97,6 +97,27 @@ describe('unsaved customization edits', () => {
 		expect((document.querySelector('#brand-name') as HTMLInputElement).value).toBe('Acme Labs');
 	});
 
+	// An image card takes its notice from the form result, so a refused save
+	// reruns whatever the card derives from its props.
+	it.each([
+		['its save is refused', () => ({ form: { logoError: 'Use an https address.' } })],
+		['another form is saved', () => props({ settings: structuredClone(settings) }, { brandSaved: true })],
+	])('keep the typed logo address when %s', async (_, answer) => {
+		const { rerender } = render(CustomizationPage, { props: props() });
+		const address = document.querySelector('input[name="logo_url"]') as HTMLInputElement;
+		await fireEvent.input(address, { target: { value: 'http://cdn.example.com/logo.png' } });
+		await rerender(answer() as never);
+		expect(address.value).toBe('http://cdn.example.com/logo.png');
+	});
+
+	it('follow the stored logo address once a save changes it', async () => {
+		const { rerender } = render(CustomizationPage, { props: props() });
+		const address = document.querySelector('input[name="logo_url"]') as HTMLInputElement;
+		await fireEvent.input(address, { target: { value: 'https://cdn.example.com/draft.png' } });
+		await rerender(props({ settings: { ...settings, brand: { ...settings.brand, logo_url: 'https://cdn.example.com/stored.png' } } }, { logoSaved: true }));
+		expect(address.value).toBe('https://cdn.example.com/stored.png');
+	});
+
 	it('follow the brand once a brand save stores a new one', async () => {
 		const { rerender } = render(CustomizationPage, { props: props() });
 		await fireEvent.input(document.querySelector('#brand-name') as HTMLInputElement, { target: { value: 'Draft' } });
