@@ -363,6 +363,9 @@
 	}
 
 	const importable = $derived(checked ? checked.valid_rows : 0);
+	// A create-only import with a key skips the rows that match an entry. The
+	// dry run counts them as valid and does not say how many they are.
+	const maySkip = $derived(mode === 'create' && key !== '');
 
 	// Past the first step the reader has read a file and mapped its columns,
 	// and on it they have chosen a source. Either is lost on close.
@@ -557,7 +560,7 @@
 		{:else if step === 2 && checked}
 			<div class="grid gap-3 sm:grid-cols-3">
 				<Stat size="sm" label="Rows in the file" value={formatCount(checked.total_rows)} />
-				<Stat size="sm" label="Would import" value={formatCount(checked.valid_rows)} tone="success" />
+				<Stat size="sm" label={maySkip ? 'Would import or skip' : 'Would import'} value={formatCount(checked.valid_rows)} tone="success" />
 				<Stat
 					size="sm"
 					label="Would be rejected"
@@ -583,11 +586,15 @@
 					</tbody>
 				</Table>
 				<p class="text-xs text-muted">
-					Import now to add the {formatCount(checked.valid_rows)} good rows. The rest are kept with their reasons,
+					Import now to add the {formatCount(checked.valid_rows)} good rows{maySkip ? ', except those that match an existing entry' : ''}. The rest are kept with their reasons,
 					so you can download them, fix them and import them again.
 				</p>
 			{:else}
-				<Alert tone="success" announce>Every row passes. {mode === 'upsert' ? 'Rows that match an existing entry are updated.' : ''}</Alert>
+				<Alert tone="success" announce>
+					Every row passes.
+					{#if mode === 'upsert'}Rows that match an existing entry are updated.{/if}
+					{#if maySkip}Rows that match an existing entry are skipped. A dry run cannot say how many.{/if}
+				</Alert>
 			{/if}
 			<p class="flex items-center gap-2 text-xs text-muted">
 				<Badge tone="neutral">{mode === 'upsert' ? 'Create and update' : 'Create only'}</Badge>

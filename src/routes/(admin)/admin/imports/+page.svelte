@@ -35,9 +35,9 @@
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import {
-		OUTCOME_LABELS,
 		cancelable,
 		outcome,
+		outcomeLabel,
 		outcomeTone,
 		progress,
 		rejectedHref,
@@ -292,7 +292,7 @@
 								</td>
 								<td class="min-w-48">
 									<div class="flex flex-col gap-1">
-										<Badge tone={outcomeTone(outcome(j))} dot>{OUTCOME_LABELS[outcome(j)]}</Badge>
+										<Badge tone={outcomeTone(outcome(j))} dot>{outcomeLabel(j)}</Badge>
 										{#if cancelable(j)}
 											<Progress
 												value={Math.round(progress(j) * 100)}
