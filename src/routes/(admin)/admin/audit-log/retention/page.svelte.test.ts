@@ -113,6 +113,16 @@ describe('Retention policy delete', () => {
 		const [title] = kit.confirm.mock.calls[0] as unknown as [string];
 		expect(title).toBe('Delete the policy covering content.delete on article?');
 	});
+
+	it('says another policy still deletes the entries it covers', async () => {
+		kit.confirm.mockClear();
+		render(RetentionPage, { props: props(['super_admin']) });
+		await forms.submits.get('?/deletePolicy')?.({ cancel: vi.fn() } as never);
+		const [, detail] = kit.confirm.mock.calls[0] as unknown as [string, string];
+		expect(detail).toBe(
+			'Entries that no other policy covers are no longer deleted, so the audit log grows. Entries that another policy covers are still deleted.',
+		);
+	});
 });
 
 describe('Retention drawers', () => {

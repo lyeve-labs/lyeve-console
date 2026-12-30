@@ -156,7 +156,7 @@
 	function removePolicy(p: RetentionPolicy): SubmitFunction {
 		return confirmed(
 			`Delete the policy covering ${policyScope(p)}?`,
-			'Entries it covered are no longer deleted, and the audit log grows until another policy covers them.',
+			'Entries that no other policy covers are no longer deleted, so the audit log grows. Entries that another policy covers are still deleted.',
 			{ confirmLabel: 'Delete', success: 'Policy deleted' },
 		);
 	}
