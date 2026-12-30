@@ -10,7 +10,7 @@ import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/serv
 import { isInverse } from '#lib/relations.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
-import { runs } from '#lib/plugins.ts';
+import { notRunning, runs } from '#lib/plugins.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
 import { addReleaseItem } from '#lib/api/content-releases.ts';
@@ -262,7 +262,7 @@ export const load: PageServerLoad = async (event) => {
 		readContentAccess(client, params.schema).catch(() => UNKNOWN_ACCESS),
 		fields.then((f) => readEntryLinks(client, params.id, f)),
 		listRevisions(client, params.id, fields),
-		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
+		loadLocalization(client, params.id, !notRunning(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
 			r ? { ...r, people: await reviewAccounts(people, tenant, own), named: await people } : null,
 		),

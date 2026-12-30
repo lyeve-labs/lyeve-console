@@ -1016,6 +1016,44 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(leave()).not.toHaveBeenCalled();
 	});
 
+	it('keeps typed translation text while a reload could not read the translations', async () => {
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
+		const title = () => document.getElementById('translation-fr-title') as HTMLInputElement;
+		await rerender({ data: data({ localization: unread }), form: null });
+		expect(leave()).not.toHaveBeenCalled();
+		await rerender({ data: data({ localization }), form: null });
+		await fireEvent.input(title(), { target: { value: 'Une' } });
+		await rerender({ data: data({ localization: unread }), form: null });
+		expect(leave()).toHaveBeenCalled();
+		await rerender({ data: data({ localization }), form: null });
+		expect(title().value).toBe('Une');
+		expect(leave()).toHaveBeenCalled();
+	});
+
+	it('does not carry typed translation text to another entry whose translations could not be read', async () => {
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
+		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLInputElement, { target: { value: 'Une' } });
+		await rerender({ data: data({ localization: unread, item: { ...data().item, id: 'e2' } }), form: null });
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('holds no unsaved text when another field is marked as translated', async () => {
+		const typed = (lead: boolean) => ({
+			...(data().schemaDef as object),
+			fields: [
+				{ name: 'title', field_type: 'text', localized: true },
+				{ name: 'lead', field_type: 'text', localized: lead },
+			],
+		});
+		const { rerender } = render(EntryPage, { props: { data: data({ localization, schemaDef: typed(false) }), form: null } });
+		expect(document.getElementById('translation-fr-lead')).toBeNull();
+		await rerender({ data: data({ localization, schemaDef: typed(true) }), form: null });
+		expect(document.getElementById('translation-fr-lead')).toBeTruthy();
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
 	const saveForm = () => document.querySelector('form[action="?/save"]') as HTMLFormElement;
 	async function postEntry() {
 		const form = saveForm();

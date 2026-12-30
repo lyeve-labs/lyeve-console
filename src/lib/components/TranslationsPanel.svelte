@@ -75,7 +75,12 @@
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
 	}
 	function version(): string {
-		return `${entryId}#` + translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|') + '#' + targets.join(',');
+		return [
+			entryId,
+			translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|'),
+			targets.join(','),
+			textFields.map((f) => f.name).join(','),
+		].join('#');
 	}
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
@@ -89,7 +94,11 @@
 	let filled = seed();
 	// svelte-ignore state_referenced_locally
 	let filledEntry = entryId;
+	// A reload that could not read this entry's translations brings none, so
+	// the boxes wait for one that can.
+	const unread = () => unavailable && entryId === filledEntry;
 	function fill() {
+		if (unread()) return;
 		const stored = seed();
 		const current = untrack(() => $state.snapshot(draft.values));
 		const text = (locale: string, name: string) => {
@@ -102,17 +111,18 @@
 		filled = stored;
 		filledEntry = entryId;
 	}
-	$effect(() => {
+	// Before the draw, because a box needs its value when it first shows.
+	$effect.pre(() => {
 		const v = version();
-		if (v === draft.version) return;
+		if (v === draft.version || unread()) return;
 		draft.version = v;
 		fill();
 	});
 	$effect(() => {
-		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(seed());
+		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(unavailable ? filled : seed());
 	});
 	$effect(() => {
-		if (!targets.includes(draft.active)) draft.active = firstTab();
+		if (!unavailable && !targets.includes(draft.active)) draft.active = firstTab();
 	});
 
 	function current(locale: string): Translation | undefined {

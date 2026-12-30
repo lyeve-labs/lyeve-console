@@ -112,6 +112,11 @@ describe('content editor load, translations', () => {
 		expect(result.localization.translations.map((t) => t.locale)).toEqual(['fr']);
 	});
 
+	it('keeps the panel when the list of plugins could not be read, so text typed in it stays', async () => {
+		const result = await loadWith({ data: [], total: 0 }, 200, { state: 'unread' });
+		expect(result.localization).not.toBeNull();
+	});
+
 	it('keeps the panel, marked unavailable, when the running plugin does not answer', async () => {
 		const fetchFn = vi.fn(async (path: string) => {
 			if (path.includes('/localization/') || path.includes('/translations')) return json({ error: 'x' }, 503);
