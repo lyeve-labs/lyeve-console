@@ -372,13 +372,16 @@ describe('What visitors can find', () => {
 		expect(document.activeElement).toBe(radio);
 	});
 
-	it.each(['error', 'redirect'])('reads no data again when a save ends in %s', async (type) => {
+	it.each([
+		['the end of the session', { type: 'error', status: 401 }],
+		['a redirect', { type: 'redirect' }],
+	])('reads no data again when a save ends in %s', async (_end, result) => {
 		page(listed('blog'));
 		await edit();
 		const ended = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);
 		navigation.refreshAll.mockClear();
 		const update = vi.fn(async () => {});
-		await ended({ result: { type }, update });
+		await ended({ result, update });
 		expect(navigation.refreshAll).not.toHaveBeenCalled();
 		expect(update).toHaveBeenCalledOnce();
 	});

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { getThemePreference, setDocumentTitleFormat, setThemePreference, watchSystemTheme } from '@lyeve-labs/ui-kit';
+	import { Toaster, getThemePreference, setDocumentTitleFormat, setThemePreference, watchSystemTheme } from '@lyeve-labs/ui-kit';
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { asset } from '$app/paths';
@@ -64,3 +64,5 @@
 </svelte:head>
 
 {@render children()}
+
+<Toaster />

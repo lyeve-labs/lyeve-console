@@ -10,7 +10,11 @@ vi.mock('$app/forms', () => ({
 	},
 }));
 
+const said = vi.hoisted(() => ({ next: 0, error: vi.fn(), dismiss: vi.fn() }));
+vi.mock('@lyeve-labs/ui-kit', () => ({ toast: said, confirm: vi.fn() }));
+
 const { enhance } = await import('./enhance');
+const { BUSY, OUTAGE, UNCONFIRMED } = await import('./outage');
 
 /** Runs one post through the wrapper the way SvelteKit does, and returns what update() received. */
 async function post(submit?: SubmitFunction): Promise<unknown[]> {
@@ -72,6 +76,55 @@ describe('enhance', () => {
 	it('takes its listener off with the form', () => {
 		enhance({} as HTMLFormElement).destroy();
 		expect(kit.destroy).toHaveBeenCalledTimes(1);
+	});
+
+	describe('when no answer to the post came back', () => {
+		/** Runs one post that ends in `result`, and says whether the result was applied to the page. */
+		async function answered(result: unknown, submit?: SubmitFunction): Promise<boolean> {
+			enhance({} as HTMLFormElement, submit);
+			const after = await kit.submit!({ cancel: vi.fn() } as unknown as Parameters<SubmitFunction>[0]);
+			const update = vi.fn(async () => {});
+			await (after as ((opts: unknown) => Promise<void>) | undefined)?.({ result, update });
+			return update.mock.calls.length > 0;
+		}
+
+		beforeEach(() => {
+			said.error.mockReset().mockImplementation(() => ++said.next);
+			said.dismiss.mockReset();
+		});
+
+		// Applying it would put the error page in place of the form and its text.
+		it.each([
+			['the session could not be checked', { type: 'error', status: 503, error: { message: OUTAGE.body } }, 'The engine is unavailable, so nothing was changed. Try again in a moment.'],
+			['the engine refused the session check for the rate', { type: 'error', status: 429, error: { message: BUSY.body } }, BUSY.body],
+			['the action failed', { type: 'error', status: 500, error: { message: 'Internal Error' } }, UNCONFIRMED],
+			['the console was not reached', { type: 'error', error: { status: 500, message: 'Internal Error' } }, UNCONFIRMED],
+			['a proxy answered for the console', { type: 'error', error: { status: 502, message: 'Bad Gateway' } }, UNCONFIRMED],
+		])('keeps the page and says so when %s', async (_why, result, sentence) => {
+			expect(await answered(result)).toBe(false);
+			expect(await answered(result, () => async ({ update }) => update({ reset: false }))).toBe(false);
+			expect(said.error.mock.calls).toEqual([[sentence], [sentence]]);
+		});
+
+		it.each([
+			['a session that ended', { type: 'error', status: 401, error: { message: 'Not signed in' } }],
+			['a refused role', { type: 'error', status: 403, error: { message: 'Only a super admin can do this.' } }],
+			['a refused body the console never read', { type: 'error', error: { status: 413, message: 'Content Too Large' } }],
+			['a failure the action returned', { type: 'failure', status: 400, data: { error: 'No.' } }],
+		])('applies %s', async (_what, result) => {
+			expect(await answered(result)).toBe(true);
+			expect(said.error).not.toHaveBeenCalled();
+		});
+
+		it('takes the sentence away once a later post is sent', async () => {
+			const lost = { type: 'error', status: 500, error: { message: 'Internal Error' } };
+			await answered(lost);
+			const id = said.next;
+			await answered({ type: 'success', status: 200 }, ({ cancel }) => cancel());
+			expect(said.dismiss, 'a canceled post sends nothing').not.toHaveBeenCalled();
+			await answered({ type: 'success', status: 200 });
+			expect(said.dismiss.mock.calls).toEqual([[id]]);
+		});
 	});
 
 	/*

@@ -1,5 +1,24 @@
-import { enhance as kitEnhance, type SubmitFunction } from '$app/forms';
+import { enhance as kitEnhance, type ActionResult, type SubmitFunction } from '$app/forms';
+import { toast } from '@lyeve-labs/ui-kit';
+import { BUSY, OUTAGE, UNCONFIRMED, outageFor } from './outage.ts';
 import { applyingResult } from './unsaved.svelte.ts';
+
+/**
+ * What to say about a post whose answer never came, or null for a result the
+ * page applies. Every action checks the session before it writes, so an outage
+ * of that check changed nothing. After any other failure the write may have
+ * landed. A 4xx is an answer, such as a session that ended.
+ */
+function unansweredText(result: ActionResult): string | null {
+	if (result.type !== 'error') return null;
+	const status = result.status ?? result.error?.status ?? 500;
+	if (status === 429) return BUSY.body;
+	if (status < 500) return null;
+	return result.error?.message === OUTAGE.body ? outageFor('nothing was changed') : UNCONFIRMED;
+}
+
+/** The toast about the last post that got no answer, which the next post takes away. */
+let unanswered: number | undefined;
 
 /**
  * SvelteKit's `enhance`, with a form post that stays on the page it was sent
@@ -18,6 +37,10 @@ import { applyingResult } from './unsaved.svelte.ts';
  * would go on naming the first value after the row changes, so `update` takes
  * the handler Svelte passes when that value changes. A post already sent
  * finishes with the handler that started it.
+ *
+ * SvelteKit also draws the error page for a post that got no answer, and the
+ * form goes with everything typed in it. `update()` keeps the page for one and
+ * says so in a toast.
  */
 export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}) {
 	let current = submit;
@@ -32,8 +55,14 @@ export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}
 		});
 		// A canceled post sends nothing, so it gets no callback either.
 		if (canceled) return;
+		if (unanswered !== undefined) toast.dismiss(unanswered);
+		unanswered = undefined;
 		return async (opts) => {
-			const update: typeof opts.update = (options) => opts.update({ navigate: false, ...options });
+			const update: typeof opts.update = async (options) => {
+				const text = unansweredText(opts.result);
+				if (text === null) await opts.update({ navigate: false, ...options });
+				else unanswered = toast.error(text);
+			};
 			await applyingResult(opts.formElement, opts.result, async () => {
 				if (after) await after({ ...opts, update });
 				else await update();
