@@ -19,6 +19,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { actionWithQuery } from '#lib/back.ts';
 	import { plural } from '#lib/format.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		fields,
@@ -68,7 +69,7 @@
 	/**
 	 * One field map per locale, seeded from what the plugin holds. Every
 	 * action redirects back to this page, which swaps the props without
-	 * remounting, so the seed is redone whenever a translation changes.
+	 * remounting, so the boxes are filled again whenever a translation changes.
 	 */
 	function seed(): Record<string, Record<string, string>> {
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
@@ -79,11 +80,30 @@
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
 	const draft = $state({ active: firstTab(), values: seed(), version: version() });
+
+	// One write changes one locale at most, and the reload after it brings
+	// every locale back. So a box the reader has not changed since the last
+	// fill takes the stored text, and one they have keeps theirs. Another entry
+	// fills every box. Plain variables, not $state, so the effect does not
+	// depend on what it writes.
+	let filled = seed();
+	// svelte-ignore state_referenced_locally
+	let filledEntry = entryId;
 	$effect(() => {
 		const v = version();
 		if (v === draft.version) return;
 		draft.version = v;
-		draft.values = seed();
+		const stored = seed();
+		const current = untrack(() => $state.snapshot(draft.values));
+		const text = (locale: string, name: string) => {
+			const typed = entryId === filledEntry ? current[locale]?.[name] : undefined;
+			return typed === undefined || typed === (filled[locale]?.[name] ?? '') ? stored[locale][name] : typed;
+		};
+		draft.values = Object.fromEntries(
+			Object.entries(stored).map(([l, boxes]) => [l, Object.fromEntries(Object.keys(boxes).map((name) => [name, text(l, name)]))]),
+		);
+		filled = stored;
+		filledEntry = entryId;
 	});
 	$effect(() => {
 		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(seed());
@@ -283,8 +303,13 @@
 						action={actionWithQuery('saveTranslation', listQuery)}
 						use:enhance={() => {
 							submitting = true;
-							return async ({ update }) => {
+							const locale = draft.active;
+							const posted = $state.snapshot(draft.values[locale]);
+							return async ({ result, update }) => {
 								submitting = false;
+								// Saved text is no longer the reader's own, so the reload shows
+								// what was stored for it, such as the title an empty box gets.
+								if (result.type === 'redirect') filled[locale] = posted;
 								await update();
 							};
 						}}

@@ -79,7 +79,17 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	const save = tracked(() => {});
+	// Save goes to the list, and the translations panel saves on its own, so
+	// text typed there would go with the page.
+	const save = tracked(async ({ cancel }) => {
+		if (!translationsUnsaved) return;
+		const discard = await confirm(
+			'Discard your unsaved translations?',
+			'Saving the entry does not save them. Save each translation first to keep it.',
+			{ confirmLabel: 'Discard and save' },
+		);
+		if (!discard) cancel();
+	});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
 	const openRevision = tracked(() => {});
@@ -114,7 +124,8 @@
 	// The translations panel saves on its own, so its typed text never counts
 	// as an edit of the entry, only as something the reader would lose.
 	let translationsDirty = $state(false);
-	guardUnsaved({ dirty: () => dirty || (!!data.localization && translationsDirty) });
+	const translationsUnsaved = $derived(!!data.localization && translationsDirty);
+	guardUnsaved({ dirty: () => dirty || translationsUnsaved });
 	// A field whose links could not be read opened empty, and posting it would
 	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(

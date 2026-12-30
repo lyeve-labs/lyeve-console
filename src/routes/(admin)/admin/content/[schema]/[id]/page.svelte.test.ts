@@ -1016,6 +1016,42 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(leave()).not.toHaveBeenCalled();
 	});
 
+	const saveForm = () => document.querySelector('form[action="?/save"]') as HTMLFormElement;
+	async function postEntry() {
+		const form = saveForm();
+		const cancel = vi.fn();
+		await (forms.submits.get(form) as Submit)({ cancel, formData: new FormData(form), formElement: form });
+		await tick();
+		return cancel;
+	}
+
+	it('asks before saving the entry drops typed translation text, and saves nothing when the reader keeps it', async () => {
+		render(EntryPage, { props: { data: data({ localization }), form: null } });
+		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLInputElement, { target: { value: 'Une' } });
+		expect(await postEntry()).toHaveBeenCalled();
+		expect(forms.confirm).toHaveBeenCalledWith(
+			'Discard your unsaved translations?',
+			'Saving the entry does not save them. Save each translation first to keep it.',
+			expect.objectContaining({ confirmLabel: 'Discard and save' }),
+		);
+		expect(saveForm().querySelector('button')?.getAttribute('aria-busy')).toBeNull();
+	});
+
+	it('saves the entry once the reader discards the typed translation text', async () => {
+		forms.confirm.mockResolvedValue(true);
+		render(EntryPage, { props: { data: data({ localization }), form: null } });
+		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLInputElement, { target: { value: 'Une' } });
+		expect(await postEntry()).not.toHaveBeenCalled();
+		expect(saveForm().querySelector('button')?.getAttribute('aria-busy')).toBe('true');
+	});
+
+	it('saves the entry without a question when no translation holds typed text', async () => {
+		render(EntryPage, { props: { data: data({ localization }), form: null } });
+		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
+		expect(await postEntry()).not.toHaveBeenCalled();
+		expect(forms.confirm).not.toHaveBeenCalled();
+	});
+
 	it('drops the translation text of the entry the reader left', async () => {
 		const none = { ...localization, translations: [] };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization: none }), form: null } });

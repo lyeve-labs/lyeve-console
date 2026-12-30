@@ -5,7 +5,13 @@ import type { SchemaField } from '@lyeve-labs/client';
 import type { Translation } from '#lib/api/localization.ts';
 import TranslationsPanel from './TranslationsPanel.svelte';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit?: unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
 
 afterEach(cleanup);
 
@@ -253,5 +259,73 @@ describe('TranslationsPanel without update', () => {
 		expect(container.querySelector('form[action="?/saveTranslation"]')).toBeTruthy();
 		expect(container.querySelector('form[action="?/markTranslated"]')).toBeTruthy();
 		expect(screen.queryByTestId('translation-read-only')).toBeNull();
+	});
+});
+
+describe('TranslationsPanel after a write', () => {
+	type After = (o: { result: { type: string }; formElement: HTMLFormElement; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After>;
+	const box = (locale: string) => document.getElementById(`translation-${locale}-title`) as HTMLInputElement;
+	const open = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+	const type = (locale: string, value: string) => fireEvent.input(box(locale), { target: { value } });
+	const later = (t: Translation): Translation => ({ ...t, updated_at: '2026-09-19T11:00:00Z' });
+
+	/** Posts the open tab's form and applies the result the way enhance does. */
+	async function save(result: string, reload: () => Promise<void>) {
+		const form = screen.getByRole('button', { name: 'Save' }).closest('form') as HTMLFormElement;
+		const after = await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form });
+		return () => after({ result: { type: result }, formElement: form, update: reload });
+	}
+
+	it('keeps the text typed in another language when one is saved', async () => {
+		const { rerender } = mount([]);
+		await type('fr', 'Bonjour');
+		await open('de');
+		await type('de', 'Hallo');
+		await (await save('redirect', () => rerender({ translations: [row('de', 'draft', 'Hallo')] })))();
+		expect(box('de').value).toBe('Hallo');
+		await open('fr');
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('keeps typed text when a translation is marked translated or the entry is restored', async () => {
+		const { rerender } = mount([row('fr', 'outdated', 'Bonjour'), row('de', 'draft', 'Hallo')]);
+		await type('fr', 'Salut');
+		await rerender({ translations: [later(row('fr', 'translated', 'Bonjour')), row('de', 'outdated', 'Hallo')] });
+		expect(box('fr').value).toBe('Salut');
+	});
+
+	it('shows the text stored since for a box nobody typed in', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour'), row('de', 'draft', 'Hallo')]);
+		await open('de');
+		await type('de', 'Guten Tag');
+		await rerender({ translations: [later(row('fr', 'draft', 'Salut')), row('de', 'draft', 'Hallo')] });
+		expect(box('de').value).toBe('Guten Tag');
+		await open('fr');
+		expect(box('fr').value).toBe('Salut');
+	});
+
+	it('shows the title the save stored for a box left empty', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', '');
+		await (await save('redirect', () => rerender({ translations: [later(row('fr', 'draft', 'Bonjour'))] })))();
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('keeps what is typed while the save runs', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		const apply = await save('redirect', () => rerender({ translations: [later(row('fr', 'draft', 'Salut'))] }));
+		await type('fr', 'Salut à tous');
+		await apply();
+		expect(box('fr').value).toBe('Salut à tous');
+	});
+
+	it('keeps the typed text after a refused save, and through the next reload', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		await (await save('failure', async () => {}))();
+		await rerender({ translations: [later(row('fr', 'outdated', 'Bonjour'))] });
+		expect(box('fr').value).toBe('Salut');
 	});
 });
