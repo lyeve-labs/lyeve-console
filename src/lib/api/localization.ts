@@ -1,5 +1,5 @@
 import type { HttpClient, SchemaField } from '@lyeve-labs/client';
-import { isRichTextDocument, type RichTextDocument } from '#lib/utils/content-form.ts';
+import { isBlankRichText, isRichTextDocument, type RichTextDocument } from '#lib/utils/content-form.ts';
 import { record } from './narrow';
 
 /** Where a translation is in its life. */
@@ -192,6 +192,18 @@ export function translationValues(t: Translation | undefined, fields: SchemaFiel
 		out[f.name] = isRichTextDocument(v) ? v.html : typeof v === 'string' ? v : '';
 	}
 	return out;
+}
+
+/**
+ * One locale's boxes as text, with rich text that holds nothing as an empty
+ * string. An editor that was typed in and cleared keeps an empty paragraph,
+ * which a save would store over the source text.
+ */
+export function writtenText(values: Record<string, string>, fields: SchemaField[]): Record<string, string> {
+	const rich = new Set(fields.filter((f) => f.field_type === 'rich_text').map((f) => f.name));
+	return Object.fromEntries(
+		Object.entries(values).map(([name, text]) => [name, rich.has(name) && isBlankRichText(text) ? '' : text]),
+	);
 }
 
 /**

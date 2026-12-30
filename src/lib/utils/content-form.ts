@@ -427,6 +427,14 @@ export function serialize(
 	return JSON.stringify(out);
 }
 
+/** The tags the editor leaves around text that is gone. An image, a rule or anything else is content. */
+const TEXT_TAGS = /<\/?(?:p|h[1-6]|ul|ol|li|blockquote|pre|code|br)\b[^>]*>|&nbsp;/g;
+
+/** Whether rich text holds nothing a reader would see, such as the `<p></p>` of an editor typed in and cleared. */
+export function isBlankRichText(html: string): boolean {
+	return html.replace(TEXT_TAGS, '').trim() === '';
+}
+
 /**
  * Extract many_to_many fields with their selected IDs from formValues.
  * Used by the content edit page to call the relations endpoint after saving.

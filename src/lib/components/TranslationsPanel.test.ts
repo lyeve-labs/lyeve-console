@@ -13,6 +13,12 @@ vi.mock('$app/forms', () => ({
 	},
 }));
 
+// TipTap builds its editor after mount, which jsdom cannot drive, so the
+// kit's Textarea stands in for it and holds the HTML the editor would.
+vi.mock('./RichTextEditor.svelte', async () => ({
+	default: (await import('@lyeve-labs/ui-kit')).Textarea,
+}));
+
 afterEach(cleanup);
 
 const field = (name: string, field_type: SchemaField['field_type'], extra: Partial<SchemaField> = {}): SchemaField => ({
@@ -42,6 +48,9 @@ function mount(translations: Translation[], extra: Record<string, unknown> = {})
 function hidden(name: string): HTMLInputElement {
 	return document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
 }
+
+const write = (locale: string, name: string, html: string) =>
+	fireEvent.input(document.getElementById(`translation-${locale}-${name}`) as HTMLElement, { target: { value: html } });
 
 describe('TranslationsPanel', () => {
 	it('gives the Locales link a touch-sized target', () => {
@@ -238,6 +247,42 @@ describe('TranslationsPanel progress and fallback', () => {
 	});
 });
 
+describe('TranslationsPanel with a rich text box typed in and cleared', () => {
+	const rich = [field('title', 'text'), field('body', 'rich_text')];
+	const cleared = async (html: string) => {
+		const seen = { dirty: false };
+		render(TranslationsPanel, {
+			props: {
+				fields: rich,
+				locales,
+				translations: [],
+				get dirty() {
+					return seen.dirty;
+				},
+				set dirty(v: boolean) {
+					seen.dirty = v;
+				},
+			},
+		});
+		await write('fr', 'body', html);
+		return seen;
+	};
+
+	it.each(['<p></p>', '<h2></h2>', '<ul><li><p></p></li></ul>'])('counts %s as empty text', async (html) => {
+		const seen = await cleared(html);
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: '', body: '' });
+		expect(seen.dirty).toBe(false);
+		expect(screen.getByTestId('completeness-fr').textContent).toContain('0 of 2');
+		expect(screen.getByText('Readers of fr see the source while this is empty.')).toBeTruthy();
+	});
+
+	it.each(['<p>Salut</p>', '<p><img src="/a.png"></p>', '<hr>'])('keeps %s', async (html) => {
+		const seen = await cleared(html);
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: '', body: html });
+		expect(seen.dirty).toBe(true);
+	});
+});
+
 describe('TranslationsPanel without update', () => {
 	it('shows the translations with no save and no mark translated', () => {
 		const { container } = mount([row('fr', 'outdated', 'Bonjour')], { readOnly: true });
@@ -326,6 +371,15 @@ describe('TranslationsPanel after a write', () => {
 		await type('fr', 'Salut à tous');
 		await apply();
 		expect(box('fr').value).toBe('Salut à tous');
+	});
+
+	it('takes the text stored since for a rich text box that was typed in and cleared', async () => {
+		const rich = [field('title', 'text'), field('body', 'rich_text')];
+		const { rerender } = mount([], { fields: rich });
+		await write('fr', 'body', '<p></p>');
+		const stored = { ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body: '<p>Salut</p>' } };
+		await rerender({ fields: rich, translations: [stored] });
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: 'Bonjour', body: '<p>Salut</p>' });
 	});
 
 	it('keeps the typed text after a refused save, and through the next reload', async () => {

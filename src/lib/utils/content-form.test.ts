@@ -8,6 +8,7 @@ import {
 	serialize,
 	extractM2MRelations,
 	changeLinks,
+	isBlankRichText,
 	changedLinks,
 } from './content-form';
 
@@ -245,6 +246,17 @@ describe('extractM2MRelations', () => {
 		);
 		expect(result).toEqual([]);
 	});
+});
+
+describe('isBlankRichText', () => {
+	it.each(['', '<p></p>', '<p><br></p>', '<p>&nbsp;</p>', '<h2></h2><p> </p>', '<ol><li><p></p></li></ol>', '<pre><code></code></pre>'])(
+		'reads %j as blank',
+		(html) => expect(isBlankRichText(html)).toBe(true),
+	);
+
+	it.each(['<p>a</p>', '<hr>', '<p><img src="/a.png"></p>', '<picture></picture>'])('reads %j as content', (html) =>
+		expect(isBlankRichText(html)).toBe(false),
+	);
 });
 
 describe('changes to many_to_many links', () => {

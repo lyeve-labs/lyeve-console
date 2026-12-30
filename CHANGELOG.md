@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A rich text translation you typed and then cleared counts as empty, so readers get the source text. It was saved as an empty paragraph, and the page counted it as unsaved text.
 - **New rule** on the Permissions page offers the builder's own content types while the builder runs. A deleted rule on one of them could not be added again, and without it an editor cannot edit pages.
 - A console container started with `HOST` set to one address, or with `http_proxy` set, reports healthy once it serves. The image's health check asked 127.0.0.1 whatever `HOST` said, and went through the proxy.
 - **Save** on an entry changes only the links you added or removed. It removed any link another person added while the entry was open.
