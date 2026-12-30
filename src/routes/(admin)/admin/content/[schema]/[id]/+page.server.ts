@@ -14,7 +14,7 @@ import { notRunning, runs } from '#lib/plugins.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
 import { addReleaseItem } from '#lib/api/content-releases.ts';
-import { createTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
+import { createTranslation, getTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
 import type { LinkChanges } from '#lib/utils/content-form.ts';
@@ -42,6 +42,8 @@ type StoredEntry = {
 	body?: unknown;
 	meta?: unknown;
 	status?: string;
+	/** The number of the entry's last write, which its ETag quotes. */
+	current_rev?: number;
 	/** Absent for an entry of no tenant. */
 	tenant_id?: string;
 };
@@ -361,6 +363,7 @@ export const actions: Actions = {
 		const etag = String(form.get('etag') ?? '');
 
 		let links: Record<string, LinkChanges> | null = null;
+		let saved: StoredEntry | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
 			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
@@ -370,7 +373,7 @@ export const actions: Actions = {
 			// engine validates body against that schema, so a title only in the
 			// column fails the required check and the whole write is refused.
 			const { title } = data;
-			await client.put(
+			saved = await client.put<StoredEntry>(
 				`/api/admin/content/${encodeURIComponent(params.id)}`,
 				{ ...(typeof title === 'string' ? { title } : {}), body: data },
 				onlyAt(etag),
@@ -392,7 +395,18 @@ export const actions: Actions = {
 		// rather than as a failed save or a finished one.
 		if (links) {
 			const failed = await setEntryRelations(event, params.id, links);
-			if (failed) return fail(400, { error: `Entry saved. ${failed}` });
+			if (failed) {
+				// The write moved the entry on, so a second try names the revision
+				// it made. The answer is read after the write, so a later number
+				// is somebody else's change, and the second try is then refused.
+				const sent = Number(/^"(\d+)"$/.exec(etag)?.[1]);
+				const rev = saved?.current_rev;
+				return fail(400, {
+					error: `Entry saved. ${failed}`,
+					triedLinks: links,
+					...(rev === sent || rev === sent + 1 ? { etag: `"${rev}"` } : {}),
+				});
+			}
 		}
 		redirect(303, `${listPath(params.schema)}${listQueryFrom(event.url)}`);
 	},
@@ -419,6 +433,18 @@ export const actions: Actions = {
 		if (!locale) {
 			return fail(400, { error: 'Choose a locale first.', translationLocale: locale });
 		}
+		// The plugin replaces every stored field with the ones sent, and the
+		// panel posts only the fields it shows. The rest go back as stored, such
+		// as one no longer marked as translated.
+		let stored: Record<string, unknown> = {};
+		if (exists) {
+			try {
+				stored = (await getTranslation(client, params.id, locale)).body;
+			} catch (err) {
+				const failed = readOnlyFailure(err, 'Could not save the translation. Try again.');
+				return fail(failed.status, { ...failed.data, translationLocale: locale });
+			}
+		}
 		try {
 			const values = JSON.parse(String(form.get('data') ?? '{}')) as Record<string, unknown>;
 			const input = {
@@ -428,6 +454,8 @@ export const actions: Actions = {
 					: {}),
 			};
 			if (exists) {
+				const unposted = Object.entries(stored).filter(([name]) => !Object.hasOwn(values, name));
+				input.body = { ...input.body, ...Object.fromEntries(unposted) };
 				await updateTranslation(client, params.id, locale, input);
 			} else {
 				// The localization plugin refuses a new translation with no title,

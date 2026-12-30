@@ -53,7 +53,9 @@
 		dirty?: boolean;
 	} = $props();
 
-	let textFields = $derived(translatableFields(fields));
+	// A required field may stay empty in a translation: a new one takes the
+	// source title, a saved title stays, and any other field reads the source.
+	let textFields = $derived(translatableFields(fields).map((f) => ({ ...f, required: false })));
 	const markTranslated = tracked(() => {});
 
 	// The source is written in the default locale, so it is never a tab: a

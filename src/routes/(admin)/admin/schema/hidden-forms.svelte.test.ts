@@ -25,9 +25,14 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import SchemaPage from './+page.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
+	pageServed(true);
 	forms.handlers.clear();
 	nav.invalidate.mockClear();
 	nav.refreshAll.mockReset();
@@ -220,7 +225,21 @@ describe('a content type that changed since it was opened', () => {
 		expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
 	});
 
+	it('keeps the edits and says so when the page is not served', async () => {
+		pageServed(false);
+		nav.refreshAll.mockClear();
+		render(SchemaPage, { props: { data: data({ schemas: [versioned('v1', [{ name: 'title' }])] }), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+		await play('?/save', { type: 'failure', data: { error: 'Someone changed this content type.', stale: true, renamed: [] } });
+		await fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
+
+		expect(await screen.findByText('Could not reload the schema. Try again.')).toBeTruthy();
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+		expect(sentVersion()).toBe('v1');
+	});
+
 	it('offers to reload it, and opens it as the engine holds it now', async () => {
+		nav.refreshAll.mockClear();
 		const view = render(SchemaPage, { props: { data: data({ schemas: [versioned('v1', [{ name: 'title' }])] }), form: null } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		nav.refreshAll.mockImplementation(async () => {

@@ -1225,6 +1225,33 @@ describe('content editor translations', () => {
 		expect(JSON.parse(calls.at(-1)?.body ?? '{}')).not.toHaveProperty('translation_status');
 	});
 
+	// The plugin replaces the stored fields with the ones a save sends.
+	it('keeps the stored fields the panel did not post, and removes one it posted empty', async () => {
+		const kept = { summary: { doc: { type: 'doc' }, html: '<p>Bref</p>' }, note: '' };
+		const calls: Call[] = [];
+		const fn = vi.fn(async (path: string, init?: RequestInit) => {
+			calls.push({ method: init?.method ?? 'GET', path, body: init?.body as string });
+			return json({ locale: 'fr', title: 'Un', body: { title: 'Un', body: '<p>Salut</p>', teaser: 'Vieux', ...kept } });
+		}) as unknown as typeof globalThis.fetch;
+		const data = JSON.stringify({ title: 'Deux', body: '<p>Salut</p>', teaser: '' });
+
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data }));
+
+		expect(out).toMatchObject({ status: 303 });
+		expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+			'GET /api/admin/content/e1/translations/fr',
+			'PUT /api/admin/content/e1/translations/fr',
+		]);
+		expect(JSON.parse(calls[1].body ?? '{}')).toEqual({ title: 'Deux', body: { title: 'Deux', body: '<p>Salut</p>', ...kept } });
+	});
+
+	it('writes nothing when the stored translation could not be read', async () => {
+		const fn = vi.fn(async () => json({ error: 'down' }, 503)) as unknown as typeof globalThis.fetch;
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data: '{"title":"Un"}' }));
+		expect(out).toMatchObject({ status: 400, data: { error: 'Could not save the translation. Try again.', translationLocale: 'fr' } });
+		expect(vi.mocked(fn).mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET']);
+	});
+
 	it('marks a locale translated without sending its text', async () => {
 		const { fn, calls } = relationFetch([]);
 		const out = await runAction('markTranslated', translationEvent(fn, { locale: 'de' }));
@@ -1544,6 +1571,33 @@ describe('saving an entry someone changed since it was read', () => {
 			await runSave(saveAt(engine.fn, etag));
 			expect(engine.writes).toEqual([null]);
 		}
+	});
+
+	// The first write moved the entry on, so the tag the form was opened with
+	// would refuse the reader's own second try.
+	it('returns the revision its own write made when a link then fails', async () => {
+		const save = async (etag: string, stored: unknown) => {
+			const fn = vi.fn(async (path: string, init?: RequestInit) => {
+				if (path.includes('/relationships')) return json({ error: 'down' }, 503);
+				return json(init?.method === 'PUT' ? stored : entry);
+			}) as unknown as typeof globalThis.fetch;
+			const event = saveAt(fn, etag) as unknown as { request: { formData: () => Promise<FormData> } };
+			const sent = event.request.formData;
+			event.request.formData = async () => {
+				const fd = await sent();
+				fd.set('m2m_relations', JSON.stringify({ tags: { add: ['t1'], remove: [] } }));
+				return fd;
+			};
+			return (await actions.save(event as never)) as { status: number; data: { etag?: string } };
+		};
+		expect(await save('"7"', { ...entry, current_rev: 8 })).toMatchObject({
+			status: 400,
+			data: { etag: '"8"', triedLinks: { tags: { add: ['t1'], remove: [] } } },
+		});
+		expect(await save('"7"', { ...entry, current_rev: 7 }), 'a save that changed no field').toMatchObject({ data: { etag: '"7"' } });
+		expect((await save('"7"', { ...entry, current_rev: 9 })).data, 'a revision somebody else made since').not.toHaveProperty('etag');
+		expect((await save('"7"', entry)).data, 'an answer that names no revision').not.toHaveProperty('etag');
+		expect((await save('', { ...entry, current_rev: 8 })).data, 'an engine that tags no read').not.toHaveProperty('etag');
 	});
 
 	it('says someone changed the entry when the write is refused for it', async () => {

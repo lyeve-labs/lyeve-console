@@ -41,6 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A failed save, delete or import no longer replaces the page with the error page when the engine is down, so an open form keeps what you typed. This covers admin tokens, schema presets, the Schema builder, residency regions, site members, builder connections and queued migrations.
+- **Save** works again after an entry was saved and one of its links was not. The second try was refused, and the page said that someone else had changed the entry.
+- Saving a translation keeps the stored text of a field that is no longer marked as translated. It was deleted without a word.
+- A required field can stay empty in a translation, as the line under it says. The browser refused the save.
+- **Save** and **Create** on an entry send nothing while a field is wrong. The entry was sent anyway, and a typed translation was asked about first.
 - When the answer to a write is lost, more places say so instead of asking you to try again, which could repeat it: the import wizard, the API labs, the API reference, the assistant, a queued schema change and a logo upload. A new API key, a rotated webhook secret and MFA backup codes say how to get a value you can copy.
 - After a create that may have gone through, the list behind the form is read again if the engine answers, so you can see whether it did before you try again.
 - A rich text translation you typed and then cleared counts as empty, so readers get the source text. A translation already saved that way says so, and **Save** clears it. It was saved as an empty paragraph, and the page counted it as unsaved text.

@@ -26,6 +26,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 
 import Page from './+page.svelte';
 import { SAID, type Connection, type ConnectionRequest } from '#lib/api/connected-editors.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -431,7 +432,11 @@ describe('the approve drawer', () => {
 		expect(password.value).toBe('');
 	});
 
-	it('reloads the list when someone else decided the request first', async () => {
+	it.each([
+		['reloads the list', true, 1],
+		['keeps the drawer, while the page is not served,', false, 0],
+	])('%s when someone else decided the request first', async (_what, served, reloads) => {
+		pageServed(served);
 		const { refreshAll } = await import('$app/navigation');
 		vi.mocked(refreshAll).mockClear();
 		render(Page, { props: props({}, { drawer: { code: 'K7F3-A2M9', request: REQUEST } }) });
@@ -440,7 +445,8 @@ describe('the approve drawer', () => {
 			o: unknown,
 		) => Promise<void>;
 		await done({ result: { type: 'failure', status: 409, data: { drawer: { code: 'K7F3-A2M9', decided: true } } }, update: async () => {} });
-		expect(refreshAll).toHaveBeenCalledTimes(1);
+		expect(refreshAll).toHaveBeenCalledTimes(reloads);
+		vi.unstubAllGlobals();
 	});
 
 	it('does not draw an answer over a code it did not answer', async () => {

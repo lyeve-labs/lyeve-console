@@ -332,9 +332,7 @@ export function validate(
 		if (v === null || v === undefined || v === '') {
 			errors[f.name] = f.options?.length ? chooseMessage(f) : `Enter ${f.name}.`;
 		} else if (f.field_type === 'rich_text') {
-			if (!String(v).replace(/<[^>]*>/g, '').trim()) {
-				errors[f.name] = `Enter ${f.name}.`;
-			}
+			if (isBlankRichText(String(v))) errors[f.name] = `Enter ${f.name}.`;
 		}
 	}
 	return errors;
@@ -490,4 +488,24 @@ export function changedLinks(
 			.map((r) => [r.fieldName, linkChanges(held.get(r.fieldName) ?? [], r.ids)] as const)
 			.filter(([, { add, remove }]) => add.length + remove.length > 0),
 	);
+}
+
+/**
+ * `changes` for a save after one whose link writes in `tried` may or may not
+ * have landed. The entry as it was read no longer says what is stored, so each
+ * of those links is sent as `formValues` holds it. The save skips one that is
+ * already so.
+ */
+export function settleLinks(
+	changes: Record<string, LinkChanges>,
+	tried: Record<string, LinkChanges>,
+	formValues: Record<string, unknown>,
+): Record<string, LinkChanges> {
+	const settled = Object.entries(tried).map(([field, was]) => {
+		const now = changes[field] ?? { add: [], remove: [] };
+		const ids = [...new Set([...was.add, ...was.remove, ...now.add, ...now.remove])];
+		const held = formValues[field] as string[];
+		return [field, { add: ids.filter((id) => held.includes(id)), remove: ids.filter((id) => !held.includes(id)) }];
+	});
+	return { ...changes, ...Object.fromEntries(settled) };
 }

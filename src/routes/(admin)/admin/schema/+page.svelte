@@ -15,8 +15,9 @@
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
 	import { enhance } from '#lib/enhance.ts';
-	import { invalidate, refreshAll, replaceState } from '$app/navigation';
+	import { invalidate, replaceState } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { page } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
@@ -458,17 +459,18 @@
 		const name = saved?.name;
 		if (!name || reloading) return;
 		reloading = true;
+		let served = false;
 		try {
-			await refreshAll();
+			served = await reloadIfServed();
 		} finally {
 			reloading = false;
 		}
-		const fresh = data.loadGate ? undefined : (data.schemas ?? []).find((s) => s.name === name);
+		const fresh = !served || data.loadGate ? undefined : (data.schemas ?? []).find((s) => s.name === name);
 		if (fresh) {
 			open(fresh);
 			return;
 		}
-		saveError = data.loadGate ? 'Could not reload the schema. Try again.' : `The content type ${name} no longer exists.`;
+		saveError = !served || data.loadGate ? 'Could not reload the schema. Try again.' : `The content type ${name} no longer exists.`;
 	}
 
 	// The preview result, for the read-only dialog and for the save that asked.

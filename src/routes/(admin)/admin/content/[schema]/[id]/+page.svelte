@@ -14,7 +14,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, extractM2MRelations, fieldKey, fieldTypes } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, type LinkChanges } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -104,16 +104,39 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	// Save goes to the list, and the translations panel saves on its own, so
-	// text typed there would go with the page.
+	// What the next save names: the entry's revision, and the links an earlier
+	// one tried to write. A save whose links failed wrote the entry and hands
+	// both back, and they hold until the entry is read again.
+	let next = $derived<{ etag?: string; triedLinks: Record<string, LinkChanges> }>({ etag: data.item.etag, triedLinks: {} });
+	// enhance posts the form whatever an onsubmit handler decided, so a wrong
+	// field cancels the post here. Save goes to the list, and the translations
+	// panel saves on its own, so text typed there would go with the page.
 	const save = tracked(async ({ cancel }) => {
-		if (!translationsUnsaved) return;
-		const discard = await confirm(
-			'Discard your unsaved translations?',
-			'Saving the entry does not save them. Save each translation first to keep it.',
-			{ confirmLabel: 'Discard and save' },
-		);
-		if (!discard) cancel();
+		const errors = validate(userFields, formValues);
+		if (Object.keys(errors).length > 0) {
+			validationErrors = errors;
+			errorKeys = {};
+			pathErrors = {};
+			cancel();
+			return;
+		}
+		if (translationsUnsaved) {
+			const discard = await confirm(
+				'Discard your unsaved translations?',
+				'Saving the entry does not save them. Save each translation first to keep it.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) {
+				cancel();
+				return;
+			}
+		}
+		return async ({ result, update }) => {
+			if (result.type === 'failure' && result.data?.triedLinks) {
+				next = { etag: result.data.etag ?? next.etag, triedLinks: result.data.triedLinks };
+			}
+			await update();
+		};
 	});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
@@ -155,9 +178,13 @@
 	// the page says a save leaves its links as they are.
 	let m2mRelations = $derived(
 		JSON.stringify(
-			changedLinks(
-				userFields.filter((f) => !(data.linksFailed ?? []).includes(f.name)),
-				buildFromData(userFields, data.item?.data ?? {}),
+			settleLinks(
+				changedLinks(
+					userFields.filter((f) => !(data.linksFailed ?? []).includes(f.name)),
+					buildFromData(userFields, data.item?.data ?? {}),
+					formValues,
+				),
+				next.triedLinks,
 				formValues,
 			),
 		),
@@ -172,16 +199,6 @@
 			pathErrors = ('pathErrors' in form && form.pathErrors ? form.pathErrors : {}) as Record<string, string>;
 		}
 	});
-
-	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues);
-		if (Object.keys(errors).length > 0) {
-			e.preventDefault();
-			validationErrors = errors;
-			errorKeys = {};
-			pathErrors = {};
-		}
-	}
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
@@ -447,13 +464,12 @@
 				method="POST"
 				action={actionWithQuery('save', listQuery)}
 				use:enhance={save.enhance}
-				onsubmit={handleSubmit}
 				class="flex flex-col gap-5 max-xl:[&_*]:scroll-mt-16 xl:[&_*]:scroll-mb-16"
 			>
 				{@render saveBar('top-3 xl:hidden')}
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
-				{#if data.item.etag}<input type="hidden" name="etag" value={data.item.etag} />{/if}
+				{#if next.etag}<input type="hidden" name="etag" value={next.etag} />{/if}
 
 				<Card>
 					<div class="flex flex-col gap-5">

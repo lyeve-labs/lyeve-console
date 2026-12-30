@@ -2,6 +2,7 @@ import { confirm, toast } from '@lyeve-labs/ui-kit';
 import type { SubmitFunction } from '$app/forms';
 import { invalidate } from '$app/navigation';
 import { MIGRATIONS_DEPENDENCY } from '#lib/api/migrate.ts';
+import { reloadIfServed } from '#lib/forms.svelte.ts';
 import { appliedMessage } from '#lib/schema/editor.ts';
 import type { HistoryEntry } from '../+page.server';
 
@@ -106,7 +107,7 @@ export class DdlHistory {
 			}
 			// A failed apply can still have run the statements before the one that
 			// failed, so the header's count is read again either way.
-			if (result.type !== 'redirect') await invalidate(MIGRATIONS_DEPENDENCY);
+			if (result.type !== 'redirect') await reloadIfServed(() => invalidate(MIGRATIONS_DEPENDENCY));
 		};
 	};
 }

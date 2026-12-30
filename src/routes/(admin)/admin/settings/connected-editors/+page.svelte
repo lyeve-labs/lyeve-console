@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import {
@@ -28,7 +27,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { expiresIn, normalizeUserCode, rolesLabel } from '#lib/device-login.ts';
 	import { formatDate, formatDateTime, plural, relativeTime } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -191,7 +190,7 @@
 				await update({ reset: false });
 				if (kind !== 'lookup' && result.type === 'success') close();
 				// A request someone else decided changed the list behind the drawer.
-				if (result.type === 'failure' && (result.data as Answer | undefined)?.drawer?.decided) await refreshAll();
+				if (result.type === 'failure' && (result.data as Answer | undefined)?.drawer?.decided) await reloadIfServed();
 			} finally {
 				pending = null;
 			}

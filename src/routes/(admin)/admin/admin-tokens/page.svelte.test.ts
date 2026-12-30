@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 import { refreshAll } from '$app/navigation';
+import { pageServed } from '#lib/served.test-support.ts';
 import Page from './+page.svelte';
 
 /** Each form's submit handler, by the action it posts to, so a test can answer it. */
@@ -184,7 +185,8 @@ describe('admin tokens page', () => {
 		expect(panel.querySelector('button[type="submit"][form="rotate-form"]')?.textContent?.trim()).toBe('Rotate');
 	});
 
-	it('reads the list again after a lost answer, and not while a field needs an answer', async () => {
+	it('reads the list again after a lost answer, and not while a field needs an answer or the page is not served', async () => {
+		pageServed(true);
 		const view = setup({ tokens: [token({})], total: 1 });
 		await fireEvent.click(view.getAllByRole('button', { name: /New token/ })[0]);
 		const answer = async (data: Record<string, unknown>) => {
@@ -198,6 +200,11 @@ describe('admin tokens page', () => {
 		await answer({ error: 'Check whether the token was created, then try again.', fields: {} });
 		expect(refreshAll).toHaveBeenCalledOnce();
 		expect(view.getByText('Check whether the token was created, then try again.')).toBeTruthy();
+
+		pageServed(false);
+		await answer({ error: 'Check whether the token was created, then try again.', fields: {} });
+		expect(refreshAll, 'the error page would replace the open form').not.toHaveBeenCalled();
+		vi.unstubAllGlobals();
 	});
 
 	it('shows a revoke refusal that arrives after the page drew, as a post from the confirmation banner does', async () => {

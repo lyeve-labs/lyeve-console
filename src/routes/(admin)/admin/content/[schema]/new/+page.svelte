@@ -42,7 +42,16 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	const create = tracked(() => {});
+	// enhance posts the form whatever an onsubmit handler decided, so a wrong
+	// field cancels the post here.
+	const create = tracked(({ cancel }) => {
+		const errors = validate(userFields, formValues, true);
+		if (Object.keys(errors).length === 0) return;
+		validationErrors = errors;
+		errorKeys = {};
+		pathErrors = {};
+		cancel();
+	});
 
 	// Locale. Default to first locale's code or 'en'. A schema that is not
 	// localized, or an instance without the localization plugin, has none.
@@ -87,16 +96,6 @@
 	// Set once the create answered but a link did not land. The entry exists,
 	// so the form offers the entry instead of a second Create.
 	let created = $derived(form && 'created' in form && typeof form.created === 'string' ? form.created : '');
-
-	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues, true);
-		if (Object.keys(errors).length > 0) {
-			e.preventDefault();
-			validationErrors = errors;
-			errorKeys = {};
-			pathErrors = {};
-		}
-	}
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
@@ -150,7 +149,6 @@
 		{@attach unsaved.form}
 		method="POST"
 		use:enhance={create.enhance}
-		onsubmit={handleSubmit}
 	>
 		<!-- Serialized data hidden field. Reactive, always current -->
 		<input type="hidden" name="data" value={serialized()} />

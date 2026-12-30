@@ -9,15 +9,20 @@ const nav = vi.hoisted(() => ({ invalidate: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import { DdlHistory } from './ddl-history.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 type Source = { table: string | undefined; isSuperAdmin: boolean; rowCounts: Record<string, number> };
 
 let teardown: (() => void) | undefined;
-afterEach(() => teardown?.());
+afterEach(() => {
+	teardown?.();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
 	kit.confirm.mockClear();
 	kit.success.mockClear();
 	nav.invalidate.mockClear();
+	pageServed(true);
 });
 
 /** Builds the history inside an effect root, the way a component would, with a form it can submit. */
@@ -92,6 +97,14 @@ describe('DdlHistory', () => {
 		expect(body).toContain('Could not count the rows in the table. It may have data');
 		expect(body).not.toMatch(/has 0 rows/);
 		expect(apply).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves the page alone when an apply fails and the page is not served', async () => {
+		pageServed(false);
+		const { ddl } = setup();
+		await answer(ddl.submitApply, { type: 'failure', data: { error: 'A statement failed.' } });
+		expect(ddl.applyError).toBe('A statement failed.');
+		expect(nav.invalidate).not.toHaveBeenCalled();
 	});
 
 	it('says how to check an apply the console never answered, and reads the history again', async () => {

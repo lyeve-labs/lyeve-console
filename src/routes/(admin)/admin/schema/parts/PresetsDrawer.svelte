@@ -17,8 +17,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { tracked } from '#lib/forms.svelte.ts';
-	import { refreshAll } from '$app/navigation';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import type { Gate } from '#lib/api/gate.ts';
 	import type { SchemaPreset } from '#lib/api/schema-preset-catalog.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
@@ -105,7 +104,7 @@
 				importField = String(data?.importField ?? '');
 				// A 5xx may follow a write that landed. SvelteKit reloads the page
 				// data only on a success, so the list is read again here.
-				if (result.status >= 500) await refreshAll();
+				if (result.status >= 500) await reloadIfServed();
 				return;
 			} else if (result.type === 'success') {
 				formElement.reset();

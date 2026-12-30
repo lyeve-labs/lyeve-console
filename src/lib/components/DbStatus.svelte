@@ -40,6 +40,7 @@
 	import { enhance } from '#lib/enhance.ts';
 	import { invalidate, refreshAll } from '$app/navigation';
 	import type { SubmitFunction } from '$app/forms';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { MIGRATIONS_DEPENDENCY, type FailedStatement, type PendingStatement } from '#lib/api/migrate.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { formatCount, plural } from '#lib/format.ts';
@@ -106,7 +107,7 @@
 			if (result.type === 'failure') {
 				// The queue is read again whatever failed. Another save may have
 				// changed it, and an apply that stopped partway leaves it shorter.
-				await invalidate(MIGRATIONS_DEPENDENCY);
+				await reloadIfServed(() => invalidate(MIGRATIONS_DEPENDENCY));
 				const message = result.data?.error;
 				await explain(typeof message === 'string' && message ? message : 'Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 				return;
@@ -145,7 +146,7 @@
 					await explain('Could not confirm whether your change was saved. Check your connection, then reload the page to see the list again.');
 					return;
 				}
-				await invalidate(MIGRATIONS_DEPENDENCY);
+				await reloadIfServed(() => invalidate(MIGRATIONS_DEPENDENCY));
 				if (result.type === 'failure') {
 					const message = result.data?.error;
 					await explain(typeof message === 'string' && message ? message : 'Could not change the migration. Try again.');

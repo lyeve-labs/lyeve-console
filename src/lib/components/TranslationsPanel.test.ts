@@ -126,6 +126,16 @@ describe('TranslationsPanel', () => {
 		expect((screen.getByRole('textbox', { name: /^title/ }) as HTMLInputElement).value).toBe('Salut');
 	});
 
+	it.each(['text', 'rich_text'] as const)('lets a required %s field stay empty, as the line under it says', (type) => {
+		const required = [field('title', type, { required: true }), field('summary', type, { required: true })];
+		mount([row('fr', 'draft', 'Bonjour')], { fields: required });
+		for (const name of ['title', 'summary']) {
+			const box = document.getElementById(`translation-fr-${name}`) as HTMLInputElement;
+			expect(box.required, name).toBe(false);
+			expect(box.getAttribute('aria-required'), name).not.toBe('true');
+		}
+	});
+
 	it('opens on the locale a refusal was about and shows it there', () => {
 		mount([], { error: 'Failed to save the translation.', errorLocale: 'de' });
 		expect(hidden('locale').value).toBe('de');

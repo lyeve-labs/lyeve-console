@@ -38,7 +38,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import TokenExpiryField from '#lib/components/admin-tokens/TokenExpiryField.svelte';
-	import { tracked } from '#lib/forms.svelte.ts';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { formatCount, formatDate, formatDateTime, plural, relativeTime } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -117,7 +117,7 @@
 
 	/** Reads the list again after a failure that names no field, because the change may have landed. */
 	async function showWhatLanded(f: Failure | null) {
-		if (f && Object.keys(f.fields).length === 0) await refreshAll();
+		if (f && Object.keys(f.fields).length === 0) await reloadIfServed();
 	}
 
 	/**

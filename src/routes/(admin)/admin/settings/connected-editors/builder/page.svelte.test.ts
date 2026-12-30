@@ -32,6 +32,7 @@ import Page from './+page.svelte';
 import { refreshAll } from '$app/navigation';
 import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, STATIC_SITES_REFUSED } from '#lib/api/connected-editors.ts';
 import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '#lib/api/form-destinations.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -416,9 +417,11 @@ describe('where forms can send', () => {
 	});
 
 	it.each([
-		[{ presetCreated: true, presetError: 'created' }, 1],
-		[{ presetError: 'refused' }, 0],
-	])('reloads the page data only when setup created the types and the save after them failed', async (data, reloads) => {
+		[{ presetCreated: true, presetError: 'created' }, true, 1],
+		[{ presetCreated: true, presetError: 'created' }, false, 0],
+		[{ presetError: 'refused' }, true, 0],
+	])('reloads the page data only when setup created the types, the save after them failed and the page is served', async (data, served, reloads) => {
+		pageServed(served);
 		vi.mocked(refreshAll).mockClear();
 		render(Page, { props: props({ settings: { ok: true, value: NONE_ALLOWED }, formsPreset: PRESET }) });
 		const submit = forms.submits.get('?/formsPreset');
@@ -427,6 +430,7 @@ describe('where forms can send', () => {
 		await after({ result: { type: 'failure', status: 422, data }, update });
 		expect(update).toHaveBeenCalledTimes(1);
 		expect(refreshAll).toHaveBeenCalledTimes(reloads);
+		vi.unstubAllGlobals();
 	});
 
 	it('offers no preset once its submissions type is allowed', () => {
