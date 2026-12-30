@@ -19,6 +19,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { actionWithQuery } from '#lib/back.ts';
 	import { plural } from '#lib/format.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		fields,
@@ -68,28 +69,60 @@
 	/**
 	 * One field map per locale, seeded from what the plugin holds. Every
 	 * action redirects back to this page, which swaps the props without
-	 * remounting, so the seed is redone whenever a translation changes.
+	 * remounting, so the boxes are filled again whenever a translation changes.
 	 */
 	function seed(): Record<string, Record<string, string>> {
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
 	}
 	function version(): string {
-		return `${entryId}#` + translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|') + '#' + targets.join(',');
+		return [
+			entryId,
+			translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|'),
+			targets.join(','),
+			textFields.map((f) => f.name).join(','),
+		].join('#');
 	}
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
 	const draft = $state({ active: firstTab(), values: seed(), version: version() });
-	$effect(() => {
+
+	// One write changes one locale at most, and the reload after it brings
+	// every locale back. So a box the reader has not changed since the last
+	// fill takes the stored text, and one they have keeps theirs. Another entry
+	// fills every box. Plain variables, not $state, so the effect does not
+	// depend on what it writes.
+	let filled = seed();
+	// svelte-ignore state_referenced_locally
+	let filledEntry = entryId;
+	// A reload that could not read this entry's translations brings none, so
+	// the boxes wait for one that can.
+	const unread = () => unavailable && entryId === filledEntry;
+	function fill() {
+		if (unread()) return;
+		const stored = seed();
+		const current = untrack(() => $state.snapshot(draft.values));
+		const text = (locale: string, name: string) => {
+			const typed = entryId === filledEntry ? current[locale]?.[name] : undefined;
+			return typed === undefined || typed === (filled[locale]?.[name] ?? '') ? stored[locale][name] : typed;
+		};
+		draft.values = Object.fromEntries(
+			Object.entries(stored).map(([l, boxes]) => [l, Object.fromEntries(Object.keys(boxes).map((name) => [name, text(l, name)]))]),
+		);
+		filled = stored;
+		filledEntry = entryId;
+	}
+	// Before the draw, because a box needs its value when it first shows.
+	$effect.pre(() => {
 		const v = version();
-		if (v === draft.version) return;
+		if (v === draft.version || unread()) return;
 		draft.version = v;
-		draft.values = seed();
+		fill();
 	});
 	$effect(() => {
-		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(seed());
+		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(unavailable ? filled : seed());
 	});
 	$effect(() => {
-		if (!targets.includes(draft.active)) draft.active = firstTab();
+		if (!unavailable && !targets.includes(draft.active)) draft.active = firstTab();
 	});
 
 	function current(locale: string): Translation | undefined {
@@ -283,9 +316,17 @@
 						action={actionWithQuery('saveTranslation', listQuery)}
 						use:enhance={() => {
 							submitting = true;
-							return async ({ update }) => {
+							const locale = draft.active;
+							const posted = $state.snapshot(draft.values[locale]);
+							return async ({ result, update }) => {
 								submitting = false;
+								if (result.type !== 'redirect') return update();
+								// Saved text is no longer the reader's own, so the box shows what
+								// was stored for it, such as the title an empty box gets. A save
+								// that changed nothing brings no new version, so it fills here.
+								filled[locale] = posted;
 								await update();
+								fill();
 							};
 						}}
 						class="flex flex-col gap-4"

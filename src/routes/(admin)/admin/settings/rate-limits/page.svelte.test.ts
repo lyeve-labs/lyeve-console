@@ -66,6 +66,9 @@ type Over = {
 	superAdmin?: boolean;
 	rules?: unknown[];
 	total?: number;
+	limit?: number;
+	offset?: number;
+	hasMore?: boolean;
 	form?: unknown;
 };
 
@@ -80,9 +83,9 @@ function props(over: Over = {}) {
 			routes: [],
 			rules: over.rules ?? [customRule],
 			total: over.total ?? 1,
-			limit: 50,
-			offset: 0,
-			hasMore: false,
+			limit: over.limit ?? 50,
+			offset: over.offset ?? 0,
+			hasMore: over.hasMore ?? false,
 			overview:
 				customEnabled === null
 					? null
@@ -246,6 +249,25 @@ describe('the stored rule count on a paged list', () => {
 	it('counts every stored rule from the total, not the rows on this page', () => {
 		const { getAllByText } = setup({ total: 120 });
 		expect(getAllByText('120').length).toBeGreaterThan(0);
+	});
+
+	const figure = (container: HTMLElement, label: string) =>
+		[...container.querySelectorAll('p')].find((p) => p.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+	const on = (id: string) => ({ ...customRule, id, enforced: true });
+
+	it('says the enforced count is of this page while there are more rules than the page shows', () => {
+		const first = setup({ total: 120, limit: 2, offset: 0, hasMore: true, rules: [on('r1'), on('r2')] });
+		expect(figure(first.container, 'Custom rules')).toBe('120');
+		expect(figure(first.container, 'Enforced on this page')).toBe('2');
+		expect(figure(first.container, 'Enforced')).toBeUndefined();
+		cleanup();
+		const last = setup({ total: 3, limit: 2, offset: 2, hasMore: false, rules: [on('r3')] });
+		expect(figure(last.container, 'Enforced on this page')).toBe('1');
+	});
+
+	it('counts every enforced rule when the page shows them all', () => {
+		const { container } = setup({ total: 2, limit: 50, offset: 0, hasMore: false, rules: [on('r1'), on('r2')] });
+		expect(figure(container, 'Enforced')).toBe('2');
 	});
 
 	// The engine skips a rule that is off, and the total counts it.

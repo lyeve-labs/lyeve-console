@@ -80,7 +80,7 @@
 <section class="flex flex-col gap-4">
 	<p class="text-sm text-muted">Subscribe to the realtime plugin's events as a client would.</p>
 	<ul class="flex flex-col gap-1 text-sm text-muted">
-		<li><span class="font-mono">content:&lt;schema&gt;</span> for writes to a content type</li>
+		<li><span class="font-mono">content:&lt;schema&gt;</span> for changes to published entries of a content type</li>
 		<li><span class="font-mono">schema:changed</span> for content type changes</li>
 		<li>The topic a flow's publish node names</li>
 		<li><span class="font-mono">*</span> for every event</li>
@@ -130,7 +130,7 @@
 		content write, the payload has the action, the entry's id and its content type, not the entry's fields.
 	</p>
 	{#if received.length === 0}
-		<p class="text-sm text-faint">No events yet. Save an entry in another tab to see one arrive.</p>
+		<p class="text-sm text-faint">No events yet. In another tab, publish an entry or save a published one to see an event arrive.</p>
 	{:else}
 		<div class="max-h-96 overflow-auto rounded border border-line">
 			<Table label="Events received">

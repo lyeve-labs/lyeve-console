@@ -119,6 +119,15 @@ describe('removing a retention policy', () => {
 		expect(calls).toEqual([{ method: 'DELETE', path: '/api/admin/retention-policies/p%201', body: undefined }]);
 	});
 
+	it('asks with scripts off, and says another policy still deletes the entries it covers', async () => {
+		const { event, calls } = engine({ id: 'p1', confirmed: '' });
+		const out = (await actions.deletePolicy(event)) as { unconfirmed: { detail: string } };
+		expect(out.unconfirmed.detail).toBe(
+			'Entries that no other policy covers are no longer deleted, so the audit log grows. Entries that another policy covers are still deleted.',
+		);
+		expect(calls).toEqual([]);
+	});
+
 	it('names nothing to delete without a request', async () => {
 		const { event, calls } = engine({});
 		expect(((await actions.deletePolicy(event)) as Failure).data).toEqual({ action: 'deletePolicy', error: 'This form is missing its policy. Reload the page and try again.' });

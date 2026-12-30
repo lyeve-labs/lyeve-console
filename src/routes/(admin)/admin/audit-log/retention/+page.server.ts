@@ -88,7 +88,7 @@ export const actions: Actions = {
 	deletePolicy: asked(
 		{
 			question: 'Delete this policy?',
-			detail: 'Entries it covered are no longer deleted, and the audit log grows until another policy covers them.',
+			detail: 'Entries that no other policy covers are no longer deleted, so the audit log grows. Entries that another policy covers are still deleted.',
 			label: 'Delete',
 		},
 		async (event) => {

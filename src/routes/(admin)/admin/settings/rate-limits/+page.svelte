@@ -65,6 +65,9 @@
 	// The rules are paged, so the count comes from the engine's total when it
 	// states one, not from the rows on this page.
 	const stored = $derived(data.total ?? data.rules.length);
+	// The engine states no total of the enforced ones, so on a paged list the
+	// figure says it counts this page.
+	const paged = $derived(data.hasMore || data.offset > 0);
 	const canEditProtections = $derived(data.superAdmin && customEnabled === true);
 	const protectionActions = $derived(
 		canEditProtections || (data.superAdmin && (overview?.protections ?? []).some((p) => p.customized)),
@@ -167,7 +170,7 @@
 			<Stat size="sm" label="Custom rules" value={formatCount(stored)} />
 			<Stat
 				size="sm"
-				label="Enforced"
+				label={paged ? 'Enforced on this page' : 'Enforced'}
 				value={data.rules.filter((r) => r.enforced).length}
 				tone={unenforced.length > 0 ? 'warn' : 'neutral'}
 			/>

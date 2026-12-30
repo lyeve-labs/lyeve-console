@@ -38,6 +38,14 @@ afterEach(() => {
 });
 
 describe('StreamLab', () => {
+	it('says which writes send an event, because one to a draft sends none', () => {
+		const { container } = render(StreamLab);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain('No events yet. In another tab, publish an entry or save a published one to see an event arrive.');
+		expect(text).toContain('content:<schema> for changes to published entries of a content type');
+		expect(text).not.toContain('Save an entry in another tab');
+	});
+
 	it('subscribes to the topics given and shows each event under its topic', async () => {
 		render(StreamLab);
 		const topics = screen.getByLabelText('Topics') as HTMLInputElement;
