@@ -213,6 +213,34 @@ describe('content editor load, the entry read', () => {
 		expect(out.item.data).toEqual({ contact: 'ada@example.com', summary: 'Hello', title: 'One', _status: 'draft' });
 	});
 
+	const copied = '00000000-0000-0000-0000-000000000000';
+	it.each([
+		['the copy got a suffix', copied, 'about-3f9a', { slug: 'about' }, ['slug'], 'about-3f9a'],
+		['both hold one slug', copied, 'about', { slug: 'about' }, ['slug'], ''],
+		['only spaces around the field set them apart', copied, 'about', { slug: ' about ' }, ['slug'], ''],
+		['only the accent encoding sets them apart', copied, 'caf\u{e9}', { slug: 'cafe\u{301}' }, ['slug'], ''],
+		['the field is empty', copied, 'about', { slug: '' }, ['slug'], ''],
+		['the body has no slug', copied, 'about', {}, ['slug'], ''],
+		['the field holds no text', copied, 'about', { slug: 7 }, ['slug'], ''],
+		['the content type declares no slug', copied, 'about-3f9a', { slug: 'about' }, ['title'], ''],
+		['the engine left the slug out', copied, undefined, { slug: 'about' }, ['slug'], ''],
+		['the entry was made in the console', 'u1', 'about-x7k2p9', { slug: 'about' }, ['slug'], ''],
+	])('reads the slug of a copy when %s', async (_case, created_by, slug, body, declared, copySlug) => {
+		vi.mocked(getSchema).mockResolvedValueOnce({ name: 'article', fields: declared.map((name) => ({ name, field_type: 'text' })) } as never);
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json({ ...entry, created_by, slug, body });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { item: { copySlug: string } };
+		expect(out.item.copySlug).toBe(copySlug);
+	});
+
 	it('answers 404 when the engine says the entry does not exist', async () => {
 		const thrown = await entryAnswering(404);
 		expect(isHttpError(thrown) && thrown.status).toBe(404);
