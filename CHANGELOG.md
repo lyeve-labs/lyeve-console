@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
 - **Try it** on the API reference keeps the path you typed after you press Send. The path went back to the documented one.
 - Search shows the text around each match. The results had no such text before. It needs an engine on PostgreSQL, or a search provider that marks matches.
+- The flow editor offers a filter for a content event. It offered one for a system event only, although the engine applies it to both.
 - The **Event type** hint on a new retention policy says that an empty value also covers events another policy keeps for longer. It said such events were left out, and they were deleted by the shorter policy.
 - A Plausible destination asks for its **Endpoint**. The form said an empty one sends to the hosted service, and no event was sent.
 - The Two-factor authentication tile in Settings no longer offers recovery code management, which the page does not have.

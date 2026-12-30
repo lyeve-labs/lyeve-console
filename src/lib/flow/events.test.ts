@@ -23,7 +23,7 @@ describe('event trigger shape', () => {
 
 	it('slices the schema per kind and marks what that kind cannot do without', () => {
 		const content = kindSchema(spec, 'content');
-		expect(Object.keys(content.properties!)).toEqual(['schema', 'event']);
+		expect(Object.keys(content.properties!)).toEqual(['schema', 'event', 'filter']);
 		expect(content.required).toEqual(['schema', 'event']);
 		const system = kindSchema(spec, 'system');
 		expect(Object.keys(system.properties!)).toEqual(['name', 'schema', 'filter']);
