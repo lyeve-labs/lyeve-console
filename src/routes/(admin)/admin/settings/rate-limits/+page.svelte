@@ -313,8 +313,7 @@
 					<!-- The license gates changing a rule, not enforcing one. An older
 					     plugin did stop enforcing, and its rows carry the badge below. -->
 					<Alert tone="brand">
-						{stored}
-						{plural(stored, 'saved rule still applies', 'saved rules still apply')}. Your license does not include changing custom rules, and you can always delete one.
+						Saved rules that are turned on still apply. Your license lets you delete a custom rule but not change it.
 					</Alert>
 				{/if}
 			{/if}

@@ -123,7 +123,7 @@ describe('rate-limits page', () => {
 		const { getByText, queryByRole, queryByText } = setup({ customEnabled: false, rules: [{ ...customRule, enforced: true }] });
 		expect(getByText(/These are built in and enforced on every engine\. Your license does not include changing them\./)).toBeTruthy();
 		expect(getByText('Custom rate limits')).toBeTruthy();
-		expect(getByText(/1\s+saved rule still applies\. Your license does not include changing custom rules, and you can always delete one\./)).toBeTruthy();
+		expect(getByText(/Saved rules that are turned on still apply\. Your license lets you delete a custom rule but not change it\./)).toBeTruthy();
 		expect(queryByText('Not enforced')).toBeNull();
 		expect(queryByRole('button', { name: /New rule/ })).toBeNull();
 		expect(queryByRole('button', { name: /Edit POST \/api\/admin\/auth\/login/ })).toBeNull();
@@ -244,14 +244,22 @@ describe('rate-limits controls', () => {
 
 describe('the stored rule count on a paged list', () => {
 	it('counts every stored rule from the total, not the rows on this page', () => {
-		const { getByText } = setup({ total: 120, rules: [{ ...customRule, enforced: true }] });
-		expect(getByText(/120\s+saved rules still apply\./)).toBeTruthy();
+		const { getAllByText } = setup({ total: 120 });
+		expect(getAllByText('120').length).toBeGreaterThan(0);
+	});
+
+	// The engine skips a rule that is off, and the total counts it.
+	it('does not count a rule that is off among those that still apply', () => {
+		const off = { ...customRule, id: 'r2', enabled: false, enforced: false };
+		const { getByText, container } = setup({ customEnabled: false, total: 3, rules: [{ ...customRule, enforced: true }, off, { ...off, id: 'r3' }] });
+		expect(getByText(/Saved rules that are turned on still apply\./)).toBeTruthy();
+		expect((container.textContent ?? '').replace(/\s+/g, ' ')).not.toMatch(/\d+ saved rules? still/);
 	});
 
 	// An older rate limit plugin stops enforcing a rule when the license lapses.
 	it('marks a rule the engine reports as not enforced, and does not say it applies', () => {
 		const { getByText, queryByText } = setup({ customEnabled: false });
 		expect(getByText('Not enforced')).toBeTruthy();
-		expect(queryByText(/still appl/)).toBeNull();
+		expect(queryByText(/still apply/)).toBeNull();
 	});
 });
