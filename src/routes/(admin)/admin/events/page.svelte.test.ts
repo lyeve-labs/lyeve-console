@@ -197,7 +197,7 @@ describe('starting a replay', () => {
 		render(EventsPage, { props: props() });
 		const { after } = await press();
 		const update = vi.fn(async () => {});
-		await (after as unknown as (o: { update: typeof update }) => Promise<void>)({ update });
+		await (after as unknown as (o: { result: { type: string }; update: typeof update }) => Promise<void>)({ result: { type: 'success' }, update });
 		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 });

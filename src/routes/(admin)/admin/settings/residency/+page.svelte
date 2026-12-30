@@ -102,7 +102,7 @@
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
 			const closeFailed = result.type === 'failure' && result.data?.action === 'close';
-			if (result.type !== 'failure' || closeFailed) open = false;
+			if ((result.type !== 'failure' && result.type !== 'error') || closeFailed) open = false;
 			await update();
 			// The region exists although the action failed, and a failure does
 			// not reload the list.

@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageData } from './$types';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { OUTAGE } from '#lib/outage.ts';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/content/article/e1') } }));
 vi.mock('$app/state', () => state);
@@ -17,6 +18,7 @@ vi.mock('$app/navigation', () => ({
 }));
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>(), confirm: vi.fn(async () => false) }));
 vi.mock('$app/forms', () => ({
+	applyAction: vi.fn(async () => {}),
 	enhance: (node: HTMLFormElement, submit?: unknown) => {
 		forms.submits.set(node, submit);
 		return { destroy: () => forms.submits.delete(node) };
@@ -34,6 +36,7 @@ vi.mock('#lib/components/RichTextEditor.svelte', async () => ({
 }));
 
 import EntryPage from './+page.svelte';
+import { valuesDigest } from '#lib/utils/content-form.ts';
 
 afterEach(() => {
 	cleanup();
@@ -1301,5 +1304,117 @@ describe('content entry editor, Save', () => {
 
 		await rerender({ data: { ...linked, item: { ...linked.item } } as PageData, form: null });
 		expect(posted(), 'the entry was read again, so its links are known').toEqual({});
+	});
+
+	describe('after a save whose answer was lost', () => {
+		const tags = [
+			{ name: 'title', field_type: 'text', required: false, unique: false, indexed: false },
+			{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+		];
+		const items = [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }, { id: 't3', title: 'Delta' }];
+		const at = (ids: string[] | null, title = 'One') =>
+			data({
+				schemaDef: { name: 'article', display_name: 'Articles', fields: tags },
+				item: { id: 'e1', etag: '"7"', created_at: '', updated_at: title, data: { title, ...(ids ? { tags: ids } : {}) } },
+				relations: { tag: { items, total: 3, failed: false } },
+				linksFailed: ids ? [] : ['tags'],
+			});
+		const posted = (name: string) => JSON.parse((form().elements.namedItem(name) as HTMLInputElement).value);
+		const answer = async (result: unknown) => {
+			const { after } = await press();
+			await after?.({ result, formElement: form(), update: async () => {} });
+			await tick();
+		};
+		const tried = () => new FormData(form()).getAll('tried');
+		const holding = (title: string) => valuesDigest(tags as never, { title });
+		const type = (value: string) => fireEvent.input(document.getElementById('field-title') as HTMLElement, { target: { value } });
+
+		it('sends what each unanswered save sent beside the next one, until the entry is read again', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			expect(tried()).toEqual([]);
+			await type('Two');
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			await type('Three');
+			await answer({ type: 'error', status: 502, error: { message: 'Bad Gateway' } });
+			await type('Four');
+			await answer({ type: 'failure', status: 403, data: { error: 'No.' } });
+			expect(tried()).toEqual([holding('Two'), holding('Three')]);
+			await rerender({ data: at(['t1'], 'Two'), form: null });
+			expect(tried()).toEqual([]);
+			expect(posted('data').title).toBe('Four');
+		});
+
+		it('sends nothing of a save the session check stopped', async () => {
+			render(EntryPage, { props: { data: at(['t1', 't2']), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+			await answer({ type: 'error', status: 503, error: { message: OUTAGE.body } });
+			await fireEvent.click(screen.getByRole('combobox'));
+			await fireEvent.click(screen.getByRole('option', { name: /Alpha/ }));
+			expect(tried()).toEqual([]);
+			expect(posted('m2m_relations'), 'a link somebody else may have changed since').toEqual({});
+		});
+
+		it('keeps both while only the shell reads its own part again', async () => {
+			const opened = at(['t1']);
+			const { rerender } = render(EntryPage, { props: { data: opened, form: null } });
+			await type('Two');
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			await answer({ ...lostLink, data: { ...lostLink.data, etag: '"8"' } });
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			await rerender({ data: { ...opened } as PageData, form: null });
+			expect(tried()).toEqual([holding('Two')]);
+			expect(new FormData(form()).get('etag')).toBe('"8"');
+			expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t2'] } });
+		});
+
+		it.each(['publish', 'unpublish'])('sends what the entry held when the answer to %s was lost', async (action) => {
+			const opened = at(['t1']);
+			const schemaDef = { ...opened.schemaDef, with_draft_publish: true };
+			const item = { ...opened.item, data: { ...opened.item.data, _status: action === 'publish' ? 'draft' : 'published' } };
+			render(EntryPage, { props: { data: { ...opened, schemaDef, item } as PageData, form: null } });
+			await type('Two');
+			const status = document.querySelector(`form[action*="?/${action}"]`) as HTMLFormElement;
+			const after = await (forms.submits.get(status) as Submit)({ cancel: vi.fn(), formData: new FormData(status), formElement: status });
+			await after?.({ result: { type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } }, formElement: status, update: async () => {} });
+			await tick();
+			expect(tried()).toEqual([holding('One')]);
+
+			// Once a save may have landed, the values from before it are no longer the reader's own.
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			const again = await (forms.submits.get(status) as Submit)({ cancel: vi.fn(), formData: new FormData(status), formElement: status });
+			await again?.({ result: { type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } }, formElement: status, update: async () => {} });
+			await tick();
+			expect(tried()).toEqual([holding('One'), holding('Two'), holding('Two')]);
+		});
+
+		it('sends a link again when the console never answered', async () => {
+			render(EntryPage, { props: { data: at(['t1', 't2']), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+			await answer({ type: 'error', error: { status: 500, message: 'Internal Error' } });
+			await fireEvent.click(screen.getByRole('combobox'));
+			await fireEvent.click(screen.getByRole('option', { name: /Alpha/ }));
+			expect(screen.getByRole('button', { name: /Remove Alpha/ })).toBeTruthy();
+			expect(posted('m2m_relations'), 'the removal may have landed').toEqual({ tags: { add: ['t1'], remove: [] } });
+		});
+
+		const lostLink = { type: 'failure', status: 400, data: { error: 'Entry saved.', triedLinks: { tags: { add: ['t2'], remove: [] } } } };
+
+		it('keeps a link the reader took back out of the field when a reload brings it', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			await answer(lostLink);
+			await rerender({ data: at(['t1', 't2', 't3']), form: null });
+			expect(screen.queryByRole('button', { name: /Remove Beta/ })).toBeNull();
+			expect(screen.getByRole('button', { name: /Remove Delta/ }), 'a link added elsewhere').toBeTruthy();
+			expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t2'] } });
+		});
+
+		it('keeps it out through a reload that could not read the links', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			await answer(lostLink);
+			await rerender({ data: at(null), form: null });
+			await rerender({ data: at(['t1', 't2']), form: null });
+			expect(screen.queryByRole('button', { name: /Remove Beta/ })).toBeNull();
+			expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t2'] } });
+		});
 	});
 });

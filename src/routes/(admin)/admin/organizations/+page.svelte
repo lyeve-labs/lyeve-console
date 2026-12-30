@@ -43,7 +43,7 @@
 	const save = tracked(() => {
 		const done = `${name.trim()} ${renaming ? 'saved' : 'created'}.`;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update({ reset: false });
 			if (result.type === 'success') toast.success(done);
 		};

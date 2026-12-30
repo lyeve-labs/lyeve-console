@@ -5,7 +5,7 @@ import { toast } from '@lyeve-labs/ui-kit';
 export function closing(close: () => void, message: string): SubmitFunction {
 	return () =>
 		async ({ result, update }) => {
-			if (result.type !== 'failure') close();
+			if (result.type !== 'failure' && result.type !== 'error') close();
 			await update();
 			if (result.type === 'success') toast.success(message);
 		};

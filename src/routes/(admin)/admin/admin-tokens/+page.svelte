@@ -24,7 +24,6 @@
 	} from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import { applyAction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { goto, refreshAll } from '$app/navigation';
@@ -127,7 +126,7 @@
 	 */
 	function issue(close: () => void): SubmitFunction {
 		return () =>
-			async ({ result }) => {
+			async ({ result, update }) => {
 				secret = '';
 				if (result.type === 'success' && result.data && 'issued' in result.data) {
 					issued = result.data.issued as Issued;
@@ -143,7 +142,7 @@
 					await showWhatLanded(f);
 					return;
 				}
-				await applyAction(result);
+				await update();
 			};
 	}
 
@@ -208,7 +207,7 @@
 				return;
 			}
 			formData.set(CONFIRM_FIELD, CONFIRMED);
-			return async ({ result }) => {
+			return async ({ result, update }) => {
 				if (result.type === 'success') {
 					failure = null;
 					toast.success(`Revoked ${t.name}`);
@@ -220,7 +219,7 @@
 					await showWhatLanded(failure);
 					return;
 				}
-				await applyAction(result);
+				await update();
 			};
 		};
 	}

@@ -115,7 +115,7 @@
 	const saveVariant: SubmitFunction = () => {
 		const subject = variantName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingVariant = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingVariant = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject}`);
 		};
@@ -124,7 +124,7 @@
 	const saveMetric: SubmitFunction = () => {
 		const subject = metricName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingMetric = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingMetric = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject}`);
 		};

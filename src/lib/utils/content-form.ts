@@ -425,6 +425,102 @@ export function serialize(
 	return JSON.stringify(out);
 }
 
+/** A decimal without the zeros and the plus sign the API adds or drops when it stores one. */
+function decimalDigits(text: string): string {
+	const parts = /^([+-]?)0*(\d*)(?:\.(\d*?)0*)?$/.exec(text);
+	if (!parts) return text;
+	const digits = `${parts[2] || '0'}${parts[3] ? `.${parts[3]}` : ''}`;
+	return parts[1] === '-' && digits !== '0' ? `-${digits}` : digits;
+}
+
+/** The elements whose edges take no space. */
+const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'br', 'hr', 'pre']);
+
+/** The code languages the API stores. It drops any other class. */
+const LANGUAGES = new Set(
+	('bash c cpp csharp css diff dockerfile go html java javascript json jsx kotlin markdown php python ruby rust ' +
+		'sql svelte swift toml tsx typescript vue yaml').split(' '),
+);
+
+/**
+ * Rich text without what the API drops from the editor's HTML or writes another
+ * way. Outside a code block a run of white space reads as one space, also
+ * across a mark, and one at the edge of a block as none. An empty paragraph is
+ * dropped. One pass over the text, because a long one is read on the server.
+ */
+function storedHtml(html: string): string {
+	const out: string[] = [];
+	let code = false;
+	// Whether a space here adds nothing, and the text whose last space is the
+	// block's own edge if the block ends next.
+	let spaced = true;
+	let last = -1;
+	for (const part of html.replaceAll('&nbsp;', '\u{A0}').split(/(<[^<>]*>)/)) {
+		if (part.startsWith('<') && part.endsWith('>')) {
+			const name = /^<\/?([a-z0-9]+)/i.exec(part)?.[1].toLowerCase() ?? '';
+			if (BLOCKS.has(name)) {
+				if (last >= 0) out[last] = out[last].replace(/ $/, '');
+				last = -1;
+				spaced = true;
+				if (name === 'pre') code = !part.startsWith('</');
+			}
+			const language = name === 'code' ? (/ class="language-(\w+)"/.exec(part)?.[1] ?? '') : '';
+			out.push(part.replace(LANGUAGES.has(language) ? / (?:target|rel)="[^"]*"/g : / (?:target|rel|class)="[^"]*"/g, ''));
+			continue;
+		}
+		let text = code ? part : part.replace(/[ \t\n\f\r]+/g, ' ');
+		if (!code && spaced && text.startsWith(' ')) text = text.slice(1);
+		if (!text) continue;
+		if (!code) {
+			spaced = text.endsWith(' ');
+			last = spaced ? out.length : -1;
+		}
+		out.push(text);
+	}
+	return out.join('').replaceAll('<p></p>', '');
+}
+
+/** A short hash (cyrb53), which needs no secure context as the browser's own does. */
+function hash(text: string): string {
+	let a = 0xdeadbeef;
+	let b = 0x41c6ce57;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		a = Math.imul(a ^ c, 2654435761);
+		b = Math.imul(b ^ c, 1597334677);
+	}
+	a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+	b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+	return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+/**
+ * One short text for the values an entry holds, equal for what a save sent and
+ * what the API then stores. The API gives a time, a decimal, rich text and an
+ * object's keys back in a form of its own. An empty value counts as none, so
+ * a field the reader's rules hide changes nothing.
+ */
+export function valuesDigest(fields: SchemaField[], data: Record<string, unknown>): string {
+	const values = JSON.parse(serialize(fields, buildFromData(fields, data))) as Record<string, unknown>;
+	for (const f of fields) {
+		const key = fieldKey(f);
+		const value = values[key];
+		if (value === false && f.field_type === 'boolean') values[key] = null;
+		if (typeof value !== 'string') continue;
+		if (f.field_type === 'decimal') values[key] = decimalDigits(value);
+		if (f.field_type === 'rich_text') values[key] = storedHtml(value);
+		// By its instant, because the form's wall clock names two of them in the
+		// hour a time zone repeats.
+		if (f.field_type === 'datetime') values[key] = toInstant(data[key], 'utc')?.getTime() ?? value;
+	}
+	const held = Object.entries(values).filter(([, value]) => value !== null && value !== '');
+	const sorted = (_key: string, value: unknown) =>
+		value !== null && typeof value === 'object' && !Array.isArray(value)
+			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+			: value;
+	return hash(JSON.stringify(Object.fromEntries(held), sorted));
+}
+
 /** The tags the editor leaves around text that is gone. An image, a rule or anything else is content. */
 const TEXT_TAGS = /<\/?(?:p|h[1-6]|ul|ol|li|blockquote|pre|code|br)\b[^>]*>|&nbsp;/g;
 

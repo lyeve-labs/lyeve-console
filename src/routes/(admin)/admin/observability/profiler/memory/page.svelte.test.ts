@@ -52,6 +52,12 @@ describe('the profiler memory page', () => {
 		const { container } = render(MemoryPage, props(ok(MEMORY), { form: 'reset', reset: true }));
 		await vi.waitFor(() => expect(container.textContent).toContain('Profiler reset.'));
 	});
+
+	// A later reset that got no answer takes the failure's message away and leaves the rest.
+	it('claims no reset once a failure lost its message', () => {
+		const { container } = render(MemoryPage, props(ok(MEMORY), { form: 'reset' }));
+		expect(container.textContent).not.toContain('Profiler reset.');
+	});
 });
 
 // The tab strip names the open view, so no heading under it says it again.

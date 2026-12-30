@@ -43,6 +43,9 @@ export function readOnlyError(err: unknown, fallback: string): string {
 /** What a write refused because the entry changed since it was read says. */
 export const ENTRY_CHANGED = 'Someone changed this entry after you opened it. Reload it to see the latest version.';
 
+/** The same after a save of the reader's own that got no answer, which may be the change. */
+export const ENTRY_MOVED = 'This entry changed after you opened it. Reload it to see the latest version.';
+
 /**
  * The failure a form action returns for a thrown request error. A 402 is a
  * license refusal and returns 402 with the refusal beside its sentence, so

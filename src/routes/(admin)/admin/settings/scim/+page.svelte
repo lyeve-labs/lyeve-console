@@ -118,7 +118,7 @@
 	const saveConnection: SubmitFunction = () => {
 		const subject = name;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') creating = false;
+			if (result.type !== 'failure' && result.type !== 'error') creating = false;
 			await update();
 			if (result.type === 'success') toast.success(`Created ${subject}`);
 		};
@@ -127,7 +127,7 @@
 	const saveToken: SubmitFunction = () => {
 		const subject = rotating?.name ?? '';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') rotating = null;
+			if (result.type !== 'failure' && result.type !== 'error') rotating = null;
 			await update();
 			if (result.type === 'success') toast.success(`Rotated the token for ${subject}`);
 		};

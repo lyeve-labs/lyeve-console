@@ -2,15 +2,22 @@ import { globSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 
-const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined, destroy: vi.fn() }));
+const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined, destroy: vi.fn(), applyAction: vi.fn(async (_result: unknown) => {}) }));
 vi.mock('$app/forms', () => ({
+	applyAction: kit.applyAction,
 	enhance: (_form: HTMLFormElement, submit: SubmitFunction) => {
 		kit.submit = submit;
 		return { destroy: kit.destroy };
 	},
 }));
 
-const { enhance } = await import('./enhance');
+const app = vi.hoisted(() => ({ page: { form: null as unknown, status: 200 } }));
+vi.mock('$app/state', () => app);
+const said = vi.hoisted(() => ({ next: 0, error: vi.fn(), dismiss: vi.fn() }));
+vi.mock('@lyeve-labs/ui-kit', () => ({ toast: said, confirm: vi.fn() }));
+
+const { enhance, mayHaveLanded } = await import('./enhance');
+const { BUSY, OUTAGE, UNANSWERED } = await import('./outage');
 
 /** Runs one post through the wrapper the way SvelteKit does, and returns what update() received. */
 async function post(submit?: SubmitFunction): Promise<unknown[]> {
@@ -72,6 +79,95 @@ describe('enhance', () => {
 	it('takes its listener off with the form', () => {
 		enhance({} as HTMLFormElement).destroy();
 		expect(kit.destroy).toHaveBeenCalledTimes(1);
+	});
+
+	describe('when no answer to the post came back', () => {
+		/** Runs one post that ends in `result`, and says whether the result was applied to the page. */
+		async function answered(result: unknown, submit?: SubmitFunction): Promise<boolean> {
+			enhance({} as HTMLFormElement, submit);
+			const after = await kit.submit!({ cancel: vi.fn() } as unknown as Parameters<SubmitFunction>[0]);
+			const update = vi.fn(async () => {});
+			await (after as ((opts: unknown) => Promise<void>) | undefined)?.({ result, update });
+			return update.mock.calls.length > 0;
+		}
+
+		beforeEach(() => {
+			said.error.mockReset().mockImplementation(() => ++said.next);
+			said.dismiss.mockReset();
+			kit.applyAction.mockClear();
+		});
+
+		// Applying it would put the error page in place of the form and its text.
+		it.each([
+			['the session could not be checked', { type: 'error', status: 503, error: { message: OUTAGE.body } }, 'The engine is unavailable, so nothing was changed. Try again in a moment.'],
+			['the engine refused the session check for the rate', { type: 'error', status: 429, error: { message: BUSY.body } }, BUSY.body],
+			['the action failed', { type: 'error', status: 500, error: { message: 'Internal Error' } }, UNANSWERED],
+			['the console was not reached', { type: 'error', error: { status: 500, message: 'Internal Error' } }, UNANSWERED],
+			['a proxy answered for the console', { type: 'error', error: { status: 502, message: 'Bad Gateway' } }, UNANSWERED],
+		])('keeps the page and says so when %s', async (_why, result, sentence) => {
+			expect(await answered(result)).toBe(false);
+			expect(await answered(result, () => async ({ update }) => update({ reset: false }))).toBe(false);
+			expect(said.error.mock.calls).toEqual([[sentence], [sentence]]);
+		});
+
+		// An earlier message would contradict the toast. The rest of that answer
+		// can hold the email typed at sign-in or the code of a second step.
+		it('takes the message of an earlier post away and nothing else of its answer', async () => {
+			const lost = { type: 'error', status: 500, error: { message: 'Internal Error' } };
+			app.page.form = { email: 'a@example.com', secret: 'S' };
+			await answered(lost);
+			expect(kit.applyAction).not.toHaveBeenCalled();
+			app.page.form = { error: 'No.', refused: { kind: 'feature' }, email: 'a@example.com' };
+			await answered(lost);
+			expect(kit.applyAction.mock.lastCall?.[0]).toMatchObject({ type: 'failure', data: { email: 'a@example.com' } });
+			expect((kit.applyAction.mock.lastCall?.[0] as { data: object }).data).not.toHaveProperty('error');
+			app.page.form = null;
+		});
+
+		it.each([
+			[true, { type: 'error', status: 500, error: { message: 'Internal Error' } }],
+			[true, { type: 'error', error: { status: 500, message: 'Internal Error' } }],
+			[true, { type: 'failure', status: 400, data: { unanswered: true } }],
+			[false, { type: 'error', status: 503, error: { message: OUTAGE.body } }],
+			[false, { type: 'error', status: 429, error: { message: BUSY.body } }],
+			[false, { type: 'error', status: 401, error: { message: 'Not signed in' } }],
+			[false, { type: 'failure', status: 400, data: { error: 'No.' } }],
+			[false, { type: 'success', status: 200 }],
+		])('says %s to whether the write may have landed after %o', (landed, result) => {
+			expect(mayHaveLanded(result as never)).toBe(landed);
+		});
+
+		it.each([
+			['a session that ended', { type: 'error', status: 401, error: { message: 'Not signed in' } }],
+			['a refused role', { type: 'error', status: 403, error: { message: 'Only a super admin can do this.' } }],
+			['a refused body the console never read', { type: 'error', error: { status: 413, message: 'Content Too Large' } }],
+			['a failure the action returned', { type: 'failure', status: 400, data: { error: 'No.' } }],
+		])('applies %s', async (_what, result) => {
+			expect(await answered(result)).toBe(true);
+			expect(said.error).not.toHaveBeenCalled();
+		});
+
+		it('takes the sentence away once a later post is sent', async () => {
+			const lost = { type: 'error', status: 500, error: { message: 'Internal Error' } };
+			await answered(lost);
+			const id = said.next;
+			await answered({ type: 'success', status: 200 }, ({ cancel }) => cancel());
+			expect(said.dismiss, 'a canceled post sends nothing').not.toHaveBeenCalled();
+			await answered({ type: 'success', status: 200 });
+			expect(said.dismiss.mock.calls).toEqual([[id]]);
+		});
+	});
+
+	/*
+	 * A post that got no answer ends in an error and the page stays, so a
+	 * handler that closes its drawer on everything but a failure would drop
+	 * what the reader typed.
+	 */
+	it('is answered by no handler that takes an error for a success', () => {
+		const wrong = globSync('src/**/*.{svelte,ts}')
+			.filter((f) => !f.endsWith('.test.ts'))
+			.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((line) => line.includes("type !== 'failure'") && !line.includes("type !== 'error'")).map((line) => `${f}: ${line.trim()}`));
+		expect(wrong).toEqual([]);
 	});
 
 	/*

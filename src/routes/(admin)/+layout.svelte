@@ -14,7 +14,6 @@
 		RouteProgress,
 		SidebarNav,
 		ThemeToggle,
-		Toaster,
 		activeAssistForm,
 	} from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
@@ -393,7 +392,6 @@
 </AppShell>
 </div>
 
-<Toaster />
 <!-- The kit's confirm() and every dialog it stacks render through this. Without
      it the calls resolve to nothing and the reader sees no dialog at all. -->
 <DialogContainer />

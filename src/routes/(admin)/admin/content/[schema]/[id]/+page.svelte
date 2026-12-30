@@ -4,7 +4,8 @@
 	import { Alert, Badge, Breadcrumb, Button, Card, CopyField, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '#lib/enhance.ts';
+	import type { ActionResult } from '$app/forms';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -14,7 +15,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, type LinkChanges } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -56,8 +57,8 @@
 	// type that gained or retyped a field fills again too. So does a read that
 	// brings other links, which leave the update time as it was. A field whose
 	// links the reader changed takes the new ones too, with that change made to
-	// them. Plain variables, not $state, so the effect does not depend on what
-	// it writes.
+	// them, and so does one whose links an earlier save tried to write. Plain
+	// variables, not $state, so the effect does not depend on what it writes.
 	const loadedVersion = () =>
 		JSON.stringify([data.item?.id, data.item?.updated_at, data.item?.data, fieldTypes(userFields), data.linksFailed]);
 	const fieldText = (values: Record<string, unknown>) =>
@@ -70,24 +71,37 @@
 	// svelte-ignore state_referenced_locally
 	let seededTypes = fieldTypes(userFields);
 	let replacing = false;
+	// The links a save tried to write and may have written, until the entry is
+	// read again.
+	let triedLinks = $state<Record<string, LinkChanges>>({});
+	// svelte-ignore state_referenced_locally
+	let readItem = data.item;
 	// Before the draw, because a field needs its value when it first shows.
 	$effect.pre(() => {
+		// The shell can read its own part again, which brings the same entry.
+		if (data.item === readItem) return;
+		readItem = data.item;
 		const version = loadedVersion();
-		if (version === seededVersion) return;
-		seededVersion = version;
-		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
-		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
 		const types = fieldTypes(userFields);
 		// A value typed for another type would be posted as something the
 		// reader never entered, so a retyped field takes the stored one.
 		const keep = (key: string) => !replacing && data.item?.id === seededId && types[key] === seededTypes[key];
-		const typed = (key: string) => keep(key) && JSON.stringify(current[key]) !== seededFields[key];
 		// Links this reload could not read say nothing of what is stored, so
 		// the field keeps what it holds until a later one reads them.
 		const unread = (key: string) => keep(key) && (data.linksFailed ?? []).includes(key);
+		const tried = untrack(() => $state.snapshot(triedLinks)) as Record<string, LinkChanges>;
+		triedLinks = Object.fromEntries(Object.entries(tried).filter(([key]) => unread(key)));
+		if (version === seededVersion) return;
+		seededVersion = version;
+		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
+		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
+		const typed = (key: string) => keep(key) && (key in tried || JSON.stringify(current[key]) !== seededFields[key]);
 		const links = new Set(extractM2MRelations(userFields, stored).map((r) => r.fieldName));
-		const relinked = (key: string) =>
-			changeLinks(stored[key] as string[], linkChanges(JSON.parse(seededFields[key]), current[key] as string[]));
+		const relinked = (key: string) => {
+			const typedLinks = { [key]: linkChanges(JSON.parse(seededFields[key]), current[key] as string[]) };
+			const changes = settleLinks(typedLinks, key in tried ? { [key]: tried[key] } : {}, current);
+			return changeLinks(stored[key] as string[], changes[key]);
+		};
 		const merged = Object.fromEntries(
 			Object.keys(stored).map((key) => {
 				if (unread(key)) return [key, current[key]];
@@ -104,14 +118,23 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	// What the next save names: the entry's revision, and the links an earlier
-	// one tried to write. A save whose links failed wrote the entry and hands
-	// both back, and they hold until the entry is read again.
-	let next = $derived<{ etag?: string; triedLinks: Record<string, LinkChanges> }>({ etag: data.item.etag, triedLinks: {} });
+	// What the next save names until the entry is read again: its revision, and
+	// the digest of the values each write that got no answer would leave. `held`
+	// is what the entry holds at that revision. A save whose links failed wrote
+	// the entry and hands its revision back.
+	const item = $derived(data.item);
+	let next = $derived<{ etag?: string; held: Record<string, unknown>; tried: string[] }>({ etag: item.etag, held: item.data, tried: [] });
+	// A write of the status leaves the values, so after a lost save it names
+	// that save's again. The values from before it then stay somebody else's.
+	function noteWrite(result: ActionResult, sent?: Record<string, unknown>) {
+		if (!mayHaveLanded(result)) return;
+		const digest = (!sent && next.tried.at(-1)) || valuesDigest(userFields, sent ?? next.held);
+		next = { ...next, tried: [...next.tried, digest] };
+	}
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here. Save goes to the list, and the translations
 	// panel saves on its own, so text typed there would go with the page.
-	const save = tracked(async ({ cancel }) => {
+	const save = tracked(async ({ cancel, formData }) => {
 		const errors = validate(userFields, formValues);
 		if (Object.keys(errors).length > 0) {
 			validationErrors = errors;
@@ -132,14 +155,24 @@
 			}
 		}
 		return async ({ result, update }) => {
+			const sent = JSON.parse(String(formData.get('data')));
 			if (result.type === 'failure' && result.data?.triedLinks) {
-				next = { etag: result.data.etag ?? next.etag, triedLinks: result.data.triedLinks };
+				next = { etag: result.data.etag ?? next.etag, held: sent, tried: [] };
+				triedLinks = result.data.triedLinks;
 			}
+			noteWrite(result, sent);
+			// An action that answered stopped before the links. No answer at all
+			// leaves them open too.
+			if (result.type === 'error' && mayHaveLanded(result)) triedLinks = JSON.parse(String(formData.get('m2m_relations')));
 			await update();
 		};
 	});
-	const publish = tracked(() => {});
-	const unpublish = tracked(() => {});
+	const setStatus = () => async ({ result, update }: { result: ActionResult; update: () => Promise<void> }) => {
+		noteWrite(result);
+		await update();
+	};
+	const publish = tracked(setStatus);
+	const unpublish = tracked(setStatus);
 	const openRevision = tracked(() => {});
 
 	// What the form held when the entry was read, so a restore can tell
@@ -184,7 +217,7 @@
 					buildFromData(userFields, data.item?.data ?? {}),
 					formValues,
 				),
-				next.triedLinks,
+				triedLinks,
 				formValues,
 			),
 		),
@@ -470,6 +503,7 @@
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
 				{#if next.etag}<input type="hidden" name="etag" value={next.etag} />{/if}
+				{#each next.tried as digest, i (i)}<input type="hidden" name="tried" value={digest} />{/each}
 
 				<Card>
 					<div class="flex flex-col gap-5">

@@ -169,7 +169,7 @@
 	 * the drawer and reports nothing.
 	 */
 	const saveRule = tracked(() => async ({ result, update }) => {
-		if (result.type !== 'failure') open = false;
+		if (result.type !== 'failure' && result.type !== 'error') open = false;
 		await update({ reset: false });
 		if (result.type === 'success') returnFocus(opener);
 	});

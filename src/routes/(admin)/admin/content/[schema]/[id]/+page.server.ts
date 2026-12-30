@@ -3,7 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { ENTRY_CHANGED, actionError, actionFailure, readOnlyFailure } from '#lib/server/action-error.ts';
+import { ENTRY_CHANGED, ENTRY_MOVED, actionError, actionFailure, readOnlyFailure, unconfirmedBy } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { readRelationChoices } from '#lib/server/relation-choices.ts';
 import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
@@ -17,7 +17,7 @@ import { addReleaseItem } from '#lib/api/content-releases.ts';
 import { createTranslation, getTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
-import type { LinkChanges } from '#lib/utils/content-form.ts';
+import { valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
@@ -337,6 +337,34 @@ function entryAddress(event: RequestEvent): string {
 	return `/admin/content/${event.params.schema}/${event.params.id}${listQueryFrom(event.url)}`;
 }
 
+/** The number an entry's ETag quotes, NaN for any other text. */
+function revisionOf(etag: string | undefined): number {
+	return Number(/^"(\d+)"$/.exec(etag ?? '')?.[1]);
+}
+
+/**
+ * The ETag of the entry when its values have one of the digests in `tried`,
+ * and undefined when it holds anything else. A write whose answer was lost may
+ * have moved the entry on, and only equal values show that the revision is
+ * the reader's own and not somebody else's change. Each write moves it by one
+ * at most, so an entry further from `etag` than the last write of its values
+ * was changed by somebody else, who may have put earlier values back.
+ */
+async function ownRevision({ params }: RequestEvent, client: HttpClient, etag: string, tried: string[]): Promise<string | undefined> {
+	if (tried.length === 0) return undefined;
+	const fields = (await getSchema(params.schema, client)).fields ?? [];
+	const item = await getEntry(client, params.id, Promise.resolve(fields));
+	const moved = revisionOf(item.etag) - revisionOf(etag);
+	const at = tried.lastIndexOf(valuesDigest(fields, item.data));
+	return at >= 0 && moved <= at + 1 ? item.etag : undefined;
+}
+
+/** The failure of a write of the entry, which says when the write may have been stored all the same. */
+function writeFailure(err: unknown, fallback: string) {
+	const failed = actionFailure(err, fallback);
+	return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
+}
+
 /** Moves the entry to `status`, and returns `failed` when the engine refuses. */
 async function setStatus(event: RequestEvent, status: 'published' | 'draft', failed: string) {
 	await requireUser(event);
@@ -345,7 +373,7 @@ async function setStatus(event: RequestEvent, status: 'published' | 'draft', fai
 	try {
 		await client.put(`/api/admin/content/${encodeURIComponent(params.id)}`, { status });
 	} catch (err) {
-		return actionFailure(err, failed);
+		return writeFailure(err, failed);
 	}
 	redirect(303, entryAddress(event));
 }
@@ -360,7 +388,8 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const raw = form.get('data') as string;
 		const m2mRaw = form.get('m2m_relations') as string | null;
-		const etag = String(form.get('etag') ?? '');
+		let etag = String(form.get('etag') ?? '');
+		const tried = form.getAll('tried').map(String);
 
 		let links: Record<string, LinkChanges> | null = null;
 		let saved: StoredEntry | null = null;
@@ -373,13 +402,21 @@ export const actions: Actions = {
 			// engine validates body against that schema, so a title only in the
 			// column fails the required check and the whole write is refused.
 			const { title } = data;
-			saved = await client.put<StoredEntry>(
-				`/api/admin/content/${encodeURIComponent(params.id)}`,
-				{ ...(typeof title === 'string' ? { title } : {}), body: data },
-				onlyAt(etag),
-			);
+			const write = () =>
+				client.put<StoredEntry>(
+					`/api/admin/content/${encodeURIComponent(params.id)}`,
+					{ ...(typeof title === 'string' ? { title } : {}), body: data },
+					onlyAt(etag),
+				);
+			saved = await write().catch(async (err: unknown) => {
+				if (!(err instanceof ApiError && err.status === 412)) throw err;
+				const own = await ownRevision(event, client, etag, tried);
+				if (!own) throw err;
+				etag = own;
+				return write();
+			});
 		} catch (err) {
-			if (err instanceof ApiError && err.status === 412) return fail(412, { error: ENTRY_CHANGED });
+			if (err instanceof ApiError && err.status === 412) return fail(412, { error: tried.length > 0 ? ENTRY_MOVED : ENTRY_CHANGED });
 			// The fields the form shows are the schema's own, so a refusal names
 			// them against the schema rather than against what the form sent.
 			if (err instanceof ApiError && err.status === 422) {
@@ -388,7 +425,7 @@ export const actions: Actions = {
 				const refused = fieldRefusalOf(err, shown);
 				if (refused) return fail(422, refused);
 			}
-			return actionFailure(err, 'Could not save the entry. Try again.');
+			return writeFailure(err, 'Could not save the entry. Try again.');
 		}
 
 		// The entry is saved by now, so a refused link is reported as such
@@ -399,7 +436,7 @@ export const actions: Actions = {
 				// The write moved the entry on, so a second try names the revision
 				// it made. The answer is read after the write, so a later number
 				// is somebody else's change, and the second try is then refused.
-				const sent = Number(/^"(\d+)"$/.exec(etag)?.[1]);
+				const sent = revisionOf(etag);
 				const rev = saved?.current_rev;
 				return fail(400, {
 					error: `Entry saved. ${failed}`,

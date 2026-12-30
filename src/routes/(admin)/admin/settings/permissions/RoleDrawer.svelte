@@ -35,7 +35,7 @@
 	}
 
 	const saveRole = tracked(() => async ({ result, update }) => {
-		if (result.type !== 'failure') {
+		if (result.type !== 'failure' && result.type !== 'error') {
 			open = false;
 			newRoleName = '';
 		}
