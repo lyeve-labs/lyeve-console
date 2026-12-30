@@ -1606,4 +1606,77 @@ describe('saving an entry someone changed since it was read', () => {
 		expect(out.status).toBe(412);
 		expect(out.data?.error).toBe(CHANGED);
 	});
+
+	describe('after a save whose answer was lost', () => {
+		const fields = [
+			{ name: 'title', field_type: 'text' },
+			{ name: 'starts', field_type: 'datetime' },
+			{ name: 'extra', field_type: 'json' },
+			{ name: 'secret', field_type: 'text' },
+		];
+		const mine = { title: 'Mine', starts: '2026-05-01T10:00:00.000Z', extra: { a: 1, b: 2 } };
+
+		/** An engine at revision 8 that holds `stored`, and takes a write only over that revision. */
+		function engineAt8(stored: Record<string, unknown>, read = 200) {
+			const writes: (string | null)[] = [];
+			const fn = vi.fn(async (_path: string, init?: RequestInit) => {
+				if (init?.method === 'PUT') {
+					const tag = new Headers(init.headers).get('If-Match');
+					writes.push(tag);
+					return tag === '"8"' ? json({ ...entry, current_rev: 9 }) : json({ error: 'the entry changed' }, 412);
+				}
+				const { title, ...body } = stored;
+				const res = json(read === 200 ? { ...entry, title, body: { ...body, title } } : { error: 'down' }, read);
+				if (read === 200) res.headers.set('ETag', '"8"');
+				return res;
+			}) as unknown as typeof globalThis.fetch;
+			return { fn, writes };
+		}
+
+		async function saveAgain(fn: typeof globalThis.fetch, tried: unknown[]) {
+			vi.mocked(getSchema).mockResolvedValue({ name: 'article', fields } as never);
+			const event = saveAt(fn, '"7"') as unknown as { request: { formData: () => Promise<FormData> } };
+			const sent = event.request.formData;
+			event.request.formData = async () => {
+				const fd = await sent();
+				fd.set('tried', JSON.stringify(tried.map((t) => JSON.stringify(t))));
+				return fd;
+			};
+			return (await runSave(event as never)) as { status?: number; data?: Record<string, unknown> } | undefined;
+		}
+
+		afterEach(() => {
+			vi.mocked(getSchema).mockResolvedValue({ name: 'article', with_draft_publish: true, fields: [] } as never);
+		});
+
+		// The database gives an object's keys back in an order of its own, and a time in a form of its own.
+		it('writes over the revision that save made', async () => {
+			const engine = engineAt8({ title: 'Mine', starts: '2026-05-01T10:00:00Z', extra: { b: 2, a: 1 } });
+			expect(await saveAgain(engine.fn, [{ title: 'Earlier' }, mine])).toBeUndefined();
+			expect(engine.writes).toEqual(['"7"', '"8"']);
+		});
+
+		it.each([
+			['changed a value that save wrote', { ...mine, title: 'Theirs' }],
+			['set a value that save left empty', { ...mine, secret: 'Theirs' }],
+			['wrote before that save, which never landed', { title: 'Theirs' }],
+		])('writes nothing when somebody else %s', async (_what, stored) => {
+			const engine = engineAt8(stored);
+			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 412, data: { error: CHANGED } });
+			expect(engine.writes).toEqual(['"7"']);
+		});
+
+		it('claims nothing while the entry cannot be read to compare', async () => {
+			const engine = engineAt8(mine, 503);
+			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 400, data: { error: 'Check whether your change was saved, then try again.' } });
+			expect(engine.writes).toEqual(['"7"']);
+		});
+
+		it('says which failure leaves the save unanswered', async () => {
+			const refused = taggedEngine('"7"', () => json({ error: 'no', code: 'forbidden' }, 403));
+			expect((await actions.save(saveAt(refused.fn, '"7"')) as { data: object }).data).not.toHaveProperty('unanswered');
+			const lost = taggedEngine('"7"', () => json({ error: 'down' }, 503));
+			expect(await actions.save(saveAt(lost.fn, '"7"'))).toMatchObject({ data: { unanswered: true } });
+		});
+	});
 });

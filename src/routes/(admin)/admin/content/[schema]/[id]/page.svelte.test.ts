@@ -1302,4 +1302,71 @@ describe('content entry editor, Save', () => {
 		await rerender({ data: { ...linked, item: { ...linked.item } } as PageData, form: null });
 		expect(posted(), 'the entry was read again, so its links are known').toEqual({});
 	});
+
+	describe('after a save whose answer was lost', () => {
+		const tags = [
+			{ name: 'title', field_type: 'text', required: false, unique: false, indexed: false },
+			{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+		];
+		const items = [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }, { id: 't3', title: 'Delta' }];
+		const at = (ids: string[] | null, title = 'One') =>
+			data({
+				schemaDef: { name: 'article', display_name: 'Articles', fields: tags },
+				item: { id: 'e1', etag: '"7"', created_at: '', updated_at: title, data: { title, ...(ids ? { tags: ids } : {}) } },
+				relations: { tag: { items, total: 3, failed: false } },
+				linksFailed: ids ? [] : ['tags'],
+			});
+		const posted = (name: string) => JSON.parse((form().elements.namedItem(name) as HTMLInputElement).value);
+		const answer = async (result: unknown) => {
+			const { after } = await press();
+			await after?.({ result, formElement: form(), update: async () => {} });
+			await tick();
+		};
+		const type = (value: string) => fireEvent.input(document.getElementById('field-title') as HTMLElement, { target: { value } });
+
+		it('sends what each unanswered save sent beside the next one, until the entry is read again', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			expect(posted('tried')).toEqual([]);
+			await type('Two');
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			await type('Three');
+			await answer({ type: 'error', status: 502, error: { message: 'Bad Gateway' } });
+			await type('Four');
+			await answer({ type: 'failure', status: 403, data: { error: 'No.' } });
+			expect(posted('tried').map((t: string) => JSON.parse(t).title)).toEqual(['Two', 'Three']);
+			await rerender({ data: at(['t1'], 'Two'), form: null });
+			expect(posted('tried')).toEqual([]);
+			expect(posted('data').title).toBe('Four');
+		});
+
+		it('sends a link again when the console never answered', async () => {
+			render(EntryPage, { props: { data: at(['t1', 't2']), form: null } });
+			await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+			await answer({ type: 'error', error: { status: 500, message: 'Internal Error' } });
+			await fireEvent.click(screen.getByRole('combobox'));
+			await fireEvent.click(screen.getByRole('option', { name: /Alpha/ }));
+			expect(screen.getByRole('button', { name: /Remove Alpha/ })).toBeTruthy();
+			expect(posted('m2m_relations'), 'the removal may have landed').toEqual({ tags: { add: ['t1'], remove: [] } });
+		});
+
+		const lostLink = { type: 'failure', status: 400, data: { error: 'Entry saved.', triedLinks: { tags: { add: ['t2'], remove: [] } } } };
+
+		it('keeps a link the reader took back out of the field when a reload brings it', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			await answer(lostLink);
+			await rerender({ data: at(['t1', 't2', 't3']), form: null });
+			expect(screen.queryByRole('button', { name: /Remove Beta/ })).toBeNull();
+			expect(screen.getByRole('button', { name: /Remove Delta/ }), 'a link added elsewhere').toBeTruthy();
+			expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t2'] } });
+		});
+
+		it('keeps it out through a reload that could not read the links', async () => {
+			const { rerender } = render(EntryPage, { props: { data: at(['t1']), form: null } });
+			await answer(lostLink);
+			await rerender({ data: at(null), form: null });
+			await rerender({ data: at(['t1', 't2']), form: null });
+			expect(screen.queryByRole('button', { name: /Remove Beta/ })).toBeNull();
+			expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t2'] } });
+		});
+	});
 });
