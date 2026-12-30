@@ -5,9 +5,9 @@
  * every request. The protections are the built-in sign-in and reset limits,
  * enforced on every instance. Custom rules are a rule per endpoint pattern,
  * tenant or role, counted by address or account. Whether this instance may
- * change the protections and enforce custom rules is the plugin's answer, in
- * the overview it serves. A stored custom rule on an instance that may not
- * enforce it stays listed and is not enforced.
+ * change the protections and the custom rules is the plugin's answer, in the
+ * overview it serves. A stored custom rule stays enforced on an instance that
+ * may not change it, and each rule says whether it is enforced.
  *
  * A custom rule is a sustained rate and a burst, matched against an endpoint and
  * optionally narrowed to one tenant. A rule with no tenant applies to every

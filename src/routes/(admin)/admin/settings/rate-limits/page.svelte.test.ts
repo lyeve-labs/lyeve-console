@@ -119,12 +119,12 @@ function props(over: Over = {}) {
 }
 
 describe('rate-limits page', () => {
-	it('without the capability, names the license on custom rules and the protections and says stored ones are not enforced', () => {
-		const { getByText, queryByRole } = setup({ customEnabled: false });
+	it('without the capability, names the license on custom rules and the protections and says saved ones still apply', () => {
+		const { getByText, queryByRole, queryByText } = setup({ customEnabled: false, rules: [{ ...customRule, enforced: true }] });
 		expect(getByText(/These are built in and enforced on every engine\. Your license does not include changing them\./)).toBeTruthy();
 		expect(getByText('Custom rate limits')).toBeTruthy();
-		expect(getByText(/saved rule is not enforced, because your license does not include custom rules\. They apply again once your license includes them\./)).toBeTruthy();
-		expect(getByText('Not enforced')).toBeTruthy();
+		expect(getByText(/1\s+saved rule still applies\. Your license does not include changing custom rules, and you can always delete one\./)).toBeTruthy();
+		expect(queryByText('Not enforced')).toBeNull();
 		expect(queryByRole('button', { name: /New rule/ })).toBeNull();
 		expect(queryByRole('button', { name: /Edit POST \/api\/admin\/auth\/login/ })).toBeNull();
 	});
@@ -244,7 +244,14 @@ describe('rate-limits controls', () => {
 
 describe('the stored rule count on a paged list', () => {
 	it('counts every stored rule from the total, not the rows on this page', () => {
-		const { getByText } = setup({ total: 120 });
-		expect(getByText(/120\s+saved rules are not enforced/)).toBeTruthy();
+		const { getByText } = setup({ total: 120, rules: [{ ...customRule, enforced: true }] });
+		expect(getByText(/120\s+saved rules still apply\./)).toBeTruthy();
+	});
+
+	// An older rate limit plugin stops enforcing a rule when the license lapses.
+	it('marks a rule the engine reports as not enforced, and does not say it applies', () => {
+		const { getByText, queryByText } = setup({ customEnabled: false });
+		expect(getByText('Not enforced')).toBeTruthy();
+		expect(queryByText(/still appl/)).toBeNull();
 	});
 });

@@ -309,14 +309,12 @@
 					title="Custom rate limits"
 					description="Set limits for an endpoint, a tenant or a role, counted by address or by signed-in account. You can also change the built-in sign-in and reset limits."
 				/>
-				{#if data.rules.length > 0}
-					<!-- Rules stay stored while the capability is off and apply again
-					     when it is on. An endpoint somebody protected is unprotected
-					     until then, and the page says so rather than listing them as
-					     live. -->
-					<Alert tone="warn">
+				{#if data.rules.some((r) => r.enforced)}
+					<!-- The license gates changing a rule, not enforcing one. An older
+					     plugin did stop enforcing, and its rows carry the badge below. -->
+					<Alert tone="brand">
 						{stored}
-						{plural(stored, 'saved rule is', 'saved rules are')} not enforced, because your license does not include custom rules. They apply again once your license includes them. You can still delete them.
+						{plural(stored, 'saved rule still applies', 'saved rules still apply')}. Your license does not include changing custom rules, and you can always delete one.
 					</Alert>
 				{/if}
 			{/if}
