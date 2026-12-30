@@ -430,6 +430,18 @@ export const actions: Actions = {
 		if (!locale) {
 			return fail(400, { error: 'Choose a locale first.', translationLocale: locale });
 		}
+		// The plugin replaces every stored field with the ones sent, and the
+		// panel posts only the fields it shows. The rest go back as stored, such
+		// as one no longer marked as translated.
+		let stored: Record<string, unknown> = {};
+		if (exists) {
+			try {
+				stored = (await getTranslation(client, params.id, locale)).body;
+			} catch (err) {
+				const failed = readOnlyFailure(err, 'Could not save the translation. Try again.');
+				return fail(failed.status, { ...failed.data, translationLocale: locale });
+			}
+		}
 		try {
 			const values = JSON.parse(String(form.get('data') ?? '{}')) as Record<string, unknown>;
 			const input = {
@@ -439,11 +451,7 @@ export const actions: Actions = {
 					: {}),
 			};
 			if (exists) {
-				// The plugin replaces every stored field with the ones sent, and
-				// the panel posts only the fields it shows. The rest go back as
-				// stored, such as one no longer marked as translated.
-				const { body } = await getTranslation(client, params.id, locale);
-				const unposted = Object.entries(body).filter(([name]) => !Object.hasOwn(values, name));
+				const unposted = Object.entries(stored).filter(([name]) => !Object.hasOwn(values, name));
 				input.body = { ...input.body, ...Object.fromEntries(unposted) };
 				await updateTranslation(client, params.id, locale, input);
 			} else {

@@ -1248,7 +1248,7 @@ describe('content editor translations', () => {
 	it('writes nothing when the stored translation could not be read', async () => {
 		const fn = vi.fn(async () => json({ error: 'down' }, 503)) as unknown as typeof globalThis.fetch;
 		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data: '{"title":"Un"}' }));
-		expect(out?.status).toBe(400);
+		expect(out).toMatchObject({ status: 400, data: { error: 'Could not save the translation. Try again.', translationLocale: 'fr' } });
 		expect(vi.mocked(fn).mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET']);
 	});
 
