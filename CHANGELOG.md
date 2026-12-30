@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **New rule** on the Permissions page offers the builder's own content types while the builder runs. A deleted rule on one of them could not be added again, and without it an editor cannot edit pages.
 - A console container started with `HOST` set to one address, or with `http_proxy` set, reports healthy once it serves. The image's health check asked 127.0.0.1 whatever `HOST` said, and went through the proxy.
 - **Save** on an entry changes only the links you added or removed. It removed any link another person added while the entry was open.
 - The form of a **Webhook delivery** probe shows the fields and values the response must have, and lets you change or remove them. Only the API could show them before. The probe checks them from the next engine release after 0.70.0, and earlier engines check only the status code.
