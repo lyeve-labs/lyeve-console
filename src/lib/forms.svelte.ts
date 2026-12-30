@@ -4,16 +4,19 @@ import { refreshAll } from '$app/navigation';
 import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
 
 /**
- * Reads the page data again, if the page is served. A load that fails would
- * replace the page, an open panel and its typed text included, with the error
- * page. A HEAD runs the page's loads and answers with their status, so nothing
- * is replaced while the engine is down or after the session ended.
+ * Reads the page data again after a failed write, if the page is served, and
+ * says whether it did. A load that fails would replace the page, an open panel
+ * and its typed text included, with the error page. A HEAD runs the page's
+ * loads and answers with their status, so nothing is replaced while the engine
+ * is down or after the session ended. `reload` reads less than the whole page.
  */
-async function reloadIfServed() {
+export async function reloadIfServed(reload: () => Promise<void> = refreshAll): Promise<boolean> {
 	const { href } = location;
 	const page = await fetch(href, { method: 'HEAD' }).catch(() => null);
 	// The reader may have opened another page since, which nothing asked for.
-	if (page?.ok && !page.redirected && location.href === href) await refreshAll();
+	if (!page?.ok || page.redirected || location.href !== href) return false;
+	await reload();
+	return true;
 }
 
 /**

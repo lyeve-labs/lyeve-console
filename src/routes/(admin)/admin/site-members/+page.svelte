@@ -25,7 +25,6 @@
 	import Send from '@lucide/svelte/icons/send';
 		import X from '@lucide/svelte/icons/x';
 	import type { ActionResult, SubmitFunction } from '$app/forms';
-	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
@@ -34,7 +33,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { SiteMember } from '#lib/api/site-members.ts';
 	import { enhance } from '#lib/enhance.ts';
-	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, drawerFailure, fieldErrors, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
@@ -93,7 +92,7 @@
 
 	/** A write that met an outage may have landed, so the lists are read again and show it. */
 	async function readAgain(result: ActionResult) {
-		if (result.type === 'failure' && result.status >= 500) await refreshAll();
+		if (result.type === 'failure' && result.status >= 500) await reloadIfServed();
 	}
 
 	/**

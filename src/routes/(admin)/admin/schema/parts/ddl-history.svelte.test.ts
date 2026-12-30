@@ -9,15 +9,20 @@ const nav = vi.hoisted(() => ({ invalidate: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import { DdlHistory } from './ddl-history.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 type Source = { table: string | undefined; isSuperAdmin: boolean; rowCounts: Record<string, number> };
 
 let teardown: (() => void) | undefined;
-afterEach(() => teardown?.());
+afterEach(() => {
+	teardown?.();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
 	kit.confirm.mockClear();
 	kit.success.mockClear();
 	nav.invalidate.mockClear();
+	pageServed(true);
 });
 
 /** Builds the history inside an effect root, the way a component would, with a form it can submit. */

@@ -21,6 +21,7 @@ vi.mock('$app/forms', () => ({
 }));
 
 import DbStatus from './DbStatus.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 /** Queued statements, in the shape the engine lists them. */
 const queue = [
@@ -33,6 +34,7 @@ beforeEach(() => {
 	forms.submits = [];
 	nav.refreshAll.mockClear();
 	nav.invalidate.mockClear();
+	pageServed(true);
 });
 
 afterEach(() => {
@@ -158,6 +160,17 @@ describe('DbStatus', () => {
 
 		await waitFor(() => expect(screen.getByText('The queue changed since it was listed. Review it again.')).toBeTruthy());
 		expect(nav.invalidate).toHaveBeenCalledWith('app:migrations');
+	});
+
+	it('keeps the page under the dialog when a refused apply finds it not served', async () => {
+		pageServed(false);
+		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit({ type: 'failure', status: 400, location: '/admin', data: { error: 'migration 059 failed' } });
+
+		await waitFor(() => expect(screen.getByText('migration 059 failed')).toBeTruthy());
+		expect(nav.invalidate).not.toHaveBeenCalled();
 	});
 
 	it('names the failure rather than falling silent', async () => {

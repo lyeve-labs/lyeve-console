@@ -22,10 +22,9 @@
 	import BuilderConnectionTabs from '#lib/components/BuilderConnectionTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, type Settings } from '#lib/api/connected-editors.ts';
 	import { formatDate } from '#lib/format.ts';
-	import { refreshAll } from '$app/navigation';
 	import { FORMS_TYPE_TAKEN, FORM_SUBMISSIONS, SUBMISSIONS_PUBLIC, flowNotes, flowOptions } from '#lib/api/form-destinations.ts';
 	import type { ActionData, PageData } from './$types';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
@@ -172,7 +171,7 @@
 	// When the preset created its types but the save after it failed, the page reloads its data so it offers to allow them.
 	const applyPreset = tracked(() => async ({ result, update }) => {
 		await update();
-		if (result.type === 'failure' && result.data?.presetCreated) await refreshAll();
+		if (result.type === 'failure' && result.data?.presetCreated) await reloadIfServed();
 	});
 </script>
 

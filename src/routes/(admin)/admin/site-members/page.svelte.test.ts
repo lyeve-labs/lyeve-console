@@ -20,6 +20,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import Page from './+page.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 beforeEach(() => {
 	kit.confirm.mockReset().mockImplementation(async () => kit.agrees);
@@ -188,12 +189,17 @@ describe('the invite drawer', () => {
 	});
 
 	it('closes once the mail went out, and stays open and reads the lists again after an outage', async () => {
+		pageServed(false);
 		render(Page, { props: props() });
 		await openDrawer();
 		await fireEvent.input(screen.getByLabelText(/^Email/), { target: { value: 'eve@acme.test' } });
 		await submit('invite', { type: 'failure', status: 503 });
+		expect(kit.refresh, 'the error page would replace the drawer').not.toHaveBeenCalled();
+		pageServed(true);
+		await submit('invite', { type: 'failure', status: 503 });
 		expect(drawer()).not.toBeNull();
 		expect(kit.refresh).toHaveBeenCalledOnce();
+		vi.unstubAllGlobals();
 		await submit('invite');
 		expect(kit.success).toHaveBeenLastCalledWith('Invitation sent to eve@acme.test.');
 	});
