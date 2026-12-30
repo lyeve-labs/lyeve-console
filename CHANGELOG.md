@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Text typed for a translation stays when you save another language, mark a translation as translated or restore the entry. The page filled every language again. **Save** on the entry asks first while a translation holds unsaved text.
+- The Streams tab says which writes send an event: publishing an entry, or saving a published one. It said that saving any entry sends one, and a draft sends none.
+- The question before you delete a retention policy says that entries another policy covers are still deleted. It said that they were kept.
+- The rate limits page says **Enforced on this page** when the rules take more than one page. The count read as if every other rule was off.
 - An entry created through the Content API says so when the Admin API returns another slug for it. The Content API lets two entries share a slug, and the console's copy of the second gets a suffix. Nothing showed it before.
 - The Check step of an import says that there is nothing to import, and what to do about it, when every row would be skipped or rejected. A file with only a header says that it has no rows. A screen reader reads these out. It said that every row passes, or to import now, beside a button that was off.
 - An entry asks before typed translation text is lost to a link, Back or a reload. It asked about the entry's own fields only. Text typed for one entry no longer shows on the next one you open.
