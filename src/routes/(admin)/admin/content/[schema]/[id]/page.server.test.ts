@@ -1573,6 +1573,28 @@ describe('saving an entry someone changed since it was read', () => {
 		}
 	});
 
+	// The first write moved the entry on, so the tag the form was opened with
+	// would refuse the reader's own second try.
+	it('returns the revision its own write made when a link then fails', async () => {
+		const save = async (etag: string, stored: unknown) => {
+			const fn = vi.fn(async (path: string, init?: RequestInit) => {
+				if (path.includes('/relationships')) return json({ error: 'down' }, 503);
+				return json(init?.method === 'PUT' ? stored : entry);
+			}) as unknown as typeof globalThis.fetch;
+			const event = saveAt(fn, etag) as unknown as { request: { formData: () => Promise<FormData> } };
+			const sent = event.request.formData;
+			event.request.formData = async () => {
+				const fd = await sent();
+				fd.set('m2m_relations', JSON.stringify({ tags: { add: ['t1'], remove: [] } }));
+				return fd;
+			};
+			return (await actions.save(event as never)) as { status: number; data: { etag?: string } };
+		};
+		expect(await save('"7"', { ...entry, current_rev: 8 })).toMatchObject({ status: 400, data: { etag: '"8"' } });
+		expect((await save('"7"', entry)).data, 'an answer that names no revision').not.toHaveProperty('etag');
+		expect((await save('', { ...entry, current_rev: 8 })).data, 'an engine that tags no read').not.toHaveProperty('etag');
+	});
+
 	it('says someone changed the entry when the write is refused for it', async () => {
 		const engine = taggedEngine('"7"', () => json({ error: 'precondition failed' }, 412));
 		const out = (await actions.save(saveAt(engine.fn, '"7"'))) as { status?: number; data?: { error?: string } };

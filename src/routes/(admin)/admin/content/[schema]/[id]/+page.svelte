@@ -104,6 +104,9 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
+	// The revision a save names. A save whose links failed wrote the entry, so
+	// it hands back the revision it made, until the entry is read again.
+	let etag = $derived(data.item.etag);
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here. Save goes to the list, and the translations
 	// panel saves on its own, so text typed there would go with the page.
@@ -122,8 +125,15 @@
 				'Saving the entry does not save them. Save each translation first to keep it.',
 				{ confirmLabel: 'Discard and save' },
 			);
-			if (!discard) cancel();
+			if (!discard) {
+				cancel();
+				return;
+			}
 		}
+		return async ({ result, update }) => {
+			if (result.type === 'failure' && typeof result.data?.etag === 'string') etag = result.data.etag;
+			await update();
+		};
 	});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
@@ -452,7 +462,7 @@
 				{@render saveBar('top-3 xl:hidden')}
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
-				{#if data.item.etag}<input type="hidden" name="etag" value={data.item.etag} />{/if}
+				{#if etag}<input type="hidden" name="etag" value={etag} />{/if}
 
 				<Card>
 					<div class="flex flex-col gap-5">

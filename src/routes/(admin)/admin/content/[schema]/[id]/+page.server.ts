@@ -42,6 +42,8 @@ type StoredEntry = {
 	body?: unknown;
 	meta?: unknown;
 	status?: string;
+	/** The number of the entry's last write, which its ETag quotes. */
+	current_rev?: number;
 	/** Absent for an entry of no tenant. */
 	tenant_id?: string;
 };
@@ -361,6 +363,7 @@ export const actions: Actions = {
 		const etag = String(form.get('etag') ?? '');
 
 		let links: Record<string, LinkChanges> | null = null;
+		let saved: StoredEntry | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
 			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
@@ -370,7 +373,7 @@ export const actions: Actions = {
 			// engine validates body against that schema, so a title only in the
 			// column fails the required check and the whole write is refused.
 			const { title } = data;
-			await client.put(
+			saved = await client.put<StoredEntry>(
 				`/api/admin/content/${encodeURIComponent(params.id)}`,
 				{ ...(typeof title === 'string' ? { title } : {}), body: data },
 				onlyAt(etag),
@@ -392,7 +395,15 @@ export const actions: Actions = {
 		// rather than as a failed save or a finished one.
 		if (links) {
 			const failed = await setEntryRelations(event, params.id, links);
-			if (failed) return fail(400, { error: `Entry saved. ${failed}` });
+			if (failed) {
+				const rev = saved?.current_rev;
+				return fail(400, {
+					error: `Entry saved. ${failed}`,
+					// The write moved the entry on, so a second try names the
+					// revision it made. The one the form was opened on is refused.
+					...(etag && Number.isInteger(rev) ? { etag: `"${rev}"` } : {}),
+				});
+			}
 		}
 		redirect(303, `${listPath(params.schema)}${listQueryFrom(event.url)}`);
 	},

@@ -1262,4 +1262,19 @@ describe('content entry editor, Save', () => {
 		render(EntryPage, { props: { data: data({ schemaDef: required }), form: null } });
 		expect((await press()).cancel).not.toHaveBeenCalled();
 	});
+
+	it('posts the revision a save left the entry at when its links failed, until the entry is read again', async () => {
+		const item = (etag: string) => ({ ...data().item, etag });
+		const { rerender } = render(EntryPage, { props: { data: data({ item: item('"7"') }), form: null } });
+		const tag = () => (form().elements.namedItem('etag') as HTMLInputElement).value;
+		expect(tag()).toBe('"7"');
+
+		const { after } = await press();
+		await after?.({ result: { type: 'failure', status: 400, data: { error: 'Entry saved.', etag: '"8"' } }, formElement: form(), update: async () => {} });
+		await tick();
+		expect(tag()).toBe('"8"');
+
+		await rerender({ data: data({ item: item('"9"') }), form: null });
+		expect(tag()).toBe('"9"');
+	});
 });
