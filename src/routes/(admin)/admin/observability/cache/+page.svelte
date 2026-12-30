@@ -109,7 +109,8 @@
 			{#if data.providersRead && data.providersLicensed !== null}
 				<p class="text-sm text-muted" data-testid="provider-tier">
 					{#if data.providersLicensed}
-						Every configured provider runs, in priority order, with failover and a circuit breaker on each.
+						Every configured provider runs, in priority order, with failover. Redis, Valkey and KeyDB
+						providers can also have a circuit breaker, which is off by default.
 					{:else}
 						Your license allows one provider: the highest-priority one that starts. Other configured
 						providers are listed below as left out.
