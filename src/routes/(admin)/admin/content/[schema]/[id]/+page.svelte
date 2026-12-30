@@ -14,7 +14,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey, fieldTypes } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -52,27 +52,44 @@
 	// over. So a reload refills each field the reader has not changed since
 	// the last fill, and keeps each one they have. A field someone saved from
 	// another tab shows its new value, so the next Save never writes the old
-	// one back. Another entry, or a restore, refills every field. Plain
+	// one back. Another entry, or a restore, refills every field. A content
+	// type that gained or retyped a field fills again too. So does a read that
+	// brings other links, which leave the update time as it was. Without them
+	// the next Save would delete the links the form does not show. Plain
 	// variables, not $state, so the effect does not depend on what it writes.
+	const loadedVersion = () =>
+		JSON.stringify([data.item?.id, data.item?.updated_at, data.item?.data, fieldTypes(userFields), data.linksFailed]);
 	const fieldText = (values: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
-	// svelte-ignore state_referenced_locally
-	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
+	let seededVersion = loadedVersion();
 	// svelte-ignore state_referenced_locally
 	let seededId = data.item?.id;
 	// svelte-ignore state_referenced_locally
 	let seededFields = fieldText(formValues);
+	// svelte-ignore state_referenced_locally
+	let seededTypes = fieldTypes(userFields);
 	let replacing = false;
-	$effect(() => {
-		const version = `${data.item?.id}:${data.item?.updated_at}`;
+	// Before the draw, because a field needs its value when it first shows.
+	$effect.pre(() => {
+		const version = loadedVersion();
 		if (version === seededVersion) return;
 		seededVersion = version;
 		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
 		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
-		const keep = !replacing && data.item?.id === seededId;
-		const typed = (key: string) => keep && JSON.stringify(current[key]) !== seededFields[key];
-		const merged = Object.fromEntries(Object.keys(stored).map((key) => [key, typed(key) ? current[key] : stored[key]]));
-		seededFields = fieldText(stored);
+		const types = fieldTypes(userFields);
+		// A value typed for another type would be posted as something the
+		// reader never entered, so a retyped field takes the stored one.
+		const keep = (key: string) => !replacing && data.item?.id === seededId && types[key] === seededTypes[key];
+		const typed = (key: string) => keep(key) && JSON.stringify(current[key]) !== seededFields[key];
+		// Links this reload could not read say nothing of what is stored, so
+		// the field keeps what it holds until a later one reads them.
+		const unread = (key: string) => keep(key) && (data.linksFailed ?? []).includes(key);
+		const merged = Object.fromEntries(
+			Object.keys(stored).map((key) => [key, typed(key) || unread(key) ? current[key] : stored[key]]),
+		);
+		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
+		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
+		seededTypes = types;
 		seededId = data.item?.id;
 		formValues = merged;
 	});

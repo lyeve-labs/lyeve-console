@@ -913,6 +913,94 @@ describe('content entry editor, a reload beside typed edits', () => {
 	});
 });
 
+describe('content entry editor, a content type changed while the entry is open', () => {
+	const at = (fields: Record<string, unknown>[], stored: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
+		data: data({
+			schemaDef: { name: 'article', display_name: 'Articles', fields },
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: stored },
+			...more,
+		}),
+		form: null,
+	});
+	const text = (name: string) => ({ name, field_type: 'text' });
+	const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+	const posted = (name: string) => JSON.parse((document.querySelector(`input[name="${name}"]`) as HTMLInputElement).value);
+
+	it('draws a field added to the type, and keeps what the reader typed', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title')], { title: 'One' }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender(at([text('title'), text('summary')], { title: 'One' }));
+		expect(input('title').value).toBe('Typed');
+		expect(input('summary').value).toBe('');
+		await fireEvent.input(input('summary'), { target: { value: 'Short' } });
+		expect(posted('data')).toMatchObject({ title: 'Typed', summary: 'Short' });
+	});
+
+	it('shows the default the engine stored in an added field', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title')], { title: 'One' }) });
+		await rerender(at([text('title'), text('summary')], { title: 'One', summary: 'None yet' }));
+		expect(input('summary').value).toBe('None yet');
+	});
+
+	it('fills a field again when its type changed', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('notes')], { notes: '{"a":1}' }) });
+		await rerender(at([{ name: 'notes', field_type: 'json' }], { notes: { a: 2 } }));
+		expect(posted('data')).toEqual({ notes: { a: 2 } });
+	});
+
+	it('drops text typed in a field whose type changed, so it never overwrites the stored value', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title'), text('live')], { title: 'One', live: 'yes' }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await fireEvent.input(input('live'), { target: { value: 'no' } });
+		await rerender(at([text('title'), { name: 'live', field_type: 'boolean' }], { title: 'One', live: false }));
+		expect(posted('data')).toEqual({ title: 'Typed', live: false });
+	});
+
+	it.each([
+		['its target', { relation_type: 'many_to_many', relation_to: 'topic' }],
+		['its kind', { relation_type: 'has_many', relation_to: 'tag' }],
+	])('drops links edited before the relation changed %s', async (_what, change) => {
+		const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' };
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false } };
+		const { rerender } = render(EntryPage, { props: at([tags], { tags: ['t1', 't2'] }, { relations }) });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender(at([{ ...tags, ...change }], { tags: [] }, { relations }));
+		await rerender(at([tags], { tags: ['t1', 't2'] }, { relations }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+	});
+
+	it('takes a link added elsewhere, which leaves the update time as it was', async () => {
+		const tags = [text('title'), { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false } };
+		const { rerender } = render(EntryPage, { props: at(tags, { title: 'One', tags: ['t1'] }, { relations }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender(at(tags, { title: 'One', tags: ['t1', 't2'] }, { relations }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+		expect(input('title').value).toBe('Typed');
+	});
+
+	it('takes the links a later read brings, so a save never deletes them', async () => {
+		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } };
+		const { rerender } = render(EntryPage, { props: at(tags, {}, { relations, linksFailed: ['tags'] }) });
+		expect(posted('m2m_relations')).toEqual({});
+		await rerender(at(tags, { tags: ['t1'] }, { relations, linksFailed: [] }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1'] });
+	});
+
+	it('keeps a link the reader removed while a reload could not read the links', async () => {
+		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } };
+		const read = () => at(tags, { tags: ['t1'] }, { relations, linksFailed: [] });
+		const { rerender } = render(EntryPage, { props: read() });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		expect(posted('m2m_relations')).toEqual({ tags: [] });
+		await rerender(at(tags, {}, { relations, linksFailed: ['tags'] }));
+		await rerender(read());
+		expect(posted('m2m_relations')).toEqual({ tags: [] });
+	});
+});
+
 describe('content entry editor, a restore that changed nothing', () => {
 	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;

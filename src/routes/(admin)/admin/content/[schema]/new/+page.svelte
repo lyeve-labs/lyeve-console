@@ -4,10 +4,11 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
-	import { buildEmpty, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
+	import { buildEmpty, fieldTypes, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
 	import ContentForm from '#lib/components/ContentForm.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
@@ -25,6 +26,19 @@
 
 	// svelte-ignore state_referenced_locally
 	let formValues = $state<Record<string, unknown>>(buildEmpty(data.schemaDef?.fields ?? []));
+	// A reload can bring a field the type gained or retyped while the form is
+	// open. It gets its empty value before the draw, because a field needs one
+	// when it first shows. Every other field keeps what the reader typed.
+	// svelte-ignore state_referenced_locally
+	let filledTypes = fieldTypes(userFields);
+	$effect.pre(() => {
+		const types = fieldTypes(userFields);
+		const empty = Object.entries(buildEmpty(userFields));
+		untrack(() => {
+			formValues = Object.fromEntries(empty.map(([key, blank]) => [key, types[key] === filledTypes[key] ? formValues[key] : blank]));
+		});
+		filledTypes = types;
+	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
@@ -61,9 +75,12 @@
 	let createdUnreadable = $derived(
 		form && 'createdUnreadable' in form && typeof form.createdUnreadable === 'string' ? form.createdUnreadable : '',
 	);
+	// Derived and untracked, so a reload that brings no new result never
+	// clears the next entry being typed.
+	const answer = $derived(form);
 	$effect(() => {
-		if (!form || !('createdUnreadable' in form)) return;
-		formValues = buildEmpty(data.schemaDef?.fields ?? []);
+		if (!answer || !('createdUnreadable' in answer)) return;
+		formValues = untrack(() => buildEmpty(userFields));
 		validationErrors = {};
 		errorKeys = {};
 		pathErrors = {};
