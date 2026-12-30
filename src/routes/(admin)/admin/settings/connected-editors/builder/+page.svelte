@@ -44,7 +44,7 @@
 		presetCreated?: boolean;
 		formKeyRevoked?: { site: string; status: 'revoked' | 'none' };
 		formKeyError?: string;
-		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean };
+		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean; pagesRefused?: boolean };
 		serverKeyError?: string;
 		/** The person's confirmation was missing or refused. */
 		serverKeyStepUp?: string;
@@ -540,6 +540,16 @@
 							hint="Set it as LYEVE_API_KEY on the site's server now, because it is not shown again."
 							class="w-full max-w-xl"
 						/>
+						{#if answer.serverKeyCreated.pagesRefused}
+							<Alert tone="warn">
+								{SERVER_KEY_SAID.pagesRefused}
+								{#if data.canEditRules}
+									Give it read access on the <a href="/admin/settings/permissions" class="link-inline">Permissions</a> page. {SERVER_KEY_SAID.noRules}
+								{:else}
+									{SERVER_KEY_SAID.askForRule}
+								{/if}
+							</Alert>
+						{/if}
 					{/if}
 					{#if sitesGate}
 						<GateNotice gate={sitesGate} title="Sites" absent="Sites are not included in this build." />

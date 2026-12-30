@@ -648,6 +648,21 @@ describe('server keys', () => {
 		expect(card().textContent).not.toContain(SERVER_KEY_SAID.replaced);
 	});
 
+	it('says the key cannot read the pages, and links Permissions for the one role that opens it', () => {
+		const made = { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' };
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canEditRules: true }, { serverKeyCreated: { ...made, pagesRefused: true } }) });
+		expect(card().textContent).toContain(SERVER_KEY_SAID.pagesRefused);
+		expect(card().querySelector('a[href="/admin/settings/permissions"]')).toBeTruthy();
+		expect(card().textContent).toContain(SERVER_KEY_SAID.noRules);
+		cleanup();
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canEditRules: false }, { serverKeyCreated: { ...made, pagesRefused: true } }) });
+		expect(card().textContent).toContain(`${SERVER_KEY_SAID.pagesRefused} ${SERVER_KEY_SAID.askForRule}`);
+		expect(card().querySelector('a[href="/admin/settings/permissions"]')).toBeNull();
+		cleanup();
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { ...made, pagesRefused: false } }) });
+		expect(card().textContent).not.toContain(SERVER_KEY_SAID.pagesRefused);
+	});
+
 	it('reads out that the key was created when it appears', async () => {
 		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' } }) });
 		await waitFor(() => expect(card().querySelector('[aria-live="polite"]')?.textContent).toContain('Server key of Agency created.'));
