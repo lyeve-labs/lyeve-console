@@ -18,7 +18,7 @@ vi.mock('@lyeve-labs/client-rest', () => ({
 import { isHttpError } from '@sveltejs/kit';
 import { load, actions } from './+page.server';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { buildFromData, extractM2MRelations, serialize, type LinkChanges } from '#lib/utils/content-form.ts';
+import { buildFromData, extractM2MRelations, serialize, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import type { PluginSet } from '#lib/plugins.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -1633,13 +1633,13 @@ describe('saving an entry someone changed since it was read', () => {
 			return { fn, writes };
 		}
 
-		async function saveAgain(fn: typeof globalThis.fetch, tried: unknown[]) {
+		async function saveAgain(fn: typeof globalThis.fetch, tried: Record<string, unknown>[]) {
 			vi.mocked(getSchema).mockResolvedValue({ name: 'article', fields } as never);
 			const event = saveAt(fn, '"7"') as unknown as { request: { formData: () => Promise<FormData> } };
 			const sent = event.request.formData;
 			event.request.formData = async () => {
 				const fd = await sent();
-				fd.set('tried', JSON.stringify(tried.map((t) => JSON.stringify(t))));
+				for (const t of tried) fd.append('tried', valuesDigest(fields as never, t));
 				return fd;
 			};
 			return (await runSave(event as never)) as { status?: number; data?: Record<string, unknown> } | undefined;
@@ -1662,7 +1662,8 @@ describe('saving an entry someone changed since it was read', () => {
 			['wrote before that save, which never landed', { title: 'Theirs' }],
 		])('writes nothing when somebody else %s', async (_what, stored) => {
 			const engine = engineAt8(stored);
-			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 412, data: { error: CHANGED } });
+			const moved = 'This entry changed after you opened it. Reload it to see the latest version.';
+			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 412, data: { error: moved } });
 			expect(engine.writes).toEqual(['"7"']);
 		});
 
@@ -1677,6 +1678,8 @@ describe('saving an entry someone changed since it was read', () => {
 			expect((await actions.save(saveAt(refused.fn, '"7"')) as { data: object }).data).not.toHaveProperty('unanswered');
 			const lost = taggedEngine('"7"', () => json({ error: 'down' }, 503));
 			expect(await actions.save(saveAt(lost.fn, '"7"'))).toMatchObject({ data: { unanswered: true } });
+			expect(await actions.publish(saveAt(lost.fn))).toMatchObject({ data: { unanswered: true } });
+			expect(await actions.unpublish(saveAt(lost.fn))).toMatchObject({ data: { unanswered: true } });
 		});
 	});
 });

@@ -4,7 +4,8 @@
 	import { Alert, Badge, Breadcrumb, Button, Card, CopyField, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '#lib/enhance.ts';
+	import type { ActionResult } from '$app/forms';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -14,7 +15,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, type LinkChanges } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -73,8 +74,13 @@
 	// The links a save tried to write and may have written, until the entry is
 	// read again.
 	let triedLinks = $state<Record<string, LinkChanges>>({});
+	// svelte-ignore state_referenced_locally
+	let readItem = data.item;
 	// Before the draw, because a field needs its value when it first shows.
 	$effect.pre(() => {
+		// The shell can read its own part again, which brings the same entry.
+		if (data.item === readItem) return;
+		readItem = data.item;
 		const version = loadedVersion();
 		const types = fieldTypes(userFields);
 		// A value typed for another type would be posted as something the
@@ -113,9 +119,14 @@
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
 	// What the next save names until the entry is read again: its revision, and
-	// each body a save sent without learning whether it was stored. A save whose
-	// links failed wrote the entry and hands its revision back.
-	let next = $derived<{ etag?: string; tried: string[] }>({ etag: data.item.etag, tried: [] });
+	// the digest of the values each write that got no answer would leave. `held`
+	// is what the entry holds at that revision. A save whose links failed wrote
+	// the entry and hands its revision back.
+	const item = $derived(data.item);
+	let next = $derived<{ etag?: string; held: Record<string, unknown>; tried: string[] }>({ etag: item.etag, held: item.data, tried: [] });
+	function noteWrite(result: ActionResult, values: Record<string, unknown>) {
+		if (mayHaveLanded(result)) next = { ...next, tried: [...new Set([...next.tried, valuesDigest(userFields, values)])] };
+	}
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here. Save goes to the list, and the translations
 	// panel saves on its own, so text typed there would go with the page.
@@ -140,20 +151,24 @@
 			}
 		}
 		return async ({ result, update }) => {
+			const sent = JSON.parse(String(formData.get('data')));
 			if (result.type === 'failure' && result.data?.triedLinks) {
-				next = { etag: result.data.etag ?? next.etag, tried: [] };
+				next = { etag: result.data.etag ?? next.etag, held: sent, tried: [] };
 				triedLinks = result.data.triedLinks;
-			} else if (result.type === 'error' || (result.type === 'failure' && result.data?.unanswered)) {
-				next = { ...next, tried: [...new Set([...next.tried, String(formData.get('data'))])] };
-				// An action that answered stopped before the links. No answer at all
-				// leaves them open too.
-				if (result.type === 'error') triedLinks = JSON.parse(String(formData.get('m2m_relations')));
 			}
+			noteWrite(result, sent);
+			// An action that answered stopped before the links. No answer at all
+			// leaves them open too.
+			if (result.type === 'error' && mayHaveLanded(result)) triedLinks = JSON.parse(String(formData.get('m2m_relations')));
 			await update();
 		};
 	});
-	const publish = tracked(() => {});
-	const unpublish = tracked(() => {});
+	const setStatus = () => async ({ result, update }: { result: ActionResult; update: () => Promise<void> }) => {
+		noteWrite(result, next.held);
+		await update();
+	};
+	const publish = tracked(setStatus);
+	const unpublish = tracked(setStatus);
 	const openRevision = tracked(() => {});
 
 	// What the form held when the entry was read, so a restore can tell
@@ -484,7 +499,7 @@
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
 				{#if next.etag}<input type="hidden" name="etag" value={next.etag} />{/if}
-				<input type="hidden" name="tried" value={JSON.stringify(next.tried)} />
+				{#each next.tried as digest (digest)}<input type="hidden" name="tried" value={digest} />{/each}
 
 				<Card>
 					<div class="flex flex-col gap-5">

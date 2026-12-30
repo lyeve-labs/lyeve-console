@@ -85,7 +85,7 @@
 	const removeTenant: SubmitFunction = () => {
 		const subject = deleting?.name ?? '';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') deleting = null;
+			if (result.type !== 'failure' && result.type !== 'error') deleting = null;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} deleted.`);
 		};
@@ -154,7 +154,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};

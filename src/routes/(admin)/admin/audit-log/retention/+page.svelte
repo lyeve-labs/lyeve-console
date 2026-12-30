@@ -138,7 +138,7 @@
 
 	const savePolicy: SubmitFunction = () => {
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingPolicy = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingPolicy = false;
 			await update();
 			if (result.type === 'success') toast.success('Policy created');
 		};
@@ -147,7 +147,7 @@
 	const saveHold: SubmitFunction = () => {
 		const subject = holdName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingHold = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingHold = false;
 			await update();
 			if (result.type === 'success') toast.success(`Hold ${subject} created`);
 		};

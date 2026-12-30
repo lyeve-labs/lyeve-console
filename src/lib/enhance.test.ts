@@ -2,8 +2,9 @@ import { globSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 
-const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined, destroy: vi.fn() }));
+const kit = vi.hoisted(() => ({ submit: undefined as SubmitFunction | undefined, destroy: vi.fn(), applyAction: vi.fn(async (_result: unknown) => {}) }));
 vi.mock('$app/forms', () => ({
+	applyAction: kit.applyAction,
 	enhance: (_form: HTMLFormElement, submit: SubmitFunction) => {
 		kit.submit = submit;
 		return { destroy: kit.destroy };
@@ -13,7 +14,7 @@ vi.mock('$app/forms', () => ({
 const said = vi.hoisted(() => ({ next: 0, error: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ toast: said, confirm: vi.fn() }));
 
-const { enhance } = await import('./enhance');
+const { enhance, mayHaveLanded } = await import('./enhance');
 const { BUSY, OUTAGE, UNCONFIRMED } = await import('./outage');
 
 /** Runs one post through the wrapper the way SvelteKit does, and returns what update() received. */
@@ -91,6 +92,7 @@ describe('enhance', () => {
 		beforeEach(() => {
 			said.error.mockReset().mockImplementation(() => ++said.next);
 			said.dismiss.mockReset();
+			kit.applyAction.mockClear();
 		});
 
 		// Applying it would put the error page in place of the form and its text.
@@ -104,6 +106,21 @@ describe('enhance', () => {
 			expect(await answered(result)).toBe(false);
 			expect(await answered(result, () => async ({ update }) => update({ reset: false }))).toBe(false);
 			expect(said.error.mock.calls).toEqual([[sentence], [sentence]]);
+			// The answer of the post before it would stand beside the toast and contradict it.
+			expect(kit.applyAction.mock.lastCall?.[0]).toMatchObject({ type: 'failure', data: undefined });
+		});
+
+		it.each([
+			[true, { type: 'error', status: 500, error: { message: 'Internal Error' } }],
+			[true, { type: 'error', error: { status: 500, message: 'Internal Error' } }],
+			[true, { type: 'failure', status: 400, data: { unanswered: true } }],
+			[false, { type: 'error', status: 503, error: { message: OUTAGE.body } }],
+			[false, { type: 'error', status: 429, error: { message: BUSY.body } }],
+			[false, { type: 'error', status: 401, error: { message: 'Not signed in' } }],
+			[false, { type: 'failure', status: 400, data: { error: 'No.' } }],
+			[false, { type: 'success', status: 200 }],
+		])('says %s to whether the write may have landed after %o', (landed, result) => {
+			expect(mayHaveLanded(result as never)).toBe(landed);
 		});
 
 		it.each([
@@ -125,6 +142,18 @@ describe('enhance', () => {
 			await answered({ type: 'success', status: 200 });
 			expect(said.dismiss.mock.calls).toEqual([[id]]);
 		});
+	});
+
+	/*
+	 * A post that got no answer ends in an error and the page stays, so a
+	 * handler that closes its drawer on everything but a failure would drop
+	 * what the reader typed.
+	 */
+	it('is answered by no handler that takes an error for a success', () => {
+		const wrong = globSync('src/**/*.{svelte,ts}')
+			.filter((f) => !f.endsWith('.test.ts'))
+			.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((line) => line.includes("type !== 'failure'") && !line.includes("type !== 'error'")).map((line) => `${f}: ${line.trim()}`));
+		expect(wrong).toEqual([]);
 	});
 
 	/*

@@ -46,7 +46,7 @@
 	const trustThis: SubmitFunction = () => {
 		const subject = label;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') label = '';
+			if (result.type !== 'failure' && result.type !== 'error') label = '';
 			await update();
 			if (result.type === 'success') toast.success(`Trusted ${subject}`);
 		};

@@ -232,7 +232,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`Probe ${subject} ${verb}.`);
 		};

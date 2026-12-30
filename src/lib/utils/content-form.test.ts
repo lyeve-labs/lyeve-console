@@ -11,6 +11,7 @@ import {
 	isBlankRichText,
 	changedLinks,
 	settleLinks,
+	valuesDigest,
 } from './content-form';
 
 // helpers
@@ -610,5 +611,52 @@ describe('serialize, a number past what a double holds', () => {
 		const sent = JSON.parse(serialize(fields, { count: '9007199254740993', amount: '12345678901234567.89' }));
 
 		expect(sent).toEqual({ count: '9007199254740993', amount: '12345678901234567.89' });
+	});
+});
+
+describe('valuesDigest', () => {
+	const fields = [
+		{ name: 'title', field_type: 'text' },
+		{ name: 'price', field_type: 'decimal' },
+		{ name: 'intro', field_type: 'rich_text' },
+		{ name: 'starts', field_type: 'datetime' },
+		{ name: 'extra', field_type: 'json' },
+		{ name: 'views', field_type: 'integer' },
+		{ name: 'live', field_type: 'boolean' },
+		{ name: 'author', field_type: 'relation', relation_type: 'belongs_to' },
+	] as SchemaField[];
+	const same = (a: Record<string, unknown>, b: Record<string, unknown>) => valuesDigest(fields, a) === valuesDigest(fields, b);
+
+	// Each pair is what a save sent and what the API then stored.
+	it.each([
+		['a decimal at its scale', { price: '7' }, { price: '7.00' }],
+		['a decimal typed with extra zeros', { price: '007.10' }, { price: '7.10' }],
+		['a decimal typed with a sign', { price: '+3' }, { price: '3.00' }],
+		['a negative zero', { price: '-0' }, { price: '0.00' }],
+		['a link the editor added attributes to', { intro: '<p><a target="_blank" rel="noopener noreferrer nofollow" href="/a">x</a>&nbsp;y</p>' }, { intro: '<p><a href="/a">x</a>\u{A0}y</p>' }],
+		['a time', { starts: '2026-05-01T10:00:00.000Z' }, { starts: '2026-05-01T10:00:00Z' }],
+		['the keys of an object', { extra: { b: 1, a: { d: 1, c: 2 } } }, { extra: { a: { c: 2, d: 1 }, b: 1 } }],
+		['an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740993' }],
+		['a value left empty', { title: '', live: false, author_id: null }, {}],
+	])('is equal for %s', (_what, sent, stored) => {
+		expect(same(sent, stored)).toBe(true);
+	});
+
+	it.each([
+		['text', { title: 'One' }, { title: 'one' }],
+		['a decimal', { price: '70' }, { price: '7.00' }],
+		['the sign of a decimal', { price: '-7' }, { price: '7' }],
+		['where a link leads', { intro: '<a href="/a">x</a>' }, { intro: '<a href="/b">x</a>' }],
+		['text that reads like an attribute', { intro: '<p>say rel="a"</p>' }, { intro: '<p>say</p>' }],
+		['the order of a list', { extra: [1, 2] }, { extra: [2, 1] }],
+		['the last digit of an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740992' }],
+		['a switch', { live: true }, { live: false }],
+		['which field holds the value', { title: '7' }, { price: '7' }],
+	])('differs by %s', (_what, sent, stored) => {
+		expect(same(sent, stored)).toBe(false);
+	});
+
+	it('stays short for a long entry', () => {
+		expect(valuesDigest(fields, { title: 'x'.repeat(500_000) }).length).toBeLessThan(12);
 	});
 });

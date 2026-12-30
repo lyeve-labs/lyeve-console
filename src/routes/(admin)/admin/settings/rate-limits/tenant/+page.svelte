@@ -84,7 +84,7 @@
 	}
 
 	const saveLimit = tracked(() => async ({ result, update }) => {
-		if (result.type !== 'failure') limitOpen = false;
+		if (result.type !== 'failure' && result.type !== 'error') limitOpen = false;
 		await update();
 		if (result.type === 'success') toast.success('Tenant limit saved.');
 	});
@@ -106,7 +106,7 @@
 		const subject = cidr;
 		const where = list;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addressOpen = false;
+			if (result.type !== 'failure' && result.type !== 'error') addressOpen = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject} to the ${where} list`);
 		};

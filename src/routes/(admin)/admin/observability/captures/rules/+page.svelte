@@ -89,7 +89,7 @@
 		const verb = editing ? 'saved' : 'created';
 		const subject = routePattern;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') ruleOpen = false;
+			if (result.type !== 'failure' && result.type !== 'error') ruleOpen = false;
 			await update();
 			if (result.type === 'success') toast.success(`Rule for ${subject} ${verb}.`);
 		};

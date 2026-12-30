@@ -152,12 +152,8 @@
 			// The reader may have closed this drawer, and opened another, before
 			// the answer came. Neither is this save's to close.
 			const stillOpen = open && opening === sentFrom;
-			if (result.type === 'failure') {
-				late = !stillOpen;
-				await update({ reset: false });
-				return;
-			}
-			if (stillOpen) open = false;
+			if (result.type === 'failure') late = !stillOpen;
+			else if (stillOpen && result.type !== 'error') open = false;
 			// An ended session or a dropped connection fails the read as well,
 			// and that would replace the error page this result shows.
 			if (result.type !== 'success') {

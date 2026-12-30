@@ -1,10 +1,9 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { PageServerLoad, Actions, RequestEvent } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { ENTRY_CHANGED, actionError, actionFailure, readOnlyFailure, unconfirmedBy } from '#lib/server/action-error.ts';
+import { ENTRY_CHANGED, ENTRY_MOVED, actionError, actionFailure, readOnlyFailure, unconfirmedBy } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { readRelationChoices } from '#lib/server/relation-choices.ts';
 import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
@@ -18,7 +17,7 @@ import { addReleaseItem } from '#lib/api/content-releases.ts';
 import { createTranslation, getTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
-import { buildFromData, serialize, type LinkChanges } from '#lib/utils/content-form.ts';
+import { valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
@@ -339,20 +338,22 @@ function entryAddress(event: RequestEvent): string {
 }
 
 /**
- * The ETag of the entry when it holds what one of the bodies in `tried` sent,
- * and undefined when it holds anything else. A save whose answer was lost may
+ * The ETag of the entry when its values have one of the digests in `tried`,
+ * and undefined when it holds anything else. A write whose answer was lost may
  * have moved the entry on, and only equal values show that the revision is
- * its own and not somebody else's change. Both sides are read as the form
- * reads them, because the store gives a time, a document or an object's keys
- * back in a form of its own.
+ * the reader's own and not somebody else's change.
  */
 async function ownRevision({ params }: RequestEvent, client: HttpClient, tried: string[]): Promise<string | undefined> {
 	if (tried.length === 0) return undefined;
 	const fields = (await getSchema(params.schema, client)).fields ?? [];
 	const item = await getEntry(client, params.id, Promise.resolve(fields));
-	const values = (data: Record<string, unknown>) => JSON.parse(serialize(fields, buildFromData(fields, data))) as unknown;
-	const stored = values(item.data);
-	return tried.some((body) => isDeepStrictEqual(values(JSON.parse(body) as Record<string, unknown>), stored)) ? item.etag : undefined;
+	return tried.includes(valuesDigest(fields, item.data)) ? item.etag : undefined;
+}
+
+/** The failure of a write of the entry, which says when the write may have been stored all the same. */
+function writeFailure(err: unknown, fallback: string) {
+	const failed = actionFailure(err, fallback);
+	return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
 }
 
 /** Moves the entry to `status`, and returns `failed` when the engine refuses. */
@@ -363,7 +364,7 @@ async function setStatus(event: RequestEvent, status: 'published' | 'draft', fai
 	try {
 		await client.put(`/api/admin/content/${encodeURIComponent(params.id)}`, { status });
 	} catch (err) {
-		return actionFailure(err, failed);
+		return writeFailure(err, failed);
 	}
 	redirect(303, entryAddress(event));
 }
@@ -379,6 +380,7 @@ export const actions: Actions = {
 		const raw = form.get('data') as string;
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		let etag = String(form.get('etag') ?? '');
+		const tried = form.getAll('tried').map(String);
 
 		let links: Record<string, LinkChanges> | null = null;
 		let saved: StoredEntry | null = null;
@@ -399,13 +401,13 @@ export const actions: Actions = {
 				);
 			saved = await write().catch(async (err: unknown) => {
 				if (!(err instanceof ApiError && err.status === 412)) throw err;
-				const own = await ownRevision(event, client, JSON.parse(String(form.get('tried') ?? '[]')) as string[]);
+				const own = await ownRevision(event, client, tried);
 				if (!own) throw err;
 				etag = own;
 				return write();
 			});
 		} catch (err) {
-			if (err instanceof ApiError && err.status === 412) return fail(412, { error: ENTRY_CHANGED });
+			if (err instanceof ApiError && err.status === 412) return fail(412, { error: tried.length > 0 ? ENTRY_MOVED : ENTRY_CHANGED });
 			// The fields the form shows are the schema's own, so a refusal names
 			// them against the schema rather than against what the form sent.
 			if (err instanceof ApiError && err.status === 422) {
@@ -414,8 +416,7 @@ export const actions: Actions = {
 				const refused = fieldRefusalOf(err, shown);
 				if (refused) return fail(422, refused);
 			}
-			const failed = actionFailure(err, 'Could not save the entry. Try again.');
-			return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
+			return writeFailure(err, 'Could not save the entry. Try again.');
 		}
 
 		// The entry is saved by now, so a refused link is reported as such

@@ -1,4 +1,4 @@
-import { enhance as kitEnhance, type ActionResult, type SubmitFunction } from '$app/forms';
+import { applyAction, enhance as kitEnhance, type ActionResult, type SubmitFunction } from '$app/forms';
 import { toast } from '@lyeve-labs/ui-kit';
 import { BUSY, OUTAGE, UNCONFIRMED, outageFor } from './outage.ts';
 import { applyingResult } from './unsaved.svelte.ts';
@@ -15,6 +15,15 @@ function unansweredText(result: ActionResult): string | null {
 	if (status === 429) return BUSY.body;
 	if (status < 500) return null;
 	return result.error?.message === OUTAGE.body ? outageFor('nothing was changed') : UNCONFIRMED;
+}
+
+/**
+ * Whether what a post asked for may have been stored although no answer says
+ * so. An action that knows its own write went unanswered says it with
+ * `unanswered`.
+ */
+export function mayHaveLanded(result: ActionResult): boolean {
+	return result.type === 'failure' ? result.data?.unanswered === true : unansweredText(result) === UNCONFIRMED;
 }
 
 /** The toast about the last post that got no answer, which the next post takes away. */
@@ -40,7 +49,7 @@ let unanswered: number | undefined;
  *
  * SvelteKit also draws the error page for a post that got no answer, and the
  * form goes with everything typed in it. `update()` keeps the page for one and
- * says so in a toast.
+ * says so in a toast, without the answer of an earlier post beside it.
  */
 export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}) {
 	let current = submit;
@@ -60,8 +69,9 @@ export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}
 		return async (opts) => {
 			const update: typeof opts.update = async (options) => {
 				const text = unansweredText(opts.result);
-				if (text === null) await opts.update({ navigate: false, ...options });
-				else unanswered = toast.error(text);
+				if (text === null) return opts.update({ navigate: false, ...options });
+				unanswered = toast.error(text);
+				await applyAction({ type: 'failure', status: 503, data: undefined, location: '' });
 			};
 			await applyingResult(opts.formElement, opts.result, async () => {
 				if (after) await after({ ...opts, update });

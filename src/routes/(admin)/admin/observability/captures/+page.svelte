@@ -68,7 +68,7 @@
 	const saveSet = tracked(() => {
 		const subject = setName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') {
+			if (result.type !== 'failure' && result.type !== 'error') {
 				setOpen = false;
 				selected = [];
 			}
