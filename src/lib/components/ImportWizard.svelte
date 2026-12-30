@@ -265,13 +265,12 @@
 			}
 			refusal = refusalOf(e);
 			if (!refusal) {
-				// The engine's words reach the reader only on a 4xx that names an
-				// error code. A 5xx can carry driver text, and a 4xx without a code
-				// came from something in front of the engine.
+				// The import calls throw a sentence made for the reader: the engine's
+				// own on a 4xx that names an error code, and the console's for a 5xx
+				// and for anything in front of the engine.
+				error = e.message;
 				const code = errorCodeOf(e);
-				const relayed = e.status >= 400 && e.status < 500 && code !== '' && e.message;
-				error = relayed || 'Could not complete the request. Try again.';
-				hint = relayed ? parseRefusalHint(error, code) : '';
+				hint = e.status < 500 && code ? parseRefusalHint(error, code) : '';
 			}
 			return null;
 		} finally {

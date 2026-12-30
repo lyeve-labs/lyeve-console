@@ -51,7 +51,7 @@
 	// A form holding edits asks before the reader leaves the page.
 	const unsaved = guardUnsaved();
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	// The shell shows why the page is unavailable while the flow plugin does
 	// not run. A plugin that runs and refuses its routes is said here.

@@ -150,7 +150,7 @@
 		return editing && isCredential(f) ? `${f.hint} Leave empty to keep the stored one.` : f.hint;
 	}
 
-	const save = submitter(() => (drawerOpen = false));
+	const save = submitter(() => (drawerOpen = false), { reloadOnFailure: true });
 	const active = $derived(data.health && activeProvider(data.providers, data.health, data.region));
 	// The engine's directory has no region, so a pinned tenant never uploads
 	// there. Without a health report the pin is unknown, and neither is named.

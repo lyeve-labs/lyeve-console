@@ -104,7 +104,7 @@
 	let entryId = $state('');
 	let picked = $state<string | null>(null);
 	let itemAction = $state<'publish' | 'unpublish'>('publish');
-	const add = submitter(() => (addOpen = false));
+	const add = submitter(() => (addOpen = false), { reloadOnFailure: true });
 	const ACTIONS: { value: 'publish' | 'unpublish'; label: string }[] = [
 		{ value: 'publish', label: 'Publish it' },
 		{ value: 'unpublish', label: 'Unpublish it' },

@@ -43,7 +43,7 @@
 	}
 
 	let open = $state(false);
-	const register = submitter(() => (open = false));
+	const register = submitter(() => (open = false), { reloadOnFailure: true });
 
 	let hash = $state('');
 	let toggleForm = $state<HTMLFormElement>();

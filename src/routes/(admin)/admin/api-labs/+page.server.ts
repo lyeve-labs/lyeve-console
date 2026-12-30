@@ -82,7 +82,7 @@ export const actions: Actions = {
 				}
 			}
 
-			const out = await send(event, ep.method, path + buildQuery(ep, values), sendBody, 'application/json');
+			const out = await send(event, ep.method, path + buildQuery(ep, values), sendBody, 'application/json', ep.method !== 'GET');
 			if ('error' in out) return fail(504, { error: out.error });
 			return { rest: out.result };
 		},

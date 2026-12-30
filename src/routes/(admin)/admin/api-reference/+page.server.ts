@@ -1,6 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, authedHeaders, loadUser, requireUser } from '#lib/server/authz.ts';
+import { UNCONFIRMED } from '#lib/outage.ts';
 import { engineOriginFor } from '#lib/server/engine.ts';
 import { checked } from '#lib/checkbox.ts';
 import {
@@ -121,10 +122,11 @@ export const actions: Actions = {
 			return { tried: result };
 		} catch {
 			// A transport failure is not a response. Reporting it as one would
-			// have the reader debugging an endpoint that was never reached. The
-			// runtime's own words can name an internal address, so none of them
-			// are shown.
-			return fail(502, { tryError: 'Could not send the request. Try again.' });
+			// have the reader debugging an endpoint that was never reached. A
+			// write may have run before its answer was lost. The runtime's own
+			// words can name an internal address, so none of them are shown.
+			const reads = method === 'GET' || method === 'HEAD';
+			return fail(502, { tryError: reads ? 'Could not send the request. Try again.' : UNCONFIRMED });
 		}
 	},
 };

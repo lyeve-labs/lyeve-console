@@ -79,7 +79,7 @@
 	let attempts = $state(1);
 	let backoff = $state(30);
 	let rotate = $state(false);
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const fields = $derived(isProviderType(type) ? CONFIG_FIELDS[type as ProviderType] : []);
 	// A retry policy is the plugin's paid setting. One already stored stays

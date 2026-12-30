@@ -152,6 +152,16 @@ describe('AssistantSession', () => {
 		expect(sent[1]).toEqual({ url: RUN_URL, body: { method: 'DELETE', path: '/api/admin/webhooks/w1' } });
 		expect(session.turns.filter((t) => t.kind === 'proposal').map((t) => (t.kind === 'proposal' ? t.state : ''))).toEqual(['done', 'rejected']);
 	});
+
+	it('claims nothing about a run whose answer was a page from a proxy', async () => {
+		const proposal = frame('proposal', { id: 'c', kind: 'api', operation_id: 'del', method: 'DELETE', path: '/api/admin/webhooks/w1', effect: 'delete' });
+		const { fn } = fakeFetch(sse(proposal, frame('done', {})), () => new Response('<html>Bad Gateway</html>', { status: 502 }));
+		const session = new AssistantSession({ fetch: fn });
+		await session.ask('Delete the old webhook', page);
+		const asked = session.turns.find((t) => t.kind === 'proposal');
+		await session.run(asked?.id ?? -1);
+		expect(session.turns.find((t) => t.kind === 'proposal')).toMatchObject({ state: 'failed', outcome: 'Check whether your change was saved, then try again.' });
+	});
 });
 
 describe('AssistantSession as a reply is written', () => {

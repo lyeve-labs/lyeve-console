@@ -216,7 +216,7 @@
 		].map((o) => ({ ...o, href: filterHref(page.url, 'status', o.value) })),
 	);
 
-	const create = submitter(() => (showCreate = false));
+	const create = submitter(() => (showCreate = false), { reloadOnFailure: true });
 	const limit = submitter(() => (limitOpen = false));
 </script>
 

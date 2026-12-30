@@ -61,7 +61,7 @@
 	let datadogTags = $state('');
 	let enabled = $state(true);
 	let backfill = $state(false);
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const KIND_OPTIONS = SINK_KINDS.map((k) => ({ value: k, label: SINK_KIND_LABELS[k] }));
 	const URL_HINTS: Record<SinkKind, string> = {

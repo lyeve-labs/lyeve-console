@@ -522,10 +522,12 @@ describe('admin/schema import', () => {
 	});
 
 	it('relays what the engine says is wrong with the file and hides a server failure', async () => {
-		const bad = formEvent({ '/api/admin/schemas/import': () => json({ error: 'line 3: unknown field_type "strng"' }, 422) }, { text: 'x', source: 'lyeve' });
+		const bad = formEvent({ '/api/admin/schemas/import': () => json({ error: 'line 3: unknown field_type "strng"', code: 'unprocessable_entity' }, 422) }, { text: 'x', source: 'lyeve' });
 		expect(((await actions.import(bad.event)) as { data: { error: string } }).data.error).toBe('line 3: unknown field_type "strng"');
 		const broken = formEvent({ '/api/admin/schemas/import': () => json({ error: 'pq: deadlock' }, 500) }, { text: 'x', source: 'lyeve' });
 		expect(((await actions.import(broken.event)) as { data: { error: string } }).data.error).toBe('Could not import the definitions. Try again.');
+		const proxy = formEvent({ '/api/admin/schemas/import': () => json({ error: 'blocked by gateway policy 7' }, 403) }, { text: 'x', source: 'lyeve' });
+		expect(((await actions.import(proxy.event)) as { data: { error: string } }).data.error).toBe('Could not import the definitions. Try again.');
 	});
 
 	it('claims nothing about the content types when the answer to an applied import is lost', async () => {

@@ -158,6 +158,9 @@ const MEMBERS_SCOPE = 'sites.members:write';
 /** The content types a server that draws pages on request reads. */
 export const PAGE_TYPES = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'] as const;
 
+/** The content types a builder connection works on, which the engine leaves out of the list of content types. */
+export const BUILDER_TYPES = [...PAGE_TYPES, 'lyeve_builder_blocks', 'lyeve_builder_drafts', 'lyeve_builder_publishes'] as const;
+
 /**
  * The scopes of a site's server key: what a server that draws pages on
  * request reads, the refused form posts of its own site, and the sign-in of

@@ -1,5 +1,5 @@
 import type { HttpClient, SchemaField } from '@lyeve-labs/client';
-import { isRichTextDocument, type RichTextDocument } from '#lib/utils/content-form.ts';
+import { isBlankRichText, isRichTextDocument, type RichTextDocument } from '#lib/utils/content-form.ts';
 import { record } from './narrow';
 
 /** Where a translation is in its life. */
@@ -181,6 +181,17 @@ function storedValue(t: Translation | undefined, name: string): unknown {
 }
 
 /**
+ * Whether a stored translation holds a field with nothing in it. The plugin
+ * lays it over the source wherever it serves the translation. A save leaves
+ * the field out.
+ */
+export function hidesSource(t: Translation | undefined, field: SchemaField): boolean {
+	const v = field.name === 'title' ? undefined : storedValue(t, field.name);
+	const text = isRichTextDocument(v) ? v.html : v;
+	return typeof text === 'string' && writtenText({ [field.name]: text }, [field])[field.name].trim() === '';
+}
+
+/**
  * Flatten a translation into the editor's field map, the way the entry
  * itself is flattened: body first, then the title column over it. A rich
  * text value stored as a document is edited as the HTML drawn from it.
@@ -192,6 +203,18 @@ export function translationValues(t: Translation | undefined, fields: SchemaFiel
 		out[f.name] = isRichTextDocument(v) ? v.html : typeof v === 'string' ? v : '';
 	}
 	return out;
+}
+
+/**
+ * One locale's boxes as text, with rich text that holds nothing as an empty
+ * string. An editor that was typed in and cleared keeps an empty paragraph,
+ * which a save would store over the source text.
+ */
+export function writtenText(values: Record<string, string>, fields: SchemaField[]): Record<string, string> {
+	const rich = new Set(fields.filter((f) => f.field_type === 'rich_text').map((f) => f.name));
+	return Object.fromEntries(
+		Object.entries(values).map(([name, text]) => [name, rich.has(name) && isBlankRichText(text) ? '' : text]),
+	);
 }
 
 /**

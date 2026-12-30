@@ -4,6 +4,19 @@ import { refreshAll } from '$app/navigation';
 import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
 
 /**
+ * Reads the page data again, if the page is served. A load that fails would
+ * replace the page, an open panel and its typed text included, with the error
+ * page. A HEAD runs the page's loads and answers with their status, so nothing
+ * is replaced while the engine is down or after the session ended.
+ */
+async function reloadIfServed() {
+	const { href } = location;
+	const page = await fetch(href, { method: 'HEAD' }).catch(() => null);
+	// The reader may have opened another page since, which nothing asked for.
+	if (page?.ok && !page.redirected && location.href === href) await refreshAll();
+}
+
+/**
  * The submit handler for a panel that closes itself, and whether it is running.
  *
  * A bare `use:enhance` applies the action result and resets the form, but never
@@ -32,15 +45,19 @@ import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
  * a size and a format, passes `{ reset: false }`. Cleared, its fields no
  * longer say what the answer was built from.
  *
- * A form whose write may have landed before a 5xx passes
- * `{ reloadAfterOutage: true }`. SvelteKit reloads the page data only on a
- * success, so without it the list behind the panel cannot show what landed.
+ * A form over a list passes `{ reloadOnFailure: true }` when its write may
+ * have landed before the answer was lost. SvelteKit reloads the page data only
+ * on a success, so without it the list behind the panel cannot show what
+ * landed, and a second try makes a duplicate. An action answers 400 for a lost
+ * answer and for a refusal alike, so every failure that names no field counts.
+ * A page that fills its open panel from the page data must not pass it: the
+ * reload would replace what the reader typed.
  */
-export function submitter(close?: () => void, { reset = true, reloadAfterOutage = false }: { reset?: boolean; reloadAfterOutage?: boolean } = {}) {
+export function submitter(close?: () => void, { reset = true, reloadOnFailure = false }: { reset?: boolean; reloadOnFailure?: boolean } = {}) {
 	return tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure' && result.type !== 'error') close?.();
 		await update({ reset, navigate: false });
-		if (reloadAfterOutage && result.type === 'failure' && result.status >= 500) await refreshAll();
+		if (reloadOnFailure && result.type === 'failure' && Object.keys(fieldErrors(result.data)).length === 0) await reloadIfServed();
 	});
 }
 

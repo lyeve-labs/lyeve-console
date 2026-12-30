@@ -133,7 +133,7 @@
 		previewForm?.requestSubmit();
 	}
 
-	const save = submitter(() => (open = false));
+	const save = submitter(() => (open = false), { reloadOnFailure: true });
 </script>
 
 <PageShell

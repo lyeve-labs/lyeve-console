@@ -59,7 +59,7 @@
 		fields = {},
 	}: Props = $props();
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const ESCALATE = [
 		{ value: 'none', label: 'Nobody' },

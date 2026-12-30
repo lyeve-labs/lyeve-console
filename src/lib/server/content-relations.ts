@@ -9,6 +9,7 @@ import { DEFAULT_LIMIT, apiQuery, listPath, readView, viewQuery } from '#lib/uti
 import { authedHeaders } from '#lib/server/authz.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { plural } from '#lib/format.ts';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
 
 /**
  * The most links of one field a read takes. The editor's read and the save's
@@ -22,8 +23,8 @@ function linksPath(entryID: string, fieldName: string): string {
 
 /**
  * The target ids of each many_to_many field of an entry, read from the rows a
- * save reconciles. The body holds no link, so a picker seeded from the body
- * alone opens empty, and the save that follows deletes every link. A field
+ * save changes. The body holds no link, so a picker seeded from the body
+ * alone opens empty and shows none of them. A field
  * whose rows could not be read is listed in `failed`, and the editor leaves it
  * out of the save so its links stay as they are.
  */
@@ -86,21 +87,18 @@ function linksUnconfirmed(field: string): string {
  * would hand the v1 store an id it has never seen.
  */
 /**
- * Reconcile one many_to_many field to the given set of target ids.
+ * Make the changes a form sent to one many_to_many field.
  *
- * There is no endpoint that replaces a field's set. `/relationships/{id}`
- * updates a single relationship named by its own id, so it cannot take a
- * field's whole set.
- *
- * The set is reconciled instead: rows whose target is no longer selected are
- * deleted, newly selected targets are created, and rows that are already right
- * are left alone so their sort order survives.
+ * `/relationships/{id}` deletes a single relationship named by its own id, so
+ * the rows are read first to find the ones to remove. Every other row is left
+ * alone: its sort order survives, and so does a link somebody else added after
+ * the form was filled, which the entry's ETag does not catch.
  */
 export async function setRelations(
 	event: RequestEvent,
 	entryID: string,
 	fieldName: string,
-	ids: string[],
+	{ add, remove }: LinkChanges,
 ) {
 	// Through authedHeaders, not a bag built here: the DELETE and POST below are
 	// writes, and event.fetch forwards the session cookie, so the engine applies
@@ -119,7 +117,6 @@ export async function setRelations(
 		target_id: string;
 	}[];
 
-	const wanted = new Set(ids);
 	const held = new Set(current.map((r) => r.target_id));
 
 	// Every response is read. The plugin refuses a link for a role, a missing
@@ -127,14 +124,14 @@ export async function setRelations(
 	// while the field still holds what it held.
 	const removed = await Promise.all(
 		current
-			.filter((r) => !wanted.has(r.target_id))
+			.filter((r) => remove.includes(r.target_id))
 			.map((r) =>
 				fetch(`${base}/${encodeURIComponent(r.id)}`, { method: 'DELETE', headers }),
 			),
 	);
 
 	const added = await Promise.all(
-		ids
+		add
 			.filter((id) => !held.has(id))
 			.map((id, i) =>
 				fetch(base, {
@@ -167,14 +164,14 @@ export async function setRelations(
 }
 
 /**
- * Reconcile every many_to_many field a form sent, one field at a time so a
- * refusal in one does not stop the rest. Answers null when every link landed,
+ * Change every many_to_many field a form sent, each on its own so a refusal
+ * in one does not stop the rest. Answers null when every link landed,
  * and otherwise one sentence per field that did not.
  */
 export async function setEntryRelations(
 	event: RequestEvent,
 	entryID: string,
-	byField: Record<string, string[]>,
+	byField: Record<string, LinkChanges>,
 ): Promise<string | null> {
 	const fields = Object.keys(byField);
 	const settled = await Promise.allSettled(

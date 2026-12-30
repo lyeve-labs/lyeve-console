@@ -6,10 +6,12 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
+		hidesSource,
 		translatableFields,
 		translationValues,
 		usesMarkedFields,
 		withStoredDocuments,
+		writtenText,
 		type LocalePreferences,
 		type Translation,
 		type TranslationStatus,
@@ -74,6 +76,10 @@
 	function seed(): Record<string, Record<string, string>> {
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
 	}
+	/** The boxes of every locale as they are compared, counted and saved. */
+	function written(values: Record<string, Record<string, string>>): Record<string, Record<string, string>> {
+		return Object.fromEntries(Object.entries(values).map(([l, boxes]) => [l, writtenText(boxes, textFields)]));
+	}
 	function version(): string {
 		return [
 			entryId,
@@ -85,6 +91,8 @@
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
 	const draft = $state({ active: firstTab(), values: seed(), version: version() });
+
+	const texts = $derived(written(draft.values));
 
 	// One write changes one locale at most, and the reload after it brings
 	// every locale back. So a box the reader has not changed since the last
@@ -101,9 +109,11 @@
 		if (unread()) return;
 		const stored = seed();
 		const current = untrack(() => $state.snapshot(draft.values));
+		const now = written(current);
+		const before = written(filled);
 		const text = (locale: string, name: string) => {
 			const typed = entryId === filledEntry ? current[locale]?.[name] : undefined;
-			return typed === undefined || typed === (filled[locale]?.[name] ?? '') ? stored[locale][name] : typed;
+			return typed === undefined || now[locale][name] === (before[locale]?.[name] ?? '') ? stored[locale][name] : typed;
 		};
 		draft.values = Object.fromEntries(
 			Object.entries(stored).map(([l, boxes]) => [l, Object.fromEntries(Object.keys(boxes).map((name) => [name, text(l, name)]))]),
@@ -119,7 +129,7 @@
 		fill();
 	});
 	$effect(() => {
-		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(unavailable ? filled : seed());
+		dirty = !readOnly && JSON.stringify(texts) !== JSON.stringify(written(unavailable ? filled : seed()));
 	});
 	$effect(() => {
 		if (!unavailable && !targets.includes(draft.active)) draft.active = firstTab();
@@ -153,7 +163,7 @@
 	);
 
 	let submitting = $state(false);
-	let serialized = $derived(JSON.stringify(withStoredDocuments(draft.values[draft.active] ?? {}, current(draft.active))));
+	let serialized = $derived(JSON.stringify(withStoredDocuments(texts[draft.active] ?? {}, current(draft.active))));
 
 	// Whether the schema has been marked, or the panel is still guessing from
 	// the field types. Worth saying, because the two answers can differ and an
@@ -169,7 +179,7 @@
 	 */
 	let progress = $derived(
 		Object.fromEntries(
-			targets.map((l) => [l, completenessOf(draft.values[l] ?? {}, textFields)]),
+			targets.map((l) => [l, completenessOf(texts[l] ?? {}, textFields)]),
 		),
 	);
 	let activeProgress = $derived(progress[draft.active]);
@@ -195,7 +205,7 @@
 			if (!l || seen.has(l)) continue;
 			seen.add(l);
 			if (l === locales.default_locale) break;
-			if ((draft.values[l]?.[field] ?? '').trim() !== '') return l;
+			if ((texts[l]?.[field] ?? '').trim() !== '') return l;
 		}
 		return locales.default_locale;
 	}
@@ -355,7 +365,7 @@
 								     nobody can work out from there whether this box
 								     being empty means French or Spanish reaches the
 								     reader. -->
-								{#if (draft.values[draft.active][field.name] ?? '').trim() === ''}
+								{#if (texts[draft.active][field.name] ?? '').trim() === ''}
 									<!-- Once the locale has a translation, the reader gets that
 									     one row, and a field it leaves out reads from the source.
 									     The plugin keeps a saved title when a save sends none, and
@@ -366,6 +376,8 @@
 											A new translation needs a title. If you leave it empty, it copies the current source title, and later changes to the source do not update it.
 										{:else if field.name === 'title'}
 											If you leave it empty, the title saved for {draft.active} stays as it is.
+										{:else if hidesSource(t, field)}
+											This field is saved empty, which replaces the source. Save to use the source instead.
 										{:else if from === locales.default_locale}
 											Readers of {draft.active} see the source while this is empty.
 										{:else}

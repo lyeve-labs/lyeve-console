@@ -8,6 +8,7 @@ import { readError } from '#lib/server/read-error.ts';
 import { setEntryRelations } from '#lib/server/content-relations.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
 import { entryIdentity } from '#lib/utils/new-entry.ts';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { getLocales } from '#lib/api/localization.ts';
 import { section, type Section } from '#lib/api/gate.ts';
@@ -115,10 +116,10 @@ export const actions: Actions = {
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		let schemaDef: Schema | null = null;
 		let created = '';
-		let links: Record<string, string[]> | null = null;
+		let links: Record<string, LinkChanges> | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
-			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, string[]>) : null;
+			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			schemaDef = await getSchema(params.schema, client).catch(() => null);
 			const { title, slug } = entryIdentity(data, schemaDef?.fields ?? []);
 

@@ -93,7 +93,7 @@
 	const drawerRefusal = $derived(formRefusal(drawerForm));
 	const pageRefusal = $derived(formRefusal(pageForm));
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	// The options carry their own `name`, so each ticked box posts its own value
 	// and the action's getAll('events') sees a list. One hidden field holding

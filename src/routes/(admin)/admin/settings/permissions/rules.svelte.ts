@@ -1,6 +1,7 @@
 import type { Permission, Schema } from '@lyeve-labs/client';
 import type { FlowOption } from '#lib/flow/types.ts';
 import { MEMBER_ROLE, rolesInWords } from '#lib/roles.ts';
+import { BUILDER_TYPES } from '#lib/api/connected-editors.ts';
 import { ALL_FLOWS, flowResource, flowResourceLabel, isFlowResource } from '#lib/flow/permissions.ts';
 
 /*
@@ -425,9 +426,18 @@ export class RuleMatrix {
 		return this.inheritedActions(role, resource).length > 0 || this.defaultUnderneath(role, resource);
 	}
 
-	/** Resources the role has no rule for yet, which is what a new rule can name. */
+	/**
+	 * Resources the role has no rule for yet, which is what a new rule can name.
+	 * The engine leaves the builder's own content types out of its list, and
+	 * without a rule on them the editor role cannot edit pages, so they are named
+	 * here while the builder runs. Visitors get the finished page from the site
+	 * and never read these types, so their roles are not offered them.
+	 */
 	unruledSchemas(role: string): { value: string; label: string }[] {
-		return (this.roleSchemas[role] ?? [])
+		const visitor = role === MEMBER_ROLE || role === ANONYMOUS_ROLE;
+		const builderTypes = this.#source().servesSites && !visitor ? BUILDER_TYPES : [];
+		return [...new Set([...(this.roleSchemas[role] ?? []), ...builderTypes])]
+			.sort((a, b) => a.localeCompare(b))
 			.filter((name) => !this.rule(role, name) && takesRule(role, name))
 			.map((name) => ({ value: name, label: isFlowResource(name) ? flowResourceLabel(name) : name }));
 	}

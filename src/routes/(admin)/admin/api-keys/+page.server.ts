@@ -31,8 +31,8 @@ import { mfaEnrolled, stepUpAnswer, stepUpFailure } from '#lib/api/step-up.ts';
  * A failed write tagged with the action that made it. Every action answers
  * into one `form`, and the page shows each failure only where it belongs.
  */
-function failed(action: 'create' | 'limit' | 'revoke' | 'delete', err: unknown, fallback: string) {
-	const f = actionFailure(err, fallback);
+function failed(action: 'create' | 'limit' | 'revoke' | 'delete', err: unknown, fallback: string, unconfirmed?: string) {
+	const f = actionFailure(err, fallback, 400, unconfirmed);
 	return fail(f.status, { ...f.data, action });
 }
 
@@ -240,7 +240,12 @@ export const actions: Actions = {
 					needsMfa: refused.needsMfa,
 				});
 			}
-			return failed('create', err, 'Could not create the API key. Try again.');
+			return failed(
+				'create',
+				err,
+				'Could not create the API key. Try again.',
+				'Check whether the key is in the list. If it is, revoke it and create another, because its value is shown only once.',
+			);
 		}
 	},
 

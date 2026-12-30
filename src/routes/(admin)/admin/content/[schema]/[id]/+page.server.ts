@@ -17,6 +17,7 @@ import { addReleaseItem } from '#lib/api/content-releases.ts';
 import { createTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
@@ -359,10 +360,10 @@ export const actions: Actions = {
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		const etag = String(form.get('etag') ?? '');
 
-		let links: Record<string, string[]> | null = null;
+		let links: Record<string, LinkChanges> | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
-			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, string[]>) : null;
+			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			// title is written twice on purpose. It is a column on the entry, and
 			// the load overlays that column on top of body, so a title only in
 			// body never reads back. It is also a field of the schema, and the

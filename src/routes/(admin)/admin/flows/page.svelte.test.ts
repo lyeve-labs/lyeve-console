@@ -351,12 +351,14 @@ describe('flows list page', () => {
 	});
 
 	it('reads the list again when an import meets a 5xx, since the flow may exist', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, redirected: false })));
 		const { container, getByText } = setup();
 		await fireEvent.click(getByText('Import'));
 		const form = container.ownerDocument.querySelector('#flow-import-form') as HTMLFormElement;
 		const submit = forms.submits.get(form) as (input: unknown) => Promise<(a: unknown) => Promise<void>>;
 		const after = await submit({ formData: new FormData(), formElement: form, action: new URL('http://x/?/import'), cancel: vi.fn(), submitter: null, controller: new AbortController() });
 		await after({ result: { type: 'failure', status: 502, data: {} }, update: vi.fn(async () => {}) });
+		vi.unstubAllGlobals();
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 	});
 });

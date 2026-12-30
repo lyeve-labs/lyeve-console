@@ -21,7 +21,7 @@
 	let open = $state(false);
 	let name = $state('');
 	let description = $state('');
-	const create = submitter();
+	const create = submitter(undefined, { reloadOnFailure: true });
 
 	const errors = $derived(fieldErrors(form));
 	const formError = $derived(form && 'error' in form ? String(form.error) : undefined);

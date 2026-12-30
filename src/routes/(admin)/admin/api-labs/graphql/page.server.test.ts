@@ -49,4 +49,12 @@ describe('a lab request that never reached the engine', () => {
 		const out = (await actions.graphql(event)) as { status: number; data: { error: string } };
 		expect(out.data.error).toBe('Could not send the request. Try again.');
 	});
+
+	it('claims nothing about a mutation, which may have run before the answer was lost', async () => {
+		const { event } = sendEvent({ document: 'mutation { drop }', confirmed: 'yes' });
+		(event as { fetch: unknown }).fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		});
+		expect(await actions.graphql(event)).toMatchObject({ data: { error: 'Check whether your change was saved, then try again.' } });
+	});
 });

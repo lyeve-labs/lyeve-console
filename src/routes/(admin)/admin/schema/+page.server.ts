@@ -398,15 +398,17 @@ export const actions: Actions = {
 		}
 		const reply = (await res.json().catch(() => ({}))) as {
 			error?: string;
+			code?: string;
 			applied?: boolean;
 			plan?: ImportPlan;
 			renamed?: Record<string, string>;
 			notes?: { schema: string; field?: string; message: string }[];
 		};
 		if (!res.ok) {
-			// 4xx carries the engine's reason about the file, which is what the
-			// operator has to change. Anything else is said in our own words.
-			const relay = res.status >= 400 && res.status < 500 && reply.error ? reply.error : '';
+			// A 4xx with an error code carries the engine's reason about the file,
+			// which is what the operator has to change. Anything else, a proxy's
+			// 4xx included, is said in our own words.
+			const relay = res.status >= 400 && res.status < 500 && reply.code && reply.error ? reply.error : '';
 			return fail(res.status, {
 				scope: 'import' as const,
 				error: relay || (res.status >= 500 ? unanswered : 'Could not import the definitions. Try again.'),
