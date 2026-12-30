@@ -20,6 +20,7 @@ import { load, actions } from './+page.server';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { buildFromData, extractM2MRelations, serialize, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import type { PluginSet } from '#lib/plugins.ts';
+import type { Gate } from '#lib/api/gate.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -106,8 +107,8 @@ describe('content editor load, translations', () => {
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: localized })
-		} as never)) as { localization: { locales: unknown; translations: { locale: string }[]; unavailable: boolean } };
-		expect(result.localization.unavailable).toBe(false);
+		} as never)) as { localization: { locales: unknown; translations: { locale: string }[]; gate: Gate | null } };
+		expect(result.localization.gate).toBeNull();
 		expect(result.localization.locales).toEqual({ default_locale: 'en', enabled_locales: ['en', 'fr'], fallback_chain: [] });
 		expect(result.localization.translations.map((t) => t.locale)).toEqual(['fr']);
 	});
@@ -117,9 +118,14 @@ describe('content editor load, translations', () => {
 		expect(result.localization).not.toBeNull();
 	});
 
-	it('keeps the panel, marked unavailable, when the running plugin does not answer', async () => {
+	it.each([
+		['an outage', 503, { state: 'unavailable' }],
+		['a plugin that does not run', 404, { state: 'absent' }],
+		['a role that may not read them', 403, { state: 'forbidden' }],
+		['a failed read', 500, { state: 'error', message: 'Could not load translations.' }],
+	])('keeps the panel and tells %s apart', async (_, status, gate) => {
 		const fetchFn = vi.fn(async (path: string) => {
-			if (path.includes('/localization/') || path.includes('/translations')) return json({ error: 'x' }, 503);
+			if (path.includes('/localization/') || path.includes('/translations')) return json({ error: 'x' }, status);
 			if (path.includes('/revisions')) return json({ data: [], total: 0 });
 			return json(entry);
 		}) as unknown as typeof globalThis.fetch;
@@ -128,8 +134,8 @@ describe('content editor load, translations', () => {
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: localized })
-		} as never)) as { localization: { unavailable: boolean } };
-		expect(result.localization.unavailable).toBe(true);
+		} as never)) as { localization: { gate: Gate | null } };
+		expect(result.localization.gate).toEqual(gate);
 	});
 });
 

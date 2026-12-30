@@ -15,6 +15,7 @@
 		circuitTone,
 		fullness,
 		hitRate,
+		serves,
 		trippedProviders,
 		underPressure,
 		type CacheProvider,
@@ -61,13 +62,16 @@
 		<FormErrors message={formError} refused={refusal} />
 
 		{#if tripped.length > 0}
-			<!-- The reading the stats hide. A lower-priority provider picks up
-			     when one trips, so the hit rate stays plausible while a backend
-			     is entirely out of service. -->
+			<!-- The stats do not show it: with another provider running, the
+			     hit rate stays plausible. With none, nothing is cached. -->
 			<Alert tone="danger">
 				{tripped.length}
-				{plural(tripped.length, 'provider is', 'providers are')} switched off by their circuit
-				breaker. Another provider is taking over, so the hit rate above stays normal.
+				{plural(tripped.length, 'provider is switched off by its circuit breaker', 'providers are switched off by their circuit breakers')}.
+				{#if data.providers.some(serves)}
+					The cache is running on another provider.
+				{:else if tripped.length === data.providers.length}
+					No other provider is running, so nothing is cached until one recovers.
+				{/if}
 			</Alert>
 		{/if}
 

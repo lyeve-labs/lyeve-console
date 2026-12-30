@@ -63,7 +63,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 const localization = {
 	locales: { default_locale: 'en', enabled_locales: ['en', 'fr'], fallback_chain: [] },
 	translations: [{ locale: 'fr', title: 'Un', body: { title: 'Un' }, translation_status: 'outdated' }],
-	unavailable: false,
+	gate: null,
 };
 
 describe('content entry editor, translations', () => {
@@ -1087,6 +1087,75 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		await vi.waitFor(() => expect(nav.goto).toHaveBeenCalledWith(list));
 	});
 
+	/** An entry whose only field besides the title is a many_to_many one, holding one link. */
+	const tagged = () =>
+		data({
+			schemaDef: {
+				name: 'article',
+				display_name: 'Articles',
+				with_draft_publish: true,
+				fields: [
+					{ name: 'title', field_type: 'text' },
+					{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+				],
+			},
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: { title: 'One', tags: ['t1'], _status: 'draft' } },
+			relations: { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } },
+			revisions: [{ id: 'r4', revision_num: 4, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } }],
+			revisionWindow: { hiddenOlder: 0, windowDays: null },
+		});
+
+	it('asks before a link leaves a link the reader changed, and says beside Publish that it is not included', async () => {
+		render(EntryPage, { props: { data: tagged(), form: null } });
+		expect(leave()).not.toHaveBeenCalled();
+		expect(document.getElementById('publish-unsaved')).toBeNull();
+
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		expect(leave()).toHaveBeenCalled();
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+		expect(document.getElementById('publish-unsaved')).toBeTruthy();
+	});
+
+	const failed = () => ({ ...tagged(), item: { ...tagged().item, data: { title: 'One', _status: 'draft' } }, linksFailed: ['tags'] }) as PageData;
+
+	it('still asks for a changed link after a reload that could not read the links', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await rerender({ data: failed(), form: null });
+		expect(leave()).not.toHaveBeenCalled();
+		await rerender({ data: tagged(), form: null });
+
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		expect(leave()).toHaveBeenCalled();
+		expect(document.getElementById('publish-unsaved')).toBeTruthy();
+		await rerender({ data: tagged(), form: null });
+		expect(screen.queryByRole('button', { name: /Remove Alpha/ })).toBeNull();
+		expect(leave()).toHaveBeenCalled();
+	});
+
+	it('stops asking once a read brings the link as the reader changed it', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		const removed = tagged();
+		await rerender({ data: { ...removed, item: { ...removed.item, data: { title: 'One', tags: [], _status: 'draft' } } } as PageData, form: null });
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('asks before a restore throws away a changed link', async () => {
+		forms.confirm.mockResolvedValue(false);
+		const openedRevision = { id: 'r4', revision_num: 4, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } };
+		render(EntryPage, { props: { data: tagged(), form: { openedRevision } as never } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const cancel = vi.fn();
+		await (forms.submits.get(form) as Submit)({ cancel, formData: new FormData(form), formElement: form });
+		expect(forms.confirm).toHaveBeenCalledWith('Restore revision 4?', 'Your unsaved changes to this entry are lost.', expect.objectContaining({ confirmLabel: 'Restore' }));
+		expect(cancel).toHaveBeenCalled();
+	});
+
 	it('asks the browser before a reload drops typed edits', async () => {
 		render(EntryPage, { props: { data: draft(), form: null } });
 		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
@@ -1124,7 +1193,7 @@ describe('content entry editor, leaving with unsaved edits', () => {
 	});
 
 	it('keeps typed translation text while a reload could not read the translations', async () => {
-		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], gate: { state: 'unavailable' } };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
 		const title = () => document.getElementById('translation-fr-title') as HTMLInputElement;
 		await rerender({ data: data({ localization: unread }), form: null });
@@ -1139,7 +1208,7 @@ describe('content entry editor, leaving with unsaved edits', () => {
 	});
 
 	it('does not carry typed translation text to another entry whose translations could not be read', async () => {
-		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], gate: { state: 'unavailable' } };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
 		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLInputElement, { target: { value: 'Une' } });
 		await rerender({ data: data({ localization: unread, item: { ...data().item, id: 'e2' } }), form: null });
@@ -1195,6 +1264,35 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
 		expect(await postEntry()).not.toHaveBeenCalled();
 		expect(forms.confirm).not.toHaveBeenCalled();
+	});
+
+	it('asks before a save leaves out a changed link the page could not read', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		expect(await postEntry()).toHaveBeenCalled();
+		expect(forms.confirm).toHaveBeenCalledWith(
+			'Discard your changed links?',
+			'Saving the entry does not save them, because the links could not be loaded.',
+			expect.objectContaining({ confirmLabel: 'Discard and save' }),
+		);
+		forms.confirm.mockResolvedValue(true);
+		expect(await postEntry()).not.toHaveBeenCalled();
+	});
+
+	it('posts no change to links the page could not read, although an earlier save tried one', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		const form = saveForm();
+		const formData = new FormData(form);
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData, formElement: form })) as After;
+		await after({ result: { type: 'failure', status: 400, data: { triedLinks: { tags: { add: [], remove: ['t1'] } } } } as never, update: async () => {} });
+		await rerender({ data: failed(), form: null });
+		const posted = () => JSON.parse((document.querySelector('input[name="m2m_relations"]') as HTMLInputElement).value);
+		expect(posted()).toEqual({});
+		expect(await postEntry()).toHaveBeenCalled();
+		await rerender({ data: tagged(), form: null });
+		expect(posted()).toEqual({ tags: { add: [], remove: ['t1'] } });
 	});
 
 	it('drops the translation text of the entry the reader left', async () => {

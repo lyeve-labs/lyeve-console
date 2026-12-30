@@ -74,6 +74,9 @@
 	// The links a save tried to write and may have written, until the entry is
 	// read again.
 	let triedLinks = $state<Record<string, LinkChanges>>({});
+	// Whether the reader changed links that the last read could not bring. A
+	// save leaves them out, and they are still something to lose.
+	let linksWaiting = $state(false);
 	// svelte-ignore state_referenced_locally
 	let readItem = data.item;
 	// Before the draw, because a field needs its value when it first shows.
@@ -110,6 +113,7 @@
 			}),
 		);
 		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
+		linksWaiting = waiting.some(([key]) => typed(key));
 		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
 		seededTypes = types;
 		seededId = data.item?.id;
@@ -154,6 +158,17 @@
 				return;
 			}
 		}
+		if (linksWaiting) {
+			const discard = await confirm(
+				'Discard your changed links?',
+				'Saving the entry does not save them, because the links could not be loaded.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) {
+				cancel();
+				return;
+			}
+		}
 		return async ({ result, update }) => {
 			const sent = JSON.parse(String(formData.get('data')));
 			if (result.type === 'failure' && result.data?.triedLinks) {
@@ -179,7 +194,7 @@
 	// whether it would throw away edits nobody saved.
 	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
 	const restore = tracked(async ({ cancel, formData }) => {
-		if (serialized !== pristine) {
+		if (dirty) {
 			const revision = String(formData.get('rev_num') ?? '');
 			if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
 				cancel();
@@ -208,16 +223,18 @@
 	const translationsUnsaved = $derived(!!data.localization && translationsDirty);
 	guardUnsaved({ dirty: () => dirty || translationsUnsaved });
 	// A field whose links could not be read has nothing to compare with, and
-	// the page says a save leaves its links as they are.
+	// the page says a save leaves its links as they are, so none of its changes
+	// are sent, not even one an earlier save tried.
+	const linksRead = (name: string) => !(data.linksFailed ?? []).includes(name);
 	let m2mRelations = $derived(
 		JSON.stringify(
 			settleLinks(
 				changedLinks(
-					userFields.filter((f) => !(data.linksFailed ?? []).includes(f.name)),
+					userFields.filter((f) => linksRead(f.name)),
 					buildFromData(userFields, data.item?.data ?? {}),
 					formValues,
 				),
-				triedLinks,
+				Object.fromEntries(Object.entries(triedLinks).filter(([name]) => linksRead(name))),
 				formValues,
 			),
 		),
@@ -239,9 +256,10 @@
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
 	let canPublish = $derived(canUpdate && !!data.canPublish);
-	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
-	// so the page says so beside them while there are any.
-	let dirty = $derived(canUpdate && serialized !== pristine);
+	// Edits nobody saved, a changed link included. A link is stored beside the
+	// entry and not in its values, so it is compared on its own. Publish and
+	// Unpublish post the stored entry, so the page says so beside them.
+	let dirty = $derived(canUpdate && (serialized !== pristine || m2mRelations !== '{}' || linksWaiting));
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.
@@ -547,7 +565,7 @@
 						fields={userFields}
 						locales={data.localization.locales}
 						translations={data.localization.translations}
-						unavailable={data.localization.unavailable}
+						gate={data.localization.gate}
 						error={translationError?.message}
 						errorLocale={translationError?.locale}
 						readOnly={!canUpdate}

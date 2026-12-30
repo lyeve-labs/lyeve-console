@@ -6,6 +6,7 @@
 
 import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import { listComments, type EntryComment } from '#lib/api/content-comments.ts';
+import { gateOf, type Gate } from '#lib/api/gate.ts';
 import { editable, listReleases, type Release } from '#lib/api/content-releases.ts';
 import { rowsOf } from '#lib/api/list.ts';
 import { getLocales, listTranslations, type LocalePreferences, type Translation } from '#lib/api/localization.ts';
@@ -17,6 +18,7 @@ import {
 	type ReviewDefinition,
 	type StageSLA,
 } from '#lib/api/review.ts';
+import { couldNotLoad } from '#lib/outage.ts';
 import type { Person } from '#lib/server/people.ts';
 
 /**
@@ -24,13 +26,13 @@ import type { Person } from '#lib/server/people.ts';
  *
  * The panel exists only while the localization plugin runs: without it the
  * routes are refused and a panel over them would be a row of refusals. A
- * plugin that runs but is not answering is `unavailable`, which the panel
- * says in one line rather than hiding.
+ * read that failed keeps the panel and its reason, so text typed in it stays.
  */
 type EntryLocalization = {
 	locales: LocalePreferences;
 	translations: Translation[];
-	unavailable: boolean;
+	/** Why the translations were not read, or null when they were. */
+	gate: Gate | null;
 };
 
 export async function loadLocalization(
@@ -44,12 +46,12 @@ export async function loadLocalization(
 			getLocales(client),
 			listTranslations(client, entryId),
 		]);
-		return { locales, translations, unavailable: false };
-	} catch {
+		return { locales, translations, gate: null };
+	} catch (err) {
 		return {
 			locales: { default_locale: '', enabled_locales: [], fallback_chain: [] },
 			translations: [],
-			unavailable: true,
+			gate: gateOf(err, couldNotLoad('translations')),
 		};
 	}
 }
