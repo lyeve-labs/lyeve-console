@@ -145,6 +145,15 @@ describe('saving a destination', () => {
 		expect(engine.post.mock.calls[0][1]).toMatchObject({ config: { site_id: 'example.com', api_url: 'https://plausible.io' } });
 	});
 
+	it('refuses an edit that replaces the Plausible settings with no endpoint', async () => {
+		const out = (await actions.save(
+			actionEvent({ id: 'p1', name: 'Site', type: 'plausible', config_site_id: 'example.com', max_attempts: '1', enabled: 'true' }),
+		)) as Failure;
+		expect(out.data.error).toBe('Enter the endpoint.');
+		expect(engine.put).not.toHaveBeenCalled();
+		expect(engine.patch).not.toHaveBeenCalled();
+	});
+
 	it('keeps the stored settings on an edit that names none, and resends the policy as it stands', async () => {
 		engine.put.mockResolvedValue({ ...PROVIDER });
 		await actions.save(actionEvent({ id: 'p1', name: 'Renamed', type: 'ga4', enabled: 'false', max_attempts: '3', backoff_seconds: '30' }));
