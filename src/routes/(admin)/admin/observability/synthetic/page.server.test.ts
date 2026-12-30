@@ -376,6 +376,85 @@ describe('editing a probe', () => {
 	});
 });
 
+describe('the response a webhook probe expects', () => {
+	const STORED = { webhook_url: 'https://example.com/hook', payload: { a: 1 }, expected_response: { status: 'ok', old: 'x' } };
+	const fields = (rows: unknown, over: Record<string, string> = {}) => ({
+		id: 'p3',
+		name: 'Hook',
+		type: 'webhook_delivery',
+		webhook_url: 'https://example.com/hook',
+		interval_seconds: '300',
+		timeout_seconds: '10',
+		enabled: 'true',
+		kept: JSON.stringify({ config: STORED, regions: [] }),
+		expected_response: typeof rows === 'string' ? rows : JSON.stringify(rows),
+		...over,
+	});
+	const sent = () => engine.put.mock.calls[0][1].config;
+
+	beforeEach(() => {
+		engine.put.mockResolvedValue(PROBE);
+		engine.post.mockResolvedValue(PROBE);
+	});
+
+	it('replaces the stored fields with the ones in the form', async () => {
+		expect(await actions.update(requestEvent(fields([{ name: 'status', value: 'done' }, { name: 'count', value: '2' }])))).toEqual({ saved: 'Hook' });
+		expect(sent()).toEqual({ ...STORED, expected_response: { status: 'done', count: '2' } });
+	});
+
+	it('removes the check when every field is cleared', async () => {
+		await actions.update(requestEvent(fields([])));
+		expect(JSON.parse(JSON.stringify(sent()))).toEqual({ webhook_url: STORED.webhook_url, payload: STORED.payload });
+	});
+
+	// The plugin compares names and values exactly, so an empty value, a space
+	// and a line break all count.
+	it('sends each name and value as it was entered', async () => {
+		const rows = [{ name: 'note', value: '' }, { name: 'text', value: ' a\nb ' }];
+		await actions.update(requestEvent(fields(rows)));
+		expect(Object.entries(sent().expected_response)).toEqual(rows.map((r) => [r.name, r.value]));
+	});
+
+	it('skips a row left empty', async () => {
+		await actions.update(requestEvent(fields([{ name: 'status', value: 'ok' }, { name: '', value: '' }])));
+		expect(sent().expected_response).toEqual({ status: 'ok' });
+	});
+
+	it.each([
+		['a value without a name', [{ name: ' ', value: 'ok' }], 'Enter a field name for each value.'],
+		// A list holding a probe with this name could not be sent to the browser.
+		['a name the page cannot load again', [{ name: '__proto__', value: 'x' }], 'Enter another field name. __proto__ cannot be used.'],
+		['a name used twice', [{ name: 'status', value: 'ok' }, { name: 'status', value: 'done' }], 'Enter each expected field once. status is there twice.'],
+	])('refuses %s', async (_what, rows, says) => {
+		const out = (await actions.update(requestEvent(fields(rows)))) as Failure;
+		expect(out).toMatchObject({ status: 400, data: { error: says, drawer: 'probe' } });
+		expect(engine.put).not.toHaveBeenCalled();
+	});
+
+	// The API takes a blank name, so an edit of something else keeps it.
+	it('keeps a stored field whose name is blank', async () => {
+		const expected_response = { '': '', ' ': 'x' };
+		const rows = Object.entries(expected_response).map(([name, value]) => ({ name, value }));
+		await actions.update(requestEvent(fields(rows, { kept: JSON.stringify({ config: { ...STORED, expected_response } }) })));
+		expect(sent().expected_response).toEqual(expected_response);
+	});
+
+	it.each(['', 'not json', '{"status":"ok"}'])('keeps the stored fields when the form does not say (%s)', async (raw) => {
+		await actions.update(requestEvent(fields(raw)));
+		expect(sent().expected_response).toEqual(STORED.expected_response);
+	});
+
+	it('creates a probe with them', async () => {
+		await actions.create(requestEvent(fields([{ name: 'status', value: 'ok' }], { kept: '' })));
+		expect(engine.post.mock.calls[0][1].config).toEqual({ webhook_url: STORED.webhook_url, expected_response: { status: 'ok' } });
+	});
+
+	it('leaves them out of a probe of another type', async () => {
+		await actions.create(requestEvent(fields([{ name: 'status', value: 'ok' }], { type: 'health_check', url: 'https://example.com', kept: '' })));
+		expect(engine.post.mock.calls[0][1].config.expected_response).toBeUndefined();
+	});
+});
+
 describe('deleting a probe', () => {
 	it('deletes the probe it names', async () => {
 		engine.delete.mockResolvedValue(undefined);
