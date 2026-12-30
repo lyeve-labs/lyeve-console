@@ -75,6 +75,7 @@
 		holds?: { id: string; reason?: string }[];
 		complete?: boolean;
 		failed?: string[];
+		warnings?: string[];
 	}
 
 	const eraseResult = $derived(
@@ -93,6 +94,9 @@
 	const eraseKeptShared = $derived(
 		eraseResult?.complete === false && (eraseResult.failed ?? []).length === 0
 	);
+	// What only a person can judge. It comes beside any outcome, a complete one
+	// included, whose own message clears itself.
+	const eraseWarnings = $derived(eraseResult?.warnings ?? []);
 
 	const exportJson = $derived(exportResult ? JSON.stringify(exportResult, null, 2) : '');
 	const exportHref = $derived(
@@ -298,6 +302,21 @@
 					{plural(eraseResult.total_rows, 'row')} for
 					<span class="font-mono text-xs">{eraseResult.identifier}</span>.
 				</p>
+			</Alert>
+		{/if}
+
+		{#if eraseResult && eraseWarnings.length > 0}
+			<!-- Stays until dismissed: the reader has records to check by hand. -->
+			<Alert tone="warn" title="Some records need a manual check" dismissible>
+				<p>
+					Check whether these are about <span class="font-mono text-xs">{eraseResult.identifier}</span>. Running
+					the erasure again does not change them.
+				</p>
+				<ul class="mt-2 list-disc pl-5 text-xs">
+					{#each eraseWarnings as warning (warning)}
+						<li>{warning}</li>
+					{/each}
+				</ul>
 			</Alert>
 		{/if}
 	</section>

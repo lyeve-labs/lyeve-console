@@ -122,6 +122,30 @@ describe('Privacy request erasure outcome', () => {
 		const { container } = render(GdprPage, { props: erased([]) });
 		await vi.waitFor(() => expect(said(container)).toContain('Erasure complete'));
 		expect(said(container)).toContain('Erased 12 rows');
+		expect(said(container)).not.toContain('Some records need a manual check');
+	});
+
+	// The confirmation of a complete erasure clears itself, so what is left to
+	// check by hand has a message of its own that stays.
+	it.each([
+		['Erasure complete', {}, []],
+		['Erasure incomplete', { complete: false, failed: ['forms'] }, ['not finished: forms']],
+	])('keeps the records to check by hand on screen beside "%s"', async (outcome, extra, errors) => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const warning = 'Audit log entries with an account id that cannot be read: 3.';
+			const { container } = render(GdprPage, { props: erased(errors, { ...extra, warnings: [warning] }) });
+			await twoFrames();
+			expect(said(container)).toContain(outcome);
+			await vi.advanceTimersByTimeAsync(60_000);
+			await tick();
+			const text = said(container);
+			expect(text).toContain('Some records need a manual check');
+			expect(text).toContain('Check whether these are about jane@example.com.');
+			expect(text).toContain(warning);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -250,5 +274,17 @@ describe('Privacy request erasure outcome that stays', () => {
 		await fireEvent.click(getByRole('button', { name: 'Close' }));
 		await tick();
 		expect(queryByText(title)).toBeNull();
+	});
+
+	// The records to check come after the outcome, each with its own button.
+	it('offers to dismiss the records to check by hand on their own', async () => {
+		const { findByText, getAllByRole, queryByText } = render(GdprPage, {
+			props: erased([ERASERS_FAILED], { complete: false, failed: ['forms'], warnings: ['Three entries.'] }),
+		});
+		await findByText('Some records need a manual check');
+		await fireEvent.click(getAllByRole('button', { name: 'Close' }).at(-1)!);
+		await tick();
+		expect(queryByText('Some records need a manual check')).toBeNull();
+		expect(queryByText('Erasure incomplete')).not.toBeNull();
 	});
 });
