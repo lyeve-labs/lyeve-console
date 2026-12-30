@@ -17,7 +17,7 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 	data: {
 		superAdmin: false,
 		stats: null,
-		providers: [{ name: 'memory-0', kind: 'memory', priority: 0, enabled: true }],
+		providers: [{ name: 'memory-0', kind: 'inmemory', priority: 0, enabled: true }],
 		providersRead: true,
 		providersLicensed: false,
 		inactive: [],
@@ -47,6 +47,19 @@ describe('providers', () => {
 		const text = (screen.getByTestId('provider-tier').textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('Redis, Valkey and KeyDB providers can also have a circuit breaker, which is off by default.');
 		expect(text).not.toContain('circuit breaker on each');
+	});
+
+	it('calls a provider healthy only when a circuit breaker watches it', () => {
+		const row = (name: string, kind: string, circuit_enabled?: boolean) => ({ name, kind, priority: 0, enabled: true, circuit_state: 'closed', circuit_enabled });
+		render(CachePage, {
+			props: props({ providersLicensed: true, providers: [row('memory-0', 'inmemory', false), row('redis-1', 'redis', false), row('redis-2', 'redis', true), row('redis-3', 'redis')] }),
+		});
+		const circuit = (name: string) => screen.getByText(name).closest('tr')?.querySelectorAll('td')[1].textContent?.trim();
+		expect(circuit('memory-0')).toBe('No circuit breaker');
+		expect(circuit('redis-1')).toBe('Circuit breaker off');
+		expect(circuit('redis-2')).toBe('Healthy');
+		// An older engine does not say whether the breaker is on.
+		expect(circuit('redis-3')).toBe('Not reported');
 	});
 
 	it('names the license for a networked provider it does not include', () => {
