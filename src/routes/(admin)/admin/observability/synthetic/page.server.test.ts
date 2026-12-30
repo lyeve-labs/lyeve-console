@@ -410,7 +410,7 @@ describe('the response a webhook probe expects', () => {
 	// The plugin compares names and values exactly, so an empty value, a space
 	// and a line break all count.
 	it('sends each name and value as it was entered', async () => {
-		const rows = [{ name: 'note', value: '' }, { name: 'text', value: ' a\nb ' }, { name: '__proto__', value: 'x' }];
+		const rows = [{ name: 'note', value: '' }, { name: 'text', value: ' a\nb ' }];
 		await actions.update(requestEvent(fields(rows)));
 		expect(Object.entries(sent().expected_response)).toEqual(rows.map((r) => [r.name, r.value]));
 	});
@@ -421,12 +421,22 @@ describe('the response a webhook probe expects', () => {
 	});
 
 	it.each([
-		['a value without a name', [{ name: ' ', value: 'ok' }], 'Enter a name for each expected field.'],
+		['a value without a name', [{ name: ' ', value: 'ok' }], 'Enter a field name for each value.'],
+		// A list holding a probe with this name could not be sent to the browser.
+		['a name the page cannot load again', [{ name: '__proto__', value: 'x' }], 'Enter another field name. __proto__ cannot be used.'],
 		['a name used twice', [{ name: 'status', value: 'ok' }, { name: 'status', value: 'done' }], 'Enter each expected field once. status is there twice.'],
 	])('refuses %s', async (_what, rows, says) => {
 		const out = (await actions.update(requestEvent(fields(rows)))) as Failure;
 		expect(out).toMatchObject({ status: 400, data: { error: says, drawer: 'probe' } });
 		expect(engine.put).not.toHaveBeenCalled();
+	});
+
+	// The API takes a blank name, so an edit of something else keeps it.
+	it('keeps a stored field whose name is blank', async () => {
+		const expected_response = { '': '', ' ': 'x' };
+		const rows = Object.entries(expected_response).map(([name, value]) => ({ name, value }));
+		await actions.update(requestEvent(fields(rows, { kept: JSON.stringify({ config: { ...STORED, expected_response } }) })));
+		expect(sent().expected_response).toEqual(expected_response);
 	});
 
 	it.each(['', 'not json', '{"status":"ok"}'])('keeps the stored fields when the form does not say (%s)', async (raw) => {

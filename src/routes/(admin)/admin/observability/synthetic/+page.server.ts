@@ -119,10 +119,14 @@ function keptFrom(raw: FormDataEntryValue | null): Kept {
 
 /**
  * The expected response the form posts as a JSON list of names and values.
- * The plugin compares both exactly, so neither is trimmed. Undefined when the
- * form does not say, which keeps the stored one.
+ * The plugin compares both exactly, so neither is trimmed. A blank name is
+ * kept only where it is stored. Undefined when the form does not say, which
+ * keeps the stored one.
  */
-function expectedFrom(raw: FormDataEntryValue | null): { fields: Record<string, string> } | { error: string } | undefined {
+function expectedFrom(
+	raw: FormDataEntryValue | null,
+	stored: Record<string, string>,
+): { fields: Record<string, string> } | { error: string } | undefined {
 	let rows: unknown;
 	try {
 		rows = JSON.parse(String(raw ?? ''));
@@ -134,10 +138,13 @@ function expectedFrom(raw: FormDataEntryValue | null): { fields: Record<string, 
 	for (const row of rows as { name?: unknown; value?: unknown }[]) {
 		const name = String(row?.name ?? '');
 		const value = String(row?.value ?? '');
-		if (name.trim() === '') {
+		if (name.trim() === '' && stored[name] !== value) {
 			if (value === '') continue;
-			return { error: 'Enter a name for each expected field.' };
+			return { error: 'Enter a field name for each value.' };
 		}
+		// The loaded page cannot carry an object with this key, so saving it
+		// would stop the probe list from opening.
+		if (name === '__proto__') return { error: 'Enter another field name. __proto__ cannot be used.' };
 		if (fields.has(name)) return { error: `Enter each expected field once. ${name} is there twice.` };
 		fields.set(name, value);
 	}
@@ -261,7 +268,7 @@ async function save(event: Parameters<Actions[string]>[0], id: string | null) {
 	}
 	if (secret && type === 'login_flow') config.password = secret;
 	if (secret && type === 'api_canary') config.auth_token = secret;
-	const expected = type === 'webhook_delivery' ? expectedFrom(form.get('expected_response')) : undefined;
+	const expected = type === 'webhook_delivery' ? expectedFrom(form.get('expected_response'), kept.config.expected_response ?? {}) : undefined;
 	if (expected && 'error' in expected) return fail(400, { error: expected.error, drawer: 'probe' });
 	if (expected) {
 		if (Object.keys(expected.fields).length > 0) config.expected_response = expected.fields;

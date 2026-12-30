@@ -608,8 +608,9 @@
 				<fieldset class="flex flex-col gap-2">
 					<legend class="text-sm font-medium text-fg">Expected response</legend>
 					<p class="text-xs text-muted">
-						The probe fails unless the response is a JSON object with each of these fields and values. Add none to
-						check only the status code.
+						The probe fails unless the response is a JSON object with each of these fields and its exact value.
+						Write an object or a list as JSON without spaces. With no fields, only the status code is checked, as
+						in older versions of the synthetic monitoring plugin.
 					</p>
 					<!-- One list rather than an input per field, because a text input
 					     drops a line break from a stored value nobody edited. -->
