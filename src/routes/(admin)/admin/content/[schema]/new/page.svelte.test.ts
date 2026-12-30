@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+const forms = vi.hoisted(() => ({ submit: null as unknown }));
+vi.mock('$app/forms', () => ({
+	enhance: (_form: HTMLFormElement, submit: unknown) => {
+		forms.submit = submit;
+		return { destroy: () => {} };
+	},
+}));
 const state = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/content/posts/new') } }));
 vi.mock('$app/state', () => state);
 
@@ -59,6 +66,23 @@ describe('new entry locale', () => {
 });
 
 describe('new entry refusals', () => {
+	it('posts nothing while a field is wrong, and marks the field', async () => {
+		const required = { ...schemaDef, fields: [{ ...schemaDef.fields[0], required: true }] };
+		const { container } = render(NewEntryPage, { props: { data: { schemaDef: required, relations: {}, locales: null, mediaChoices: [] } as never, form: null } });
+		const press = async () => {
+			const cancel = vi.fn();
+			await (forms.submit as (o: unknown) => Promise<unknown>)({ cancel, formData: new FormData() });
+			await tick();
+			return cancel;
+		};
+		expect(await press()).toHaveBeenCalledOnce();
+		const title = container.querySelector('#field-title') as HTMLInputElement;
+		expect(title.getAttribute('aria-invalid')).toBe('true');
+
+		await fireEvent.input(title, { target: { value: 'One' } });
+		expect(await press()).not.toHaveBeenCalled();
+	});
+
 	it('shows the message the plugin gave beside the field it refused', () => {
 		const { container } = render(NewEntryPage, {
 			props: {

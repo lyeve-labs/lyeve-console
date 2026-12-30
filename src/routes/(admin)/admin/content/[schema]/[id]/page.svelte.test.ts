@@ -1225,3 +1225,41 @@ describe('the revision the form was opened on', () => {
 		expect(plain.container.querySelector('form[action="?/save"] input[name="etag"]')).toBeNull();
 	});
 });
+
+describe('content entry editor, Save', () => {
+	type Applied = (o: { result: unknown; formElement: HTMLFormElement; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<Applied | undefined>;
+	const form = () => document.querySelector('form[action*="/save"]') as HTMLFormElement;
+
+	/** Presses Save the way enhance does, which posts unless the handler cancels. */
+	async function press() {
+		const cancel = vi.fn();
+		const after = await (forms.submits.get(form()) as Submit)({ cancel, formData: new FormData(form()), formElement: form() });
+		return { cancel, after };
+	}
+
+	const required = {
+		name: 'article',
+		display_name: 'Articles',
+		fields: [{ name: 'title', field_type: 'text', required: true, unique: false, indexed: false }],
+	};
+
+	it('posts nothing and asks nothing while a field is wrong', async () => {
+		forms.confirm.mockClear();
+		render(EntryPage, { props: { data: data({ schemaDef: required, localization }), form: null } });
+		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLElement, { target: { value: 'Deux' } });
+		await fireEvent.input(document.getElementById('field-title') as HTMLElement, { target: { value: '' } });
+
+		const { cancel } = await press();
+		await tick();
+
+		expect(cancel).toHaveBeenCalledOnce();
+		expect(forms.confirm).not.toHaveBeenCalled();
+		expect(document.getElementById('field-title')?.getAttribute('aria-invalid')).toBe('true');
+	});
+
+	it('posts an entry with nothing wrong', async () => {
+		render(EntryPage, { props: { data: data({ schemaDef: required }), form: null } });
+		expect((await press()).cancel).not.toHaveBeenCalled();
+	});
+});

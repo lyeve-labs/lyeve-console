@@ -104,16 +104,26 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	// Save goes to the list, and the translations panel saves on its own, so
-	// text typed there would go with the page.
+	// enhance posts the form whatever an onsubmit handler decided, so a wrong
+	// field cancels the post here. Save goes to the list, and the translations
+	// panel saves on its own, so text typed there would go with the page.
 	const save = tracked(async ({ cancel }) => {
-		if (!translationsUnsaved) return;
-		const discard = await confirm(
-			'Discard your unsaved translations?',
-			'Saving the entry does not save them. Save each translation first to keep it.',
-			{ confirmLabel: 'Discard and save' },
-		);
-		if (!discard) cancel();
+		const errors = validate(userFields, formValues);
+		if (Object.keys(errors).length > 0) {
+			validationErrors = errors;
+			errorKeys = {};
+			pathErrors = {};
+			cancel();
+			return;
+		}
+		if (translationsUnsaved) {
+			const discard = await confirm(
+				'Discard your unsaved translations?',
+				'Saving the entry does not save them. Save each translation first to keep it.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) cancel();
+		}
 	});
 	const publish = tracked(() => {});
 	const unpublish = tracked(() => {});
@@ -172,16 +182,6 @@
 			pathErrors = ('pathErrors' in form && form.pathErrors ? form.pathErrors : {}) as Record<string, string>;
 		}
 	});
-
-	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues);
-		if (Object.keys(errors).length > 0) {
-			e.preventDefault();
-			validationErrors = errors;
-			errorKeys = {};
-			pathErrors = {};
-		}
-	}
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
@@ -447,7 +447,6 @@
 				method="POST"
 				action={actionWithQuery('save', listQuery)}
 				use:enhance={save.enhance}
-				onsubmit={handleSubmit}
 				class="flex flex-col gap-5 max-xl:[&_*]:scroll-mt-16 xl:[&_*]:scroll-mb-16"
 			>
 				{@render saveBar('top-3 xl:hidden')}
