@@ -127,7 +127,7 @@
 	<SectionHeading level={2}>What arrives</SectionHeading>
 	<p class="text-xs text-muted">
 		Each event has its topic, a per-topic id that a reconnecting client resumes from, and the payload. For a
-		content write, the payload is the record and the action.
+		content write, the payload has the action, the entry's id and its content type, not the entry's fields.
 	</p>
 	{#if received.length === 0}
 		<p class="text-sm text-faint">No events yet. Save an entry in another tab to see one arrive.</p>

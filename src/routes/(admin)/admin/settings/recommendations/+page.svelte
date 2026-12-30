@@ -281,7 +281,7 @@
 		<section class="flex flex-col gap-4">
 			<SectionHeading level={2}>Wire it into your application</SectionHeading>
 			<p class="text-sm text-muted">
-				Send the reader's token or an API key with every call. The tenant comes from that token or key.
+				Send the reader's own token with every call. The tenant comes from that token. A call with an API key is not counted for any reader.
 			</p>
 			<div class="flex flex-col gap-2">
 				<div class="flex justify-end"><CopyButton value={INTEGRATION_EXAMPLE} label="Copy the calls" /></div>

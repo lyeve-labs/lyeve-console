@@ -128,6 +128,16 @@ describe('Retention drawers', () => {
 		expect(form.textContent).toContain('Enter a whole number of days, 0 or more.');
 	});
 
+	// Each policy runs on its own, so an empty event type also deletes the
+	// entries a longer policy was meant to keep.
+	it('says an empty event type covers events other policies keep for longer', async () => {
+		const { getAllByRole } = render(RetentionPage, { props: props(['super_admin']) });
+		await fireEvent.click(getAllByRole('button', { name: /new policy/i })[0]);
+		const form = document.getElementById('policy-form') as HTMLFormElement;
+		expect(form.textContent).toContain('Leave empty to cover every event, including events another policy keeps for longer.');
+		expect(form.textContent).not.toContain('does not already name');
+	});
+
 	// The engine stores a policy that does not mention archival with it off,
 	// and the form starts from the same default.
 	it('starts a new policy with archival off, as the engine does', async () => {

@@ -26,12 +26,12 @@ import { requireRole } from '#lib/server/authz.ts';
 
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, void>;
 
-function loadEvent(query = '') {
+function loadEvent(query = '', roles = ['admin']) {
 	return {
 		url: new URL(`http://admin/admin/settings/rate-limits/tenant${query}`),
 		fetch: vi.fn(),
 		cookies: {},
-		parent: async () => ({ user: { roles: ['admin'] } }),
+		parent: async () => ({ user: { roles } }),
 	} as never;
 }
 
@@ -62,6 +62,11 @@ describe('tenant rate limits load', () => {
 		expect(result.limit).toMatchObject({ ok: true, value: { licensed: false } });
 		expect(result.addresses).toMatchObject({ ok: true, value: { limits: { entries: { limit: 500, current: 0 } } } });
 		expect(api.readRefusalHistory).not.toHaveBeenCalled();
+	});
+
+	it('tells the page whether the reader is a super admin', async () => {
+		expect(((await load(loadEvent())) as Loaded).superAdmin).toBe(false);
+		expect(((await load(loadEvent('', ['super_admin']))) as Loaded).superAdmin).toBe(true);
 	});
 });
 

@@ -42,6 +42,13 @@ describe('providers', () => {
 		expect(screen.getByTestId('provider-tier').textContent).toContain('with failover');
 	});
 
+	it('says the circuit breaker is off by default and names the providers that can have one', () => {
+		render(CachePage, { props: props({ providersLicensed: true }) });
+		const text = (screen.getByTestId('provider-tier').textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain('Redis, Valkey and KeyDB providers can also have a circuit breaker, which is off by default.');
+		expect(text).not.toContain('circuit breaker on each');
+	});
+
 	it('names the license for a networked provider it does not include', () => {
 		const { container } = render(CachePage, {
 			props: props({ inactive: [{ name: 'redis-0', kind: 'redis', priority: 0, reason: 'networked_unavailable' }] }),

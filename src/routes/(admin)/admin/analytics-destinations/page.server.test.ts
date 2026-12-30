@@ -131,6 +131,29 @@ describe('saving a destination', () => {
 		expect(engine.post).not.toHaveBeenCalled();
 	});
 
+	// The plugin has a default address for every other type and none for
+	// Plausible, where an empty one drops each event without an error.
+	it('refuses a Plausible destination with no endpoint, and sends the one given', async () => {
+		const fields = { name: 'Site', type: 'plausible', config_site_id: 'example.com', max_attempts: '1', enabled: 'true' };
+		const out = (await actions.save(actionEvent(fields))) as Failure;
+		expect(out.status).toBe(400);
+		expect(out.data.error).toBe('Enter the endpoint.');
+		expect(engine.post).not.toHaveBeenCalled();
+
+		engine.post.mockResolvedValue({ ...PROVIDER, name: 'Site', type: 'plausible' });
+		await actions.save(actionEvent({ ...fields, config_api_url: 'https://plausible.io' }));
+		expect(engine.post.mock.calls[0][1]).toMatchObject({ config: { site_id: 'example.com', api_url: 'https://plausible.io' } });
+	});
+
+	it('refuses an edit that replaces the Plausible settings with no endpoint', async () => {
+		const out = (await actions.save(
+			actionEvent({ id: 'p1', name: 'Site', type: 'plausible', config_site_id: 'example.com', max_attempts: '1', enabled: 'true' }),
+		)) as Failure;
+		expect(out.data.error).toBe('Enter the endpoint.');
+		expect(engine.put).not.toHaveBeenCalled();
+		expect(engine.patch).not.toHaveBeenCalled();
+	});
+
 	it('keeps the stored settings on an edit that names none, and resends the policy as it stands', async () => {
 		engine.put.mockResolvedValue({ ...PROVIDER });
 		await actions.save(actionEvent({ id: 'p1', name: 'Renamed', type: 'ga4', enabled: 'false', max_attempts: '3', backoff_seconds: '30' }));

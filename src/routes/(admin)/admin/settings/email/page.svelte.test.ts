@@ -288,7 +288,13 @@ describe('email page fallback transport', () => {
 		expect(text).toContain('Set up how this engine sends mail.');
 		expect(text).toContain('The healthy provider with the lowest priority number sends first');
 		expect(text).toContain('used when the pool is empty or every provider in it fails');
-		expect(text).toContain('takes effect at the next engine restart');
+		expect(text).toContain('A change applies to the next message.');
+		expect(text).not.toContain('restart');
+	});
+
+	it('confirms a saved setting for the next message', () => {
+		const { getByTestId } = setup([smtp], { mail: { ok: true, value: mail } }, { key: 'SMTP_HOST', success: true });
+		expect(getByTestId('setting-saved-SMTP_HOST').textContent).toBe('Saved. It applies to the next message.');
 	});
 
 	it('says the transport could not be read rather than leaving it out', () => {

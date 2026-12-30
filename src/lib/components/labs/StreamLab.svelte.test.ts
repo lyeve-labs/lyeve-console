@@ -67,6 +67,13 @@ describe('StreamLab', () => {
 		expect([...FakeEventSource.last!.listeners.keys()]).toEqual(['*']);
 	});
 
+	it('says a content event names the entry and does not carry its fields', () => {
+		const { container } = render(StreamLab);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain("For a content write, the payload has the action, the entry's id and its content type, not the entry's fields.");
+		expect(text).not.toContain('the payload is the record');
+	});
+
 	it('says so when the stream is refused', async () => {
 		render(StreamLab);
 		await fireEvent.click(screen.getByRole('button', { name: /Connect/ }));

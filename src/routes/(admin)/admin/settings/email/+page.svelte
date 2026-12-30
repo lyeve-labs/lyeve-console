@@ -324,7 +324,7 @@
 			<p class="text-sm text-muted">
 				These engine settings are used when the pool is empty or every provider in it fails.
 				Password resets and sign-in links use them when no provider can send, so those still arrive
-				on an engine with no pool. A change takes effect at the next engine restart. A password
+				on an engine with no pool. A change applies to the next message. A password
 				is never shown again after you save it, and saving a new one replaces it.
 			</p>
 
@@ -350,7 +350,7 @@
 										value={setting.value}
 										secret={setting.secret}
 										action="?/saveSetting"
-										saved="Saved. It applies at the next engine restart."
+										saved="Saved. It applies to the next message."
 										result={settingResult}
 									/>
 								</div>

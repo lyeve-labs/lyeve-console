@@ -3,10 +3,10 @@
  *
  * Two things a reader confuses here, so the module keeps them apart. Stats are
  * cumulative counters for the process: hits, misses, evictions. Providers are
- * the backends behind them, each with a circuit breaker that can be open while
- * the cache as a whole still answers, because a lower-priority provider picks
- * up. A hit rate that looks healthy while a provider's circuit is open is the
- * normal reading and it hides a broken backend.
+ * the backends behind them. One with its circuit breaker turned on can be cut
+ * out while the cache as a whole still answers, because a lower-priority
+ * provider picks up. A hit rate that looks healthy while a provider's circuit
+ * is open is the normal reading and it hides a broken backend.
  *
  * Flushing is the destructive control. It is not a cache-clearing convenience:
  * every flushed key is recomputed on its next request, so a flush at the wrong

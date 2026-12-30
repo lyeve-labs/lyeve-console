@@ -428,7 +428,7 @@
 				id="ret-event"
 				name="event_type"
 				label="Event type"
-				hint="Leave empty to cover every event this policy does not already name."
+				hint="Leave empty to cover every event, including events another policy keeps for longer."
 				bind:value={eventType}
 			/>
 			<Input
