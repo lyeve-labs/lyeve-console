@@ -23,7 +23,7 @@ function linksPath(entryID: string, fieldName: string): string {
 
 /**
  * The target ids of each many_to_many field of an entry, read from the rows a
- * save reconciles. The body holds no link, so a picker seeded from the body
+ * save changes. The body holds no link, so a picker seeded from the body
  * alone opens empty and shows none of them. A field
  * whose rows could not be read is listed in `failed`, and the editor leaves it
  * out of the save so its links stay as they are.

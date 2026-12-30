@@ -144,7 +144,8 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 409 && (err.body as { code?: unknown } | undefined)?.code === 'mfa.totp.setup_unproven') {
 				return fail(409, { step: 'idle' as const, error: 'This setup started before the account had a second factor. Start the setup again.' });
 			}
-			// The codes come with this answer alone, and no route gives them again.
+			// The codes come with this answer alone, and the console has no page
+			// that makes new ones.
 			const failed = actionFailure(
 				err,
 				'Could not check the code. Try again.',

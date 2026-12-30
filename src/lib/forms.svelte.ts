@@ -4,6 +4,17 @@ import { refreshAll } from '$app/navigation';
 import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
 
 /**
+ * Reads the page data again, if the page is served. A load that fails would
+ * replace the page, an open panel and its typed text included, with the error
+ * page. A HEAD runs the page's loads and answers with their status, so nothing
+ * is replaced while the engine is down or after the session ended.
+ */
+async function reloadIfServed() {
+	const page = await fetch(location.href, { method: 'HEAD' }).catch(() => null);
+	if (page?.ok && !page.redirected) await refreshAll();
+}
+
+/**
  * The submit handler for a panel that closes itself, and whether it is running.
  *
  * A bare `use:enhance` applies the action result and resets the form, but never
@@ -44,7 +55,7 @@ export function submitter(close?: () => void, { reset = true, reloadOnFailure = 
 	return tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure' && result.type !== 'error') close?.();
 		await update({ reset, navigate: false });
-		if (reloadOnFailure && result.type === 'failure' && Object.keys(fieldErrors(result.data)).length === 0) await refreshAll();
+		if (reloadOnFailure && result.type === 'failure' && Object.keys(fieldErrors(result.data)).length === 0) await reloadIfServed();
 	});
 }
 

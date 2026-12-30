@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 import { confirmed, drawerFailure, submitter, tracked } from './forms.svelte';
 
@@ -87,7 +87,13 @@ describe('submitter after an outage', () => {
 		await (after as (a: unknown) => Promise<void>)(o);
 	}
 
-	beforeEach(() => nav.refreshAll.mockClear());
+	const served = (answer: () => Promise<unknown>) => vi.stubGlobal('fetch', vi.fn(answer));
+	beforeEach(() => {
+		nav.refreshAll.mockClear();
+		served(async () => ({ ok: true, redirected: false }));
+		vi.stubGlobal('location', { href: 'http://console.test/admin/webhooks' });
+	});
+	afterEach(() => vi.unstubAllGlobals());
 
 	it('reloads the page data after a failure when asked, and not after one that names a field', async () => {
 		const s = submitter(undefined, { reloadOnFailure: true });
@@ -96,6 +102,17 @@ describe('submitter after an outage', () => {
 		await fail(s.enhance, 502);
 		await fail(s.enhance, 400, { error: 'Check whether your change was saved, then try again.' });
 		expect(nav.refreshAll).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		['the engine is still down', async () => ({ ok: false, redirected: false })],
+		['the session ended', async () => ({ ok: true, redirected: true })],
+		['the console does not answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+	])('keeps the page and what was typed when %s', async (_why, answer) => {
+		served(answer);
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(fetch).toHaveBeenCalledWith(location.href, { method: 'HEAD' });
+		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
 	it('leaves the page data alone after a 5xx by default', async () => {

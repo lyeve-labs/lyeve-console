@@ -56,7 +56,7 @@
 	const start = submitter(() => {
 		body = '';
 		mentions = [];
-	}, { reloadOnFailure: true });
+	});
 
 	// One reply box open at a time, keyed by the thread it answers.
 	let replyTo = $state('');
@@ -64,7 +64,7 @@
 	const answer = submitter(() => {
 		replyTo = '';
 		reply = '';
-	}, { reloadOnFailure: true });
+	});
 </script>
 
 {#snippet comment(c: EntryComment)}
