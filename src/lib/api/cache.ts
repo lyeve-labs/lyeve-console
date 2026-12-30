@@ -50,7 +50,8 @@ export interface CacheProvider {
 	default_ttl?: number;
 	max_entries?: number;
 	circuit?: CircuitConfig;
-	enabled: boolean;
+	/** Whether the provider is started and not turned off. Its circuit can still be open. */
+	active: boolean;
 	/** Reported by the metrics route rather than the config route. */
 	circuit_state?: string;
 	/** Whether a circuit breaker watches the provider. An older engine does not say. */
@@ -297,12 +298,17 @@ export function circuitTone(state: CircuitState): StatusTone {
 /**
  * Providers that are cut out.
  *
- * This is the reading the stats hide. A lower-priority provider picks up when
- * one trips, so the hit rate stays plausible while a backend is entirely out
- * of service and nothing else reports it.
+ * The stats do not show it. Where another provider runs, the hit rate stays
+ * plausible while a backend is entirely out of service.
  */
 export function trippedProviders(providers: readonly CacheProvider[]): CacheProvider[] {
 	return providers.filter((p) => circuitState(p) === 'open');
+}
+
+/** Whether a provider takes requests. One being tested takes only a few, so it does not count. */
+export function serves(provider: CacheProvider): boolean {
+	const state = circuitState(provider);
+	return provider.active && state !== 'open' && state !== 'half-open';
 }
 
 /** Every tag in use, so a targeted flush can offer them rather than ask. */

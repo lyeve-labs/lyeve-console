@@ -28,7 +28,7 @@ function stats(over: Partial<CacheStats> = {}): CacheStats {
 }
 
 function provider(over: Partial<CacheProvider> = {}): CacheProvider {
-	return { name: 'redis', kind: 'redis', priority: 1, enabled: true, ...over };
+	return { name: 'redis', kind: 'redis', priority: 1, active: true, ...over };
 }
 
 describe('the hit rate', () => {

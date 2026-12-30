@@ -72,7 +72,7 @@ beforeEach(() => {
 	});
 	api.readStats.mockResolvedValue({ hits: 1, misses: 1, sets: 0, deletes: 0, flushes: 0, evictions: 0, entries: 1, max_size: 0 });
 	api.listProviders.mockResolvedValue({
-		data: [{ name: 'memory-0', kind: 'memory', priority: 0, enabled: true }],
+		data: [{ name: 'memory-0', kind: 'memory', priority: 0, active: true }],
 		total_count: 1,
 		licensed: false,
 		inactive: [{ name: 'redis-1', kind: 'redis', priority: 1, reason: 'provider_limit' }],
