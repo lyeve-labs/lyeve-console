@@ -52,19 +52,24 @@
 	// over. So a reload refills each field the reader has not changed since
 	// the last fill, and keeps each one they have. A field someone saved from
 	// another tab shows its new value, so the next Save never writes the old
-	// one back. Another entry, or a restore, refills every field. Plain
-	// variables, not $state, so the effect does not depend on what it writes.
+	// one back. Another entry, or a restore, refills every field. A content
+	// type that gained or retyped a field fills again too, and so does a read
+	// that brings links an earlier one could not. Without them the picker
+	// would show none, and the next Save would delete them. Plain variables,
+	// not $state, so the effect does not depend on what it writes.
+	const loadedVersion = () =>
+		JSON.stringify([data.item?.id, data.item?.updated_at, userFields.map((f) => [fieldKey(f), f.field_type]), data.linksFailed]);
 	const fieldText = (values: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
-	// svelte-ignore state_referenced_locally
-	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
+	let seededVersion = loadedVersion();
 	// svelte-ignore state_referenced_locally
 	let seededId = data.item?.id;
 	// svelte-ignore state_referenced_locally
 	let seededFields = fieldText(formValues);
 	let replacing = false;
-	$effect(() => {
-		const version = `${data.item?.id}:${data.item?.updated_at}`;
+	// Before the draw, because a field needs its value when it first shows.
+	$effect.pre(() => {
+		const version = loadedVersion();
 		if (version === seededVersion) return;
 		seededVersion = version;
 		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});

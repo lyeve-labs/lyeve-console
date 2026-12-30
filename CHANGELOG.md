@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The Cache page calls a provider **Healthy** only when a circuit breaker watches it. An in-memory provider reads **No circuit breaker**, and a provider whose breaker is off reads **Circuit breaker off**. Engines up to 0.70.0 do not say whether the breaker is on, so a networked provider reads **Not reported** there until its breaker trips.
+- An open entry and the New entry form keep working when someone adds a field to the content type. The next reload stopped the page with your typed text on it. The new field now shows, and what you typed stays.
+- Linked entries that could not be loaded show once a later reload reads them. The field showed none, and the next **Save** removed the links.
 - Text typed for a translation stays when you save another language, mark a translation as translated or restore the entry. The page filled every language again. **Save** on the entry asks first while a translation holds unsaved text.
 - The Streams tab says which writes send an event: publishing an entry, or saving a published one. It said that saving any entry sends one, and a draft sends none.
 - The question before you delete a retention policy says that entries another policy covers are still deleted. It said that they were kept.

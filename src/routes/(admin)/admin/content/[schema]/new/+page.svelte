@@ -4,6 +4,7 @@
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
@@ -25,6 +26,15 @@
 
 	// svelte-ignore state_referenced_locally
 	let formValues = $state<Record<string, unknown>>(buildEmpty(data.schemaDef?.fields ?? []));
+	// A reload can bring a field the type gained while the form is open. It
+	// gets its empty value before the draw, because a field needs one when it
+	// first shows.
+	$effect.pre(() => {
+		const empty = buildEmpty(data.schemaDef?.fields ?? []);
+		untrack(() => {
+			formValues = { ...empty, ...formValues };
+		});
+	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});

@@ -913,6 +913,51 @@ describe('content entry editor, a reload beside typed edits', () => {
 	});
 });
 
+describe('content entry editor, a content type changed while the entry is open', () => {
+	const at = (fields: Record<string, unknown>[], stored: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
+		data: data({
+			schemaDef: { name: 'article', display_name: 'Articles', fields },
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: stored },
+			...more,
+		}),
+		form: null,
+	});
+	const text = (name: string) => ({ name, field_type: 'text' });
+	const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+	const posted = (name: string) => JSON.parse((document.querySelector(`input[name="${name}"]`) as HTMLInputElement).value);
+
+	it('draws a field added to the type, and keeps what the reader typed', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title')], { title: 'One' }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender(at([text('title'), text('summary')], { title: 'One' }));
+		expect(input('title').value).toBe('Typed');
+		expect(input('summary').value).toBe('');
+		await fireEvent.input(input('summary'), { target: { value: 'Short' } });
+		expect(posted('data')).toMatchObject({ title: 'Typed', summary: 'Short' });
+	});
+
+	it('shows the default the engine stored in an added field', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title')], { title: 'One' }) });
+		await rerender(at([text('title'), text('summary')], { title: 'One', summary: 'None yet' }));
+		expect(input('summary').value).toBe('None yet');
+	});
+
+	it('fills a field again when its type changed', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('notes')], { notes: '{"a":1}' }) });
+		await rerender(at([{ name: 'notes', field_type: 'json' }], { notes: { a: 2 } }));
+		expect(posted('data')).toEqual({ notes: { a: 2 } });
+	});
+
+	it('takes the links a later read brings, so a save never deletes them', async () => {
+		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } };
+		const { rerender } = render(EntryPage, { props: at(tags, {}, { relations, linksFailed: ['tags'] }) });
+		expect(posted('m2m_relations')).toEqual({});
+		await rerender(at(tags, { tags: ['t1'] }, { relations, linksFailed: [] }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1'] });
+	});
+});
+
 describe('content entry editor, a restore that changed nothing', () => {
 	type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After | undefined>;

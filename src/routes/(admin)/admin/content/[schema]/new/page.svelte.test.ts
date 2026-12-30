@@ -116,3 +116,29 @@ describe('new entry, drafts', () => {
 		expect(container.textContent).not.toContain(DRAFT);
 	});
 });
+
+describe('new entry, a content type changed while the form is open', () => {
+	const grown = {
+		schemaDef: { ...schemaDef, fields: [...schemaDef.fields, { name: 'summary', field_type: 'text' }] },
+		relations: {},
+		locales: null,
+		mediaChoices: [],
+	} as never;
+	const input = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+	it('draws a field added to the type, and keeps what the reader typed', async () => {
+		const { rerender } = render(NewEntryPage, { props: { data: data(null), form: null } });
+		await fireEvent.input(input('title'), { target: { value: 'Draft one' } });
+		await rerender({ data: grown, form: null });
+		expect(input('title').value).toBe('Draft one');
+		expect(input('summary').value).toBe('');
+	});
+
+	it('starts over with the added field after a create the reader cannot open', async () => {
+		const { rerender } = render(NewEntryPage, { props: { data: data(null), form: null } });
+		await fireEvent.input(input('title'), { target: { value: 'Draft one' } });
+		await rerender({ data: grown, form: { createdUnreadable: 'Entry created.' } as never });
+		expect(input('title').value).toBe('');
+		expect(input('summary').value).toBe('');
+	});
+});
