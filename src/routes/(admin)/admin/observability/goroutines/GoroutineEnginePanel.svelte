@@ -81,9 +81,9 @@
 {/snippet}
 
 <!-- The goroutine engine plugin's views of the engine's scaling
-     primitives. Every admin reads the four views and the per-owner counts.
-     The tunables need super_admin, and a form that cannot succeed says why
-     instead of failing. -->
+     primitives. Every admin reads the pool, the parallel engine and the async
+     hooks. The tracker and its per-owner counts are for a super admin, and so
+     are the tunables. A form that cannot succeed says why instead of failing. -->
 <section class="flex flex-col gap-4" data-testid="goroutine-engine">
 	<div class="flex flex-wrap items-center gap-2">
 		<SectionHeading level={2}>Goroutine engine</SectionHeading>
@@ -110,8 +110,10 @@
 						<Stat class="tabular-nums" size="sm" label="Ceiling" value={ge.snapshot.max_goroutines ?? NO_VALUE} />
 						<Stat class="tabular-nums" size="sm" label="Leak threshold" value={formatGoDuration(ge.snapshot.leak_threshold)} />
 					</div>
+				{:else if ge.snapshotRefused}
+					<p class="text-xs text-muted">Only a super admin can see the tracker.</p>
 				{:else}
-					<p class="text-xs text-muted">Could not load the tracker.</p>
+					<p class="text-xs text-muted">Could not load the tracker. Reload the page to try again.</p>
 				{/if}
 			</Card>
 
@@ -170,41 +172,44 @@
 			</Card>
 		</div>
 
-		<Card>
-			{#snippet header()}
-				<div class="flex flex-wrap items-center gap-2">
-					<SectionHeading level={3}>Goroutines by owner</SectionHeading>
-					<span class="ms-auto text-xs text-faint">{ge.byOwner.length} owners</span>
-				</div>
-			{/snippet}
-			{#if ge.byOwner.length === 0}
-				<p class="text-sm text-muted">
-					No goroutines with an owner yet. Goroutines that a plugin or an engine subsystem
-					starts through the tracker appear here under the owner's name.
-				</p>
-			{:else}
-				<div data-testid="goroutine-owners">
-				<Table label="Goroutines by owner">
-					<thead>
-						<tr>
-							<th scope="col">Owner</th>
-							<th scope="col" class="text-right">Goroutines</th>
-							<th scope="col" class="text-right">Oldest</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each ge.byOwner as row (row.owner)}
+		<!-- The owners come with the tracker. Without it, no owner is not a fact. -->
+		{#if ge.snapshot}
+			<Card>
+				{#snippet header()}
+					<div class="flex flex-wrap items-center gap-2">
+						<SectionHeading level={3}>Goroutines by owner</SectionHeading>
+						<span class="ms-auto text-xs text-faint">{ge.byOwner.length} owners</span>
+					</div>
+				{/snippet}
+				{#if ge.byOwner.length === 0}
+					<p class="text-sm text-muted">
+						No goroutines with an owner yet. Goroutines that a plugin or an engine subsystem
+						starts through the tracker appear here under the owner's name.
+					</p>
+				{:else}
+					<div data-testid="goroutine-owners">
+					<Table label="Goroutines by owner">
+						<thead>
 							<tr>
-								<td data-cell="nowrap" class="font-mono text-xs">{row.owner}</td>
-								<td data-cell="nowrap" class="text-right font-mono text-xs">{row.total}</td>
-								<td data-cell="nowrap" class="text-right font-mono text-xs">{row.oldest || NO_VALUE}</td>
+								<th scope="col">Owner</th>
+								<th scope="col" class="text-right">Goroutines</th>
+								<th scope="col" class="text-right">Oldest</th>
 							</tr>
-						{/each}
-					</tbody>
-				</Table>
-				</div>
-			{/if}
-		</Card>
+						</thead>
+						<tbody>
+							{#each ge.byOwner as row (row.owner)}
+								<tr>
+									<td data-cell="nowrap" class="font-mono text-xs">{row.owner}</td>
+									<td data-cell="nowrap" class="text-right font-mono text-xs">{row.total}</td>
+									<td data-cell="nowrap" class="text-right font-mono text-xs">{row.oldest || NO_VALUE}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</Table>
+					</div>
+				{/if}
+			</Card>
+		{/if}
 
 		{#if !ge.superAdmin}
 			<p class="text-xs text-muted" data-testid="goroutine-role-note">

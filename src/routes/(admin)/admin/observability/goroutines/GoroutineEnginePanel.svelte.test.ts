@@ -89,6 +89,20 @@ describe('GoroutineEnginePanel', () => {
 		expect((saved.container.querySelector('form[action="?/asyncHooks"]') as HTMLFormElement).textContent).not.toContain('Applied.');
 	});
 
+	it('says who can see the tracker when the role may not, and draws no empty owner list', () => {
+		const { container } = setup({ snapshot: null, snapshotRefused: true, byOwner: [], superAdmin: false });
+		expect(container.textContent).toContain('Only a super admin can see the tracker.');
+		expect(container.textContent).not.toContain('Could not load the tracker.');
+		expect(container.textContent).not.toContain('Goroutines by owner');
+	});
+
+	it('says the tracker could not be loaded when its read failed, and draws no empty owner list', () => {
+		const { container } = setup({ snapshot: null, snapshotRefused: false, byOwner: [] });
+		expect(container.textContent).toContain('Could not load the tracker. Reload the page to try again.');
+		expect(container.textContent).not.toContain('Only a super admin can see the tracker.');
+		expect(container.textContent).not.toContain('Goroutines by owner');
+	});
+
 	it('says the engine did not answer instead of drawing empty tiles and forms', () => {
 		const { container } = setup({ snapshot: undefined, pool: undefined, parallel: undefined, asyncHooks: undefined });
 		expect(container.textContent).toContain('Goroutine engine unavailable');

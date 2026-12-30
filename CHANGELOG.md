@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word.
+- The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
 - The **Event type** hint on a new retention policy says that an empty value also covers events another policy keeps for longer. It said such events were left out, and they were deleted by the shorter policy.
 - A Plausible destination asks for its **Endpoint**. The form said an empty one sends to the hosted service, and no event was sent.
 - The Two-factor authentication tile in Settings no longer offers recovery code management, which the page does not have.

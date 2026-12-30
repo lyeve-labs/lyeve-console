@@ -126,3 +126,28 @@ describe('the tunable forms', () => {
 		expect(parseAsyncHooksForm(form({ workers: '8', queue_size: '64', timeout: '11m' }))).toEqual({ error: 'Enter at most 10m for timeout.' });
 	});
 });
+
+describe('the tracker read', () => {
+	const answering = (status: number) =>
+		createClient(
+			vi.fn(async (url: string) => {
+				const tracker = String(url).endsWith('/debug/goroutines');
+				return new Response(JSON.stringify(tracker ? { error: 'refused' } : { size: 4 }), {
+					status: tracker ? status : 200,
+					headers: { 'content-type': 'application/json' },
+				});
+			}) as unknown as typeof globalThis.fetch,
+			{},
+		);
+
+	it.each([
+		[403, true],
+		[500, false],
+		[503, false],
+	])('answered %i, says whether the role was refused: %s', async (status, refused) => {
+		const views = await readGoroutineEngine(answering(status));
+		expect(views.snapshot).toBeNull();
+		expect(views.snapshotRefused).toBe(refused);
+		expect(views.pool).toEqual({ size: 4 });
+	});
+});
