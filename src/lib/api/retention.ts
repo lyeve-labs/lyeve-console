@@ -167,8 +167,9 @@ export function activeHolds(holds: readonly LegalHold[]): LegalHold[] {
  * What a policy covers, in words.
  *
  * An empty event type is the catch-all, which is the most consequential value
- * on the row: it deletes everything nothing else claims. Printing an empty
- * cell reads as an unfinished row rather than as the widest rule there is.
+ * on the row: each policy runs on its own, so it also deletes events another
+ * policy keeps for longer. Printing an empty cell reads as an unfinished row
+ * rather than as the widest rule there is.
  */
 export function policyScope(p: RetentionPolicy): string {
 	const event = p.event_type || 'Every event';
