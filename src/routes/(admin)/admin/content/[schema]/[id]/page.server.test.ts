@@ -1590,7 +1590,12 @@ describe('saving an entry someone changed since it was read', () => {
 			};
 			return (await actions.save(event as never)) as { status: number; data: { etag?: string } };
 		};
-		expect(await save('"7"', { ...entry, current_rev: 8 })).toMatchObject({ status: 400, data: { etag: '"8"' } });
+		expect(await save('"7"', { ...entry, current_rev: 8 })).toMatchObject({
+			status: 400,
+			data: { etag: '"8"', triedLinks: { tags: { add: ['t1'], remove: [] } } },
+		});
+		expect(await save('"7"', { ...entry, current_rev: 7 }), 'a save that changed no field').toMatchObject({ data: { etag: '"7"' } });
+		expect((await save('"7"', { ...entry, current_rev: 9 })).data, 'a revision somebody else made since').not.toHaveProperty('etag');
 		expect((await save('"7"', entry)).data, 'an answer that names no revision').not.toHaveProperty('etag');
 		expect((await save('', { ...entry, current_rev: 8 })).data, 'an engine that tags no read').not.toHaveProperty('etag');
 	});

@@ -396,12 +396,15 @@ export const actions: Actions = {
 		if (links) {
 			const failed = await setEntryRelations(event, params.id, links);
 			if (failed) {
+				// The write moved the entry on, so a second try names the revision
+				// it made. The answer is read after the write, so a later number
+				// is somebody else's change, and the second try is then refused.
+				const sent = Number(/^"(\d+)"$/.exec(etag)?.[1]);
 				const rev = saved?.current_rev;
 				return fail(400, {
 					error: `Entry saved. ${failed}`,
-					// The write moved the entry on, so a second try names the
-					// revision it made. The one the form was opened on is refused.
-					...(etag && Number.isInteger(rev) ? { etag: `"${rev}"` } : {}),
+					triedLinks: links,
+					...(rev === sent || rev === sent + 1 ? { etag: `"${rev}"` } : {}),
 				});
 			}
 		}

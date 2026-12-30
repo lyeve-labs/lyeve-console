@@ -489,3 +489,23 @@ export function changedLinks(
 			.filter(([, { add, remove }]) => add.length + remove.length > 0),
 	);
 }
+
+/**
+ * `changes` for a save after one whose link writes in `tried` may or may not
+ * have landed. The entry as it was read no longer says what is stored, so each
+ * of those links is sent as `formValues` holds it. The save skips one that is
+ * already so.
+ */
+export function settleLinks(
+	changes: Record<string, LinkChanges>,
+	tried: Record<string, LinkChanges>,
+	formValues: Record<string, unknown>,
+): Record<string, LinkChanges> {
+	const settled = Object.entries(tried).map(([field, was]) => {
+		const now = changes[field] ?? { add: [], remove: [] };
+		const ids = [...new Set([...was.add, ...was.remove, ...now.add, ...now.remove])];
+		const held = formValues[field] as string[];
+		return [field, { add: ids.filter((id) => held.includes(id)), remove: ids.filter((id) => !held.includes(id)) }];
+	});
+	return { ...changes, ...Object.fromEntries(settled) };
+}

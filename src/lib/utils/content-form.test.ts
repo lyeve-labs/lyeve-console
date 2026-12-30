@@ -10,6 +10,7 @@ import {
 	changeLinks,
 	isBlankRichText,
 	changedLinks,
+	settleLinks,
 } from './content-form';
 
 // helpers
@@ -107,6 +108,20 @@ describe('buildFromData', () => {
 });
 
 // validate
+
+describe('settleLinks', () => {
+	const tried = { tags: { add: ['t1'], remove: ['t2'] } };
+
+	it('sends each link whose write may have landed as the form holds it now', () => {
+		expect(settleLinks({}, tried, { tags: ['t2'] })).toEqual({ tags: { add: ['t2'], remove: ['t1'] } });
+		expect(settleLinks({}, tried, { tags: ['t1'] })).toEqual({ tags: { add: ['t1'], remove: ['t2'] } });
+	});
+
+	it('keeps the changes made since, and a field nobody tried', () => {
+		const changes = { tags: { add: ['t1', 't3'], remove: ['t2'] }, topics: { add: [], remove: ['p1'] } };
+		expect(settleLinks(changes, tried, { tags: ['t1', 't3'], topics: [] })).toEqual(changes);
+	});
+});
 
 describe('validate', () => {
 	it('returns empty errors when all required fields are filled', () => {

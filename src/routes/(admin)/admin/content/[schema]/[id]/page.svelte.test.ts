@@ -1270,11 +1270,36 @@ describe('content entry editor, Save', () => {
 		expect(tag()).toBe('"7"');
 
 		const { after } = await press();
-		await after?.({ result: { type: 'failure', status: 400, data: { error: 'Entry saved.', etag: '"8"' } }, formElement: form(), update: async () => {} });
+		await after?.({ result: { type: 'failure', status: 400, data: { error: 'Entry saved.', etag: '"8"', triedLinks: {} } }, formElement: form(), update: async () => {} });
 		await tick();
 		expect(tag()).toBe('"8"');
 
 		await rerender({ data: data({ item: item('"9"') }), form: null });
 		expect(tag()).toBe('"9"');
+	});
+
+	it('takes back a link whose answer was lost, once the reader removes it again', async () => {
+		const linked = data({
+			schemaDef: {
+				name: 'article',
+				display_name: 'Articles',
+				fields: [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }],
+			},
+			item: { id: 'e1', created_at: '', updated_at: '', data: { tags: ['t1'] } },
+			relations: { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } },
+		});
+		const { rerender } = render(EntryPage, { props: { data: linked, form: null } });
+		const posted = () => JSON.parse((form().elements.namedItem('m2m_relations') as HTMLInputElement).value);
+		expect(posted()).toEqual({});
+
+		// The save added t2, which may have landed, and the form holds t1 alone again.
+		const { after } = await press();
+		const triedLinks = { tags: { add: ['t2'], remove: [] } };
+		await after?.({ result: { type: 'failure', status: 400, data: { error: 'Entry saved.', triedLinks } }, formElement: form(), update: async () => {} });
+		await tick();
+		expect(posted()).toEqual({ tags: { add: [], remove: ['t2'] } });
+
+		await rerender({ data: { ...linked, item: { ...linked.item } } as PageData, form: null });
+		expect(posted(), 'the entry was read again, so its links are known').toEqual({});
 	});
 });
