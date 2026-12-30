@@ -149,7 +149,9 @@
 				// style element, which the policy's style-src refuses.
 				injectCSS: false,
 				extensions: [
-					StarterKit,
+					// It adds an empty paragraph after a closing heading, quote or
+					// code block on the first click, an edit nobody made.
+					StarterKit.configure({ trailingNode: false }),
 					LinkExt.configure({ openOnClick: false }),
 					UnderlineExt,
 				],

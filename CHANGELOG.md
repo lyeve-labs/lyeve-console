@@ -40,6 +40,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An entry asks before typed translation text is lost to a link, Back or a reload. It asked about the entry's own fields only. Text typed for one entry no longer shows on the next one you open.
+- A relation field, and a list filter on one, say when your role cannot view the linked entries. They asked you to reload the page, which could not help.
+- A click into a rich text field that ends in a heading, a quote or a code block no longer adds an empty paragraph, which the next save then stored.
+- The flow editor marks the trigger field that has a problem. The problem was listed under Other issues. A masked value in a note now says which note holds it.
+- **Create server key** says when the editor role cannot read the builder's content types, because the site's server cannot read its pages then. It said only that the key was created.
 - A console container started with another `PORT` reports healthy once it serves. The image's health check asked port 3002 whatever the setting, so an orchestrator restarted a console that worked.
 - When the engine fails or its answer is lost while you save, delete or run something, the console asks you to check whether it happened before you try again. It said that the change could not be made, although the change may have been saved.
 - A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word. A count over 99 shows as 99+.

@@ -29,6 +29,8 @@
 		errorLocale = '',
 		readOnly = false,
 		listQuery = '',
+		entryId = '',
+		dirty = $bindable(false),
 	}: {
 		fields: SchemaField[];
 		locales: LocalePreferences;
@@ -42,6 +44,10 @@
 		readOnly?: boolean;
 		/** The query of the list the entry was opened from, which each write carries back to the entry's address. */
 		listQuery?: string;
+		/** The entry the translations belong to. Another entry starts from its own text. */
+		entryId?: string;
+		/** Whether any locale holds typed text that is not saved. */
+		dirty?: boolean;
 	} = $props();
 
 	let textFields = $derived(translatableFields(fields));
@@ -68,7 +74,7 @@
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
 	}
 	function version(): string {
-		return translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|') + '#' + targets.join(',');
+		return `${entryId}#` + translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|') + '#' + targets.join(',');
 	}
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
@@ -78,6 +84,9 @@
 		if (v === draft.version) return;
 		draft.version = v;
 		draft.values = seed();
+	});
+	$effect(() => {
+		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(seed());
 	});
 	$effect(() => {
 		if (!targets.includes(draft.active)) draft.active = firstTab();

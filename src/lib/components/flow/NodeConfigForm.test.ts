@@ -36,6 +36,14 @@ describe('NodeConfigForm', () => {
 		expect(getByLabelText('New key')).toBeTruthy();
 	});
 
+	it('shows a problem under a toggle', () => {
+		const schema = { type: 'object', properties: { strict: { type: 'boolean' } } } as JsonSchema;
+		const { container } = render(NodeConfigForm, {
+			props: { schema, value: {}, errors: [{ path: '/config/strict', message: 'must be a boolean' }], onchange: vi.fn() },
+		});
+		expect(container.textContent).toContain('must be a boolean');
+	});
+
 	it('writes a string back into the config', async () => {
 		const onchange = vi.fn();
 		const { getByLabelText } = render(NodeConfigForm, {

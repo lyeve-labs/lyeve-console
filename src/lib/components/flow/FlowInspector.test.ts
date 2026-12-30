@@ -87,9 +87,9 @@ describe('FlowInspector validation errors', () => {
 	});
 
 	it('does the same for the trigger and flow settings when nothing is selected', () => {
-		// The wire omits node_id on a flow-level error.
+		// The flow plugin names the trigger by its node id, and omits the id on a flow-level error.
 		const { getByTestId, container } = setup(null, [
-			{ path: '/trigger/config/method', message: 'unknown method' },
+			{ node_id: 'trigger', path: '/config/method', message: 'unknown method' },
 			{ path: '/settings/timeout', message: 'not a duration' },
 		]);
 		expect(container.textContent).toContain('unknown method');
@@ -299,13 +299,33 @@ describe('FlowInspector event trigger', () => {
 				catalog: fixtureCatalog,
 				selected: null,
 				eventTypes: fixtureEventTypes,
-				errors: [{ path: '/trigger/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
+				errors: [{ node_id: 'trigger', path: '/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
 				onchange: vi.fn(),
 				onselect: vi.fn(),
 			},
 		});
 		expect(container.textContent).toContain('must match');
 		expect(queryByTestId('orphan-errors')).toBeNull();
+	});
+
+	it.each([
+		['the kind itself', { kind: 'other', schema: 'orders', event: 'after_create' }, '/config/kind'],
+		['a content key on a system event', { kind: 'system', name: 'flow.run_failed' }, '/config/event'],
+		['a system key on a content event', { kind: 'content', schema: 'orders', event: 'after_create' }, '/config/name'],
+	])('lists a problem on %s, which no field of the form shows', (_, config, path) => {
+		const { getByTestId } = render(FlowInspector, {
+			props: {
+				definition: withTrigger(config),
+				catalog: fixtureCatalog,
+				selected: null,
+				schemas: fixtureSchemas,
+				eventTypes: fixtureEventTypes,
+				errors: [{ node_id: 'trigger', path, message: 'not allowed here' }],
+				onchange: vi.fn(),
+				onselect: vi.fn(),
+			},
+		});
+		expect(getByTestId('orphan-errors').textContent).toContain(`${path}: not allowed here`);
 	});
 });
 

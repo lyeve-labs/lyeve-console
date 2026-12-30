@@ -26,7 +26,7 @@
 		onchange: (value: Record<string, unknown>) => void;
 	}
 
-	let { schema, value, path = '/trigger/config', errors = [], idPrefix = 'trigger', schemas = [], events = [], onchange }: Props = $props();
+	let { schema, value, path = '/config', errors = [], idPrefix = 'trigger', schemas = [], events = [], onchange }: Props = $props();
 
 	const KINDS: { value: EventKind; label: string; icon: typeof Database }[] = [
 		{ value: 'content', label: 'Content', icon: Database },

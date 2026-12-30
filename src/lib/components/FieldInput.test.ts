@@ -268,6 +268,24 @@ describe('FieldInput', () => {
 		expect(queryByText(/no entries/)).toBeNull();
 	});
 
+	it.each([
+		['belongs_to', 'Your role cannot view entries of Posts. Enter an ID by hand.'],
+		['many_to_many', 'Your role cannot view entries of Posts.'],
+	] as const)('names the role when it may not view the entries of a %s', (relation_type, words) => {
+		const { getByText, queryByText } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type, relation_to: 'posts' }),
+				value: relation_type === 'belongs_to' ? '' : [],
+				relationItems: [],
+				relationFailed: true,
+				relationRefused: 'Posts',
+				linksFailed: relation_type === 'many_to_many',
+			},
+		});
+		expect(getByText(words)).toBeTruthy();
+		expect(queryByText(/Reload/i)).toBeNull();
+	});
+
 	it('says when the picker offers only part of the related collection', () => {
 		const { getByText } = render(FieldInput, {
 			props: {

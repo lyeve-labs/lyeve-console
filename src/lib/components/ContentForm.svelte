@@ -176,6 +176,7 @@
 						relationItems={relationOf(field)?.items ?? []}
 						relationTotal={relationOf(field)?.total}
 						relationFailed={relationOf(field)?.failed ?? false}
+						relationRefused={relationOf(field)?.refused}
 						linksFailed={linksFailed.includes(field.name)}
 						inverse={inverse?.[field.name]}
 						relationAssistantLabels={relationOf(field)?.assistantLabels}
@@ -203,6 +204,7 @@
 					relationItems={relationOf(field)?.items ?? []}
 					relationTotal={relationOf(field)?.total}
 					relationFailed={relationOf(field)?.failed ?? false}
+					relationRefused={relationOf(field)?.refused}
 					linksFailed={linksFailed.includes(field.name)}
 					inverse={inverse?.[field.name]}
 					relationAssistantLabels={relationOf(field)?.assistantLabels}

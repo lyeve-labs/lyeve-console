@@ -928,6 +928,20 @@ describe('content listing filter rows, as a person uses them', () => {
 		await waitFor(() => expect(screen.getByTestId('entry-count').textContent).toBe('No draft entries.'));
 	});
 
+	it('names the role when it may not view the related entries', async () => {
+		render(ContentListPage, {
+			props: {
+				data: viewed('limit=100&filters[tags][eq]=t1', {
+					relationChoices: Promise.resolve({ tag: { ...choices([], 0, true), refused: 'Tags' } }),
+				}),
+				form: null,
+			},
+		});
+
+		await waitFor(() => expect(screen.getByText('Your role cannot view entries of Tags. Enter an ID by hand.')).toBeTruthy());
+		expect(screen.queryByText(/Could not load the entries in/)).toBeNull();
+	});
+
 	it('asks for an ID by hand when the related entries could not be read', async () => {
 		render(ContentListPage, {
 			props: {

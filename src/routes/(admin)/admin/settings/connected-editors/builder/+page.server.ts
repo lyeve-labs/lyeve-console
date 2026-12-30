@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
-import { authedClient, requireRole } from '#lib/server/authz.ts';
+import { authedClient, keyClient, requireRole } from '#lib/server/authz.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning, runs } from '#lib/plugins.ts';
 import { forbiddenText, gateOf, GATE_OK, isOutage, section, type Gate, type Section } from '#lib/api/gate.ts';
@@ -39,6 +39,7 @@ import {
 	lacksSignIn,
 	listServerKeys,
 	namedServerKeys,
+	pagesRefused,
 	revokePreviousFormKey,
 	serverKeyName,
 	getSettings,
@@ -108,6 +109,7 @@ export const load: PageServerLoad = async (event) => {
 			sites: null as Section<SiteOption[]> | null,
 			serverKeys: null as Section<ServerKey[]> | null,
 			canCreateServerKey: false,
+			canEditRules: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -162,6 +164,7 @@ export const load: PageServerLoad = async (event) => {
 			sites: null,
 			serverKeys: null,
 			canCreateServerKey: false,
+			canEditRules: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -180,6 +183,7 @@ export const load: PageServerLoad = async (event) => {
 		sites: await sites,
 		serverKeys: await serverKeys,
 		canCreateServerKey: SERVER_KEY_CREATORS.some((r) => user.roles.includes(r)),
+		canEditRules: user.roles.includes('super_admin'),
 		// Which confirmation creating a server key asks for.
 		mfaEnrolled: await mfa,
 	};
@@ -357,7 +361,10 @@ export const actions: Actions = {
 				if (e.status === 405) return fail(405, { serverKeyError: SERVER_KEY_SAID.tooOld });
 				return fail(e.status, { serverKeyError: refusalSentence(e, SERVER_KEY_SAID.failed) });
 			}
-			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous } };
+			// The key reads pages through the editor role's rules, which can be
+			// missing or narrowed, and only the key itself can ask.
+			const refused = await pagesRefused(keyClient(event, created.raw_key));
+			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous, pagesRefused: refused } };
 		},
 		(form) => !!String(form.get('site') ?? '').trim(),
 	),

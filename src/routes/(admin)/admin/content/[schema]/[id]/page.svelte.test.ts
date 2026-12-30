@@ -969,6 +969,44 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(unload.defaultPrevented).toBe(true);
 	});
 
+	it('asks before typed translation text is lost, and not for a change of tab', async () => {
+		const two = { ...localization, locales: { ...localization.locales, enabled_locales: ['en', 'fr', 'de'] } };
+		const { rerender } = render(EntryPage, { props: { data: data({ localization: two }), form: null } });
+		await fireEvent.click(screen.getByRole('tab', { name: 'de' }));
+		await fireEvent.click(screen.getByRole('tab', { name: 'fr, outdated' }));
+		expect(leave()).not.toHaveBeenCalled();
+
+		const title = () => document.getElementById('translation-fr-title') as HTMLInputElement;
+		await fireEvent.input(title(), { target: { value: 'Une' } });
+		await fireEvent.click(screen.getByRole('tab', { name: 'de' }));
+		expect(leave()).toHaveBeenCalled();
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+
+		// The entry's own form holds no edit, so Publish has nothing to warn about.
+		expect(document.getElementById('publish-unsaved')).toBeNull();
+
+		await fireEvent.click(screen.getByRole('tab', { name: 'fr, outdated' }));
+		await fireEvent.input(title(), { target: { value: 'Un' } });
+		expect(leave()).not.toHaveBeenCalled();
+
+		await fireEvent.input(title(), { target: { value: 'Une' } });
+		const saved = { ...two, translations: [{ ...two.translations[0], title: 'Une', body: { title: 'Une' }, translation_status: 'draft' }] };
+		await rerender({ data: data({ localization: saved }), form: null });
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
+	it('drops the translation text of the entry the reader left', async () => {
+		const none = { ...localization, translations: [] };
+		const { rerender } = render(EntryPage, { props: { data: data({ localization: none }), form: null } });
+		const title = () => document.getElementById('translation-fr-title') as HTMLInputElement;
+		await fireEvent.input(title(), { target: { value: 'Une' } });
+		await rerender({ data: data({ localization: none, item: { ...data().item, id: 'e2' } }), form: null });
+		expect(title().value).toBe('');
+		expect(leave()).not.toHaveBeenCalled();
+	});
+
 	it('lets the address a Publish answers with through without asking', async () => {
 		render(EntryPage, { props: { data: draft(), form: null } });
 		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });

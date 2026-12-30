@@ -9,7 +9,8 @@ describe('maskedProblem', () => {
 		['definition.nodes.0.config.to.0', 'Load orders', 'To has a masked value. Enter the value in full.'],
 		['nodes.1.config.schema', 'Load shipments', 'Schema has a masked value. Enter the value in full.'],
 		['definition.trigger.config.path', 'Trigger', 'Path has a masked value. Enter the value in full.'],
-		['definition.edges.1.label', 'Connection 2', 'Label has a masked value. Enter the value in full.'],
+		['definition.edges.1.from_port', 'Connection 2', 'From port has a masked value. Enter the value in full.'],
+		['definition.notes.2.text', 'Note 3', 'Text has a masked value. Enter the value in full.'],
 		['definition.name', 'Flow', 'Name has a masked value. Enter the value in full.'],
 	])('marks the part of the flow that holds %s', (path, where, what) => {
 		expect(at(path)).toMatchObject({ where, what });

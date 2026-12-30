@@ -111,7 +111,10 @@
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 
 	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
-	guardUnsaved({ dirty: () => dirty });
+	// The translations panel saves on its own, so its typed text never counts
+	// as an edit of the entry, only as something the reader would lose.
+	let translationsDirty = $state(false);
+	guardUnsaved({ dirty: () => dirty || (!!data.localization && translationsDirty) });
 	// A field whose links could not be read opened empty, and posting it would
 	// delete every link it holds, so the save leaves it out.
 	let m2mRelations = $derived(
@@ -454,6 +457,8 @@
 						errorLocale={translationError?.locale}
 						readOnly={!canUpdate}
 						{listQuery}
+						{entryId}
+						bind:dirty={translationsDirty}
 					/>
 				</div>
 			{/if}

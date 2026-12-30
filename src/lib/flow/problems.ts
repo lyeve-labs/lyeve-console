@@ -46,6 +46,8 @@ export function describeError(err: ValidationError, def: FlowDefinition, catalog
 		where = 'Flow settings';
 	} else if (segments[0] === 'edges' && /^\d+$/.test(segments[1] ?? '')) {
 		where = `Connection ${Number(segments[1]) + 1}`;
+	} else if (segments[0] === 'notes' && /^\d+$/.test(segments[1] ?? '')) {
+		where = `Note ${Number(segments[1]) + 1}`;
 	}
 	const message = err.message.trim();
 	let what: string;

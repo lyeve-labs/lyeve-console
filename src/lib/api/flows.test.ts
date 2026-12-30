@@ -119,7 +119,7 @@ describe('refusalOf', () => {
 			error: 'payment_required',
 			feature: 'example-capability',
 			errors: [
-				{ node_id: 'trigger', path: '/trigger/config/path', message: 'not enabled here' },
+				{ node_id: 'trigger', path: '/config/path', message: 'not enabled here' },
 				{ node_id: 'q', path: '/type', message: 'not enabled here' },
 				{ node_id: 'q', path: '/config/datasource', message: 'not enabled here' },
 			],

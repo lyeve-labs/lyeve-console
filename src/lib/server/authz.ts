@@ -71,6 +71,16 @@ export function authedClient(event: RequestEvent, extra: Record<string, string> 
 }
 
 /**
+ * A client that calls the engine with an API key in place of the session. The
+ * cookies stay behind, because the engine reads a session before a key.
+ */
+export function keyClient(event: RequestEvent, key: string): HttpClient {
+	return createClient((url, init) =>
+		event.fetch(url, { ...init, credentials: 'omit', headers: { ...init?.headers, 'X-API-Key': key } }),
+	);
+}
+
+/**
  * The text each parsed response came from, so a reader that knows which
  * fields are integers can read them again without rounding. Keyed weakly, so
  * the text goes when the parsed value does.
