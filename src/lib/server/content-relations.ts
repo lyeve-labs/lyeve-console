@@ -182,6 +182,11 @@ export async function setEntryRelations(
 /** The most entries a has_many panel lists before it links to the rest. */
 export const INVERSE_PAGE = 20;
 
+/** Why the entries of the content type named `type` were not read: the reader's role, or a failure. */
+function unread(err: unknown, type: string): InverseEntries {
+	return err instanceof ApiError && err.status === 403 ? { state: 'forbidden', type } : { state: 'failed' };
+}
+
 type ListedRow = { id: string; title?: string; body?: Record<string, unknown> };
 
 /**
@@ -199,13 +204,13 @@ export async function readInverseEntries(
 ): Promise<Record<string, InverseEntries>> {
 	const inverse = fields.filter((f) => !f.system && isInverse(f));
 	const targets = [...new Set(inverse.map((f) => f.relation_to).filter((t): t is string => !!t))];
-	// null when the content type is not there, undefined when it could not be read.
-	const defs = new Map<string, Schema | null | undefined>(
+	// null when the content type is not there.
+	const defs = new Map<string, Schema | null | InverseEntries>(
 		await Promise.all(
 			targets.map(async (name) => {
 				const def = await getSchema(name, client).then(
-					(d): Schema | null | undefined => d,
-					(err: unknown) => (err instanceof ApiError && err.status === 404 ? null : undefined),
+					(d): Schema | null | InverseEntries => d,
+					(err: unknown) => (err instanceof ApiError && err.status === 404 ? null : unread(err, name)),
 				);
 				return [name, def] as const;
 			}),
@@ -214,7 +219,7 @@ export async function readInverseEntries(
 	const read = await Promise.all(
 		inverse.map(async (f): Promise<[string, InverseEntries]> => {
 			const def = f.relation_to ? defs.get(f.relation_to) : null;
-			if (def === undefined) return [f.name, { state: 'failed' }];
+			if (def && 'state' in def) return [f.name, def];
 			const key = inverseKey(source, f, def ?? undefined);
 			if (!key.ok || !def) return [f.name, { state: 'unresolved' }];
 			const filter = new URLSearchParams({ [`filters[${key.field.name}][eq]`]: entryID });
@@ -241,8 +246,8 @@ export async function readInverseEntries(
 				const listHref =
 					total > items.length ? `${listPath(def.name)}${viewQuery({ ...view, limit: DEFAULT_LIMIT }, def)}` : null;
 				return [f.name, { state: 'read', items, total, listHref }];
-			} catch {
-				return [f.name, { state: 'failed' }];
+			} catch (err) {
+				return [f.name, unread(err, def.display_name || def.name)];
 			}
 		}),
 	);

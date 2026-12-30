@@ -325,6 +325,20 @@ describe('flow editor page', () => {
 		}
 	});
 
+	it('counts a masked value the validation refused as a problem on the canvas', async () => {
+		vi.useFakeTimers();
+		try {
+			const body = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'nodes.0.config.schema' };
+			vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 422, headers: { 'content-type': 'application/json' } })));
+			const { container, getByRole } = setup();
+			await fireEvent.input(container.querySelector('#flow-name') as HTMLInputElement, { target: { value: 'Renamed' } });
+			await vi.advanceTimersByTimeAsync(600);
+			expect(getByRole('button', { name: '1 problem' })).toBeTruthy();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('shows a run\'s steps in the Test tab with the failed step open', () => {
 		const { getByTestId } = setup({ run: fixtureRun });
 		const viewer = getByTestId('run-viewer');

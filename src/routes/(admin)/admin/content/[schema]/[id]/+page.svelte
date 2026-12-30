@@ -363,7 +363,9 @@
 								<div class="flex min-w-0 flex-col gap-1">
 									<dt class="text-sm font-medium text-fg">{humanizeFieldName(field.name)}</dt>
 									<dd class="min-w-0 text-sm break-words text-muted">
-										{#if back?.state === 'failed'}
+										{#if back?.state === 'forbidden'}
+											Your role cannot view entries of {back.type}.
+										{:else if back?.state === 'failed'}
 											<span class="text-danger">Could not load the linked entries. Reload the page to try again.</span>
 										{:else if back?.state === 'unresolved'}
 											<span class="text-danger">

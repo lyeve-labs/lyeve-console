@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import QRCode from 'qrcode';
 import Page from './+page.svelte';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
@@ -174,6 +175,16 @@ describe('two-factor authentication page', () => {
 	it('draws the QR code for the generated key in the browser', async () => {
 		const { container } = setup(false, { step: 'confirming', uri: 'otpauth://x', secret: 'ABC' });
 		await waitFor(() => expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AA'));
+	});
+
+	it('says the QR code could not load, offers Reload and keeps the secret', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.mocked(QRCode.toDataURL).mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module') as never);
+		const { container, findByText, getByRole } = setup(false, { step: 'confirming', uri: 'otpauth://x', secret: 'ABC' });
+		expect(await findByText(/Could not load the QR code/)).toBeTruthy();
+		expect(getByRole('button', { name: 'Reload' })).toBeTruthy();
+		expect((container.querySelector('input[name="secret"]') as HTMLInputElement).value).toBe('ABC');
+		vi.restoreAllMocks();
 	});
 
 	it('shows the backup codes once, after the code is accepted', async () => {

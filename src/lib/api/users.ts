@@ -108,7 +108,7 @@ export function accountCreatedText(email: string, origin: string, tenant = ''): 
 }
 
 /** The tenant a deployment with one runs as, which signs in without naming it. */
-const DEFAULT_TENANT = 'default';
+export const DEFAULT_TENANT = 'default';
 
 /** The longest password the engine's default hasher reads, in UTF-8 bytes. */
 export const MAX_PASSWORD_BYTES = 72;

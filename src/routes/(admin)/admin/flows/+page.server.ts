@@ -22,6 +22,7 @@ import {
 	type Flow,
 	type ImportResult,
 } from '#lib/api/flows.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 const DEFAULT_LIMIT = 50;
@@ -89,6 +90,8 @@ export const load: PageServerLoad = async (event) => {
 
 /** The 422 shape, surfaced as a form failure the page can list. */
 function validationFailure(err: unknown, fallback: string) {
+	const masked = maskedValueOf(err);
+	if (masked) return fail(422, { error: masked.message, errors: [] });
 	if (err instanceof ApiError && err.status === 422) {
 		return fail(422, { error: 'Fix the problems in the definition.', errors: validationErrors(err.message) });
 	}

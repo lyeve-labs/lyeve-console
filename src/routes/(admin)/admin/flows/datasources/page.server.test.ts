@@ -341,6 +341,14 @@ describe('admin/flows/datasources actions', () => {
 		expect(result.data.error).not.toContain('{');
 	});
 
+	it('names the field that holds a masked value', async () => {
+		const refused = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'config.base_url', errors: [{ field: 'config', message: 'x', code: 'masked_value', rule: 'masked_value' }] };
+		const { event } = actionEvent(httpForm({ name: 'orders' }), { '/datasources': () => json(refused, 422) });
+		const result = (await actions.create(event)) as { status: number; data: { error: string } };
+		expect(result.status).toBe(422);
+		expect(result.data.error).toBe(`${refused.error} The field is config.base_url.`);
+	});
+
 	it('relays a refused secret in the plugin words on an update', async () => {
 		const refused = { ok: false, errors: [{ path: '/secret', message: 'invalid datasource config: secret.token is required for bearer auth' }] };
 		const { event } = actionEvent(httpForm({ auth_type: 'bearer' }, 'd2'), { '/datasources/d2': () => json(refused, 422) });

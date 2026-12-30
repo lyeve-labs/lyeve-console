@@ -294,6 +294,18 @@ describe('admin/flows/[id] actions', () => {
 		expect(result.data.errors).toHaveLength(1);
 	});
 
+	it.each(['save', 'publish'] as const)('%s names a masked value as the cause and marks its node', async (action) => {
+		const form = new FormData();
+		form.set('definition', JSON.stringify(joinFlow));
+		const { event } = actionEvent(form, {
+			'/api/admin/flows/f1': () => json({ error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'definition.nodes.0.config.to', errors: [{ field: 'definition', message: 'x', code: 'masked_value', rule: 'masked_value' }] }, 422),
+		});
+		const result = (await actions[action](event)) as { status: number; data: { error: string; errors: unknown[] } };
+		expect(result.status).toBe(422);
+		expect(result.data.error).toBe('A field holds a masked value. Enter the value in full and save again.');
+		expect(result.data.errors).toEqual([{ node_id: 'orders', path: '/config/to', message: 'has a masked value. Enter the value in full.' }]);
+	});
+
 	it('save refuses a body that is not JSON', async () => {
 		const form = new FormData();
 		form.set('definition', '{not json');
@@ -521,6 +533,18 @@ describe('admin/flows/[id] actions', () => {
 		const result = (await actions.import(event)) as { status: number; data: { errors: unknown[] } };
 		expect(result.status).toBe(422);
 		expect(result.data.errors).toHaveLength(1);
+	});
+
+	it('import names a masked value as the cause', async () => {
+		const form = new FormData();
+		form.set('text', 'version: 1');
+		form.set('slug', fixtureFlow.slug);
+		const { event } = actionEvent(form, {
+			'/api/admin/flows/import': () => json({ error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'content', errors: [{ field: 'content', message: 'x', code: 'masked_value', rule: 'masked_value' }] }, 422),
+		});
+		const result = (await actions.import(event)) as { status: number; data: unknown };
+		expect(result.status).toBe(422);
+		expect(result.data).toEqual({ action: 'import', error: 'A field holds a masked value. Enter the value in full and save again.', errors: [] });
 	});
 
 	it('rollback refuses a missing version', async () => {

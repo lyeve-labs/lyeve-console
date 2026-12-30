@@ -9,6 +9,7 @@
 		translatableFields,
 		translationValues,
 		usesMarkedFields,
+		withStoredDocuments,
 		type LocalePreferences,
 		type Translation,
 		type TranslationStatus,
@@ -110,7 +111,7 @@
 	);
 
 	let submitting = $state(false);
-	let serialized = $derived(JSON.stringify(draft.values[draft.active] ?? {}));
+	let serialized = $derived(JSON.stringify(withStoredDocuments(draft.values[draft.active] ?? {}, current(draft.active))));
 
 	// Whether the schema has been marked, or the panel is still guessing from
 	// the field types. Worth saying, because the two answers can differ and an
@@ -286,12 +287,14 @@
 
 						{#each textFields as field (field.name)}
 							<div class="flex flex-col gap-1.5" data-field-name={field.name}>
-								<Label
-									for={field.field_type === 'rich_text' ? undefined : `translation-${draft.active}-${field.name}`}
-									hint={field.field_type}
-								>
-									{field.name}
-								</Label>
+								<div id="translation-{draft.active}-{field.name}-label">
+									<Label
+										for={field.field_type === 'rich_text' ? undefined : `translation-${draft.active}-${field.name}`}
+										hint={field.field_type}
+									>
+										{field.name}
+									</Label>
+								</div>
 								<FieldInput
 									{field}
 									id="translation-{draft.active}-{field.name}"

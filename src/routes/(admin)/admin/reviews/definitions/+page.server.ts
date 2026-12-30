@@ -6,7 +6,7 @@ import { parseStages } from '#lib/review/definition-form.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning, runs } from '#lib/plugins.ts';
-import { listPeople, tenantAccounts } from '#lib/server/people.ts';
+import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
 import { forbiddenText, section, type Section } from '#lib/api/gate.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { createDefinition, deleteDefinition, type ReviewLimits } from '#lib/api/review.ts';
@@ -46,10 +46,10 @@ export const load: PageServerLoad = async (event) => {
 
 	const client = authedClient(event);
 	const directory = listPeople(client);
-	// The review plugin accepts an escalation only to an account whose home is
-	// the tenant the request acts in, which the session read names. An engine
+	// The review plugin accepts an escalation only to an account of the tenant
+	// the request acts in, which the session read names. An engine
 	// that names none is offered every account and refuses the rest on save.
-	const tenant = user.tenant_id;
+	const tenant = typeof user.tenant_id === 'string' ? Promise.resolve(user.tenant_id) : null;
 	const [definitions, schemas, people, targets] = await Promise.all([
 		section(loadDefinitions(client), DEFINITIONS_FAILED),
 		section(
@@ -57,8 +57,8 @@ export const load: PageServerLoad = async (event) => {
 			SCHEMAS_FAILED,
 		),
 		loadPeople(client, user, true, directory),
-		typeof tenant === 'string'
-			? tenantAccounts(client, directory, Promise.resolve(tenant), runs(plugins, PLUGIN.multitenant))
+		tenant
+			? reviewAccounts(directory, tenant, tenantAccounts(client, directory, tenant, runs(plugins, PLUGIN.multitenant)))
 			: null,
 	]);
 

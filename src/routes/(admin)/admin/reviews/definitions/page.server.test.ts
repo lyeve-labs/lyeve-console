@@ -115,7 +115,7 @@ describe('the escalation picker', () => {
 	beforeEach(() => {
 		engine.get.mockImplementation(async (url: string) => {
 			if (url.startsWith('/api/admin/users?')) return directory;
-			if (url.startsWith('/api/admin/tenant-members/acme?')) {
+			if (/^\/api\/admin\/tenant-members\/(acme|default)\?/.test(url)) {
 				return {
 					members: [
 						{ id: 'ana', email: 'ana@example.com', disabled: false, home: true, roles: ['editor'] },
@@ -146,6 +146,15 @@ describe('the escalation picker', () => {
 			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: 'acme' }, ['review', 'multitenant']),
 		)) as DefinitionsPage;
 		expect(out.targets).toEqual({ ana: 'ana@example.com', cy: 'cy@example.com' });
+	});
+
+	// The review plugin counts an account with no tenant as one of the default
+	// tenant, and the tenancy plugin's member list leaves it out.
+	it('offers the account made at setup in the default tenant', async () => {
+		const out = (await load(
+			eventAs({ id: 'setup', email: 'setup@example.com', roles: ['super_admin'], tenant_id: 'default' }, ['review', 'multitenant']),
+		)) as DefinitionsPage;
+		expect(out.targets).toEqual({ setup: 'setup@example.com', ana: 'ana@example.com', cy: 'cy@example.com' });
 	});
 
 	// A super admin who belongs to no tenant, on an address that maps to none,

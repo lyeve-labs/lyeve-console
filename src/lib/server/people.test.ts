@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, type HttpClient } from '@lyeve-labs/client';
-import { listPeople } from './people';
+import { listPeople, reviewAccounts } from './people';
 
 function client(get: (url: string) => Promise<unknown>): HttpClient {
 	return { get: vi.fn(get) } as unknown as HttpClient;
@@ -26,5 +26,19 @@ describe('listPeople', () => {
 			}),
 		);
 		expect(out).toEqual([]);
+	});
+});
+
+describe('reviewAccounts', () => {
+	const setup = { id: 'setup', email: 'setup@example.com', tenant_id: '' };
+	const ana = { id: 'ana', email: 'ana@example.com', tenant_id: 'default' };
+	const people = Promise.resolve([setup, { id: 'bo', email: 'bo@example.com', tenant_id: 'globex' }]);
+
+	it('adds the accounts of no tenant in the default tenant', async () => {
+		expect(await reviewAccounts(people, Promise.resolve('default'), Promise.resolve([ana]))).toEqual([setup, ana]);
+	});
+
+	it('leaves them out in any other tenant', async () => {
+		expect(await reviewAccounts(people, Promise.resolve('acme'), Promise.resolve([ana]))).toEqual([ana]);
 	});
 });

@@ -59,8 +59,9 @@
 	import { LICENSE_PAGE } from '#lib/api/refusal.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
-	import { describeError } from '#lib/flow/problems.ts';
+	import { describeError, maskedProblem } from '#lib/flow/problems.ts';
 	import type { ProblemItem } from '#lib/components/ProblemsMenu.svelte';
+	import { maskedValueOf } from '#lib/api/masked-value.ts';
 	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
 	import { focusMode } from '#lib/flow/focus.svelte.ts';
@@ -196,6 +197,8 @@
 			// Nodes this instance does not enable are problems on the canvas,
 			// as the save would mark them.
 			if (err instanceof FlowRefusal && err.errors.length > 0) validation = { ok: false, errors: err.errors };
+			const masked = maskedValueOf(err);
+			if (masked) validation = { ok: false, errors: [maskedProblem(masked, JSON.parse(snap) as FlowDefinition)] };
 			// Any other refused validation is not a broken draft. The save reports it.
 		} finally {
 			validating = false;

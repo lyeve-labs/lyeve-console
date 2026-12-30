@@ -887,6 +887,19 @@ describe('content editor load, has_one and has_many entries', () => {
 		expect(inverse.comments).toEqual({ state: 'failed' });
 	});
 
+	// A reload cannot change what the reader's role may read, so the panel is
+	// told the role refused and names the type.
+	it('says the reader\'s role refused the entries of the target type', async () => {
+		const { inverse } = await loadInverse({ ...comments, display_name: 'Comments' }, () => json({ error: 'forbidden' }, 403));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'Comments' });
+	});
+
+	it('says the reader\'s role refused the target type itself', async () => {
+		const { ApiError } = await import('@lyeve-labs/client');
+		const { inverse } = await loadInverse(new ApiError(403, 'forbidden'), () => json({ data: [] }));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'comments' });
+	});
+
 	it('says a target type that could not be read failed', async () => {
 		const { ApiError } = await import('@lyeve-labs/client');
 		const { inverse } = await loadInverse(new ApiError(503, 'down'), () => json({ data: [] }));
@@ -1310,6 +1323,33 @@ describe('content editor load, mentions', () => {
 		} as never)) as { comments: { people: { id: string }[]; mentionable: { id: string }[] } };
 		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
 		expect(out.comments.people.map((p) => p.id)).toEqual(['setup', 'ana', 'bo']);
+	});
+
+	// The review plugin takes an account with no tenant in the default tenant,
+	// and the content plugin still refuses to mention it.
+	it('offers the account made at setup to a review in the default tenant, and not to a mention', async () => {
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/api/admin/users')) return json([{ id: 'setup', email: 'setup@test.invalid', tenant_id: '' }]);
+			if (path.includes('/api/admin/tenant-members/default')) {
+				return json({ members: [{ id: 'ana', email: 'ana@test.invalid', disabled: false, home: true, roles: ['editor'] }], total: 1 });
+			}
+			if (path.includes('/comments')) return json({ data: [] });
+			if (path.includes('/revisions')) return json([]);
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			if (path.includes('/api/admin/workflow') || path.includes('/api/admin/review')) return json({ error: 'not found' }, 404);
+			return json({ ...entry, tenant_id: 'default' });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({
+				user: { id: 'setup', roles: ['super_admin'] },
+				plugins: { state: 'named', running: ['multitenant', 'review'], withheld: [] },
+			}),
+		} as never)) as { comments: { mentionable: { id: string }[] }; review: { people: { id: string }[] } };
+		expect(out.review.people.map((p) => p.id)).toEqual(['setup', 'ana']);
+		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
 	});
 
 	// The directory is one page of every tenant's accounts, oldest first, so a

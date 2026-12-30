@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { describeError } from './problems';
+import { describeError, maskedProblem } from './problems';
 import { fixtureCatalog, joinFlow } from './fixtures';
+
+describe('maskedProblem', () => {
+	const at = (path: string) => describeError(maskedProblem({ message: '', path }, joinFlow), joinFlow, fixtureCatalog, 0);
+
+	it.each([
+		['definition.nodes.0.config.to.0', 'Load orders', 'To has a masked value. Enter the value in full.'],
+		['nodes.1.config.schema', 'Load shipments', 'Schema has a masked value. Enter the value in full.'],
+		['definition.trigger.config.path', 'Trigger', 'Path has a masked value. Enter the value in full.'],
+		['definition.edges.1.label', 'Connection 2', 'Label has a masked value. Enter the value in full.'],
+		['definition.name', 'Flow', 'Name has a masked value. Enter the value in full.'],
+	])('marks the part of the flow that holds %s', (path, where, what) => {
+		expect(at(path)).toMatchObject({ where, what });
+	});
+});
+
+describe('maskedProblem in a list of rows', () => {
+	it('keeps the row and drops the position inside a plain list', () => {
+		expect(maskedProblem({ message: '', path: 'nodes.0.config.rows.2.to.0' }, joinFlow).path).toBe('/config/rows/2/to');
+	});
+});
 
 describe('describeError', () => {
 	it('names the node as its card does and makes the field and the predicate one sentence', () => {

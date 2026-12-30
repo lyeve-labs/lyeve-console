@@ -14,9 +14,9 @@ import { runs } from '#lib/plugins.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
 import { addReleaseItem } from '#lib/api/content-releases.ts';
-import { createTranslation, translationInput, updateTranslation, type TranslationStatus } from '#lib/api/localization.ts';
+import { createTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
-import { listPeople, tenantAccounts } from '#lib/server/people.ts';
+import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
@@ -220,7 +220,7 @@ export const load: PageServerLoad = async (event) => {
 	// by then is an unhandled one. The entry's own failure is reported below.
 	const tenant = entry.then((e) => e.tenant_id).catch(() => '');
 	// One read of the tenant's accounts serves the mention list and the review
-	// picker, which offer no one else.
+	// picker.
 	const own = tenantAccounts(client, people, tenant, runs(plugins, PLUGIN.multitenant));
 
 	const [schemaDef, item, typeAccess, entryLinks, revisionList, localization, review, comments, releases] = await Promise.all([
@@ -242,7 +242,7 @@ export const load: PageServerLoad = async (event) => {
 		listRevisions(client, params.id, fields),
 		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
-			r ? { ...r, people: await own, named: await people } : null,
+			r ? { ...r, people: await reviewAccounts(people, tenant, own), named: await people } : null,
 		),
 		// A read that throws is a failed read, so each panel stays on the entry
 		// and says so. Only a build without the plugin leaves a panel off.
@@ -410,8 +410,8 @@ export const actions: Actions = {
 				// The localization plugin refuses a new translation with no title,
 				// so a title left empty saves the source title as it is now. The
 				// panel says so beside the empty box.
-				if (!input.title?.trim()) {
-					const source = await client.get<{ title?: string }>(`/api/admin/content/${encodeURIComponent(params.id)}`);
+				if (!input.title) {
+					const source = await client.get<Pick<TranslationInput, 'title'>>(`/api/admin/content/${encodeURIComponent(params.id)}`);
 					if (source?.title) input.title = source.title;
 				}
 				await createTranslation(client, params.id, locale, input);

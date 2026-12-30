@@ -84,6 +84,15 @@ describe('release actions', () => {
 		expect(out.data.conflicts).toEqual(conflicts);
 	});
 
+	it.each([
+		['published', true],
+		['publishing', false],
+		['failed', false],
+	])('reports a release that came back %s as published: %s', async (status, published) => {
+		engine.post.mockResolvedValue({ ...release, status });
+		expect(await actions.publish(event())).toEqual({ published });
+	});
+
 	it('schedules at the UTC instant the browser sent', async () => {
 		engine.post.mockResolvedValue(release);
 		await actions.schedule(event({ publish_at: '2027-01-02T03:04:00.000Z' }));
