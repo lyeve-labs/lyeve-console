@@ -49,6 +49,17 @@ describe('providers', () => {
 		expect(text).not.toContain('circuit breaker on each');
 	});
 
+	it('calls a provider healthy only when a circuit breaker watches it', () => {
+		const row = (name: string, kind: string, circuit_enabled: boolean) => ({ name, kind, priority: 0, enabled: true, circuit_state: 'closed', circuit_enabled });
+		render(CachePage, {
+			props: props({ providersLicensed: true, providers: [row('memory-0', 'inmemory', false), row('redis-1', 'redis', false), row('redis-2', 'redis', true)] }),
+		});
+		const circuit = (name: string) => screen.getByText(name).closest('tr')?.querySelectorAll('td')[1].textContent?.trim();
+		expect(circuit('memory-0')).toBe('No circuit breaker');
+		expect(circuit('redis-1')).toBe('Circuit breaker off');
+		expect(circuit('redis-2')).toBe('Healthy');
+	});
+
 	it('names the license for a networked provider it does not include', () => {
 		const { container } = render(CachePage, {
 			props: props({ inactive: [{ name: 'redis-0', kind: 'redis', priority: 0, reason: 'networked_unavailable' }] }),

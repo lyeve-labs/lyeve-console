@@ -53,6 +53,8 @@ export interface CacheProvider {
 	enabled: boolean;
 	/** Reported by the metrics route rather than the config route. */
 	circuit_state?: string;
+	/** Whether a circuit breaker watches the provider. An older engine does not say. */
+	circuit_enabled?: boolean;
 	hits?: number;
 	misses?: number;
 }
@@ -261,18 +263,27 @@ export function fullness(stats: CacheStats | null): number | null {
 	return Math.min(1, stats.entries / stats.max_size);
 }
 
-export type CircuitState = 'closed' | 'open' | 'half-open' | 'unknown';
+export type CircuitState = 'closed' | 'open' | 'half-open' | 'off' | 'none' | 'unknown';
 
+/**
+ * What the circuit says about a provider. Without a breaker it stays closed
+ * even while the provider fails, so closed counts only when the engine says
+ * that a breaker watches. The in-memory provider never has one.
+ */
 export function circuitState(provider: CacheProvider): CircuitState {
+	if (provider.kind === 'inmemory') return 'none';
+	if (provider.circuit_enabled === false) return 'off';
 	const raw = (provider.circuit_state ?? '').toLowerCase().replace('_', '-');
-	if (raw === 'open' || raw === 'closed' || raw === 'half-open') return raw;
-	return 'unknown';
+	if (raw === 'open' || raw === 'half-open') return raw;
+	return raw === 'closed' && provider.circuit_enabled ? 'closed' : 'unknown';
 }
 
 export const CIRCUIT_LABELS: Readonly<Record<CircuitState, string>> = {
 	closed: 'Healthy',
 	open: 'Taken out of use after failures',
 	'half-open': 'Testing whether it recovered',
+	off: 'Circuit breaker off',
+	none: 'No circuit breaker',
 	unknown: 'Not reported',
 };
 
