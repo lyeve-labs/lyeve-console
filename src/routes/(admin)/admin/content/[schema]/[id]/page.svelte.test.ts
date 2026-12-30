@@ -1280,6 +1280,21 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(await postEntry()).not.toHaveBeenCalled();
 	});
 
+	it('posts no change to links the page could not read, although an earlier save tried one', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		const form = saveForm();
+		const formData = new FormData(form);
+		const after = (await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData, formElement: form })) as After;
+		await after({ result: { type: 'failure', status: 400, data: { triedLinks: { tags: { add: [], remove: ['t1'] } } } } as never, update: async () => {} });
+		await rerender({ data: failed(), form: null });
+		const posted = () => JSON.parse((document.querySelector('input[name="m2m_relations"]') as HTMLInputElement).value);
+		expect(posted()).toEqual({});
+		expect(await postEntry()).toHaveBeenCalled();
+		await rerender({ data: tagged(), form: null });
+		expect(posted()).toEqual({ tags: { add: [], remove: ['t1'] } });
+	});
+
 	it('drops the translation text of the entry the reader left', async () => {
 		const none = { ...localization, translations: [] };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization: none }), form: null } });

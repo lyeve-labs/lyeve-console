@@ -223,16 +223,18 @@
 	const translationsUnsaved = $derived(!!data.localization && translationsDirty);
 	guardUnsaved({ dirty: () => dirty || translationsUnsaved });
 	// A field whose links could not be read has nothing to compare with, and
-	// the page says a save leaves its links as they are.
+	// the page says a save leaves its links as they are, so none of its changes
+	// are sent, not even one an earlier save tried.
+	const linksRead = (name: string) => !(data.linksFailed ?? []).includes(name);
 	let m2mRelations = $derived(
 		JSON.stringify(
 			settleLinks(
 				changedLinks(
-					userFields.filter((f) => !(data.linksFailed ?? []).includes(f.name)),
+					userFields.filter((f) => linksRead(f.name)),
 					buildFromData(userFields, data.item?.data ?? {}),
 					formValues,
 				),
-				triedLinks,
+				Object.fromEntries(Object.entries(triedLinks).filter(([name]) => linksRead(name))),
 				formValues,
 			),
 		),
