@@ -3,6 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaField } from '@lyeve-labs/client';
 import type { Translation } from '#lib/api/localization.ts';
+import { BUSY, OUTAGE } from '#lib/outage.ts';
+const served = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ refreshAll: served.refreshAll }));
+
 import TranslationsPanel from './TranslationsPanel.svelte';
 
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>() }));
@@ -155,10 +159,29 @@ describe('TranslationsPanel', () => {
 		expect(screen.getByRole('link', { name: 'locales' }).classList).toContain('underline');
 	});
 
-	it('says so when the plugin is entitled and not answering', () => {
-		mount([], { unavailable: true });
-		expect(screen.getByText('Could not load translations')).toBeTruthy();
+	it('names the plugin only when it does not run', () => {
+		mount([], { gate: { state: 'absent' } });
+		expect(screen.getByText('The localization plugin is not running on this engine, so translations are not available.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 		expect(screen.queryByRole('tab')).toBeNull();
+	});
+
+	it.each([
+		['an outage', { state: 'unavailable' }, 'The engine is unavailable, so translations did not load. Try again in a moment.'],
+		['a failed read', { state: 'error', message: 'Could not load translations.' }, 'Could not load translations.'],
+		['a refusal for the rate', { state: 'busy' }, BUSY.body],
+	])('says %s in its own words and offers another try', (_, gate, sentence) => {
+		mount([], { gate });
+		expect(screen.getByText(sentence)).toBeTruthy();
+		expect(screen.queryByText(/plugin is not running/)).toBeNull();
+		expect(screen.getByRole('button', { name: OUTAGE.action })).toBeTruthy();
+		expect(screen.queryByText(/has not been saved/)).toBeNull();
+	});
+
+	it('says a refused role in the console\'s words, with no second try', () => {
+		mount([], { gate: { state: 'forbidden' } });
+		expect(screen.getByText('Your role cannot open translations. Ask a super admin if you need it.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: OUTAGE.action })).toBeNull();
 	});
 });
 
@@ -347,6 +370,42 @@ describe('TranslationsPanel after a write', () => {
 		await (await save('redirect', () => rerender({ translations: [row('de', 'draft', 'Hallo')] })))();
 		expect(box('de').value).toBe('Hallo');
 		await open('fr');
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	const failed = { translations: [], gate: { state: 'unavailable' as const } };
+
+	it('says that typed text is kept while the translations are unread, and reads the page again without leaving it', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(null)));
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		await rerender(failed);
+		expect(screen.getByText('The text you typed is kept on this page, but it has not been saved.')).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: OUTAGE.action }));
+		await vi.waitFor(() => expect(served.refreshAll).toHaveBeenCalledOnce());
+		await rerender({ translations: [row('fr', 'draft', 'Bonjour')], gate: null });
+		expect(box('fr').value).toBe('Salut');
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the open tab and the other language through a save whose reload failed', async () => {
+		const { rerender } = mount([]);
+		await type('fr', 'Bonjour');
+		await open('de');
+		await type('de', 'Hallo');
+		await (await save('redirect', () => rerender(failed)))();
+		await rerender({ translations: [row('de', 'draft', 'Hallo')], gate: null });
+		expect(box('de').value).toBe('Hallo');
+		await open('fr');
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('fills an emptied box with the stored title once a read works again, although nothing changed', async () => {
+		const stored = [row('fr', 'draft', 'Bonjour')];
+		const { rerender } = mount(stored);
+		await type('fr', '');
+		await (await save('redirect', () => rerender(failed)))();
+		await rerender({ translations: stored, gate: null });
 		expect(box('fr').value).toBe('Bonjour');
 	});
 

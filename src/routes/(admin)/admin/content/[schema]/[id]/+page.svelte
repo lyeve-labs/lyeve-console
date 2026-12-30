@@ -548,7 +548,7 @@
 						fields={userFields}
 						locales={data.localization.locales}
 						translations={data.localization.translations}
-						unavailable={data.localization.unavailable}
+						gate={data.localization.gate}
 						error={translationError?.message}
 						errorLocale={translationError?.locale}
 						readOnly={!canUpdate}

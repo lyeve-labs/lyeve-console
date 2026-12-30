@@ -63,7 +63,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 const localization = {
 	locales: { default_locale: 'en', enabled_locales: ['en', 'fr'], fallback_chain: [] },
 	translations: [{ locale: 'fr', title: 'Un', body: { title: 'Un' }, translation_status: 'outdated' }],
-	unavailable: false,
+	gate: null,
 };
 
 describe('content entry editor, translations', () => {
@@ -1167,7 +1167,7 @@ describe('content entry editor, leaving with unsaved edits', () => {
 	});
 
 	it('keeps typed translation text while a reload could not read the translations', async () => {
-		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], gate: { state: 'unavailable' } };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
 		const title = () => document.getElementById('translation-fr-title') as HTMLInputElement;
 		await rerender({ data: data({ localization: unread }), form: null });
@@ -1182,7 +1182,7 @@ describe('content entry editor, leaving with unsaved edits', () => {
 	});
 
 	it('does not carry typed translation text to another entry whose translations could not be read', async () => {
-		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], unavailable: true };
+		const unread = { locales: { default_locale: '', enabled_locales: [], fallback_chain: [] }, translations: [], gate: { state: 'unavailable' } };
 		const { rerender } = render(EntryPage, { props: { data: data({ localization }), form: null } });
 		await fireEvent.input(document.getElementById('translation-fr-title') as HTMLInputElement, { target: { value: 'Une' } });
 		await rerender({ data: data({ localization: unread, item: { ...data().item, id: 'e2' } }), form: null });

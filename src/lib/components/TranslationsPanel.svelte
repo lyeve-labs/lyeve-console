@@ -2,7 +2,7 @@
 	import { Alert, Badge, Button, Card, Label, SectionHeading, Tabs, type StatusTone } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
-	import { tracked } from '#lib/forms.svelte.ts';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
@@ -16,6 +16,9 @@
 		type Translation,
 		type TranslationStatus,
 	} from '#lib/api/localization.ts';
+	import type { Gate } from '#lib/api/gate.ts';
+	import { BUSY, OUTAGE, outageFor } from '#lib/outage.ts';
+	import GateNotice from './GateNotice.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import FieldCell from './FieldCell.svelte';
 	import { ICON } from '#lib/icon.ts';
@@ -27,7 +30,7 @@
 		fields,
 		locales,
 		translations,
-		unavailable = false,
+		gate = null,
 		error = null,
 		errorLocale = '',
 		readOnly = false,
@@ -38,8 +41,8 @@
 		fields: SchemaField[];
 		locales: LocalePreferences;
 		translations: Translation[];
-		/** The plugin is entitled and did not answer. */
-		unavailable?: boolean;
+		/** Why the translations were not read, or null when they were. */
+		gate?: Gate | null;
 		/** The last action's refusal, shown under the locale it was about. */
 		error?: string | null;
 		errorLocale?: string;
@@ -106,9 +109,13 @@
 	let filledEntry = entryId;
 	// A reload that could not read this entry's translations brings none, so
 	// the boxes wait for one that can.
-	const unread = () => unavailable && entryId === filledEntry;
+	const unread = () => gate !== null && entryId === filledEntry;
+	// A fill that had to wait. The read that works next can bring the version
+	// already shown, which alone would fill nothing.
+	let owed = false;
 	function fill() {
-		if (unread()) return;
+		owed = unread();
+		if (owed) return;
 		const stored = seed();
 		const current = untrack(() => $state.snapshot(draft.values));
 		const now = written(current);
@@ -126,16 +133,34 @@
 	// Before the draw, because a box needs its value when it first shows.
 	$effect.pre(() => {
 		const v = version();
-		if (v === draft.version || unread()) return;
+		if (unread() || (v === draft.version && !owed)) return;
 		draft.version = v;
 		fill();
 	});
 	$effect(() => {
-		dirty = !readOnly && JSON.stringify(texts) !== JSON.stringify(written(unavailable ? filled : seed()));
+		dirty = !readOnly && JSON.stringify(texts) !== JSON.stringify(written(gate ? filled : seed()));
 	});
 	$effect(() => {
-		if (!unavailable && !targets.includes(draft.active)) draft.active = firstTab();
+		if (!gate && !targets.includes(draft.active)) draft.active = firstTab();
 	});
+
+	// The states a second read can clear. The notice every page shares retries
+	// with a link, and following one asks to discard the text typed here.
+	const retry = $derived.by(() => {
+		if (gate?.state === 'unavailable') return { tone: 'warn' as const, title: OUTAGE.title, body: outageFor('translations did not load') };
+		if (gate?.state === 'busy') return { tone: 'warn' as const, title: BUSY.title, body: BUSY.body };
+		if (gate?.state === 'error') return { tone: 'danger' as const, title: undefined, body: gate.message };
+		return null;
+	});
+	let retrying = $state(false);
+	async function readAgain() {
+		retrying = true;
+		try {
+			await reloadIfServed();
+		} finally {
+			retrying = false;
+		}
+	}
 
 	function current(locale: string): Translation | undefined {
 		return byLocale.get(locale);
@@ -229,10 +254,24 @@
 	{/snippet}
 
 	<div class="flex flex-col gap-4" data-testid="translations-panel">
-		{#if unavailable}
-			<Alert tone="warn" title="Could not load translations">
-				The localization plugin is not running on this engine, so translations are not available.
-			</Alert>
+		{#if gate}
+			{#if retry}
+				<Alert tone={retry.tone} title={retry.title}>
+					<p>{retry.body}</p>
+					<div class="mt-3">
+						<Button variant="secondary" size="sm" type="button" loading={retrying} onclick={readAgain}>{OUTAGE.action}</Button>
+					</div>
+				</Alert>
+			{:else}
+				<GateNotice
+					{gate}
+					title="Translations"
+					absent="The localization plugin is not running on this engine, so translations are not available."
+				/>
+			{/if}
+			{#if dirty}
+				<p class="text-sm text-muted">The text you typed is kept on this page, but it has not been saved.</p>
+			{/if}
 		{:else if targets.length === 0}
 			<p class="text-sm text-muted">
 				No locales to translate into yet. Enable one under
