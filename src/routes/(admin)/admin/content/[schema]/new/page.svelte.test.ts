@@ -150,6 +150,10 @@ describe('new entry, a content type changed while the form is open', () => {
 		// A reload brings new data and leaves the form result as it was.
 		await rerender({ data: grown });
 		expect(input('title').value).toBe('Draft two');
+		// The next create answers with a result of its own, which clears again.
+		await rerender({ form: null });
+		await rerender({ form: { createdUnreadable: 'Entry created.' } as never });
+		expect(input('title').value).toBe('');
 	});
 
 	it('starts over with the added field after a create the reader cannot open', async () => {
