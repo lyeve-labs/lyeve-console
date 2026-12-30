@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole. The palette and the node inspector spell plugin names the way people write them, such as AI, GraphQL and gRPC.
 - On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.
 - The header shows the database status as a small icon that names its state on hover and keyboard focus, in place of a green Database synced label.
+- After an erasure on the Privacy requests page, a message that stays until you close it or erase again lists records to check by hand, such as audit log entries whose account cannot be read. It needs a later engine release than 0.70.0.
 
 ### Fixed
 
