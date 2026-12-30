@@ -95,8 +95,15 @@
 		eraseResult?.complete === false && (eraseResult.failed ?? []).length === 0
 	);
 	// What only a person can judge. It comes beside any outcome, a complete one
-	// included, whose own message clears itself.
-	const eraseWarnings = $derived(eraseResult?.warnings ?? []);
+	// included, whose own message clears itself. The three forms here share one
+	// answer, so the last erasure is kept: exporting the subject to see what is
+	// left would take its warnings away before they were read.
+	let lastErasure: HeldErasure | null = null;
+	const warnedErasure = $derived.by(() => {
+		lastErasure = eraseResult ?? lastErasure;
+		return lastErasure;
+	});
+	const eraseWarnings = $derived(warnedErasure?.warnings ?? []);
 
 	const exportJson = $derived(exportResult ? JSON.stringify(exportResult, null, 2) : '');
 	const exportHref = $derived(
@@ -305,19 +312,22 @@
 			</Alert>
 		{/if}
 
-		{#if eraseResult && eraseWarnings.length > 0}
-			<!-- Stays until dismissed: the reader has records to check by hand. -->
-			<Alert tone="warn" title="Some records need a manual check" dismissible>
-				<p>
-					Check whether these are about <span class="font-mono text-xs">{eraseResult.identifier}</span>. Running
-					the erasure again does not change them.
-				</p>
-				<ul class="mt-2 list-disc pl-5 text-xs">
-					{#each eraseWarnings as warning (warning)}
-						<li>{warning}</li>
-					{/each}
-				</ul>
-			</Alert>
+		{#if warnedErasure && eraseWarnings.length > 0}
+			<!-- Stays until dismissed: the reader has records to check by hand. The
+			     key opens it again for the next erasure once it was dismissed. -->
+			{#key warnedErasure}
+				<Alert tone="warn" title="Some records need a manual check" dismissible>
+					<p>
+						Check these by hand for data about
+						<span class="font-mono text-xs">{warnedErasure.identifier}</span>.
+					</p>
+					<ul class="mt-2 list-disc pl-5 text-xs">
+						{#each eraseWarnings as warning (warning)}
+							<li>{warning}</li>
+						{/each}
+					</ul>
+				</Alert>
+			{/key}
 		{/if}
 	</section>
 
