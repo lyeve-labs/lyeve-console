@@ -68,6 +68,7 @@
 	import { addField, addRelation, firstFieldRows } from './parts/schema-fields';
 	import { progressive } from '#lib/progressive.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
+	import { UNCONFIRMED } from '#lib/outage.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The schema plugin says whether this install draws the canvas and saves
@@ -442,7 +443,7 @@
 					if (d.version) saved.version = d.version;
 				}
 			} else if (result.type === 'error') {
-				saveError = 'Could not save the content type. Try again.';
+				saveError = UNCONFIRMED;
 			}
 		};
 	};

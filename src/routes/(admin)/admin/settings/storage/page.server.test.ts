@@ -150,7 +150,7 @@ describe('creating a provider', () => {
 			providerError: 'region must be 1 to 32 lower-case letters, digits and hyphens for s3 providers',
 		});
 		const down = engine(S3, { reply: OUTAGE });
-		expect(((await actions.create(down.event)) as Failure).data).toEqual({ action: 'create', providerError: 'Could not create the provider. Try again.' });
+		expect(((await actions.create(down.event)) as Failure).data).toEqual({ action: 'create', providerError: 'Check whether your change was saved, then try again.' });
 	});
 });
 
@@ -175,7 +175,7 @@ describe('saving a provider', () => {
 		const refused = engine({ id: 'p1', ...S3 }, { reply: json({ error: 'invalid provider ID', code: 'bad_request' }, 400) });
 		expect(((await actions.update(refused.event)) as Failure).data).toEqual({ action: 'update', providerError: 'invalid provider ID' });
 		const down = engine({ id: 'p1', ...S3 }, { reply: OUTAGE });
-		expect(((await actions.update(down.event)) as Failure).data).toEqual({ action: 'update', providerError: 'Could not save the provider. Try again.' });
+		expect(((await actions.update(down.event)) as Failure).data).toEqual({ action: 'update', providerError: 'Check whether your change was saved, then try again.' });
 	});
 });
 
@@ -190,6 +190,6 @@ describe('removing a provider', () => {
 		const refused = engine({ id: 'p1' }, { reply: json({ error: 'failed to delete provider', code: 'not_found' }, 404) });
 		expect(((await actions.delete(refused.event)) as Failure).data).toEqual({ error: 'failed to delete provider' });
 		const down = engine({ id: 'p1' }, { reply: OUTAGE });
-		expect(((await actions.delete(down.event)) as Failure).data).toEqual({ error: 'Could not delete the provider. Try again.' });
+		expect(((await actions.delete(down.event)) as Failure).data).toEqual({ error: 'Check whether your change was saved, then try again.' });
 	});
 });

@@ -125,7 +125,7 @@ describe('saving the default weights', () => {
 		const { event, calls } = actionEvent(weights, { 'GET /api/admin/search/ranking': () => json({ error: 'down' }, 503) });
 
 		const out = (await actions.ranking(event)) as Failure;
-		expect(out.data.rankingError).toBe('Could not save the weights. Try again.');
+		expect(out.data.rankingError).toBe('Check whether your change was saved, then try again.');
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
 	});
 
@@ -166,7 +166,7 @@ describe('the public schemas', () => {
 			'PUT /api/admin/search/public-schemas': () => json({ error: 'pq: connection refused' }, 503),
 		});
 
-		expect(((await actions.publicSchemas(event)) as Failure).data.publicError).toBe('Could not save the public content types. Try again.');
+		expect(((await actions.publicSchemas(event)) as Failure).data.publicError).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -221,7 +221,7 @@ describe('the rule of a public content type', () => {
 			'PUT /api/admin/search/public-schemas/comments/rule': () => json({ error: 'pq: connection refused' }, 503),
 		});
 
-		expect(((await actions.publicRule(e)) as Failure).data.error).toBe('Could not save the rule. Try again.');
+		expect(((await actions.publicRule(e)) as Failure).data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -244,7 +244,7 @@ describe('rebuilding the index', () => {
 		authz.roles = ['super_admin'];
 		const { event } = actionEvent({}, { 'POST /api/admin/search/reindex': () => json({ error: 'pq: down' }, 503) });
 
-		expect(((await actions.reindex(event)) as Failure).data.reindexError).toBe('Could not rebuild the index. Try again.');
+		expect(((await actions.reindex(event)) as Failure).data.reindexError).toBe('Check whether the index was rebuilt, then try again.');
 	});
 
 	it('refuses an admin before it reaches the plugin', async () => {

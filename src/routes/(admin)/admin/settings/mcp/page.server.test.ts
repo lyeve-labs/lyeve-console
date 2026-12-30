@@ -161,7 +161,7 @@ describe('MCP settings writes', () => {
 
 	it('gives a failed role save its own sentence and never the engine text', async () => {
 		const { event } = actionEvent({}, { '/api/admin/mcp/settings': () => json({ error: 'pq: deadlock' }, 503) });
-		expect(await actions.roles(event)).toMatchObject({ data: { error: 'Could not save the roles. Try again.' } });
+		expect(await actions.roles(event)).toMatchObject({ data: { error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('allows the named agent again', async () => {
@@ -194,6 +194,6 @@ describe('MCP settings writes', () => {
 
 	it('gives a failed disconnect its own sentence and never the engine text', async () => {
 		const { event } = actionEvent({ kind: 'session', credential: 'u1' }, { '/api/admin/mcp/settings/agents/': () => json({ error: 'pq: deadlock' }, 503) });
-		expect(await actions.disconnect(event)).toMatchObject({ data: { error: 'Could not disconnect the agent. Try again.' } });
+		expect(await actions.disconnect(event)).toMatchObject({ data: { error: 'Check whether your change was saved, then try again.' } });
 	});
 });

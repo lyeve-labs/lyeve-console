@@ -158,7 +158,7 @@ describe('mfa verify and disable', () => {
 	it('never shows a server failure body', async () => {
 		const { ev } = event({ '/api/admin/mfa/totp/disable': { status: 500, body: { error: 'pq: relation missing' } } }, { code: '123456' });
 		const r = (await actions.disable(ev)) as { data: Record<string, unknown> };
-		expect(r.data.error).toBe('Could not turn off two-factor authentication. Try again.');
+		expect(r.data.error).toBe('Check whether two-factor authentication is off, then try again.');
 	});
 });
 

@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient, requireUser } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { section, type Section } from '#lib/api/gate.ts';
@@ -111,7 +111,7 @@ export const actions: Actions = {
 			const out = await previewTemplate(authedClient(event), key, SAMPLE_VARS);
 			return { preview: { key, subject: out.subject } };
 		} catch (err) {
-			return tagged('preview', actionFailure(err, 'Could not render the template. Check the body for an unclosed tag or a misspelled variable.'));
+			return tagged('preview', readOnlyFailure(err, 'Could not render the template. Check the body for an unclosed tag or a misspelled variable.'));
 		}
 	},
 };

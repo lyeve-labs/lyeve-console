@@ -347,11 +347,14 @@ export const actions: Actions = {
 			// The engine runs the queue in order and takes a statement that fails
 			// off it. One that does not list those leaves the reader to look for
 			// it in the history.
+			const failed = listsFailed
+				? 'If one of them failed, it is listed below.'
+				: 'A statement that failed is no longer in the queue. Look for it in the History tab of its content type.';
 			return actionFailure(
 				err,
-				listsFailed
-					? 'Could not finish applying the migrations. If one of them failed, it is listed below.'
-					: 'Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.'
+				`Could not finish applying the migrations. ${failed}`,
+				400,
+				`Check whether the migrations ran, then try again. ${failed}`,
 			);
 		}
 

@@ -91,7 +91,7 @@ export const actions: Actions = {
 				if (tag) await flushTag(client, tag);
 				else await flushAll(client);
 			} catch (err) {
-				return actionFailure(err, 'Could not flush the cache. Try again.');
+				return actionFailure(err, 'Could not flush the cache. Try again.', 400, 'Check whether the cache was flushed, then try again.');
 			}
 			return { flushed: tag || 'everything' };
 		},

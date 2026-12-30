@@ -96,7 +96,7 @@ export const actions: Actions = {
 			try {
 				await releaseKey(client, key);
 			} catch (err) {
-				return actionFailure(err, 'Could not release the key. Try again.');
+				return actionFailure(err, 'Could not release the key. Try again.', 400, 'Check whether the key was released, then try again.');
 			}
 			return { released: key };
 		},

@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { actionError, readOnlyError, readOnlyFailure } from '#lib/server/action-error.ts';
 import { refusalOf, refusalText } from '#lib/api/refusal.ts';
 import {
 	MIN_PASSPHRASE,
@@ -36,7 +36,7 @@ function syncFailure(err: unknown, mode: Mode, fallback: string) {
 	const refused = refusalOf(err);
 	if (refused) return fail(402, { scope: 'sync' as const, mode, error: refusalText(refused), refused });
 	const status = err && typeof err === 'object' && 'status' in err && typeof err.status === 'number' ? err.status : 502;
-	return fail(status, { scope: 'sync' as const, mode, error: actionError(err, fallback) });
+	return fail(status, { scope: 'sync' as const, mode, error: mode === 'apply' ? actionError(err, fallback, 'Check whether the bundle was applied, then try again.') : readOnlyError(err, fallback) });
 }
 
 /** Reads the bundle form, or answers the failure the page shows for it. */
@@ -83,7 +83,7 @@ export const actions: Actions = {
 				sections: Object.keys(bundle.sections ?? {}),
 			};
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not export the configuration. Try again.');
+			const failed = readOnlyFailure(err, 'Could not export the configuration. Try again.');
 			return fail(failed.status, { ...failed.data, scope: 'export' as const });
 		}
 	},

@@ -144,6 +144,6 @@ describe('config sync diff and apply', () => {
 		engine.post.mockRejectedValue(new Error('socket hang up'));
 		const out = (await actions.apply(event(sync))) as { status: number; data: Record<string, unknown> };
 		expect(out.status).toBe(502);
-		expect(out.data.error).toContain('Nothing was written');
+		expect(out.data.error).toContain('Check whether the bundle was applied, then try again.');
 	});
 });

@@ -168,7 +168,7 @@ describe('removing an address entry', () => {
 	it('keeps an outage body off the page', async () => {
 		api.deleteAddressEntry.mockRejectedValue(new ApiError(503, 'dial tcp: connection refused'));
 		expect(await actions.deleteAddress(formEvent({ id: 'a1' }))).toMatchObject({
-			data: { action: 'deleteAddress', error: 'Could not remove the entry. Try again.' },
+			data: { action: 'deleteAddress', error: 'Check whether your change was saved, then try again.' },
 		});
 	});
 

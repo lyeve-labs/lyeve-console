@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { actionError, actionFailure, readOnlyFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import {
@@ -65,7 +65,7 @@ export const actions: Actions = {
 			}
 			return { tested: id };
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not test the provider. Try again.');
+			const failed = readOnlyFailure(err, 'Could not test the provider. Try again.');
 			return fail(failed.status, failed.data);
 		}
 	},

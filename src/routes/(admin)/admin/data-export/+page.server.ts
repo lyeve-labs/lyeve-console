@@ -36,7 +36,7 @@ function startError(err: unknown): string {
 		const said = (err.body as { error?: unknown } | undefined)?.error;
 		if (said === EXPORTS_BUSY) return 'Too many exports are running. Wait for one to finish, then start this one.';
 	}
-	return actionError(err, 'Could not start the export. Try again.');
+	return actionError(err, 'Could not start the export. Try again.', 'Check whether the export is in the list, then try again.');
 }
 
 const DEFAULT_LIMIT = 50;
@@ -123,7 +123,7 @@ export const actions: Actions = {
 			await cancelJob(client, id);
 			return { canceled: id };
 		} catch (err) {
-			return tagged('cancel', actionFailure(err, 'Could not cancel the export. Try again.'));
+			return tagged('cancel', actionFailure(err, 'Could not cancel the export. Try again.', 400, 'Check whether the export was canceled, then try again.'));
 		}
 	},
 

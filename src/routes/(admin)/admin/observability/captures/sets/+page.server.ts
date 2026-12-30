@@ -83,7 +83,7 @@ export const actions: Actions = {
 						needsWrites: id,
 					});
 				}
-				return actionFailure(err, 'Could not replay the set. Try again.');
+				return actionFailure(err, 'Could not replay the set. Try again.', 400, 'Check whether the requests ran again, then try again.');
 			}
 		},
 	),

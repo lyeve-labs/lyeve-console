@@ -2,7 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { asked } from '#lib/server/asked.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { section } from '#lib/api/gate.ts';
@@ -20,6 +20,8 @@ import { ORGANIZATIONS_ABSENT, ORGANIZATION_ADMINS, ORGANIZATION_GONE, openedBy 
 const DEFAULT_LIMIT = 50;
 /** The most rows the engine puts in one page. It cuts a larger request short without saying so. */
 const MAX_LIMIT = 500;
+
+const ADD_FAILED = 'Could not add the account. Try again.';
 
 export const load: PageServerLoad = async (event) => {
 	const user = openedBy(await loadUser(event));
@@ -48,7 +50,6 @@ export const actions: Actions = {
 		const email = String((await event.request.formData()).get('email') ?? '').trim();
 		if (!email) return refusedEmail(400, 'Enter an email address.');
 		const client = authedClient(event);
-		const failed = (err: unknown) => tagged('add', actionFailure(err, 'Could not add the account. Try again.'));
 		const missing = user.roles.includes('super_admin')
 			? 'No account in this tenant uses this address.'
 			: 'No member of your sites uses this address. Ask a super admin to add any other account.';
@@ -60,7 +61,7 @@ export const actions: Actions = {
 			await addToOrganization(client, event.params.id, found[0]);
 			return;
 		} catch (err) {
-			if (!(err instanceof ApiError && err.status === 404)) return failed(err);
+			if (!(err instanceof ApiError && err.status === 404)) return tagged('add', actionFailure(err, ADD_FAILED));
 		}
 		// The engine answers 404 for an account outside the tenant and for an
 		// organization deleted meanwhile, so a second read tells which.
@@ -68,7 +69,8 @@ export const actions: Actions = {
 			if (await findOrganization(client, event.params.id)) return refusedEmail(404, missing);
 			return fail(404, { action: 'add', error: ORGANIZATION_GONE });
 		} catch (err) {
-			return failed(err);
+			// The engine refused the add already, so nothing can have changed.
+			return tagged('add', readOnlyFailure(err, ADD_FAILED));
 		}
 	},
 

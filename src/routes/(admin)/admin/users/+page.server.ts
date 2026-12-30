@@ -296,7 +296,7 @@ export const actions: Actions = {
 		} catch (err) {
 			// The drawer posts only the enable on its next try, so the roles
 			// are not sent twice.
-			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400);
+			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400, 'The roles were saved. Check whether the account is enabled, then try again.');
 			return fail(failed.status, { ...failed.data, action: 'approve', rolesSaved: true });
 		}
 	},

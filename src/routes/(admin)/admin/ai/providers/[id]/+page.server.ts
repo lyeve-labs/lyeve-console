@@ -59,7 +59,7 @@ export const actions: Actions = {
 			const models = await listModels(authedClient(event), event.params.id);
 			return { scope: 'models', models };
 		} catch (err) {
-			return fail(400, { scope: 'models', error: aiActionError(err, couldNotLoad('the models from this provider')) });
+			return fail(400, { scope: 'models', error: aiActionError(err, couldNotLoad('the models from this provider'), 'admin', couldNotLoad('the models from this provider')) });
 		}
 	},
 
@@ -71,7 +71,7 @@ export const actions: Actions = {
 			const capabilities = await getCapabilities(authedClient(event), event.params.id, model);
 			return { scope: 'capabilities', capabilities };
 		} catch (err) {
-			return fail(400, { scope: 'capabilities', error: aiActionError(err, couldNotLoad('the capabilities')) });
+			return fail(400, { scope: 'capabilities', error: aiActionError(err, couldNotLoad('the capabilities'), 'admin', couldNotLoad('the capabilities')) });
 		}
 	},
 };

@@ -147,6 +147,6 @@ describe('cache circuit reset', () => {
 		api.resetCircuit.mockRejectedValue(new TypeError('fetch failed'));
 		const out = (await actions.resetCircuit(formEvent({ name: 'redis-1' }))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not reset the circuit. Try again.');
+		expect(out.data.error).toBe('Check whether the circuit was reset, then try again.');
 	});
 });

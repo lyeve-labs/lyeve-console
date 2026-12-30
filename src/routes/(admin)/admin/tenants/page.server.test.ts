@@ -481,16 +481,17 @@ describe('admin/tenants update, toggle and delete', () => {
 
 	it('keeps driver text out of an outage on delete', async () => {
 		const result = await actions.delete(writeEvent({ id: 't1', password: 'mine' }, () => json({ error: 'pq: connection refused' }, 503)));
-		expect(result).toEqual({ status: 400, data: { action: 'delete', error: 'Could not delete the tenant. Try again.' } });
+		expect(result).toEqual({ status: 400, data: { action: 'delete', error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('names the direction of a toggle that failed', async () => {
-		const outage = () => json({ error: 'pq: connection refused' }, 503);
-		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'true' }, outage))).toEqual({
+		// A 4xx with no code came from a proxy, so the engine changed nothing.
+		const refused = () => json({ error: 'Request Entity Too Large' }, 413);
+		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'true' }, refused))).toEqual({
 			status: 400,
 			data: { action: 'toggle', error: 'Could not disable the tenant. Try again.' },
 		});
-		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'false' }, outage))).toEqual({
+		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'false' }, refused))).toEqual({
 			status: 400,
 			data: { action: 'toggle', error: 'Could not enable the tenant. Try again.' },
 		});

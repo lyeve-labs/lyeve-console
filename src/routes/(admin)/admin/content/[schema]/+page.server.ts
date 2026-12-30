@@ -450,7 +450,7 @@ async function actOnEntries(event: RequestEvent, action: BulkAction) {
 			try {
 				outcome.set(id, await write(id));
 			} catch (err) {
-				outcome.set(id, actionError(err, UNCONFIRMED_WRITE));
+				outcome.set(id, actionError(err, UNCONFIRMED_WRITE, UNCONFIRMED_WRITE));
 			}
 		}
 	};
@@ -506,7 +506,7 @@ async function moveEntry(event: RequestEvent) {
 		if (err instanceof ApiError && err.status === 412) return fail(412, { error: ENTRY_CHANGED });
 		const refused = fieldRefusalOf(err, [name]);
 		if (refused) return fail(422, { error: refused.fieldErrors[name] ?? refused.error });
-		return actionFailure(err, '');
+		return actionFailure(err, '', 400, '');
 	}
 	return { moved: id };
 }

@@ -177,6 +177,6 @@ describe('deleting a replay set', () => {
 		api.deleteReplaySet.mockRejectedValue(new TypeError('fetch failed'));
 		const out = (await actions.deleteSet(formEvent({ id: 's1' }))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not delete the replay set. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });

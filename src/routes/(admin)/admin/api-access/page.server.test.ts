@@ -28,7 +28,7 @@ describe('API access token action', () => {
 		const refused = event(401, { error: 'invalid credentials', code: 'unauthorized' }, { email: 'a@b.c', password: 'x' });
 		expect(((await actions.token(refused.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('invalid credentials');
 		const broken = event(500, { error: 'pq: boom' }, { email: 'a@b.c', password: 'x' });
-		expect(((await actions.token(broken.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('Could not create the token. Try again.');
+		expect(((await actions.token(broken.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it.each([
@@ -39,6 +39,6 @@ describe('API access token action', () => {
 		fetch.mockImplementation(async () => answer());
 		const r = (await actions.token(ev)) as { status: number; data: { tokenError: string } };
 		expect(r.status).toBe(400);
-		expect(r.data.tokenError).toBe('Could not create the token. Try again.');
+		expect(r.data.tokenError).toBe('Check whether your change was saved, then try again.');
 	});
 });

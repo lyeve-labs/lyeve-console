@@ -108,7 +108,7 @@ describe('creating a retention policy', () => {
 	it('keeps outage detail off the page', async () => {
 		const { event } = engine({ retention_days: '30' }, { reply: OUTAGE });
 		const out = (await actions.createPolicy(event)) as Failure;
-		expect(out.data).toEqual({ action: 'createPolicy', error: 'Could not create the policy. Try again.' });
+		expect(out.data).toEqual({ action: 'createPolicy', error: 'Check whether your change was saved, then try again.' });
 	});
 });
 
@@ -129,7 +129,7 @@ describe('removing a retention policy', () => {
 		const refused = engine({ id: 'p1' }, { reply: json({ error: 'failed to delete retention policy', code: 'not_found' }, 404) });
 		expect(((await actions.deletePolicy(refused.event)) as Failure).data.error).toBe('failed to delete retention policy');
 		const down = engine({ id: 'p1' }, { reply: OUTAGE });
-		expect(((await actions.deletePolicy(down.event)) as Failure).data.error).toBe('Could not delete the policy. Try again.');
+		expect(((await actions.deletePolicy(down.event)) as Failure).data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -165,7 +165,7 @@ describe('placing a legal hold', () => {
 		const refused = engine({ name: 'Litigation' }, { reply: json({ error: 'name is required', code: 'bad_request' }, 400) });
 		expect(((await actions.createHold(refused.event)) as Failure).data.error).toBe('name is required');
 		const down = engine({ name: 'Litigation' }, { reply: OUTAGE });
-		expect(((await actions.createHold(down.event)) as Failure).data.error).toBe('Could not create the hold. Try again.');
+		expect(((await actions.createHold(down.event)) as Failure).data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -187,7 +187,7 @@ describe('releasing a legal hold', () => {
 		const refused = engine({ id: 'h1' }, { reply: json({ error: 'failed to delete legal hold', code: 'not_found' }, 404) });
 		expect(((await actions.releaseHold(refused.event)) as Failure).data).toEqual({ action: 'releaseHold', error: 'failed to delete legal hold' });
 		const down = engine({ id: 'h1' }, { reply: OUTAGE });
-		expect(((await actions.releaseHold(down.event)) as Failure).data.error).toBe('Could not release the hold. Try again.');
+		expect(((await actions.releaseHold(down.event)) as Failure).data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -230,7 +230,7 @@ describe('enforcing retention now', () => {
 	it('says a failed run failed, without the engine text', async () => {
 		for (const reply of [OUTAGE, json({ error: 'retention enforcement failed' }, 500)]) {
 			const { event } = engine({}, { reply });
-			expect(((await actions.enforce(event)) as Failure).data).toEqual({ action: 'enforce', error: 'Could not enforce retention. Try again.' });
+			expect(((await actions.enforce(event)) as Failure).data).toEqual({ action: 'enforce', error: 'Check whether entries were removed, then try again.' });
 		}
 	});
 });

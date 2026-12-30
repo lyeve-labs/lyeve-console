@@ -452,7 +452,7 @@ describe('admin/schema preview, delete and rename actions', () => {
 	it('hides a server failure behind a sentence', async () => {
 		const { event } = formEvent({ '/api/admin/schemas/posts': () => json({ error: 'pq: relation missing' }, 500) }, { name: 'posts' });
 		const out = (await actions.delete(event)) as { data: { error: string } };
-		expect(out.data.error).toBe('Could not delete the content type. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('moves the table through the rename route', async () => {
@@ -526,6 +526,15 @@ describe('admin/schema import', () => {
 		expect(((await actions.import(bad.event)) as { data: { error: string } }).data.error).toBe('line 3: unknown field_type "strng"');
 		const broken = formEvent({ '/api/admin/schemas/import': () => json({ error: 'pq: deadlock' }, 500) }, { text: 'x', source: 'lyeve' });
 		expect(((await actions.import(broken.event)) as { data: { error: string } }).data.error).toBe('Could not import the definitions. Try again.');
+	});
+
+	it('claims nothing about the content types when the answer to an applied import is lost', async () => {
+		const sent = { text: 'x', source: 'lyeve', apply: 'true' };
+		const unsure = 'Check whether the content types were imported, then try again.';
+		const broken = formEvent({ '/api/admin/schemas/import': () => json({ error: 'pq: deadlock' }, 500) }, sent);
+		expect(await actions.import(broken.event)).toMatchObject({ status: 500, data: { scope: 'import', error: unsure } });
+		const dropped = formEvent({ '/api/admin/schemas/import': () => Promise.reject(new TypeError('fetch failed')) }, sent);
+		expect(await actions.import(dropped.event)).toMatchObject({ status: 502, data: { scope: 'import', error: unsure } });
 	});
 
 	it('refuses an empty form and an unknown source before calling the engine', async () => {
@@ -663,7 +672,7 @@ describe('admin/schema preset import', () => {
 	});
 
 	it('keeps a 5xx and a dropped connection in its own words and claims nothing', async () => {
-		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		const uncertain = "Check whether the preset's content types were created, then try again.";
 		const down = fileEvent({ [IMPORT]: () => new Response('<html>Bad Gateway</html>', { status: 502 }) }, yaml);
 		expect(await actions.importPreset(down.event)).toMatchObject({ status: 502, data: { importError: uncertain, importField: '' } });
 		const dropped = fileEvent(

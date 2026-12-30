@@ -148,7 +148,7 @@ describe('running a probe now', () => {
 		engine.post.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.run(actionEvent({ id: 'p1' }))) as unknown as Failure;
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not run the probe. Try again.');
+		expect(out.data.error).toBe('Check whether the probe ran, then try again.');
 	});
 });
 
@@ -372,7 +372,7 @@ describe('editing a probe', () => {
 	it('says an outage failed the save', async () => {
 		engine.put.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.update(requestEvent(fields()))) as Failure;
-		expect(out.data).toMatchObject({ error: 'Could not save the probe. Try again.', drawer: 'probe' });
+		expect(out.data).toMatchObject({ error: 'Check whether your change was saved, then try again.', drawer: 'probe' });
 	});
 });
 
@@ -398,7 +398,7 @@ describe('deleting a probe', () => {
 	it('says an outage failed the delete', async () => {
 		engine.delete.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.delete(actionEvent({ id: 'p1' }))) as Failure;
-		expect(out.data.error).toBe('Could not delete the probe. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -423,6 +423,6 @@ describe('acknowledging an alert', () => {
 	it('says an outage failed the acknowledgment', async () => {
 		engine.post.mockRejectedValue(new TypeError('fetch failed'));
 		const out = (await actions.acknowledge(actionEvent({ id: 'a1' }))) as Failure;
-		expect(out.data.error).toBe('Could not acknowledge the alert. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });

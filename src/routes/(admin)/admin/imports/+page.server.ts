@@ -124,7 +124,7 @@ export const actions: Actions = {
 			try {
 				await cancelJob(client, id);
 			} catch (err) {
-				return tagged('cancel', actionFailure(err, 'Could not cancel the import. Try again.'));
+				return tagged('cancel', actionFailure(err, 'Could not cancel the import. Try again.', 400, 'Check whether the import was canceled, then try again.'));
 			}
 			return { canceled: id };
 		},
@@ -149,7 +149,7 @@ export const actions: Actions = {
 			try {
 				await rollbackJob(client, id);
 			} catch (err) {
-				return tagged('rollback', actionFailure(err, 'Could not roll back the import. Try again.'));
+				return tagged('rollback', actionFailure(err, 'Could not roll back the import. Try again.', 400, 'Check whether the import was rolled back, then try again.'));
 			}
 			return { rolledBack: id };
 		},

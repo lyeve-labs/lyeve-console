@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When the engine fails or its answer is lost while you save, delete or run something, the console asks you to check whether it happened before you try again. It said that the change could not be made, although the change may have been saved.
 - A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word. A count over 99 shows as 99+.
 - The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
 - **Try it** on the API reference keeps the path you typed after you press Send. The path went back to the documented one.

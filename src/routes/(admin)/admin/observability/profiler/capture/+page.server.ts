@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { ApiError } from '@lyeve-labs/client';
 import { error, fail } from '@sveltejs/kit';
 import { captureFlamegraph, clampSeconds } from '#lib/api/profiler.ts';
-import { actionFailure } from '#lib/server/action-error.ts';
+import { readOnlyFailure } from '#lib/server/action-error.ts';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
 
 // The tab reads nothing. A capture blocks for its window, so it runs only
@@ -30,7 +30,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 403) {
 				return fail(403, { form: 'flamegraph' as const, error: 'Only a super admin can capture a profile.' });
 			}
-			const failed = actionFailure(err, 'Could not capture the flamegraph. Try again.');
+			const failed = readOnlyFailure(err, 'Could not capture the flamegraph. Try again.');
 			return fail(failed.status, { ...failed.data, form: 'flamegraph' as const });
 		}
 	},

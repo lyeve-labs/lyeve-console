@@ -200,8 +200,16 @@ describe('logo upload', () => {
 		const broken = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }), {
 			upload: Response.json({ error: 'pq: boom' }, { status: 503 }),
 		});
-		expect(((await actions.uploadLogo(broken.ev)) as { data: { logoError: string } }).data.logoError).toBe('Could not upload the logo. Try again.');
+		expect(((await actions.uploadLogo(broken.ev)) as { data: { logoError: string } }).data.logoError).toBe('Check whether the logo is in the media library, then try again.');
 		expect(api.saveCustomization).not.toHaveBeenCalled();
+	});
+
+	it('sends the reader to the library when the answer to the upload is lost', async () => {
+		const { ev } = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }));
+		(ev as { fetch: unknown }).fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		});
+		expect(await actions.uploadLogo(ev)).toMatchObject({ data: { logoError: 'Check whether the logo is in the media library, then try again.' } });
 	});
 
 	it('says the file is in the library when it could not be published there', async () => {

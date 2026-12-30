@@ -1308,17 +1308,25 @@ describe('schema builder field catalog', () => {
 	});
 
 	/** Hands the page the engine's answer to a save, as the form's submit handler receives it. */
-	async function refuse(error: string) {
+	const refuse = (error: string) => answerSave({ type: 'failure', status: 422, data: { scope: 'save', error } });
+
+	async function answerSave(result: unknown) {
 		const submit = forms.handlers.get('?/save') as SubmitFunction;
 		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
 		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
 		await (after as (o: unknown) => Promise<void>)({
 			...input,
 			update: vi.fn(async () => {}),
-			result: { type: 'failure', status: 422, data: { scope: 'save', error } },
+			result,
 		});
 		await tick();
 	}
+
+	it('claims nothing about a save whose answer was lost', async () => {
+		await openOrders();
+		await answerSave({ type: 'error', error: { message: 'Failed to fetch' } });
+		expect(screen.getByText('Check whether your change was saved, then try again.')).toBeTruthy();
+	});
 
 	it('sends back what it loaded after every new control is opened, left and set back', async () => {
 		const { container } = await openOrders();

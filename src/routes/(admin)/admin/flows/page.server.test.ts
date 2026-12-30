@@ -432,7 +432,7 @@ describe('admin/flows import action', () => {
 	});
 
 	it('claims nothing about the flow after a 5xx or a dropped connection', async () => {
-		const uncertain = 'Could not import the flow. Check whether it appears in the list, then try again.';
+		const uncertain = 'Check whether the flow was imported, then try again.';
 		const form = new FormData();
 		form.set('text', '{}');
 		const down = actionEvent({ '/api/admin/flows/import': () => json({ error: 'failed to import flow', code: 'internal' }, 500) }, form);

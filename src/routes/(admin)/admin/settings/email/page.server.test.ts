@@ -266,6 +266,6 @@ describe('admin/settings/email fallback transport', () => {
 		});
 		const result = (await actions.saveSetting(event)) as { status: number; data: { error: string } };
 		expect(result.status).toBe(502);
-		expect(result.data.error).toBe('Could not save the setting. Try again.');
+		expect(result.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });

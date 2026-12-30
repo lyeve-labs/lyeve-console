@@ -4,7 +4,7 @@ import { ApiError, type Schema, type HttpClient } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
 import { readSchemaStats } from '#lib/api/schema-stats.ts';
 import { authedClient, authedHeaders, loadUser, requireRole } from '#lib/server/authz.ts';
-import { actionError } from '#lib/server/action-error.ts';
+import { actionError, readOnlyError } from '#lib/server/action-error.ts';
 import { retryBusy } from '#lib/server/retry-busy.ts';
 import { bundleContentType, readImportForm } from '#lib/server/flow-import.ts';
 import { IMPORT_SOURCES } from './import-sources';
@@ -297,7 +297,7 @@ export const actions: Actions = {
 			);
 			return { scope: 'preview' as const, intent, statements: r.statements ?? [] };
 		} catch (err) {
-			return fail(statusOf(err), { scope: 'preview' as const, intent, error: actionError(err, 'Could not preview the DDL. Try again.') });
+			return fail(statusOf(err), { scope: 'preview' as const, intent, error: readOnlyError(err, 'Could not preview the DDL. Try again.') });
 		}
 	},
 
@@ -346,7 +346,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 404) {
 				return fail(404, { scope: 'history' as const, name, error: `There is no saved content type named ${name}, so it has no history.` });
 			}
-			return fail(statusOf(err), { scope: 'history' as const, name, error: actionError(err, 'Try again in a moment.') });
+			return fail(statusOf(err), { scope: 'history' as const, name, error: readOnlyError(err, 'Try again in a moment.') });
 		}
 	},
 
@@ -384,6 +384,8 @@ export const actions: Actions = {
 		const payload = 'file' in body ? body.file : body.content;
 		const type = 'file' in body ? await bundleContentType(body.file) : body.format === 'json' ? 'application/json' : 'application/yaml';
 
+		// Only the plan is safe to ask for again without a look first.
+		const unanswered = apply ? 'Check whether the content types were imported, then try again.' : 'Could not import the definitions. Try again.';
 		let res: Response;
 		try {
 			res = await event.fetch(`/api/admin/schemas/import?${query}`, {
@@ -392,7 +394,7 @@ export const actions: Actions = {
 				body: payload,
 			});
 		} catch {
-			return fail(502, { scope: 'import' as const, error: 'Could not import the definitions. Try again.' });
+			return fail(502, { scope: 'import' as const, error: unanswered });
 		}
 		const reply = (await res.json().catch(() => ({}))) as {
 			error?: string;
@@ -407,7 +409,7 @@ export const actions: Actions = {
 			const relay = res.status >= 400 && res.status < 500 && reply.error ? reply.error : '';
 			return fail(res.status, {
 				scope: 'import' as const,
-				error: relay || 'Could not import the definitions. Try again.',
+				error: relay || (res.status >= 500 ? unanswered : 'Could not import the definitions. Try again.'),
 				plan: reply.plan ?? null,
 			});
 		}
@@ -505,7 +507,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status < 500) {
 				return fail(err.status, { importError: actionError(err, 'Could not import the preset. Try again.'), importField: field });
 			}
-			return fail(502, { importError: 'Could not import the preset. Check whether its content types were created, then try again.', importField: '' });
+			return fail(502, { importError: "Check whether the preset's content types were created, then try again.", importField: '' });
 		}
 	},
 

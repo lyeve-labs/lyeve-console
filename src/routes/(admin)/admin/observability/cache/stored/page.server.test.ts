@@ -174,6 +174,6 @@ describe('cache flush', () => {
 		api.flushAll.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.flush(formEvent({}))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not flush the cache. Try again.');
+		expect(out.data.error).toBe('Check whether the cache was flushed, then try again.');
 	});
 });

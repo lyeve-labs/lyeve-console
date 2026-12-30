@@ -101,6 +101,31 @@ describe('the rotate action', () => {
 	});
 });
 
+describe('a create or a rotate whose answer was lost', () => {
+	const ROTATE = { id: 't1', expiry: '7', step: 'password', password: 'pw' };
+
+	it.each([500, 502, 503])('makes no claim about the token when it meets a %i', async (status) => {
+		const reply = { status, body: { error: 'pq: boom' } };
+		const create = event({ 'POST /api/admin/admin-tokens': reply }, VALID);
+		expect(await actions.create(create.ev)).toMatchObject({ status: 400, data: { action: 'create', error: 'Check whether the token was created, then try again.' } });
+		const rotate = event({ 'POST /api/admin/admin-tokens/t1/rotate': reply }, ROTATE);
+		expect(await actions.rotate(rotate.ev)).toMatchObject({ status: 400, data: { action: 'rotate', error: 'Check whether the token was rotated, then try again.' } });
+	});
+
+	it.each([
+		['create', VALID],
+		['rotate', ROTATE],
+	] as const)('makes no claim about the token when the connection drops on a %s', async (action, form) => {
+		const { ev, fetch } = event({}, form);
+		const answer = fetch.getMockImplementation()!;
+		fetch.mockImplementation(async (input, init) => {
+			if (init?.method === 'POST') throw new TypeError('fetch failed');
+			return answer(input, init);
+		});
+		expect(await actions[action](ev)).toMatchObject({ status: 400, data: { error: `Check whether the token was ${action}d, then try again.` } });
+	});
+});
+
 describe('the revoke action', () => {
 	it('revokes, and says so plainly when it was already revoked', async () => {
 		const ok = event({ 'DELETE /api/admin/admin-tokens/t1': { status: 204 } }, { id: 't1' });

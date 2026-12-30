@@ -126,7 +126,7 @@ describe('the synonym groups', () => {
 			'POST /api/admin/search/synonyms': () => json({ error: 'pq: down' }, 503),
 		});
 
-		expect(((await actions.createSynonym(event)) as Failure).data.synonymError).toBe('Could not save the synonym. Try again.');
+		expect(((await actions.createSynonym(event)) as Failure).data.synonymError).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('deletes the named group', async () => {
@@ -148,7 +148,7 @@ describe('the synonym groups', () => {
 	it('keeps outage detail out of a failed delete', async () => {
 		const { event } = actionEvent({ id: 's1' }, { 'DELETE /api/admin/search/synonyms': () => json({ error: 'pq: down' }, 503) });
 
-		expect(((await actions.deleteSynonym(event)) as Failure).data).toEqual({ synonymDeleteError: 'Could not delete the synonym. Try again.' });
+		expect(((await actions.deleteSynonym(event)) as Failure).data).toEqual({ synonymDeleteError: 'Check whether your change was saved, then try again.' });
 	});
 });
 

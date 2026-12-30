@@ -181,6 +181,6 @@ describe('deleting a rule', () => {
 		api.deleteCaptureRule.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.deleteRule(formEvent({ id: 'r1' }))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not delete the rule. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });

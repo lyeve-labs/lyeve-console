@@ -114,7 +114,7 @@ describe('audit-log prune posts to a prefix the engine mounts', () => {
 			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
 			request: { formData: async () => form },
 		} as never)) as { data: { error: string } };
-		expect(out.data.error).toBe('Could not prune the audit log. Try again.');
+		expect(out.data.error).toBe('Check whether entries were removed, then try again.');
 	});
 
 	it('exposes no export as an action', () => {

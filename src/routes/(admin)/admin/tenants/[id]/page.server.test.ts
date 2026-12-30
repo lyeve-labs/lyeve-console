@@ -372,7 +372,7 @@ describe('admin/tenants/[id] revoke, archive and restore', () => {
 			},
 			revokeForm(),
 		);
-		expect(await actions.revoke(ev)).toMatchObject({ data: { memberError: 'Could not remove the membership. Try again.' } });
+		expect(await actions.revoke(ev)).toMatchObject({ data: { memberError: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('archives nothing on a post that skipped the question', async () => {
@@ -393,9 +393,9 @@ describe('admin/tenants/[id] revoke, archive and restore', () => {
 		const refused = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/archive': json({ error: 'tenant is already archived', code: 'conflict' }, 409) }, archiveForm());
 		expect(await actions.archive(refused.event)).toEqual({ status: 400, data: { stateError: 'tenant is already archived' } });
 		const down = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'pq: timeout' }, 503) });
-		expect(await actions.restore(down.event)).toEqual({ status: 400, data: { stateError: 'Could not restore the tenant. Try again.' } });
+		expect(await actions.restore(down.event)).toEqual({ status: 400, data: { stateError: 'Check whether your change was saved, then try again.' } });
 		const downArchive = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/archive': json({ error: 'pq: timeout' }, 503) }, archiveForm());
-		expect(await actions.archive(downArchive.event)).toEqual({ status: 400, data: { stateError: 'Could not archive the tenant. Try again.' } });
+		expect(await actions.archive(downArchive.event)).toEqual({ status: 400, data: { stateError: 'Check whether your change was saved, then try again.' } });
 		const refusedRestore = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'tenant is not archived', code: 'conflict' }, 409) });
 		expect(await actions.restore(refusedRestore.event)).toEqual({ status: 400, data: { stateError: 'tenant is not archived' } });
 	});

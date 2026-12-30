@@ -126,8 +126,8 @@ describe('custom page editor writes', () => {
 	});
 
 	it.each([
-		['save', 'saveCustomPage', 'Could not save the page. Try again.'],
-		['delete', 'deleteCustomPage', 'Could not delete the page. Try again.'],
+		['save', 'saveCustomPage', 'Check whether your change was saved, then try again.'],
+		['delete', 'deleteCustomPage', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, fn, sentence) => {
 		api[fn].mockRejectedValue(new ApiError(503, 'dial tcp 10.0.0.4:5432: connection refused'));
 		const out = (await actions[name](actionEvent({ page: JSON.stringify(page) }))) as Failure;

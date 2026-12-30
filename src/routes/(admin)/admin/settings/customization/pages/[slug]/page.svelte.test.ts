@@ -194,14 +194,14 @@ describe('unsaved page edits', () => {
 		[400, 'title is required', 'title is required'],
 		[409, 'the page changed', 'the page changed'],
 		[422, 'block 4: a stats block counts from 1 to 12 content types', 'block 4: a stats block counts from 1 to 12 content types'],
-		[503, 'connection refused', 'Could not save the page. Try again.'],
+		[503, 'connection refused', 'Check whether your change was saved, then try again.'],
 	])('stay whole when the engine refuses the save with %i', async (status, message, sentence) => {
 		const refused = actionFailure(new ApiError(status, message, { error: message, code: `http_${status}` }), 'Could not save the page. Try again.');
 		await expectKept(await edited(), { type: 'failure', status: refused.status, data: refused.data }, sentence);
 	});
 
 	it('stay whole when the save gets no answer', async () => {
-		await expectKept(await edited(), { type: 'error', error: { message: 'Failed to fetch' } }, 'Could not save the page. Try again.');
+		await expectKept(await edited(), { type: 'error', error: { message: 'Failed to fetch' } }, 'Check whether your change was saved, then try again.');
 	});
 
 	it('stay whole over a refused delete, whose reason replaces the one a save left', async () => {
@@ -226,7 +226,7 @@ describe('unsaved page edits', () => {
 		await editor.save({ type: 'success', data: { saved: true } }, (sent) => ({ ...sent, title: 'Launch day, stored' }));
 		expect(editor.posted()).toMatchObject({ ...draft, title: 'Launch day, stored' });
 		expect(await screen.findByText('Page saved.')).toBeTruthy();
-		expect(document.body.textContent).not.toContain('Could not save the page.');
+		expect(document.body.textContent).not.toContain('Check whether your change was saved');
 	});
 
 	it('give way to the page at another address', async () => {
@@ -234,7 +234,7 @@ describe('unsaved page edits', () => {
 		await editor.save({ type: 'error', error: { message: 'Failed to fetch' } });
 		await editor.open(other);
 		expect(editor.posted()).toMatchObject({ slug: 'handbook', title: 'Handbook', blocks: [{ type: 'markdown', body: 'Welcome' }] });
-		expect(document.body.textContent).not.toContain('Could not save the page.');
+		expect(document.body.textContent).not.toContain('Check whether your change was saved');
 	});
 });
 

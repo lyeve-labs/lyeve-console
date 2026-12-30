@@ -40,10 +40,31 @@ describe('reconciling a many_to_many field', () => {
 		await expect(setRelations(event, 'e1', 'tags', ['t2'])).resolves.toBeUndefined();
 	});
 
+	it('claims nothing about a link whose answer was lost', async () => {
+		const unsure = 'Check whether the links in tags were saved, then try again.';
+		const down = eventWith([], () => 503);
+		expect(await setEntryRelations(down.event, 'e1', { tags: ['t1'] })).toBe(unsure);
+
+		const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+			if (init?.method === 'POST') throw new TypeError('fetch failed');
+			return json({ data: [] });
+		});
+		const dropped = { fetch, cookies: { get: () => 'tok' } } as never;
+		expect(await setEntryRelations(dropped, 'e1', { tags: ['t1'] })).toBe(unsure);
+	});
+
+	it('names a refused link beside one whose answer was lost', async () => {
+		const { event } = eventWith([{ id: 'r1', target_id: 't1' }], (method) => (method === 'POST' ? 403 : 503));
+
+		expect(await setEntryRelations(event, 'e1', { tags: ['t2'] })).toBe(
+			'Could not add 1 link in tags. Check whether the links in tags were saved, then try again.',
+		);
+	});
+
 	it('names each field that did not save and keeps writing the others', async () => {
 		const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
 			if ((init?.method ?? 'GET') === 'GET') return json({ data: [] });
-			return String(init?.body).includes('authors') ? json({ error: 'no' }, 503) : json({}, 201);
+			return String(init?.body).includes('authors') ? json({ error: 'no' }, 403) : json({}, 201);
 		});
 		const event = { fetch, cookies: { get: () => 'tok' } } as never;
 

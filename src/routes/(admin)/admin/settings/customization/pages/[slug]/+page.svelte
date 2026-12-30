@@ -29,6 +29,7 @@
 	import { ROLE_CHOICES, editablePage, type Block, type BlockType, type CustomPage } from '#lib/api/customization.ts';
 	import type { PageData, ActionData } from './$types';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { UNCONFIRMED } from '#lib/outage.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -180,7 +181,7 @@
 	<form {@attach unsaved.form} method="POST" action="?/save" class="flex flex-col gap-6" use:enhance={save}>
 		<input type="hidden" name="page" value={JSON.stringify(page)} />
 		{#if unanswered}
-			<Alert tone="danger">Could not save the page. Try again.</Alert>
+			<Alert tone="danger">{UNCONFIRMED}</Alert>
 		{:else if form?.error}
 			<Alert tone="danger">{form.error}</Alert>
 		{:else if form && 'saved' in form}

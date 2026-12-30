@@ -47,10 +47,10 @@ function common(form: FormData) {
  * reports through one result, and the tag is how the drawer tells its own
  * failure from a delete or a test made from a row.
  */
-function failure(action: string, err: unknown, fallback: string) {
+function failure(action: string, err: unknown, fallback: string, unconfirmed?: string) {
 	const refused = refusalOf(err);
 	if (refused) return fail(402, { action, error: refusalText(refused), refused });
-	return tagged(action, actionFailure(err, fallback));
+	return tagged(action, actionFailure(err, fallback, 400, unconfirmed));
 }
 
 function missing(action: string, body: { name: string; url: string }) {
@@ -137,7 +137,7 @@ export const actions: Actions = {
 			const res = await testSink(authedClient(event), id);
 			return { tested: id, delivered: res.delivered, testError: res.error ?? '' };
 		} catch (err) {
-			return failure('test', err, 'Could not send the test. Try again.');
+			return failure('test', err, 'Could not send the test. Try again.', 'Check whether the test arrived, then try again.');
 		}
 	},
 };

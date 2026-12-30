@@ -373,6 +373,6 @@ describe('refused writes', () => {
 		mockedUpsertPermission.mockRejectedValueOnce(new ApiError(500, 'pq: boom'));
 		const result = (await actions.upsert(upsertEvent({ role: 'reviewer', schema_name: '*', drawer: 'role' }))) as Failed;
 		expect(result.data.action).toBe('role');
-		expect(result.data.error).toBe('Could not save the rule. Try again.');
+		expect(result.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });

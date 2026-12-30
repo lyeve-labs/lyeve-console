@@ -72,6 +72,11 @@ export class RelationWriteError extends Error {
 	}
 }
 
+/** What a link write that got no answer says. Saving again changes only what is still missing. */
+function linksUnconfirmed(field: string): string {
+	return `Check whether the links in ${field} were saved, then try again.`;
+}
+
 /**
  * The many_to_many side of a content entry, written through the admin store.
  *
@@ -145,15 +150,20 @@ export async function setRelations(
 			),
 	);
 
-	const notRemoved = removed.filter((r) => !r.ok).length;
-	const notAdded = added.filter((r) => !r.ok).length;
+	const refused = (r: Response) => !r.ok && r.status < 500;
+	const notRemoved = removed.filter(refused).length;
+	const notAdded = added.filter(refused).length;
+	const lost = [...removed, ...added].some((r) => r.status >= 500);
+	const said: string[] = [];
 	if (notRemoved + notAdded > 0) {
 		const parts = [
 			notAdded > 0 ? `add ${notAdded} ${plural(notAdded, 'link')}` : '',
 			notRemoved > 0 ? `remove ${notRemoved} ${plural(notRemoved, 'link')}` : '',
 		].filter(Boolean);
-		throw new RelationWriteError(fieldName, `Could not ${parts.join(' or ')} in ${fieldName}.`);
+		said.push(`Could not ${parts.join(' or ')} in ${fieldName}.`);
 	}
+	if (lost) said.push(linksUnconfirmed(fieldName));
+	if (said.length > 0) throw new RelationWriteError(fieldName, said.join(' '));
 }
 
 /**
@@ -174,7 +184,7 @@ export async function setEntryRelations(
 		if (result.status === 'fulfilled') return [];
 		return result.reason instanceof RelationWriteError
 			? [result.reason.message]
-			: [`Could not save the links in ${fields[i]}. Try again.`];
+			: [linksUnconfirmed(fields[i])];
 	});
 	return failures.length > 0 ? failures.join(' ') : null;
 }

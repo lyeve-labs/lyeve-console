@@ -169,7 +169,7 @@ export const actions: Actions = {
 					archiveFailed: archiveFailures(run),
 				};
 			} catch (err) {
-				return tagged('enforce', actionFailure(err, 'Could not enforce retention. Try again.'));
+				return tagged('enforce', actionFailure(err, 'Could not enforce retention. Try again.', 400, 'Check whether entries were removed, then try again.'));
 			}
 		},
 	),
