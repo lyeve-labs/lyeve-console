@@ -130,7 +130,7 @@ export const actions: Actions = {
 			const pruned = await pruneHistory(authedClient(event));
 			return { action: 'prune', pruned };
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not run retention. Nothing was removed. Try again.');
+			const failed = actionFailure(err, 'Could not run retention. Nothing was removed. Try again.', 400, 'Check whether versions were removed, then try again.');
 			return fail(failed.status, { action: 'prune', ...failed.data });
 		}
 	},
@@ -149,7 +149,7 @@ export const actions: Actions = {
 				const { commits, held } = await deleteTypeHistory(authedClient(event), schema);
 				return { action: 'deleteType', deleted: schema, commits, held };
 			} catch (err) {
-				const failed = actionFailure(err, 'Could not delete the history. Nothing was removed. Try again.');
+				const failed = actionFailure(err, 'Could not delete the history. Nothing was removed. Try again.', 400, 'Check whether the history was deleted, then try again.');
 				return fail(failed.status, { action: 'deleteType', ...failed.data });
 			}
 		},

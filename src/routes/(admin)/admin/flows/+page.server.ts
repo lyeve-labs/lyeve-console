@@ -29,7 +29,7 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 199;
 
 /** The outcome of an import that met a 5xx or a dropped connection, which claims nothing about the flow. */
-const UNCERTAIN_IMPORT = 'Could not import the flow. Check whether it appears in the list, then try again.';
+const UNCERTAIN_IMPORT = 'Check whether the flow was imported, then try again.';
 
 /** The statuses the list filters by. Anything else in the address is no filter. */
 const STATUSES: readonly string[] = ['draft', 'active', 'disabled', 'blocked'];

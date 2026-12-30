@@ -195,7 +195,7 @@ describe('admin dashboard applyMigrations action', () => {
 
 		const result = (await actions.applyMigrations(event)) as { data: { error: string } };
 
-		expect(result.data.error).toBe('Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
+		expect(result.data.error).toBe('Check whether the migrations ran, then try again. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.');
 	});
 
 	it('points at the list of failed migrations when the engine sends one', async () => {
@@ -203,7 +203,7 @@ describe('admin dashboard applyMigrations action', () => {
 
 		const result = (await actions.applyMigrations(event)) as { data: { error: string } };
 
-		expect(result.data.error).toBe('Could not finish applying the migrations. If one of them failed, it is listed below.');
+		expect(result.data.error).toBe('Check whether the migrations ran, then try again. If one of them failed, it is listed below.');
 	});
 
 	/*
@@ -290,8 +290,8 @@ describe('admin dashboard actions on a failed migration', () => {
 	});
 
 	it.each([
-		['retryMigration', 'Could not put the migration back in the queue. Try again.'],
-		['dismissMigration', 'Could not dismiss the migration. Try again.'],
+		['retryMigration', 'Check whether your change was saved, then try again.'],
+		['dismissMigration', 'Check whether your change was saved, then try again.'],
 	])('%s says what could not be done', async (action, sentence) => {
 		const { event } = settleEvent(() => json({ error: 'pq: connection refused' }, 503));
 

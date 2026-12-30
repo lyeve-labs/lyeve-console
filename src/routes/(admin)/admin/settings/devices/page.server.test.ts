@@ -101,8 +101,8 @@ describe('device writes', () => {
 	});
 
 	it.each([
-		['trust', 'Could not trust this device. Try again.'],
-		['untrust', 'Could not forget this device. Try again.'],
+		['trust', 'Check whether your change was saved, then try again.'],
+		['untrust', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write({ label: 'Laptop', id: 'd1' }, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data.error).toBe(sentence);

@@ -96,7 +96,7 @@ export const actions: Actions = {
 			const res = await reindexSearch(authedClient(event));
 			return { reindexed: res.indexed ?? 0, reindexMessage: res.message ?? '' };
 		} catch (err) {
-			return fail(400, { reindexError: actionError(err, 'Could not rebuild the index. Try again.') });
+			return fail(400, { reindexError: actionError(err, 'Could not rebuild the index. Try again.', 'Check whether the index was rebuilt, then try again.') });
 		}
 	},
 };

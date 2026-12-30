@@ -221,7 +221,7 @@ describe('configuration save', () => {
 
 		expect(result.status).toBe(502);
 		expect(result.data.error).not.toContain('sys_config');
-		expect(result.data.error).toBe('Could not save the setting. Try again.');
+		expect(result.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('relays a refusal written for the operator', async () => {

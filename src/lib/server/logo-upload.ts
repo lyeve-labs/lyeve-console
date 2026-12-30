@@ -33,11 +33,14 @@ export async function uploadLogo(event: RequestEvent, file: File, noun = 'logo')
 	body.append('file', file, file.name || noun.replaceAll(' ', '-'));
 	body.append('folder', '/branding');
 	body.append('alt_text', noun[0].toUpperCase() + noun.slice(1));
-	const up = await event.fetch('/api/admin/media', { method: 'POST', headers, body });
+	// A second try stores a second file, so a lost answer sends the reader to look first.
+	const unanswered = `Check whether the ${noun} is in the media library, then try again.`;
+	const up = await event.fetch('/api/admin/media', { method: 'POST', headers, body }).catch(() => null);
+	if (!up || up.status >= 500) throw new LogoRejected(unanswered);
 	if (!up.ok) throw new LogoRejected(await engineMessage(up, `Could not upload the ${noun}. Try again.`));
 	const items = (await up.json().catch(() => [])) as MediaItem[] | MediaItem;
 	const stored = Array.isArray(items) ? items[0] : items;
-	if (!stored?.id) throw new LogoRejected(`Could not upload the ${noun}. Try again.`);
+	if (!stored?.id) throw new LogoRejected(unanswered);
 
 	const pub = await event.fetch(`/api/admin/media/${encodeURIComponent(stored.id)}`, {
 		method: 'PATCH',

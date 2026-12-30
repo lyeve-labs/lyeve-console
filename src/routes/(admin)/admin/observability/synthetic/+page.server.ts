@@ -309,7 +309,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (runOutlastedTheWait(err)) return { running: id, already: false };
 			if (runAlreadyGoing(err)) return { running: id, already: true };
-			return actionFailure(err, 'Could not run the probe. Try again.');
+			return actionFailure(err, 'Could not run the probe. Try again.', 400, 'Check whether the probe ran, then try again.');
 		}
 	},
 

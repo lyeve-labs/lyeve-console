@@ -144,9 +144,9 @@ describe('pii rule writes', () => {
 	});
 
 	it.each([
-		['create', 'createRule', 'Could not create the rule. Try again.'],
-		['update', 'updateRule', 'Could not save the rule. Try again.'],
-		['delete', 'deleteRule', 'Could not delete the rule. Try again.'],
+		['create', 'createRule', 'Check whether your change was saved, then try again.'],
+		['update', 'updateRule', 'Check whether your change was saved, then try again.'],
+		['delete', 'deleteRule', 'Check whether your change was saved, then try again.'],
 		['test', 'testRule', 'Could not run the pattern. Try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, fn, sentence) => {
 		api[fn].mockRejectedValue(new ApiError(503, 'dial tcp 10.0.0.4:5432: connection refused'));

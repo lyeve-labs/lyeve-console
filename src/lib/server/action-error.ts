@@ -2,6 +2,12 @@ import { fail, type ActionFailure } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { refusalOf, refusalText } from '#lib/api/refusal.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
+import { UNCONFIRMED } from '#lib/outage.ts';
+
+/** Whether a request failed with no refusal, so what it asked for may have happened. */
+export function unconfirmedBy(err: unknown): boolean {
+	return !(err instanceof ApiError) || err.status >= 500;
+}
 
 /**
  * Turns a thrown request error into a message worth showing the operator.
@@ -16,14 +22,22 @@ import { errorCodeOf } from '#lib/api/limits.ts';
  * Only a 4xx that carries an API error code is the engine's own refusal, so
  * only that message is relayed. A 5xx can carry driver or infrastructure
  * detail, and a 4xx with no code came from something in front of the engine,
- * such as a proxy's 413. Both collapse to the caller's static sentence.
+ * such as a proxy's 413. The 4xx changed nothing, so it gets `fallback`. The
+ * 5xx may have, so it gets `unconfirmed`. An action whose result is not a
+ * saved change, such as a message sent, says there how to check it.
  */
-export function actionError(err: unknown, fallback: string): string {
+export function actionError(err: unknown, fallback: string, unconfirmed: string = UNCONFIRMED): string {
+	if (unconfirmedBy(err)) return unconfirmed;
 	if (err instanceof ApiError && err.status >= 400 && err.status < 500 && errorCodeOf(err)) {
 		const msg = err.message?.trim();
 		if (msg && msg !== String(err.status)) return msg;
 	}
 	return fallback;
+}
+
+/** `actionError` for an action that changes nothing, such as a preview, which is safe to repeat. */
+export function readOnlyError(err: unknown, fallback: string): string {
+	return actionError(err, fallback, fallback);
 }
 
 /** What a write refused because the entry changed since it was read says. */
@@ -35,10 +49,15 @@ export const ENTRY_CHANGED = 'Someone changed this entry after you opened it. Re
  * the page can render the numbers and the license link through
  * `RefusalNotice`. Anything else is `actionError` at `status`.
  */
-export function actionFailure(err: unknown, fallback: string, status = 400) {
+export function actionFailure(err: unknown, fallback: string, status = 400, unconfirmed: string = UNCONFIRMED) {
 	const refused = refusalOf(err);
 	if (refused) return fail(402, { error: refusalText(refused), refused });
-	return fail(status, { error: actionError(err, fallback) });
+	return fail(status, { error: actionError(err, fallback, unconfirmed) });
+}
+
+/** `actionFailure` for an action that changes nothing, such as a preview, which is safe to repeat. */
+export function readOnlyFailure(err: unknown, fallback: string, status = 400) {
+	return actionFailure(err, fallback, status, fallback);
 }
 
 /**

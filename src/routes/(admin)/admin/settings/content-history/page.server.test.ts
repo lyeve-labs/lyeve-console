@@ -195,7 +195,7 @@ describe('content history save', () => {
 	it('writes no empty selection when the stored mode cannot be read', async () => {
 		routeReads(new ApiError(503, 'database unavailable'));
 		const out = (await actions.save(formEvent({ schemas_sent: '1' }))) as Failed;
-		expect(out.data.error).toBe('Could not save content history settings. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 		expect(engine.put).not.toHaveBeenCalled();
 	});
 
@@ -234,7 +234,7 @@ describe('content history save', () => {
 	it('keeps engine text off the page on a 5xx', async () => {
 		engine.put.mockRejectedValue(new ApiError(500, 'pq: deadlock detected'));
 		const out = (await actions.save(formEvent({ history_mode: 'all' }))) as Failed;
-		expect(out.data.error).toBe('Could not save content history settings. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('writes nothing when the form changed nothing', async () => {
@@ -266,7 +266,7 @@ describe('prune and delete', () => {
 	it('reports a prune that failed without engine text', async () => {
 		engine.post.mockRejectedValue(new ApiError(502, '<html>Bad Gateway</html>'));
 		const out = (await actions.prune(formEvent({}))) as Failed;
-		expect(out.data).toEqual({ action: 'prune', error: 'Could not run retention. Nothing was removed. Try again.' });
+		expect(out.data).toEqual({ action: 'prune', error: 'Check whether versions were removed, then try again.' });
 	});
 
 	it("deletes one type's history by name", async () => {

@@ -115,6 +115,11 @@
 	let issued = $state<Issued | null>(null);
 	let oldTokenUntil = $state('');
 
+	/** Reads the list again after a failure that names no field, because the change may have landed. */
+	async function showWhatLanded(f: Failure | null) {
+		if (f && Object.keys(f.fields).length === 0) await refreshAll();
+	}
+
 	/**
 	 * A create or a rotate. The success path takes the token out of the result
 	 * and reloads the list without applying the result, so the token never
@@ -135,6 +140,7 @@
 					const f = asFailure(result.data);
 					if (f?.needsMfa) mfa = true;
 					failure = f;
+					await showWhatLanded(f);
 					return;
 				}
 				await applyAction(result);
@@ -211,6 +217,7 @@
 				}
 				if (result.type === 'failure') {
 					failure = asFailure(result.data);
+					await showWhatLanded(failure);
 					return;
 				}
 				await applyAction(result);

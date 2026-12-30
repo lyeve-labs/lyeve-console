@@ -989,7 +989,7 @@ describe('deleting an account', () => {
 
 	it('keeps outage detail off the page', async () => {
 		const { run } = remove(() => Promise.reject(new TypeError('fetch failed')));
-		expect(await run()).toEqual({ status: 400, data: { action: 'delete', error: 'Could not delete the user. Try again.' } });
+		expect(await run()).toEqual({ status: 400, data: { action: 'delete', error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('holds the delete to a super admin', async () => {
@@ -1050,7 +1050,7 @@ describe('approving an account', () => {
 		const fetch = vi.fn(async () => (call++ === 0 ? json({ id: 'u9', roles: ['viewer'] }) : json({ error: 'database error' }, 503)));
 		expect(await approve(fetch, { id: 'u9', roles: 'viewer' })).toEqual({
 			status: 503,
-			data: { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true },
+			data: { action: 'approve', error: 'The roles were saved. Check whether the account is enabled, then try again.', rolesSaved: true },
 		});
 	});
 
@@ -1071,7 +1071,7 @@ describe('approving an account', () => {
 			fetch: vi.fn(async () => json({ error: 'database error' }, 503)),
 			cookies: mockCookies({ '__Host-sys_session': 'tok' }),
 		}) as never);
-		expect(result).toEqual({ status: 503, data: { action: 'enable', error: 'Could not enable the account. Try again.' } });
+		expect(result).toEqual({ status: 503, data: { action: 'enable', error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('asks for the confirmation before granting super admin', async () => {

@@ -163,7 +163,7 @@ export const actions: Actions = {
 			const out = await replayDelivery(authedClient(event), id);
 			return { replayed: id, delivered: out.delivered, lastError: out.delivery?.last_error ?? '' };
 		} catch (err) {
-			return actionFailure(err, 'Could not send the delivery again. Try again.');
+			return actionFailure(err, 'Could not send the delivery again. Try again.', 400, 'Check whether the delivery was sent again, then try again.');
 		}
 	},
 };

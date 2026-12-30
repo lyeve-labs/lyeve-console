@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient, requireUser } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { flowLoadOutcome } from '#lib/server/flow-load.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { GATE_OK, gateOf, type Gate } from '#lib/api/gate.ts';
@@ -210,7 +210,7 @@ export const actions: Actions = {
 			return { testResult: { id, ...result } };
 		} catch (err) {
 			if (isRefused(err)) return fail(402, { ...REFUSED, action: 'test' });
-			return tagged('test', actionFailure(err, 'Could not test the datasource. Try again.'));
+			return tagged('test', readOnlyFailure(err, 'Could not test the datasource. Try again.'));
 		}
 	},
 };

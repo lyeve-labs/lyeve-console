@@ -114,10 +114,8 @@ function runtimeFailure(err: unknown) {
 		const invalid = invalidText(err.status, err.body);
 		if (invalid !== null) return fail(err.status, { form, error: invalid });
 	}
-	const failed =
-		err instanceof ApiError && err.status >= 400 && err.status < 500
-			? actionFailure(err, 'Could not save the runtime settings. Try again.', err.status)
-			: actionFailure(err, 'Check whether your change was saved, then try again.');
+	const status = err instanceof ApiError && err.status < 500 ? err.status : 400;
+	const failed = actionFailure(err, 'Could not save the runtime settings. Try again.', status);
 	return fail(failed.status, { ...failed.data, form });
 }
 

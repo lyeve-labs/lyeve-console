@@ -2,7 +2,6 @@ import type { StatusTone } from '@lyeve-labs/ui-kit';
 import type { HttpClient } from '@lyeve-labs/client';
 import { query, type ListEnvelope } from './list';
 import { httpStatusTone } from '../tones';
-import { outageFor } from '../outage';
 import { plural } from '../format';
 
 const TOKENS_URL = '/api/admin/admin-tokens';
@@ -400,6 +399,5 @@ export function describeRefusal(status: number, message: string, step: 'password
 	}
 	if (status === 409) return { error: msg || 'This token can no longer be rotated.', fields: {} };
 	if (status === 404) return { error: 'This token no longer exists. Reload the list.', fields: {} };
-	if (status === 503) return { error: outageFor('nothing was changed'), fields: {} };
 	return { error: 'Could not issue the token. Try again.', fields: {} };
 }

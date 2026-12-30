@@ -190,7 +190,7 @@ export const actions: Actions = {
 			const result = await testWebhook(id, client);
 			return { testResult: { id, ...result } };
 		} catch (err) {
-			return tagged('test', actionFailure(err, 'Could not test the webhook. Try again.'));
+			return tagged('test', actionFailure(err, 'Could not test the webhook. Try again.', 400, 'Check whether the test arrived, then try again.'));
 		}
 	},
 
@@ -231,7 +231,7 @@ export const actions: Actions = {
 				const result = await retryDelivery(id, deliveryId, client);
 				return { retryResult: result };
 			} catch (err) {
-				return tagged('retry-delivery', actionFailure(err, 'Could not retry the delivery. Try again.'));
+				return tagged('retry-delivery', actionFailure(err, 'Could not retry the delivery. Try again.', 400, 'Check whether the delivery was sent again, then try again.'));
 			}
 		},
 
@@ -246,7 +246,7 @@ export const actions: Actions = {
 				const result = await replayDeadLetter(id, client);
 				return { deadLetterReplay: result };
 			} catch (err) {
-				return tagged('dead-letter-replay', actionFailure(err, 'Could not replay the dead letter. Try again.'), id);
+				return tagged('dead-letter-replay', actionFailure(err, 'Could not replay the dead letter. Try again.', 400, 'Check whether the dead letter was replayed, then try again.'), id);
 			}
 		},
 

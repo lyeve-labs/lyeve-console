@@ -193,11 +193,11 @@ describe('SAML writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the provider. Try again.'],
-		['update', 'Could not save the provider. Try again.'],
-		['delete', 'Could not delete the provider. Try again.'],
-		['prepare', 'Could not prepare a new certificate. Try again.'],
-		['rollover', 'Could not promote the certificate. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['update', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
+		['prepare', 'Check whether your change was saved, then try again.'],
+		['rollover', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write({ ...PROVIDER, id: 'p1' }, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

@@ -207,7 +207,7 @@ describe('adding an account', () => {
 	it('reports an outage of the lookup as a failure, never as an unknown address', async () => {
 		const { event: ev } = event({ 'GET /api/admin/content': json({ error: 'down' }, 503) }, { email: 'ada@acme.test' });
 		const result = (await actions.add(ev)) as { data: Record<string, unknown> };
-		expect(result.data).toMatchObject({ action: 'add', error: 'Could not add the account. Try again.' });
+		expect(result.data).toMatchObject({ action: 'add', error: 'Check whether your change was saved, then try again.' });
 		expect(result.data.fields).toBeUndefined();
 	});
 

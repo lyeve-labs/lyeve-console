@@ -184,7 +184,7 @@ describe('PresetsDrawer import file', () => {
 
 	it('shows the uncertain sentence after a 5xx and reloads in case the write landed', async () => {
 		setup();
-		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		const uncertain = "Check whether the preset's content types were created, then try again.";
 		await importAnswer({ type: 'failure', status: 502, data: { importError: uncertain, importField: '' } });
 		expect(await screen.findByText(uncertain)).toBeTruthy();
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);

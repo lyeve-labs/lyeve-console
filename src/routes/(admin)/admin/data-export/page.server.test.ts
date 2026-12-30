@@ -242,15 +242,15 @@ describe('data export writes', () => {
 
 	it('reads any other 503 on start as an outage', async () => {
 		const { event } = write(EXPORT, json({ error: 'service unavailable' }, 503));
-		expect(((await actions.start(event)) as Failure).data).toEqual({ action: 'start', error: 'Could not start the export. Try again.' });
+		expect(((await actions.start(event)) as Failure).data).toEqual({ action: 'start', error: 'Check whether the export is in the list, then try again.' });
 	});
 
 	it.each([
-		['start', 'Could not start the export. Try again.'],
-		['cancel', 'Could not cancel the export. Try again.'],
-		['createSchedule', 'Could not create the schedule. Try again.'],
-		['toggleSchedule', 'Could not save the schedule. Try again.'],
-		['deleteSchedule', 'Could not delete the schedule. Try again.'],
+		['start', 'Check whether the export is in the list, then try again.'],
+		['cancel', 'Check whether the export was canceled, then try again.'],
+		['createSchedule', 'Check whether your change was saved, then try again.'],
+		['toggleSchedule', 'Check whether your change was saved, then try again.'],
+		['deleteSchedule', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write({ id: 'j1', ...EXPORT, cron_expression: '0 3 * * *' }, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

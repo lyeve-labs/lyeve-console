@@ -91,8 +91,8 @@ describe('switching and deleting a persisted query', () => {
 	it('keeps an outage body off the page', async () => {
 		togglePersisted.mockRejectedValue(new ApiError(503, 'dial tcp: connection refused'));
 		deletePersisted.mockRejectedValue(new ApiError(503, 'dial tcp: connection refused'));
-		expect(await actions.toggle(post('abc'))).toMatchObject({ data: { error: 'Could not enable or disable the query. Try again.' } });
-		expect(await actions.delete(post('abc'))).toMatchObject({ data: { error: 'Could not delete the query. Try again.' } });
+		expect(await actions.toggle(post('abc'))).toMatchObject({ data: { error: 'Check whether your change was saved, then try again.' } });
+		expect(await actions.delete(post('abc'))).toMatchObject({ data: { error: 'Check whether your change was saved, then try again.' } });
 	});
 });
 

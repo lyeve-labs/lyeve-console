@@ -237,7 +237,7 @@ describe('deleting a definition', () => {
 		engine.delete.mockRejectedValue(new ApiError(503, 'pq: down'));
 		expect(((await actions.delete(actionEvent({ id: 'd1' }))) as Failure).data).toEqual({
 			action: 'delete',
-			error: 'Could not delete the definition. Try again.',
+			error: 'Check whether your change was saved, then try again.',
 		});
 	});
 

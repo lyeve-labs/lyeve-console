@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, tagged, unconfirmedBy } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import {
@@ -122,7 +122,13 @@ export const actions: Actions = {
 		if (form.get('enabled') !== 'true') {
 			try {
 				await updateRegion(client, created.id, { enabled: false });
-			} catch {
+			} catch (err) {
+				if (unconfirmedBy(err)) {
+					return fail(400, {
+						action: 'close',
+						error: `Region ${displayName} was created. Check whether it still accepts new tenants. If it does, edit it and turn off Accepting new tenants.`,
+					});
+				}
 				return fail(400, {
 					action: 'close',
 					error: `Region ${displayName} was created, but it is still accepting new tenants. Clients can see it and are routed to it as their nearest region. Edit it and turn off Accepting new tenants.`,

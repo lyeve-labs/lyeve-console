@@ -100,6 +100,18 @@ describe('ImportDrawer', () => {
 		expect(message.compareDocumentPosition(firstField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	it('claims nothing about an import whose answer was lost, and says to repeat a check', async () => {
+		setup();
+		await fireEvent.input(screen.getByLabelText('Or paste the definitions'), { target: { value: 'schemas: []' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+		await answer({ type: 'error' });
+		expect(screen.getByText('Could not import the definitions. Try again.')).toBeTruthy();
+		await answer({ type: 'success', data: plan });
+		await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+		await answer({ type: 'error' });
+		expect(screen.getByText('Check whether the content types were imported, then try again.')).toBeTruthy();
+	});
+
 	it('closes and reloads once the import ran', async () => {
 		setup();
 		await answer({ type: 'success', data: { ...plan, applied: true } });

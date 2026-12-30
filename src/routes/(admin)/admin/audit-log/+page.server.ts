@@ -126,7 +126,12 @@ export const actions: Actions = {
 			// and the reason reaches the page. A 5xx body stays on the server.
 			const body = (await res.json().catch(() => undefined)) as { error?: unknown } | undefined;
 			const message = typeof body?.error === 'string' ? body.error : '';
-			return actionFailure(new ApiError(res.status, message, body), 'Could not prune the audit log. Try again.', res.status);
+			return actionFailure(
+				new ApiError(res.status, message, body),
+				'Could not prune the audit log. Try again.',
+				res.status,
+				'Check whether entries were removed, then try again.',
+			);
 		}
 
 		const result = (await res.json()) as { deleted: number };

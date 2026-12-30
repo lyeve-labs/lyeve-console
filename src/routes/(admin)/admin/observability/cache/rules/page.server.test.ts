@@ -212,7 +212,7 @@ describe('cache rule update', () => {
 		api.updateRule.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.updateRule(formEvent(fields))) as { status: number; data: Record<string, unknown> };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not save the rule. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 		expect(out.data.drawer).toBe('rule');
 	});
 });

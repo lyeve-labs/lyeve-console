@@ -113,7 +113,7 @@ export const actions: Actions = {
 				});
 				return { started: run.run_id, dryRun };
 			} catch (err) {
-				return actionFailure(err, 'Could not start the replay. Try again.');
+				return actionFailure(err, 'Could not start the replay. Try again.', 400, 'Check whether the replay started, then try again.');
 			}
 		},
 		(form) => form.get('dry_run') === 'false',

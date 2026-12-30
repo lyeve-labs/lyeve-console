@@ -171,7 +171,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 429) {
 				return fail(429, { name, error: `${name} exported a moment ago. Wait five seconds and try again.` });
 			}
-			const failed = actionFailure(err, `Could not export ${name}. Try again.`);
+			const failed = actionFailure(err, `Could not export ${name}. Try again.`, 400, 'Check whether the export ran, then try again.');
 			return fail(failed.status, { ...failed.data, name });
 		}
 	},

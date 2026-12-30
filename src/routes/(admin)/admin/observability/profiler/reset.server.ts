@@ -22,7 +22,7 @@ export async function reset(event: RequestEvent) {
 		await resetProfiler(authedClient(event));
 		return { form: 'reset' as const, reset: true };
 	} catch (err) {
-		const failed = actionFailure(err, 'Could not reset the profiler. Try again.');
+		const failed = actionFailure(err, 'Could not reset the profiler. Try again.', 400, 'Check whether the profiler was reset, then try again.');
 		return fail(failed.status, { ...failed.data, form: 'reset' as const });
 	}
 }

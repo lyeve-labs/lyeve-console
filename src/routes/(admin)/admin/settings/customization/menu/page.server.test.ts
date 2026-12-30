@@ -107,7 +107,7 @@ describe('menu link', () => {
 
 	it('keeps an outage body off the page', async () => {
 		api.getCustomization.mockRejectedValue(outage);
-		expect(await actions.removeLink(event({ index: '0' }))).toMatchObject({ data: { menuError: 'Could not remove the link. Try again.' } });
+		expect(await actions.removeLink(event({ index: '0' }))).toMatchObject({ data: { menuError: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it.each(['menu', 'addLink', 'removeLink'] as const)('holds %s to an admin', async (name) => {

@@ -535,6 +535,27 @@ describe('admin/flows/[id] actions', () => {
 		expect(result.data.errors).toHaveLength(1);
 	});
 
+	it('import claims nothing about the draft when its answer is lost', async () => {
+		const form = new FormData();
+		form.set('text', 'version: 1');
+		form.set('slug', fixtureFlow.slug);
+		const unsure = { status: 400, data: { action: 'import', error: 'Check whether the draft was replaced, then try again.' } };
+		const down = actionEvent(form, { '/api/admin/flows/import': () => json({ error: 'pq: boom', code: 'internal' }, 503) });
+		expect(await actions.import(down.event)).toMatchObject(unsure);
+		const dropped = actionEvent(form, { '/api/admin/flows/import': () => Promise.reject(new TypeError('fetch failed')) });
+		expect(await actions.import(dropped.event)).toMatchObject(unsure);
+	});
+
+	it("import relays the plugin's own refusal and never a proxy's page", async () => {
+		const form = new FormData();
+		form.set('text', 'version: 1');
+		form.set('slug', fixtureFlow.slug);
+		const refused = actionEvent(form, { '/api/admin/flows/import': () => json({ error: 'The definition is too large.', code: 'too_large' }, 413) });
+		expect(await actions.import(refused.event)).toMatchObject({ status: 400, data: { error: 'The definition is too large.' } });
+		const proxy = actionEvent(form, { '/api/admin/flows/import': () => new Response('<html>413</html>', { status: 413 }) });
+		expect(await actions.import(proxy.event)).toMatchObject({ status: 400, data: { error: 'Could not import the flow. Try again.' } });
+	});
+
 	it('import names a masked value as the cause', async () => {
 		const form = new FormData();
 		form.set('text', 'version: 1');

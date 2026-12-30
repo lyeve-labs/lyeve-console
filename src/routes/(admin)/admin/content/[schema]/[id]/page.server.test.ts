@@ -974,7 +974,7 @@ describe('content editor save, many_to_many fields', () => {
 		expect(calls.some((c) => c.method === 'PUT' && c.path.includes('/relationships'))).toBe(false);
 	});
 
-	it('reports a link the plugin refused instead of redirecting as a success', async () => {
+	it('reports a link whose answer was lost instead of redirecting as a success', async () => {
 		const fn = vi.fn(async (path: string, init?: RequestInit) => {
 			if (path.includes('/relationships?')) return json({ data: [], total: 0 });
 			if (init?.method === 'POST') return json({ error: 'failed to create relationship' }, 503);
@@ -983,7 +983,7 @@ describe('content editor save, many_to_many fields', () => {
 
 		const failure = await runSave(saveEvent(fn, { tags: ['t1'] }));
 
-		expect(failure?.data?.error).toBe('Entry saved. Could not add 1 link in tags.');
+		expect(failure?.data?.error).toBe('Entry saved. Check whether the links in tags were saved, then try again.');
 	});
 
 	it('leaves a set that has not changed alone', async () => {

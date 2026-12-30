@@ -3,7 +3,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { ENTRY_CHANGED, actionError, actionFailure } from '#lib/server/action-error.ts';
+import { ENTRY_CHANGED, actionError, actionFailure, readOnlyFailure } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { readRelationChoices } from '#lib/server/relation-choices.ts';
 import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
@@ -532,7 +532,7 @@ export const actions: Actions = {
 				...(parentId ? { parent_id: parentId } : {}),
 			});
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not post the comment. Try again.');
+			const failed = actionFailure(err, 'Could not post the comment. Try again.', 400, 'Check whether your comment was posted, then try again.');
 			return fail(failed.status, { ...failed.data, comments: true });
 		}
 		return { commented: true };
@@ -622,7 +622,7 @@ export const actions: Actions = {
 				`/api/admin/content/${encodeURIComponent(params.id)}/revisions/${num}`,
 			);
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not open the revision. Try again.');
+			const failed = readOnlyFailure(err, 'Could not open the revision. Try again.');
 			return fail(failed.status, { ...failed.data, revision: true });
 		}
 		// Without the schema the revision still opens, with its plain values.

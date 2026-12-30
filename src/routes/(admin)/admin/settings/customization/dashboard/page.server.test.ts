@@ -181,7 +181,7 @@ describe('the page above the dashboard', () => {
 
 	it('keeps an outage body off the page', async () => {
 		custom.getCustomization.mockRejectedValue(outage);
-		expect(await actions.home(event({ home_page: 'x' }))).toMatchObject({ data: { pagesError: 'Could not save the dashboard page. Try again.' } });
+		expect(await actions.home(event({ home_page: 'x' }))).toMatchObject({ data: { pagesError: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('holds home to an admin', async () => {

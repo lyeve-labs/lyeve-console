@@ -76,7 +76,7 @@ export const actions: Actions = {
 		try {
 			await resetCircuit(client, name);
 		} catch (err) {
-			return actionFailure(err, 'Could not reset the circuit. Try again.');
+			return actionFailure(err, 'Could not reset the circuit. Try again.', 400, 'Check whether the circuit was reset, then try again.');
 		}
 		return { reset: name };
 	},

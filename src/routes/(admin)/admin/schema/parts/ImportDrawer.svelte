@@ -95,7 +95,9 @@
 				importError = d.error ?? 'Could not import the definitions. Try again.';
 				if (d.plan) importPlan = d.plan;
 			} else if (result.type === 'error') {
-				importError = 'Could not import the definitions. Try again.';
+				importError = importApply
+					? 'Check whether the content types were imported, then try again.'
+					: 'Could not import the definitions. Try again.';
 			}
 		};
 	};

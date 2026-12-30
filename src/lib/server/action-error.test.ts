@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ApiError } from '@lyeve-labs/client';
-import { actionError } from './action-error';
+import { actionError, actionFailure, readOnlyError, readOnlyFailure } from './action-error';
+import { UNCONFIRMED } from '#lib/outage.ts';
 
 const FALLBACK = 'Failed to create webhook';
 
@@ -34,31 +35,27 @@ describe('actionError', () => {
 		).toBe(FALLBACK);
 	});
 
-	it('does not relay a 501, which is a 5xx like any other', () => {
-		const err = refusal(501, 'this plugin does not expose its migrations', 'not_implemented');
-		expect(actionError(err, FALLBACK)).toBe(FALLBACK);
-	});
-
 	// Other 5xx bodies can carry driver text, table names or internal paths, none
-	// of which may reach a response the browser renders.
-	it('does not relay a 500', () => {
-		const err = new ApiError(500, 'pq: relation "sys_webhooks" does not exist');
-		expect(actionError(err, FALLBACK)).toBe(FALLBACK);
+	// of which may reach a response the browser renders. A write can land before
+	// any of these, so the sentence claims nothing about the change.
+	it.each([
+		['a 500', new ApiError(500, 'pq: relation "sys_webhooks" does not exist')],
+		['a 501, which is a 5xx like any other', refusal(501, 'this plugin does not expose its migrations', 'not_implemented')],
+		['a 503 from an unavailable replica', new ApiError(503, 'read replica unavailable: dial tcp 10.0.0.7:5432: refused')],
+		['a transport failure', new TypeError('fetch failed')],
+		['a thrown string', 'something'],
+		['a thrown null', null],
+		['a thrown undefined', undefined],
+	])('answers %s with how to check the change', (_what, err) => {
+		expect(actionError(err, FALLBACK)).toBe('Check whether your change was saved, then try again.');
+		expect(actionError(err, FALLBACK, 'Check whether the probe ran, then try again.')).toBe('Check whether the probe ran, then try again.');
+		expect(actionFailure(err, FALLBACK, 503)).toMatchObject({ status: 503, data: { error: UNCONFIRMED } });
 	});
 
-	it('does not relay a 503 from an unavailable replica', () => {
-		const err = new ApiError(503, 'read replica unavailable: dial tcp 10.0.0.7:5432: refused');
-		expect(actionError(err, FALLBACK)).toBe(FALLBACK);
-	});
-
-	it('does not relay a transport failure', () => {
-		expect(actionError(new TypeError('fetch failed'), FALLBACK)).toBe(FALLBACK);
-	});
-
-	it('falls back for a non-Error throw', () => {
-		expect(actionError('something', FALLBACK)).toBe(FALLBACK);
-		expect(actionError(null, FALLBACK)).toBe(FALLBACK);
-		expect(actionError(undefined, FALLBACK)).toBe(FALLBACK);
+	it('says to try again when an action that changes nothing met an outage', () => {
+		const err = new ApiError(503, 'down');
+		expect(readOnlyError(err, FALLBACK)).toBe(FALLBACK);
+		expect(readOnlyFailure(err, FALLBACK)).toMatchObject({ status: 400, data: { error: FALLBACK } });
 	});
 
 	it('falls back when a 4xx carries no message', () => {

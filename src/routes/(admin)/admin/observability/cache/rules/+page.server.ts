@@ -139,7 +139,7 @@ export const actions: Actions = {
 				const purged = rule ? await purgeRule(client, rule) : await purgeResponses(client, tag);
 				return { purged, purgedWhat: rule ? 'rule' : tag ? `tag ${tag}` : 'all' };
 			} catch (err) {
-				return actionFailure(err, 'Could not purge the cached responses. Try again.');
+				return actionFailure(err, 'Could not purge the cached responses. Try again.', 400, 'Check whether the cached responses were purged, then try again.');
 			}
 		},
 	),
