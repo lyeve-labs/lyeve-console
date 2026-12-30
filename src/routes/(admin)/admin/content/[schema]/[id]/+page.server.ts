@@ -14,7 +14,7 @@ import { notRunning, runs } from '#lib/plugins.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
 import { addReleaseItem } from '#lib/api/content-releases.ts';
-import { createTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
+import { createTranslation, getTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
 import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
 import type { LinkChanges } from '#lib/utils/content-form.ts';
@@ -428,6 +428,12 @@ export const actions: Actions = {
 					: {}),
 			};
 			if (exists) {
+				// The plugin replaces every stored field with the ones sent, and
+				// the panel posts only the fields it shows. The rest go back as
+				// stored, such as one no longer marked as translated.
+				const { body } = await getTranslation(client, params.id, locale);
+				const unposted = Object.entries(body).filter(([name]) => !Object.hasOwn(values, name));
+				input.body = { ...input.body, ...Object.fromEntries(unposted) };
 				await updateTranslation(client, params.id, locale, input);
 			} else {
 				// The localization plugin refuses a new translation with no title,

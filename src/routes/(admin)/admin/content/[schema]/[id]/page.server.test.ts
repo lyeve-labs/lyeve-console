@@ -1225,6 +1225,33 @@ describe('content editor translations', () => {
 		expect(JSON.parse(calls.at(-1)?.body ?? '{}')).not.toHaveProperty('translation_status');
 	});
 
+	// The plugin replaces the stored fields with the ones a save sends.
+	it('keeps the stored fields the panel did not post, and removes one it posted empty', async () => {
+		const kept = { summary: { doc: { type: 'doc' }, html: '<p>Bref</p>' }, note: '' };
+		const calls: Call[] = [];
+		const fn = vi.fn(async (path: string, init?: RequestInit) => {
+			calls.push({ method: init?.method ?? 'GET', path, body: init?.body as string });
+			return json({ locale: 'fr', title: 'Un', body: { title: 'Un', body: '<p>Salut</p>', teaser: 'Vieux', ...kept } });
+		}) as unknown as typeof globalThis.fetch;
+		const data = JSON.stringify({ title: 'Deux', body: '<p>Salut</p>', teaser: '' });
+
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data }));
+
+		expect(out).toMatchObject({ status: 303 });
+		expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+			'GET /api/admin/content/e1/translations/fr',
+			'PUT /api/admin/content/e1/translations/fr',
+		]);
+		expect(JSON.parse(calls[1].body ?? '{}')).toEqual({ title: 'Deux', body: { title: 'Deux', body: '<p>Salut</p>', ...kept } });
+	});
+
+	it('writes nothing when the stored translation could not be read', async () => {
+		const fn = vi.fn(async () => json({ error: 'down' }, 503)) as unknown as typeof globalThis.fetch;
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data: '{"title":"Un"}' }));
+		expect(out?.status).toBe(400);
+		expect(vi.mocked(fn).mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET']);
+	});
+
 	it('marks a locale translated without sending its text', async () => {
 		const { fn, calls } = relationFetch([]);
 		const out = await runAction('markTranslated', translationEvent(fn, { locale: 'de' }));

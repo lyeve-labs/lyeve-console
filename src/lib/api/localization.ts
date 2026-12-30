@@ -95,6 +95,14 @@ export async function listTranslations(client: HttpClient, entryId: string): Pro
 	return (Array.isArray(rows) ? rows : []).map((r) => toTranslation(record(r)));
 }
 
+export function getTranslation(client: HttpClient, entryId: string, locale: string): Promise<Translation> {
+	return client
+		.get<Record<string, unknown>>(
+			`/api/admin/content/${encodeURIComponent(entryId)}/translations/${encodeURIComponent(locale)}`,
+		)
+		.then(toTranslation);
+}
+
 export function createTranslation(
 	client: HttpClient,
 	entryId: string,
