@@ -601,7 +601,7 @@
 					<Alert tone="info" announce>
 						There is nothing to import.
 						{#if skipped > 0}{@render skips()}{/if}
-						Go back to change the mapping, or fix the file and choose it again in the Source step.
+						Go back to change the mapping, or fix the file and start again from the Source step.
 					</Alert>
 				{:else}
 					<p class="text-xs text-muted">

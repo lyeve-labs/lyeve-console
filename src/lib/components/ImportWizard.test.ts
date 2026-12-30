@@ -382,7 +382,7 @@ describe('the check of a create-only import', () => {
 
 	it('says so when an engine without the counts rejects every row', async () => {
 		const text = await check({}, { valid_rows: 0, error_rows: 2, errors: [{ row_index: 0, message: 'bad date' }, { row_index: 1, message: 'bad date' }] });
-		await screen.findByText(/There is nothing to import\. Go back to change the mapping, or fix the file and choose it again in the Source step\./);
+		await screen.findByText(/There is nothing to import\. Go back to change the mapping, or fix the file and start again from the Source step\./);
 		expect(text).not.toContain('Import now');
 	});
 
