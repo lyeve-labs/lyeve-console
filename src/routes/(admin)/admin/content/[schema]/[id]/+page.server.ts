@@ -35,13 +35,34 @@ type StoredEntry = {
 	id: string;
 	created_at: string;
 	updated_at: string;
+	created_by?: string;
 	title?: unknown;
+	slug?: unknown;
 	body?: unknown;
 	meta?: unknown;
 	status?: string;
 	/** Absent for an entry of no tenant. */
 	tenant_id?: string;
 };
+
+/** The author of a copied entry, and of one whose author's personal data was erased. */
+const NO_AUTHOR = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The store's own slug for its copy of an entry the Content API made, when the
+ * entry's `slug` field holds another one, and empty otherwise. That API lets
+ * two entries share a slug and the store does not, so the copy of the second
+ * gets a suffix. An edit of the field here leaves the store's slug as it was,
+ * which sets them apart too. An entry that names an author was made in the
+ * console and is left out: its form sends a suffixed slug of its own whenever
+ * the author leaves the field to the engine.
+ */
+function slugOfCopy(e: StoredEntry, body: Record<string, unknown>, fields: readonly SchemaField[]): string {
+	if (e.created_by !== NO_AUTHOR || !fields.some((f) => f.name === 'slug')) return '';
+	if (typeof e.slug !== 'string' || typeof body.slug !== 'string') return '';
+	const field = body.slug.trim().normalize('NFC');
+	return field && field !== e.slug ? e.slug : '';
+}
 
 /**
  * Fetch the entry from the admin store and normalize it to the editor shape.
@@ -65,6 +86,7 @@ async function getEntry(client: HttpClient, id: string, fields: Promise<SchemaFi
 		// The revision the form is opened on, which a save names so it cannot overwrite a later one.
 		etag: etagOf(e),
 		access: accessOf(e),
+		copySlug: slugOfCopy(e, body, await fields),
 		tenant_id: e.tenant_id ?? '',
 		created_at: e.created_at,
 		updated_at: e.updated_at,

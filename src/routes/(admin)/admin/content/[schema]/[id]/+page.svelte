@@ -356,6 +356,15 @@
 					<Alert tone="success" autoDismiss>Revision {restored} restored.</Alert>
 				</div>
 			{/if}
+			{#if data.item?.copySlug}
+				<div class="mb-5" data-testid="slug-differs">
+					<Alert tone="neutral">
+						<span class="wrap-anywhere">
+							The slug of this entry is <strong>{data.item.data.slug}</strong> in the Content API and <strong>{data.item.copySlug}</strong> in the Admin API.
+						</span>
+					</Alert>
+				</div>
+			{/if}
 			{#if !canUpdate}
 				<div class="flex flex-col gap-5" data-testid="entry-read-only">
 					<Alert tone="neutral">Your role can view entries of {schemaLabel} but cannot change them.</Alert>

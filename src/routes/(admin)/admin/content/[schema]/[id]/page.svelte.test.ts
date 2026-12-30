@@ -89,6 +89,25 @@ describe('content entry editor, translations', () => {
 	});
 });
 
+describe('content entry editor, a copy under another slug', () => {
+	const item = { ...data().item, data: { title: 'One', slug: 'about' } };
+
+	it.each([
+		['who may change the entry', undefined],
+		['who may only read it', { hidden: [], actions: ['read'] }],
+	])('names both slugs to a reader %s', (_who, access) => {
+		render(EntryPage, { props: { data: data({ item: { ...item, copySlug: 'about-3f9a' }, access }), form: null } });
+		expect(screen.getByTestId('slug-differs').textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'The slug of this entry is about in the Content API and about-3f9a in the Admin API.',
+		);
+	});
+
+	it('says nothing when both hold one slug', () => {
+		render(EntryPage, { props: { data: data({ item: { ...item, copySlug: '' } }), form: null } });
+		expect(screen.queryByTestId('slug-differs')).toBeNull();
+	});
+});
+
 const review = {
 	assignment: {
 		id: 'a1',

@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An entry created through the Content API says so when the Admin API returns another slug for it. The Content API lets two entries share a slug, and the console's copy of the second gets a suffix. Nothing showed it before.
 - The Check step of an import says that there is nothing to import, and what to do about it, when every row would be skipped or rejected. A file with only a header says that it has no rows. A screen reader reads these out. It said that every row passes, or to import now, beside a button that was off.
 - An entry asks before typed translation text is lost to a link, Back or a reload. It asked about the entry's own fields only. Text typed for one entry no longer shows on the next one you open.
 - A relation field, and a list filter on one, say when your role cannot view the linked entries. They asked you to reload the page, which could not help.
