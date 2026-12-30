@@ -141,8 +141,11 @@ async function readOne(client: HttpClient, schema: string, labels: boolean, link
 			failed: false,
 			...(unmarked ? { assistantLabels: Object.fromEntries(rows.map((e) => [e.id, assistantLabel(e, unmarked)])) } : {}),
 		};
-	} catch {
-		return { items: [], total: 0, failed: true };
+	} catch (err) {
+		const unread = { items: [], total: 0, failed: true };
+		if (!(err instanceof ApiError && err.status === 403)) return unread;
+		const def = await getSchema(schema, client).catch((): Schema | null => null);
+		return { ...unread, refused: def?.display_name || schema };
 	}
 }
 

@@ -597,6 +597,8 @@
 		const target = key.field?.relation_to ?? '';
 		const read = choicesOf(key);
 		if (read === undefined) return undefined;
+		const refused = relationChoices?.[target]?.refused;
+		if (refused) return `Your role cannot view entries of ${refused}. Enter an ID by hand.`;
 		if (read === null) return `Could not load the entries in ${target}. Enter an ID by hand, or reload the page to try again.`;
 		if (read.total === 0) return `${target} has no entries yet. Enter an ID by hand.`;
 		if (read.total > read.items.length) {

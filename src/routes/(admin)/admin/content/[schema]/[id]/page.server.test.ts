@@ -460,6 +460,22 @@ describe('content editor load, relation pickers', () => {
 		expect(engine.byId()).toEqual([]);
 	});
 
+	it('names the related type when the role may not view its entries', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		const tags = { name: 'tag', display_name: 'Tags', fields: [] } as never;
+		// The assistant's labels read the definition too.
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly).mockResolvedValueOnce(tags).mockResolvedValueOnce(tags);
+		const engine = heldEngine({}, { filter: json({ code: 'forbidden', error: 'permission denied' }, 403) });
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: [uid(8)] }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, unknown> };
+
+		expect(result.relations.tag).toEqual({ items: [], total: 0, failed: true, refused: 'Tags' });
+	});
+
 	it('draws the choices as failed when the id filter refuses the ids for another reason, and reads none by id', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
 		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);

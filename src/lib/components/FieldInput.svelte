@@ -34,6 +34,7 @@
 		relationItems = [],
 		relationTotal = undefined,
 		relationFailed = false,
+		relationRefused = undefined,
 		linksFailed = false,
 		inverse = undefined,
 		relationAssistantLabels = undefined,
@@ -53,6 +54,8 @@
 		relationTotal?: number;
 		/** The related schema could not be read, so the picker has nothing to offer. */
 		relationFailed?: boolean;
+		/** The related type's name, when the reader's role may not view its entries. */
+		relationRefused?: string;
 		/** The entry's own links in this many_to_many field could not be read, so the picker cannot show them. */
 		linksFailed?: boolean;
 		/** The entries a has_one or has_many resolves to. Absent while the entry is not created. */
@@ -400,7 +403,9 @@
 			</p>
 		</div>
 	{:else if field.relation_type === 'many_to_many'}
-		{#if linksFailed}
+		{#if relationRefused}
+			<p class="text-xs text-muted">Your role cannot view entries of {relationRefused}.</p>
+		{:else if linksFailed}
 			<p class="text-xs text-danger">
 				Could not load the linked entries. Reload the page to try again. Saving leaves the links as they are.
 			</p>
@@ -469,11 +474,13 @@
 			type="text"
 			bind:value={text.get, text.set}
 			placeholder="UUID"
-			hint={withHelp(relationFailed
-				? `Could not load the entries in ${field.relation_to}. Enter an ID by hand, or reload the page to try again.`
-				: relationTotal === 0
-					? `${field.relation_to} has no entries yet. Enter an ID by hand.`
-					: `Enter the ID of an entry in ${field.relation_to}.`)}
+			hint={withHelp(relationRefused
+				? `Your role cannot view entries of ${relationRefused}. Enter an ID by hand.`
+				: relationFailed
+					? `Could not load the entries in ${field.relation_to}. Enter an ID by hand, or reload the page to try again.`
+					: relationTotal === 0
+						? `${field.relation_to} has no entries yet. Enter an ID by hand.`
+						: `Enter the ID of an entry in ${field.relation_to}.`)}
 			required={field.required}
 		/>
 	{/if}
