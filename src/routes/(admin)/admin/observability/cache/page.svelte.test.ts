@@ -109,7 +109,7 @@ describe('the hit rate before any lookup', () => {
 });
 
 describe('a provider its circuit breaker switched off', () => {
-	const provider = (name: string, circuit_state: string) => ({ name, kind: 'redis', priority: 0, active: true, circuit_active: true, circuit_state });
+	const provider = (name: string, circuit_state: string) => ({ name, kind: 'redis', priority: 0, active: true, connected: true, circuit_enabled: true, circuit_state });
 	const alert = (...states: string[]) => {
 		const { container } = render(CachePage, { props: props({ providers: states.map((state, i) => provider(`redis-${i}`, state)) }) });
 		return (container.querySelector('[role="alert"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -131,6 +131,13 @@ describe('a provider its circuit breaker switched off', () => {
 
 	it('does not count a provider that is turned off', () => {
 		const { container } = render(CachePage, { props: props({ providers: [provider('redis-0', 'open'), { ...provider('redis-1', 'closed'), active: false }] }) });
+		expect(said(container)).not.toContain('running on another provider');
+	});
+
+	it('does not count a provider that cannot be reached and has no breaker to say so', () => {
+		const down = { ...provider('redis-1', 'closed'), circuit_enabled: false, connected: false };
+		const { container } = render(CachePage, { props: props({ providers: [provider('redis-0', 'open'), down] }) });
+		expect(said(container)).toContain('1 provider is switched off by its circuit breaker.');
 		expect(said(container)).not.toContain('running on another provider');
 	});
 

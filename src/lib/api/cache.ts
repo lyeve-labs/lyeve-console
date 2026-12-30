@@ -52,6 +52,8 @@ export interface CacheProvider {
 	circuit?: CircuitConfig;
 	/** Whether the provider is started and not turned off. Its circuit can still be open. */
 	active: boolean;
+	/** Whether the provider can be reached now. */
+	connected?: boolean;
 	/** Reported by the metrics route rather than the config route. */
 	circuit_state?: string;
 	/** Whether a circuit breaker watches the provider. An older engine does not say. */
@@ -305,10 +307,10 @@ export function trippedProviders(providers: readonly CacheProvider[]): CacheProv
 	return providers.filter((p) => circuitState(p) === 'open');
 }
 
-/** Whether a provider takes requests. One being tested takes only a few, so it does not count. */
+/** Whether a provider takes requests. One being tested has yet to recover, so it does not count. */
 export function serves(provider: CacheProvider): boolean {
 	const state = circuitState(provider);
-	return provider.active && state !== 'open' && state !== 'half-open';
+	return provider.active && provider.connected !== false && state !== 'open' && state !== 'half-open';
 }
 
 /** Every tag in use, so a targeted flush can offer them rather than ask. */
