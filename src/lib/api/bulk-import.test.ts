@@ -249,7 +249,7 @@ describe('a refused import call', () => {
 	it('says it in its own words when a refusal carries no code', async () => {
 		const err = await refusal(413, { error: 'client intended to send too large body' });
 		expect(err.message).toBe('The file is larger than the 50 MB an import takes. Split it and import the parts.');
-		expect((await refusal(400, { error: 'bad request from upstream' })).message).toBe('The request was refused.');
+		expect((await refusal(400, { error: 'bad request from upstream' })).message).toBe('Could not complete the request. Try again.');
 	});
 
 	// The engine's 413 names the route's request limit, the base64 encoding

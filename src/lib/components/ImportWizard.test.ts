@@ -220,6 +220,31 @@ describe('a wizard request that the engine did not answer in its own words', () 
 		expect(document.body.textContent).not.toContain('network error');
 	});
 
+	it('says the same when a proxy answers the start with a page of its own', async () => {
+		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url.endsWith('/preview')) {
+					return json({ source_format: 'csv', source_name: 'orders.csv', columns: ['placed_at'], rows: [], total_rows: 1, errors: [], export: false, schemas: {} });
+				}
+				if (url.endsWith('/validate')) return json({ total_rows: 1, valid_rows: 1, error_rows: 0, errors: [] });
+				return new Response('<html>Bad Gateway</html>', { status: 502 });
+			}),
+		);
+		render(ImportWizard, { props: { open: true, schemas, onstarted: vi.fn() } });
+		await fireEvent.click(screen.getByRole('radio', { name: 'From a web address' }));
+		await fireEvent.input(document.getElementById('import-url') as HTMLInputElement, {
+			target: { value: 'https://example.com/orders.csv' },
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Read the file' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Dry run' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Import 1 row' }));
+		await waitFor(() => expect(document.body.textContent).toContain('Could not confirm whether the import started. Check the entries before you try again.'));
+		expect(document.body.textContent).not.toContain('Nothing was imported');
+		expect(document.body.textContent).not.toContain('Bad Gateway');
+	});
+
 	it('reads out a dry run that every row passes', async () => {
 		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 		vi.stubGlobal(
@@ -264,11 +289,11 @@ describe('a wizard request that the engine did not answer in its own words', () 
 
 	it('keeps the engine words of a 5xx and a code-less 4xx off the screen', async () => {
 		await readWith(async () => new Response(JSON.stringify({ error: 'pq: relation "sys_jobs" does not exist', code: 'internal' }), { status: 500, headers: { 'content-type': 'application/json' } }));
-		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Try again.'));
+		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Nothing was imported. Try again.'));
 		expect(document.body.textContent).not.toContain('pq:');
 		cleanup();
 		await readWith(async () => new Response(JSON.stringify({ error: 'Request Entity Too Large' }), { status: 413, headers: { 'content-type': 'application/json' } }));
-		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Try again.'));
+		await waitFor(() => expect(document.body.textContent).toContain('The file is larger than the 50 MB an import takes.'));
 		expect(document.body.textContent).not.toContain('Request Entity Too Large');
 	});
 

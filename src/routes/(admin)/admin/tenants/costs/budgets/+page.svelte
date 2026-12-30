@@ -40,7 +40,7 @@
 		data.user?.roles?.includes('super_admin') ? { href: '/admin/tenants', label: 'Tenants' } : undefined,
 	);
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const budgets = $derived(data.budgets.ok ? data.budgets.value : null);
 	const cutBudgets = $derived(

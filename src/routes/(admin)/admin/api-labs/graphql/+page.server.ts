@@ -25,7 +25,7 @@ export const actions: Actions = {
 			const payload = JSON.stringify(
 				vars.value === undefined ? { query: document } : { query: document, variables: vars.value },
 			);
-			const out = await send(event, 'POST', GRAPHQL_URL, payload, 'application/json');
+			const out = await send(event, 'POST', GRAPHQL_URL, payload, 'application/json', graphqlMutates(document));
 			if ('error' in out) return fail(504, { error: out.error });
 			// A GraphQL error arrives inside a 200, so the page needs to know
 			// whether this was a mutation regardless of what the status says.

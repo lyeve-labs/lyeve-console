@@ -12,6 +12,7 @@ import {
 	labResultFromInvoke,
 	type GrpcInvokeResult,
 } from '#lib/api/labs.ts';
+import { UNCONFIRMED } from '#lib/outage.ts';
 import { MAX_BODY_BYTES, send } from '../labs.server';
 import { asked } from '#lib/server/asked.ts';
 import { notInLicenseText } from '#lib/api/refusal.ts';
@@ -65,10 +66,10 @@ async function readGrpcRoutes(client: HttpClient): Promise<{ listening: boolean;
 
 /**
  * Words for a call the plugin would not run. A coded 4xx names what to
- * change, and is relayed. A 5xx, and anything a proxy sent, gets the lab's
- * own sentence.
+ * change, and is relayed. A 5xx, and anything a proxy sent, gets the
+ * console's own sentence, which claims nothing about a write that met a 5xx.
  */
-function notRun(status: number, body: string): string {
+function notRun(status: number, body: string, writes: boolean): string {
 	if (status === 402) return notInLicenseText('gRPC');
 	if (status === 403) return 'Only a super admin can run a gRPC call.';
 	if (status >= 400 && status < 500) {
@@ -79,7 +80,12 @@ function notRun(status: number, body: string): string {
 			// Not the engine's JSON, so something in front of it answered.
 		}
 	}
-	return 'Could not run the call. Try again.';
+	return status >= 500 && writes ? UNCONFIRMED : 'Could not run the call. Try again.';
+}
+
+/** Whether a call on this route can change data. */
+function changesData(route: string): boolean {
+	return grpcRouteTakesBody(route) || route.startsWith('DELETE ');
 }
 
 export const actions: Actions = {
@@ -124,13 +130,13 @@ export const actions: Actions = {
 				}
 			}
 
-			const out = await send(event, 'POST', GRPC_INVOKE_URL, JSON.stringify(payload), 'application/json');
+			const out = await send(event, 'POST', GRPC_INVOKE_URL, JSON.stringify(payload), 'application/json', changesData(route));
 			if ('error' in out) return fail(504, { error: out.error });
 
 			// The engine answers 200 when the call ran, whatever the transcoded
 			// handler said. Anything else is the plugin refusing to run it.
 			if (out.result.status !== 200) {
-				return fail(400, { error: notRun(out.result.status, out.result.body) });
+				return fail(400, { error: notRun(out.result.status, out.result.body, changesData(route)) });
 			}
 			let invoked: GrpcInvokeResult;
 			try {
@@ -140,9 +146,6 @@ export const actions: Actions = {
 			}
 			return { grpc: labResultFromInvoke(invoked), grpcRoute: route };
 		},
-		(form) => {
-			const route = String(form.get('route') ?? '');
-			return grpcRouteTakesBody(route) || route.startsWith('DELETE ');
-		},
+		(form) => changesData(String(form.get('route') ?? '')),
 	),
 };

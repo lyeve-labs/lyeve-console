@@ -214,7 +214,7 @@ export const actions: Actions = {
 				};
 				return { rotated: { id, name: result.webhook?.name ?? '', secret: result.new_secret ?? '' } };
 			} catch (err) {
-				return tagged('rotate-secret', actionFailure(err, 'Could not rotate the signing secret. Try again.'));
+				return tagged('rotate-secret', actionFailure(err, 'Could not rotate the signing secret. Try again.', 400, 'The signing secret may have changed. Rotate it again to get one you can copy.'));
 			}
 		},
 	),

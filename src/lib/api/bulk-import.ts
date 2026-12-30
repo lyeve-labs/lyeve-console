@@ -424,7 +424,7 @@ function importFailure(status: number, starts: boolean, engineSaid: boolean): st
 		return outageFor('nothing was imported');
 	}
 	if (status >= 500) return 'Could not complete the request. Nothing was imported. Try again.';
-	return 'The request was refused.';
+	return 'Could not complete the request. Try again.';
 }
 
 export function previewImport(fetchFn: typeof fetch, body: SourceInput & { content_type?: string }) {

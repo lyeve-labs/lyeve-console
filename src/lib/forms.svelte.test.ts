@@ -81,20 +81,21 @@ describe('submitter', () => {
 });
 
 describe('submitter after an outage', () => {
-	async function fail(enhance: SubmitFunction, status: number) {
-		const o = { ...opts('failure'), result: { type: 'failure', status, data: {} } as never };
+	async function fail(enhance: SubmitFunction, status: number, data: Record<string, unknown> = {}) {
+		const o = { ...opts('failure'), result: { type: 'failure', status, data } as never };
 		const after = await enhance({ ...o, cancel: vi.fn(), submitter: null, controller: new AbortController() } as never);
 		await (after as (a: unknown) => Promise<void>)(o);
 	}
 
 	beforeEach(() => nav.refreshAll.mockClear());
 
-	it('reloads the page data after a 5xx when asked, and not after a refusal', async () => {
-		const s = submitter(undefined, { reloadAfterOutage: true });
-		await fail(s.enhance, 422);
+	it('reloads the page data after a failure when asked, and not after one that names a field', async () => {
+		const s = submitter(undefined, { reloadOnFailure: true });
+		await fail(s.enhance, 422, { fields: { name: 'Enter a name.' } });
 		expect(nav.refreshAll).not.toHaveBeenCalled();
 		await fail(s.enhance, 502);
-		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
+		await fail(s.enhance, 400, { error: 'Check whether your change was saved, then try again.' });
+		expect(nav.refreshAll).toHaveBeenCalledTimes(2);
 	});
 
 	it('leaves the page data alone after a 5xx by default', async () => {

@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async (_title: string, _body: string, _opts?: unknown) => true), success: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ confirm: kit.confirm, toast: { success: kit.success } }));
 
+const nav = vi.hoisted(() => ({ invalidate: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => nav);
+
 import { DdlHistory } from './ddl-history.svelte';
 
 type Source = { table: string | undefined; isSuperAdmin: boolean; rowCounts: Record<string, number> };
@@ -14,6 +17,7 @@ afterEach(() => teardown?.());
 beforeEach(() => {
 	kit.confirm.mockClear();
 	kit.success.mockClear();
+	nav.invalidate.mockClear();
 });
 
 /** Builds the history inside an effect root, the way a component would, with a form it can submit. */
@@ -88,6 +92,15 @@ describe('DdlHistory', () => {
 		expect(body).toContain('Could not count the rows in the table. It may have data');
 		expect(body).not.toMatch(/has 0 rows/);
 		expect(apply).toHaveBeenCalledTimes(1);
+	});
+
+	it('says how to check an apply the console never answered, and reads the history again', async () => {
+		const { ddl, submit } = setup();
+		await answer(ddl.submitApply, { type: 'error' });
+		expect(ddl.applyError).toBe('Check whether the queued changes were applied, then try again.');
+		expect(ddl.applying).toBe(false);
+		expect(submit).toHaveBeenCalledTimes(1);
+		expect(nav.invalidate).toHaveBeenCalledTimes(1);
 	});
 
 	it('keeps a failed apply apart from the read that follows it', async () => {

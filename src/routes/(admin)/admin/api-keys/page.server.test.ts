@@ -249,6 +249,13 @@ describe('API keys create step-up', () => {
 		return { sent, run: async () => (await import('./+page.server')).actions.create({ fetch, cookies, url, request: new Request(url, { method: 'POST', body: form }) } as never) };
 	}
 
+	it('says what to do about a key whose value was lost with the answer', async () => {
+		const c = create({ step: 'password', password: 'pw' }, () => json({ error: 'upstream' }, 502));
+		expect(await c.run()).toMatchObject({
+			data: { action: 'create', error: 'Check whether the key is in the list. If it is, revoke it and create another, because its value is shown only once.' },
+		});
+	});
+
 	it('asks for the password before it calls the engine', async () => {
 		const c = create({ step: 'password' }, () => json({ raw_key: 'k', name: 'svc' }));
 		expect(await c.run()).toMatchObject({ status: 400, data: { action: 'create', fields: { step_up: 'Enter your current password.' } } });

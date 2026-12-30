@@ -44,7 +44,7 @@
 	const drawerForm = $derived(failure.drawer);
 	const pageForm = $derived(failure.page);
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	// The webhook plugin serves create, update and delete to a super admin
 	// only. An admin reads the endpoints and is told the rest.

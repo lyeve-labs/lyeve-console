@@ -357,7 +357,7 @@ describe('rotating a webhook signing secret', () => {
 		const down = postEvent({ id: 'w1' }, () => json({ error: 'pq: timeout' }, 503), ['super_admin']);
 		expect(await actions['rotate-secret'](down.event)).toEqual({
 			status: 400,
-			data: { action: 'rotate-secret', error: 'Check whether your change was saved, then try again.' },
+			data: { action: 'rotate-secret', error: 'The signing secret may have changed. Rotate it again to get one you can copy.' },
 		});
 	});
 });

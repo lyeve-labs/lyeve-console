@@ -14,6 +14,7 @@
  * until the person runs or rejects it.
  */
 
+import { UNCONFIRMED } from '#lib/outage.ts';
 import type { AssistValue, FormAssistController } from '@lyeve-labs/ui-kit';
 import { EventReader, type ApiProposal, type FlowProposal, type PlanEntry, type Step, type Usage } from './events';
 import { fitFlow, formContext, type AssistantRequest } from './request';
@@ -356,11 +357,11 @@ export class AssistantSession {
 			});
 			const answer = (await res.json().catch(() => null)) as { ok?: boolean; status?: number; message?: string } | null;
 			if (answer?.ok) set({ state: 'done', outcome: `Done, status ${answer.status}.` });
-			else set({ state: 'failed', outcome: answer?.message || 'Could not run the request. Try again.' });
+			else set({ state: 'failed', outcome: answer?.message || UNCONFIRMED });
 		} catch {
 			set({
 				state: 'failed',
-				outcome: this.#online() ? 'Check whether your change was saved, then try again.' : "You're offline. Run it again once you reconnect.",
+				outcome: this.#online() ? UNCONFIRMED : "You're offline. Run it again once you reconnect.",
 			});
 		}
 	}

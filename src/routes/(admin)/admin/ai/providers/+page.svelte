@@ -32,7 +32,7 @@
 	let open = $state(false);
 	const canWrite = $derived(data.isSuperAdmin && effectiveGate(data.gate, data.aiLayoutGate).state === 'ok');
 
-	const create = submitter(() => (open = false));
+	const create = submitter(() => (open = false), { reloadOnFailure: true });
 
 	// Under a ceiling the list states, disabled providers count too, so the
 	// page says so before a create would be refused. The total is the

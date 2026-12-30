@@ -1,5 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { authedHeaders } from '#lib/server/authz.ts';
+import { UNCONFIRMED } from '#lib/outage.ts';
 import { formatBody, isSameOriginPath, pickHeaders, type LabResult } from '#lib/api/labs.ts';
 
 /*
@@ -28,6 +29,9 @@ const MAX_SHOWN_CHARS = 512 * 1024;
  * so no caller-supplied string reaches the host portion, and the result is
  * checked against isSameOriginPath before it is sent. That is the whole of
  * why this action is not a request forgery primitive.
+ *
+ * `writes` says whether the request can change data. The engine may have run
+ * one whose answer was lost, so its failure claims nothing about the change.
  */
 export async function send(
 	event: RequestEvent,
@@ -35,6 +39,7 @@ export async function send(
 	path: string,
 	body: string | undefined,
 	contentType: string,
+	writes: boolean,
 ): Promise<{ result: LabResult } | { error: string }> {
 	// A raw request rather than the client, because the lab shows the reply's
 	// status, headers and text as they came. The session headers carry the CSRF
@@ -49,18 +54,20 @@ export async function send(
 	const started = Date.now();
 	const abort = AbortSignal.timeout(TIMEOUT_MS);
 	let res: Response;
+	let raw: string;
 	try {
 		res = await event.fetch(path, { method, headers, body, signal: abort });
+		raw = (await res.text()).slice(0, MAX_SHOWN_CHARS);
 	} catch (err) {
 		// The runtime's own words for a failed connection can name an internal
 		// address, so none of them are shown.
-		const msg = err instanceof Error && err.name === 'TimeoutError'
-			? `The request timed out after ${TIMEOUT_MS / 1000} seconds.`
-			: 'Could not send the request. Try again.';
-		return { error: msg };
+		if (err instanceof Error && err.name === 'TimeoutError') {
+			const late = `The request timed out after ${TIMEOUT_MS / 1000} seconds.`;
+			return { error: writes ? `${late} ${UNCONFIRMED}` : late };
+		}
+		return { error: writes ? UNCONFIRMED : 'Could not send the request. Try again.' };
 	}
 
-	const raw = (await res.text()).slice(0, MAX_SHOWN_CHARS);
 	const { body: shown, json } = formatBody(raw, res.headers.get('content-type'));
 
 	return {

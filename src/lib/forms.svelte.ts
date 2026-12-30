@@ -32,15 +32,19 @@ import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
  * a size and a format, passes `{ reset: false }`. Cleared, its fields no
  * longer say what the answer was built from.
  *
- * A form whose write may have landed before a 5xx passes
- * `{ reloadAfterOutage: true }`. SvelteKit reloads the page data only on a
- * success, so without it the list behind the panel cannot show what landed.
+ * A form over a list passes `{ reloadOnFailure: true }` when its write may
+ * have landed before the answer was lost. SvelteKit reloads the page data only
+ * on a success, so without it the list behind the panel cannot show what
+ * landed, and a second try makes a duplicate. An action answers 400 for a lost
+ * answer and for a refusal alike, so every failure that names no field counts.
+ * A page that fills its open panel from the page data must not pass it: the
+ * reload would replace what the reader typed.
  */
-export function submitter(close?: () => void, { reset = true, reloadAfterOutage = false }: { reset?: boolean; reloadAfterOutage?: boolean } = {}) {
+export function submitter(close?: () => void, { reset = true, reloadOnFailure = false }: { reset?: boolean; reloadOnFailure?: boolean } = {}) {
 	return tracked(() => async ({ result, update }) => {
 		if (result.type !== 'failure' && result.type !== 'error') close?.();
 		await update({ reset, navigate: false });
-		if (reloadAfterOutage && result.type === 'failure' && result.status >= 500) await refreshAll();
+		if (reloadOnFailure && result.type === 'failure' && Object.keys(fieldErrors(result.data)).length === 0) await refreshAll();
 	});
 }
 

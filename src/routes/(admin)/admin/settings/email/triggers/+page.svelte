@@ -108,7 +108,7 @@
 		return confirmed(`Delete trigger ${t.name}?`, 'Mail stops going out for this event.', { confirmLabel: 'Delete' });
 	}
 
-	const save = submitter(() => (open = false));
+	const save = submitter(() => (open = false), { reloadOnFailure: true });
 
 	function recipients(t: EmailTrigger): string {
 		const parts = [...t.to_static];

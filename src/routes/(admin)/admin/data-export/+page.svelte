@@ -161,7 +161,7 @@
 		setAside = form;
 		startOpen = true;
 	}
-	const start = submitter(() => (startOpen = false));
+	const start = submitter(() => (startOpen = false), { reloadOnFailure: true });
 
 	// Schedule drawer.
 	let scheduleOpen = $state(false);
@@ -190,7 +190,7 @@
 		setAside = form;
 		scheduleOpen = true;
 	}
-	const createSchedule = submitter(() => (scheduleOpen = false));
+	const createSchedule = submitter(() => (scheduleOpen = false), { reloadOnFailure: true });
 
 	function removeSchedule(s: ExportSchedule): SubmitFunction {
 		return confirmed(

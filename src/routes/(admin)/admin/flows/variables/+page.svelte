@@ -87,7 +87,7 @@
 		});
 	}
 
-	const save = submitter(() => (open = false));
+	const save = submitter(() => (open = false), { reloadOnFailure: true });
 
 	// The flow this page was opened from rides along with the search and the
 	// pager, so the way back still leads to it.

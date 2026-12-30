@@ -41,6 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When the answer to a write is lost, more places say so instead of asking you to try again, which could repeat it: the import wizard, the API labs, the API reference, the assistant, a queued schema change and a logo upload. A new API key, a rotated webhook secret and MFA backup codes say how to get a value you can copy.
+- After a create that may have gone through, the list behind the form is read again, so you can see whether it did before you try again.
 - A rich text translation you typed and then cleared counts as empty, so readers get the source text. It was saved as an empty paragraph, and the page counted it as unsaved text.
 - **New rule** on the Permissions page offers the builder's own content types while the builder runs. A deleted rule on one of them could not be added again, and without it an editor cannot edit pages.
 - A console container started with `HOST` set to one address, or with `http_proxy` set, reports healthy once it serves. The image's health check asked 127.0.0.1 whatever `HOST` said, and went through the proxy.

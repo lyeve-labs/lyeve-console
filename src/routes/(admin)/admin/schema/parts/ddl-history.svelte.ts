@@ -100,10 +100,13 @@ export class DdlHistory {
 			} else if (result.type === 'failure') {
 				this.applyError = String((result.data as { error?: string })?.error ?? 'Could not apply the queued changes. Try again.');
 				this.load();
+			} else if (result.type === 'error') {
+				this.applyError = 'Check whether the queued changes were applied, then try again.';
+				this.load();
 			}
 			// A failed apply can still have run the statements before the one that
 			// failed, so the header's count is read again either way.
-			if (result.type === 'success' || result.type === 'failure') await invalidate(MIGRATIONS_DEPENDENCY);
+			if (result.type !== 'redirect') await invalidate(MIGRATIONS_DEPENDENCY);
 		};
 	};
 }

@@ -42,11 +42,14 @@ export async function uploadLogo(event: RequestEvent, file: File, noun = 'logo')
 	const stored = Array.isArray(items) ? items[0] : items;
 	if (!stored?.id) throw new LogoRejected(unanswered);
 
-	const pub = await event.fetch(`/api/admin/media/${encodeURIComponent(stored.id)}`, {
-		method: 'PATCH',
-		headers: { ...headers, 'Content-Type': 'application/json' },
-		body: JSON.stringify({ public: true }),
-	});
+	const pub = await event
+		.fetch(`/api/admin/media/${encodeURIComponent(stored.id)}`, {
+			method: 'PATCH',
+			headers: { ...headers, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ public: true }),
+		})
+		.catch(() => null);
+	if (!pub || pub.status >= 500) throw new LogoRejected(`Check whether the ${noun} is published in the media library, then try again.`);
 	if (!pub.ok) throw new LogoRejected(`Could not publish the ${noun}. It was uploaded to the media library, where you can publish it.`);
 	const published = (await pub.json().catch(() => null)) as MediaItem | null;
 	if (!published?.public_url) throw new LogoRejected(`Could not publish the ${noun}. It was uploaded to the media library, where you can publish it.`);
