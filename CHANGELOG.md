@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A console container started with another `PORT` reports healthy once it serves. The image's health check asked port 3002 whatever the setting, so an orchestrator restarted a console that worked.
 - When the engine fails or its answer is lost while you save, delete or run something, the console asks you to check whether it happened before you try again. It said that the change could not be made, although the change may have been saved.
 - A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word. A count over 99 shows as 99+.
 - The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
