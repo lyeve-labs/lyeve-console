@@ -83,7 +83,9 @@
 				if (d.applied) {
 					const n = d.plan.schemas.filter((x) => x.action !== 'unchanged').length;
 					importOpen = false;
-					toast.success(n === 1 ? 'Imported one content type' : `Imported ${n} content types`);
+					// The types can come to match between the check and the import.
+					if (n === 0) toast.info('Nothing was imported. Every content type in the file already matches.');
+					else toast.success(n === 1 ? 'Imported one content type' : `Imported ${n} content types`);
 					await refreshAll();
 					return;
 				}
