@@ -279,7 +279,7 @@ describe('TranslationsPanel with a rich text box typed in and cleared', () => {
 	it.each(['<p></p>', '', { document: { type: 'doc', content: [] }, html: '<p></p>' }])('says a stored %j hides the source until a save', (body) => {
 		const stored = { ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body } };
 		mount([stored], { fields: rich });
-		expect(screen.getByText('Readers of fr see this field empty. Save to show the source instead.')).toBeTruthy();
+		expect(screen.getByText('This field is saved empty, which replaces the source. Save to use the source instead.')).toBeTruthy();
 		expect(screen.queryByText(/see the source while this is empty/)).toBeNull();
 	});
 

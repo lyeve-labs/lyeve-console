@@ -377,7 +377,7 @@
 										{:else if field.name === 'title'}
 											If you leave it empty, the title saved for {draft.active} stays as it is.
 										{:else if hidesSource(t, field)}
-											Readers of {draft.active} see this field empty. Save to show the source instead.
+											This field is saved empty, which replaces the source. Save to use the source instead.
 										{:else if from === locales.default_locale}
 											Readers of {draft.active} see the source while this is empty.
 										{:else}

@@ -115,6 +115,15 @@ describe('submitter after an outage', () => {
 		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
+	it('leaves a page the reader opened in the meantime alone', async () => {
+		served(async () => {
+			vi.stubGlobal('location', { href: 'http://console.test/admin/flows' });
+			return { ok: true, redirected: false };
+		});
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+	});
+
 	it('leaves the page data alone after a 5xx by default', async () => {
 		await fail(submitter().enhance, 502);
 		expect(nav.refreshAll).not.toHaveBeenCalled();

@@ -182,8 +182,8 @@ function storedValue(t: Translation | undefined, name: string): unknown {
 
 /**
  * Whether a stored translation holds a field with nothing in it. The plugin
- * lays it over the source, so readers get an empty field. A save leaves the
- * field out.
+ * lays it over the source wherever it serves the translation. A save leaves
+ * the field out.
  */
 export function hidesSource(t: Translation | undefined, field: SchemaField): boolean {
 	const v = field.name === 'title' ? undefined : storedValue(t, field.name);

@@ -10,8 +10,10 @@ import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
  * is replaced while the engine is down or after the session ended.
  */
 async function reloadIfServed() {
-	const page = await fetch(location.href, { method: 'HEAD' }).catch(() => null);
-	if (page?.ok && !page.redirected) await refreshAll();
+	const { href } = location;
+	const page = await fetch(href, { method: 'HEAD' }).catch(() => null);
+	// The reader may have opened another page since, which nothing asked for.
+	if (page?.ok && !page.redirected && location.href === href) await refreshAll();
 }
 
 /**
