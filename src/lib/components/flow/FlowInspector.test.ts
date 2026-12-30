@@ -307,6 +307,26 @@ describe('FlowInspector event trigger', () => {
 		expect(container.textContent).toContain('must match');
 		expect(queryByTestId('orphan-errors')).toBeNull();
 	});
+
+	it.each([
+		['the kind itself', { kind: 'other', schema: 'orders', event: 'after_create' }, '/config/kind'],
+		['a content key on a system event', { kind: 'system', name: 'flow.run_failed' }, '/config/event'],
+		['a system key on a content event', { kind: 'content', schema: 'orders', event: 'after_create' }, '/config/name'],
+	])('lists a problem on %s, which no field of the form shows', (_, config, path) => {
+		const { getByTestId } = render(FlowInspector, {
+			props: {
+				definition: withTrigger(config),
+				catalog: fixtureCatalog,
+				selected: null,
+				schemas: fixtureSchemas,
+				eventTypes: fixtureEventTypes,
+				errors: [{ node_id: 'trigger', path, message: 'not allowed here' }],
+				onchange: vi.fn(),
+				onselect: vi.fn(),
+			},
+		});
+		expect(getByTestId('orphan-errors').textContent).toContain(`${path}: not allowed here`);
+	});
 });
 
 describe('FlowInspector contributed trigger', () => {

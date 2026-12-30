@@ -12,7 +12,7 @@
 	import { categoryIcon, categoryText, pluginLabel } from '#lib/flow/categories.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { hasKnownKey, isLockedOption } from '#lib/flow/schema.ts';
-	import { isEventTriggerSchema } from '#lib/flow/events.ts';
+	import { eventKindOf, isEventTriggerSchema, kindSchema } from '#lib/flow/events.ts';
 	import { flowEndpoints, slugError, type FlowEndpoint } from '#lib/flow/endpoints.ts';
 	import { swapOn } from '#lib/flow/swap.svelte.ts';
 	import { describeSchedule, formatNextRun, nextRun } from '#lib/flow/schedule.ts';
@@ -168,8 +168,15 @@
 	const orphanNodeErrors = $derived(
 		nodeErrors.filter((e) => !nodeSpec || !hasKnownKey(nodeSpec.config_schema, '/config', e.path))
 	);
+	// An event trigger draws only the keys of its kind, so a problem on a key
+	// of the other kind, or on the kind itself, has no field either.
+	const triggerFields = $derived(
+		triggerSpec && isEventTriggerSchema(triggerSpec.config_schema)
+			? kindSchema(triggerSpec.config_schema, eventKindOf(definition.trigger.config))
+			: triggerSpec?.config_schema
+	);
 	const orphanFlowErrors = $derived(
-		flowErrors.filter((e) => !triggerSpec || !hasKnownKey(triggerSpec.config_schema, '/config', e.path))
+		flowErrors.filter((e) => !triggerFields || !hasKnownKey(triggerFields, '/config', e.path))
 	);
 
 	function patchTrigger(type: string) {

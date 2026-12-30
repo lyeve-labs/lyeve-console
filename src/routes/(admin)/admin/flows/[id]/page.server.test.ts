@@ -387,7 +387,7 @@ describe('admin/flows/[id] actions', () => {
 			error: 'payment_required',
 			feature: 'example-capability',
 			errors: [
-				{ node_id: 'trigger', path: '/trigger/type', message: 'not enabled here' },
+				{ node_id: 'trigger', path: '/type', message: 'not enabled here' },
 				{ node_id: 'orders', path: '/type', message: 'not enabled here' },
 			],
 		};
