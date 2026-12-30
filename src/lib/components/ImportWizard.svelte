@@ -362,10 +362,14 @@
 		onstarted(job);
 	}
 
-	const importable = $derived(checked ? checked.valid_rows : 0);
-	// A create-only import with a key skips the rows that match an entry. The
-	// dry run counts them as valid and does not say how many they are.
+	// A create-only import with a key skips the rows that match an entry. They
+	// count as valid, and an engine that sends no dry_run_counts does not say
+	// how many they are.
+	const counts = $derived(checked?.dry_run_counts);
+	const importable = $derived(counts ? counts.create + counts.update : (checked?.valid_rows ?? 0));
 	const maySkip = $derived(mode === 'create' && key !== '');
+	const uncounted = $derived(maySkip && !counts);
+	const skipped = $derived(counts?.skip ?? 0);
 
 	// Past the first step the reader has read a file and mapped its columns,
 	// and on it they have chosen a source. Either is lost on close.
@@ -373,6 +377,11 @@
 		step > 0 || file !== null || url !== '' || sheet !== '' || kind !== 'upload' || format !== 'auto' || templateId !== '',
 	);
 </script>
+
+{#snippet skips()}
+	{formatCount(skipped)}
+	{plural(skipped, 'row matches', 'rows match')} an existing entry or an earlier row, and will be skipped.
+{/snippet}
 
 <Drawer
 	bind:open
@@ -558,9 +567,12 @@
 			/>
 			<Select id="import-key" label="Key field" searchable bind:value={key} options={keyOptions} />
 		{:else if step === 2 && checked}
-			<div class="grid gap-3 sm:grid-cols-3">
+			<div class={['grid gap-3', maySkip && counts ? 'sm:grid-cols-2' : 'sm:grid-cols-3']}>
 				<Stat size="sm" label="Rows in the file" value={formatCount(checked.total_rows)} />
-				<Stat size="sm" label={maySkip ? 'Would import or skip' : 'Would import'} value={formatCount(checked.valid_rows)} tone="success" />
+				<Stat size="sm" label={uncounted ? 'Would import or skip' : 'Would import'} value={formatCount(importable)} tone="success" />
+				{#if maySkip && counts}
+					<Stat size="sm" label="Would be skipped" value={formatCount(skipped)} />
+				{/if}
 				<Stat
 					size="sm"
 					label="Would be rejected"
@@ -586,14 +598,16 @@
 					</tbody>
 				</Table>
 				<p class="text-xs text-muted">
-					Import now to add the {formatCount(checked.valid_rows)} good rows{maySkip ? ', except those that match an existing entry' : ''}. The rest are kept with their reasons,
-					so you can download them, fix them and import them again.
+					Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
+					{#if skipped > 0}{@render skips()}{/if}
+					The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
 				</p>
 			{:else}
 				<Alert tone="success" announce>
 					Every row passes.
 					{#if mode === 'upsert'}Rows that match an existing entry are updated.{/if}
-					{#if maySkip}Rows that match an existing entry are skipped. A dry run cannot say how many.{/if}
+					{#if uncounted}Rows that match an existing entry are skipped. A dry run cannot say how many.{/if}
+					{#if skipped > 0}{@render skips()}{/if}
 				</Alert>
 			{/if}
 			<p class="flex items-center gap-2 text-xs text-muted">
