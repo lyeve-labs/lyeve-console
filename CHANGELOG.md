@@ -40,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word.
+- A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word. A count over 99 shows as 99+.
 - The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
 - **Try it** on the API reference keeps the path you typed after you press Send. The path went back to the documented one.
 - Search shows the text around each match. The results had no such text before.

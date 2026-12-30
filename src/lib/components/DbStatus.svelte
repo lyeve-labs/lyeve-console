@@ -232,7 +232,7 @@
 		{/if}
 	</Button>
 {/if}
-<!-- Three digits are as many as the header of a 320 pixel phone has room for. -->
+<!-- Three characters are as many as the header of a 320 pixel phone has room for. -->
 {#snippet count(n: number)}{#if n > 99}<span class="sm:hidden" aria-hidden="true">99+</span><span class={word}>{formatCount(n)}</span>{:else}{n}{/if}{/snippet}
 {#snippet statement(item: PendingStatement)}
 	<span class="min-w-0">

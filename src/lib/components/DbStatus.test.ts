@@ -103,6 +103,8 @@ describe('DbStatus', () => {
 
 		const button = screen.getByRole('button', { name: '1,200 pending migrations' });
 		expect(within(button).getByText('99+').className).toBe('sm:hidden');
+		// With the wider padding, 99+ still pushes the row over the navigation button.
+		expect(button.className.split(' ')).toContain('max-sm:px-2');
 	});
 
 	/*
