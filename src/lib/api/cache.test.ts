@@ -77,7 +77,7 @@ describe('the circuit breaker', () => {
 		expect(circuitState(provider())).toBe('unknown');
 	});
 
-	// Without a breaker the circuit stays closed however the provider does.
+	// Without a breaker the circuit stays closed even while the provider fails.
 	it('reads a closed circuit as healthy only when a breaker watches the provider', () => {
 		const closed = { kind: 'redis', circuit_state: 'closed' };
 		expect(circuitState(provider({ ...closed, circuit_enabled: false }))).toBe('off');
