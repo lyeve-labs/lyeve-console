@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Two-factor authentication tile in Settings no longer offers recovery code management, which the page does not have.
 - The Streams lab says that a content event has the action, the entry's id and its content type. It said the event carried the whole entry.
 - The cache Overview says that the circuit breaker is off by default, and which providers can have one. It said every provider had one.
+- The fallback transport on Email says that a change applies to the next message. It said to wait for an engine restart.
 - A flow, a datasource, an account or a runtime setting refused for a masked value names that as the cause, and the flow canvas marks the node that holds it. The flow editor asked you to fix the definition instead.
 - A review can be assigned or escalated to the account made at setup. The pickers left it out in the default tenant once a second account existed.
 - Content history says how much more space versions take when they are larger than full copies. It said 0.0% less.

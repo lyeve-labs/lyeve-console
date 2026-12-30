@@ -288,7 +288,8 @@ describe('email page fallback transport', () => {
 		expect(text).toContain('Set up how this engine sends mail.');
 		expect(text).toContain('The healthy provider with the lowest priority number sends first');
 		expect(text).toContain('used when the pool is empty or every provider in it fails');
-		expect(text).toContain('takes effect at the next engine restart');
+		expect(text).toContain('A change applies to the next message.');
+		expect(text).not.toContain('restart');
 	});
 
 	it('says the transport could not be read rather than leaving it out', () => {
