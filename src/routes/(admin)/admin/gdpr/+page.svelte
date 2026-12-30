@@ -318,8 +318,7 @@
 			{#key warnedErasure}
 				<Alert tone="warn" title="Some records need a manual check" dismissible>
 					<p>
-						Check these by hand for data about
-						<span class="font-mono text-xs">{warnedErasure.identifier}</span>.
+						Data about <span class="font-mono text-xs">{warnedErasure.identifier}</span> may still be stored.
 					</p>
 					<ul class="mt-2 list-disc pl-5 text-xs">
 						{#each eraseWarnings as warning (warning)}

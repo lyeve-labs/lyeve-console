@@ -143,7 +143,7 @@ describe('Privacy request erasure outcome', () => {
 			await tick();
 			const text = said(container);
 			expect(text).toContain('Some records need a manual check');
-			expect(text).toContain('Check these by hand for data about jane@example.com.');
+			expect(text).toContain('Data about jane@example.com may still be stored.');
 			expect(text).toContain(warning);
 		} finally {
 			vi.useRealTimers();
@@ -291,7 +291,7 @@ describe('Privacy request erasure outcome that stays', () => {
 			form: { action: 'export', ok: true, subject: 'jane@example.com', result: { identifier: 'jane@example.com', plugins: {}, errors: [], summary: { total_records: 0, plugins_with_data: 0, plugins_queried: 1 } } } as never,
 		});
 		await twoFrames();
-		expect(said(container)).toContain('Check these by hand for data about jane@example.com.');
+		expect(said(container)).toContain('Data about jane@example.com may still be stored.');
 	});
 
 	it('shows the records of the next erasure after the first were dismissed', async () => {
@@ -302,7 +302,7 @@ describe('Privacy request erasure outcome that stays', () => {
 		expect(queryByText(TO_CHECK)).toBeNull();
 		await rerender({ form: warned('john@example.com').form });
 		await findByText(TO_CHECK);
-		expect(said(container)).toContain('Check these by hand for data about john@example.com.');
+		expect(said(container)).toContain('Data about john@example.com may still be stored.');
 	});
 
 	it('takes the message away when the next erasure leaves nothing to check', async () => {
