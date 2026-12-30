@@ -125,7 +125,7 @@
 	const item = $derived(data.item);
 	let next = $derived<{ etag?: string; held: Record<string, unknown>; tried: string[] }>({ etag: item.etag, held: item.data, tried: [] });
 	function noteWrite(result: ActionResult, values: Record<string, unknown>) {
-		if (mayHaveLanded(result)) next = { ...next, tried: [...new Set([...next.tried, valuesDigest(userFields, values)])] };
+		if (mayHaveLanded(result)) next = { ...next, tried: [...next.tried, valuesDigest(userFields, values)] };
 	}
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here. Save goes to the list, and the translations
@@ -499,7 +499,7 @@
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
 				{#if next.etag}<input type="hidden" name="etag" value={next.etag} />{/if}
-				{#each next.tried as digest (digest)}<input type="hidden" name="tried" value={digest} />{/each}
+				{#each next.tried as digest, i (i)}<input type="hidden" name="tried" value={digest} />{/each}
 
 				<Card>
 					<div class="flex flex-col gap-5">

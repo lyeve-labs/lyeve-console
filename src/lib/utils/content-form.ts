@@ -433,27 +433,44 @@ function decimalDigits(text: string): string {
 	return parts[1] === '-' && digits !== '0' ? `-${digits}` : digits;
 }
 
+/** The elements whose edges take no space. */
+const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'br', 'hr', 'pre']);
+
 /**
  * Rich text without what the API drops from the editor's HTML or writes another
  * way. Outside a code block a run of white space reads as one space, also
- * across the end of a mark, and one at the edge of a block as none. An empty
- * paragraph is dropped.
+ * across a mark, and one at the edge of a block as none. An empty paragraph is
+ * dropped. One pass over the text, because a long one is read on the server.
  */
 function storedHtml(html: string): string {
-	return html
-		.replace(/&nbsp;/g, '\u{A0}')
-		.replace(/ (?:target|rel|class)="[^"]*"(?=[^<>]*>)/g, '')
-		.split(/(<pre>[^]*?<\/pre>)/)
-		.map((part, i) =>
-			i % 2 === 1
-				? part
-				: part
-						.replace(/[ \t\n\f\r]+/g, ' ')
-						.replace(/ ?(<\/?(?:p|h[1-6]|ul|ol|li|blockquote|br|hr)>) ?/g, '$1')
-						.replace(/ ((?:<[^<>]*>)+) /g, ' $1')
-						.replace(/<p><\/p>/g, ''),
-		)
-		.join('');
+	const out: string[] = [];
+	let code = false;
+	// Whether a space here adds nothing, and the text whose last space is the
+	// block's own edge if the block ends next.
+	let spaced = true;
+	let last = -1;
+	for (const part of html.replaceAll('&nbsp;', '\u{A0}').split(/(<[^<>]*>)/)) {
+		if (part.startsWith('<') && part.endsWith('>')) {
+			const name = /^<\/?([a-z0-9]+)/i.exec(part)?.[1].toLowerCase() ?? '';
+			if (BLOCKS.has(name)) {
+				if (last >= 0) out[last] = out[last].replace(/ $/, '');
+				last = -1;
+				spaced = true;
+				if (name === 'pre') code = !part.startsWith('</');
+			}
+			out.push(part.replace(/ (?:target|rel|class)="[^"]*"/g, ''));
+			continue;
+		}
+		let text = code ? part : part.replace(/[ \t\n\f\r]+/g, ' ');
+		if (!code && spaced && text.startsWith(' ')) text = text.slice(1);
+		if (!text) continue;
+		if (!code) {
+			spaced = text.endsWith(' ');
+			last = spaced ? out.length : -1;
+		}
+		out.push(text);
+	}
+	return out.join('').replaceAll('<p></p>', '');
 }
 
 /** A short hash (cyrb53), which needs no secure context as the browser's own does. */
@@ -479,12 +496,17 @@ function hash(text: string): string {
 export function valuesDigest(fields: SchemaField[], data: Record<string, unknown>): string {
 	const values = JSON.parse(serialize(fields, buildFromData(fields, data))) as Record<string, unknown>;
 	for (const f of fields) {
-		const value = values[fieldKey(f)];
+		const key = fieldKey(f);
+		const value = values[key];
+		if (value === false && f.field_type === 'boolean') values[key] = null;
 		if (typeof value !== 'string') continue;
-		if (f.field_type === 'decimal') values[fieldKey(f)] = decimalDigits(value);
-		if (f.field_type === 'rich_text') values[fieldKey(f)] = storedHtml(value);
+		if (f.field_type === 'decimal') values[key] = decimalDigits(value);
+		if (f.field_type === 'rich_text') values[key] = storedHtml(value);
+		// By its instant, because the form's wall clock names two of them in the
+		// hour a time zone repeats.
+		if (f.field_type === 'datetime') values[key] = Date.parse(String(data[key])) || value;
 	}
-	const held = Object.entries(values).filter(([, value]) => value !== null && value !== false && value !== '');
+	const held = Object.entries(values).filter(([, value]) => value !== null && value !== '');
 	const sorted = (_key: string, value: unknown) =>
 		value !== null && typeof value === 'object' && !Array.isArray(value)
 			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))

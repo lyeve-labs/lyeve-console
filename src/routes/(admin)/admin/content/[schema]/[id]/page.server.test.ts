@@ -1633,9 +1633,9 @@ describe('saving an entry someone changed since it was read', () => {
 			return { fn, writes };
 		}
 
-		async function saveAgain(fn: typeof globalThis.fetch, tried: Record<string, unknown>[]) {
+		async function saveAgain(fn: typeof globalThis.fetch, tried: Record<string, unknown>[], etag = '"7"') {
 			vi.mocked(getSchema).mockResolvedValue({ name: 'article', fields } as never);
-			const event = saveAt(fn, '"7"') as unknown as { request: { formData: () => Promise<FormData> } };
+			const event = saveAt(fn, etag) as unknown as { request: { formData: () => Promise<FormData> } };
 			const sent = event.request.formData;
 			event.request.formData = async () => {
 				const fd = await sent();
@@ -1665,6 +1665,17 @@ describe('saving an entry someone changed since it was read', () => {
 			const moved = 'This entry changed after you opened it. Reload it to see the latest version.';
 			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 412, data: { error: moved } });
 			expect(engine.writes).toEqual(['"7"']);
+		});
+
+		// The entry is at 8. One write moved it from 7, or two from 6.
+		it.each([
+			['"6"', 1, ['"6"']],
+			['"6"', 2, ['"6"', '"8"']],
+			['"7"', 1, ['"7"', '"8"']],
+		])('from revision %s after %i lost writes sends %j, so a value somebody else put back is kept', async (etag, lost, writes) => {
+			const engine = engineAt8(mine);
+			await saveAgain(engine.fn, Array.from({ length: lost }, () => mine), etag);
+			expect(engine.writes).toEqual(writes);
 		});
 
 		it('claims nothing while the entry cannot be read to compare', async () => {

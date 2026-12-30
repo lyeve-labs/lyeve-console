@@ -50,3 +50,6 @@ export const BUSY = {
  * nothing about the change.
  */
 export const UNCONFIRMED = 'Check whether your change was saved, then try again.';
+
+/** The same for a form whose post got no answer at all, which may have been a sign-in or a test and not a change. */
+export const UNANSWERED = 'Check whether this went through, then try again.';

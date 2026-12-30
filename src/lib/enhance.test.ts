@@ -11,11 +11,13 @@ vi.mock('$app/forms', () => ({
 	},
 }));
 
+const app = vi.hoisted(() => ({ page: { form: null as unknown, status: 200 } }));
+vi.mock('$app/state', () => app);
 const said = vi.hoisted(() => ({ next: 0, error: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ toast: said, confirm: vi.fn() }));
 
 const { enhance, mayHaveLanded } = await import('./enhance');
-const { BUSY, OUTAGE, UNCONFIRMED } = await import('./outage');
+const { BUSY, OUTAGE, UNANSWERED } = await import('./outage');
 
 /** Runs one post through the wrapper the way SvelteKit does, and returns what update() received. */
 async function post(submit?: SubmitFunction): Promise<unknown[]> {
@@ -99,15 +101,27 @@ describe('enhance', () => {
 		it.each([
 			['the session could not be checked', { type: 'error', status: 503, error: { message: OUTAGE.body } }, 'The engine is unavailable, so nothing was changed. Try again in a moment.'],
 			['the engine refused the session check for the rate', { type: 'error', status: 429, error: { message: BUSY.body } }, BUSY.body],
-			['the action failed', { type: 'error', status: 500, error: { message: 'Internal Error' } }, UNCONFIRMED],
-			['the console was not reached', { type: 'error', error: { status: 500, message: 'Internal Error' } }, UNCONFIRMED],
-			['a proxy answered for the console', { type: 'error', error: { status: 502, message: 'Bad Gateway' } }, UNCONFIRMED],
+			['the action failed', { type: 'error', status: 500, error: { message: 'Internal Error' } }, UNANSWERED],
+			['the console was not reached', { type: 'error', error: { status: 500, message: 'Internal Error' } }, UNANSWERED],
+			['a proxy answered for the console', { type: 'error', error: { status: 502, message: 'Bad Gateway' } }, UNANSWERED],
 		])('keeps the page and says so when %s', async (_why, result, sentence) => {
 			expect(await answered(result)).toBe(false);
 			expect(await answered(result, () => async ({ update }) => update({ reset: false }))).toBe(false);
 			expect(said.error.mock.calls).toEqual([[sentence], [sentence]]);
-			// The answer of the post before it would stand beside the toast and contradict it.
-			expect(kit.applyAction.mock.lastCall?.[0]).toMatchObject({ type: 'failure', data: undefined });
+		});
+
+		// An earlier message would contradict the toast. The rest of that answer
+		// can hold the email typed at sign-in or the code of a second step.
+		it('takes the message of an earlier post away and nothing else of its answer', async () => {
+			const lost = { type: 'error', status: 500, error: { message: 'Internal Error' } };
+			app.page.form = { email: 'a@example.com', secret: 'S' };
+			await answered(lost);
+			expect(kit.applyAction).not.toHaveBeenCalled();
+			app.page.form = { error: 'No.', refused: { kind: 'feature' }, email: 'a@example.com' };
+			await answered(lost);
+			expect(kit.applyAction.mock.lastCall?.[0]).toMatchObject({ type: 'failure', data: { email: 'a@example.com' } });
+			expect((kit.applyAction.mock.lastCall?.[0] as { data: object }).data).not.toHaveProperty('error');
+			app.page.form = null;
 		});
 
 		it.each([

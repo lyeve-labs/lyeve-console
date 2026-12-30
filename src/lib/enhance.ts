@@ -1,6 +1,7 @@
 import { applyAction, enhance as kitEnhance, type ActionResult, type SubmitFunction } from '$app/forms';
+import { page } from '$app/state';
 import { toast } from '@lyeve-labs/ui-kit';
-import { BUSY, OUTAGE, UNCONFIRMED, outageFor } from './outage.ts';
+import { BUSY, OUTAGE, UNANSWERED, outageFor } from './outage.ts';
 import { applyingResult } from './unsaved.svelte.ts';
 
 /**
@@ -14,7 +15,7 @@ function unansweredText(result: ActionResult): string | null {
 	const status = result.status ?? result.error?.status ?? 500;
 	if (status === 429) return BUSY.body;
 	if (status < 500) return null;
-	return result.error?.message === OUTAGE.body ? outageFor('nothing was changed') : UNCONFIRMED;
+	return result.error?.message === OUTAGE.body ? outageFor('nothing was changed') : UNANSWERED;
 }
 
 /**
@@ -23,7 +24,7 @@ function unansweredText(result: ActionResult): string | null {
  * `unanswered`.
  */
 export function mayHaveLanded(result: ActionResult): boolean {
-	return result.type === 'failure' ? result.data?.unanswered === true : unansweredText(result) === UNCONFIRMED;
+	return result.type === 'failure' ? result.data?.unanswered === true : unansweredText(result) === UNANSWERED;
 }
 
 /** The toast about the last post that got no answer, which the next post takes away. */
@@ -49,7 +50,7 @@ let unanswered: number | undefined;
  *
  * SvelteKit also draws the error page for a post that got no answer, and the
  * form goes with everything typed in it. `update()` keeps the page for one and
- * says so in a toast, without the answer of an earlier post beside it.
+ * says so in a toast, without an earlier post's message beside it.
  */
 export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}) {
 	let current = submit;
@@ -71,7 +72,10 @@ export function enhance(form: HTMLFormElement, submit: SubmitFunction = () => {}
 				const text = unansweredText(opts.result);
 				if (text === null) return opts.update({ navigate: false, ...options });
 				unanswered = toast.error(text);
-				await applyAction({ type: 'failure', status: 503, data: undefined, location: '' });
+				// Only the message goes. A form keeps what else the answer before
+				// it holds, such as the address typed at sign-in.
+				const { error, refused: _refused, ...rest } = (page.form ?? {}) as Record<string, unknown>;
+				if (error !== undefined) await applyAction({ type: 'failure', status: page.status, data: rest, location: '' });
 			};
 			await applyingResult(opts.formElement, opts.result, async () => {
 				if (after) await after({ ...opts, update });

@@ -641,6 +641,7 @@ describe('valuesDigest', () => {
 		['a time', { starts: '2026-05-01T10:00:00.000Z' }, { starts: '2026-05-01T10:00:00Z' }],
 		['the keys of an object', { extra: { b: 1, a: { d: 1, c: 2 } } }, { extra: { a: { c: 2, d: 1 }, b: 1 } }],
 		['an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740993' }],
+		['a space at the end of a mark that ends the block', { intro: '<p>a <em>b </em></p>' }, { intro: '<p>a <em>b</em></p>' }],
 		['a value left empty', { title: '', live: false, author_id: null }, {}],
 	])('is equal for %s', (_what, sent, stored) => {
 		expect(same(sent, stored)).toBe(true);
@@ -656,6 +657,8 @@ describe('valuesDigest', () => {
 		['text that reads like an attribute', { intro: '<p>say rel="a"</p>' }, { intro: '<p>say</p>' }],
 		['the order of a list', { extra: [1, 2] }, { extra: [2, 1] }],
 		['the last digit of an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740992' }],
+		['a json false', { extra: false }, { extra: null }],
+		['the two times one wall clock names when summer time ends', { starts: '2026-10-25T00:30:00Z' }, { starts: '2026-10-25T01:30:00Z' }],
 		['a switch', { live: true }, { live: false }],
 		['which field holds the value', { title: '7' }, { price: '7' }],
 	])('differs by %s', (_what, sent, stored) => {
@@ -664,5 +667,13 @@ describe('valuesDigest', () => {
 
 	it('stays short for a long entry', () => {
 		expect(valuesDigest(fields, { title: 'x'.repeat(500_000) }).length).toBeLessThan(12);
+	});
+
+	// The server reads the stored text while every other request waits.
+	it.each([[' class="a"'], ['<pre>'], ['<'], ['a <'], [' <b> '], [' '], ['<p> '], ['&nbsp;'], ['<a rel="']])('reads a long text of %j in one pass', (piece) => {
+		const intro = piece.repeat(Math.ceil(900_000 / piece.length));
+		const start = performance.now();
+		valuesDigest(fields, { intro });
+		expect(performance.now() - start).toBeLessThan(2000);
 	});
 });

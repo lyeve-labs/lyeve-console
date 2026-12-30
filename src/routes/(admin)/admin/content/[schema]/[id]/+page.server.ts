@@ -337,17 +337,25 @@ function entryAddress(event: RequestEvent): string {
 	return `/admin/content/${event.params.schema}/${event.params.id}${listQueryFrom(event.url)}`;
 }
 
+/** The number an entry's ETag quotes, NaN for any other text. */
+function revisionOf(etag: string | undefined): number {
+	return Number(/^"(\d+)"$/.exec(etag ?? '')?.[1]);
+}
+
 /**
  * The ETag of the entry when its values have one of the digests in `tried`,
  * and undefined when it holds anything else. A write whose answer was lost may
  * have moved the entry on, and only equal values show that the revision is
- * the reader's own and not somebody else's change.
+ * the reader's own and not somebody else's change. Each write moves it by one
+ * at most, so an entry further from `etag` than that was changed by somebody
+ * else, who may have put the reader's own earlier values back.
  */
-async function ownRevision({ params }: RequestEvent, client: HttpClient, tried: string[]): Promise<string | undefined> {
+async function ownRevision({ params }: RequestEvent, client: HttpClient, etag: string, tried: string[]): Promise<string | undefined> {
 	if (tried.length === 0) return undefined;
 	const fields = (await getSchema(params.schema, client)).fields ?? [];
 	const item = await getEntry(client, params.id, Promise.resolve(fields));
-	return tried.includes(valuesDigest(fields, item.data)) ? item.etag : undefined;
+	const moved = revisionOf(item.etag) - revisionOf(etag);
+	return moved <= tried.length && tried.includes(valuesDigest(fields, item.data)) ? item.etag : undefined;
 }
 
 /** The failure of a write of the entry, which says when the write may have been stored all the same. */
@@ -401,7 +409,7 @@ export const actions: Actions = {
 				);
 			saved = await write().catch(async (err: unknown) => {
 				if (!(err instanceof ApiError && err.status === 412)) throw err;
-				const own = await ownRevision(event, client, tried);
+				const own = await ownRevision(event, client, etag, tried);
 				if (!own) throw err;
 				etag = own;
 				return write();
@@ -427,7 +435,7 @@ export const actions: Actions = {
 				// The write moved the entry on, so a second try names the revision
 				// it made. The answer is read after the write, so a later number
 				// is somebody else's change, and the second try is then refused.
-				const sent = Number(/^"(\d+)"$/.exec(etag)?.[1]);
+				const sent = revisionOf(etag);
 				const rev = saved?.current_rev;
 				return fail(400, {
 					error: `Entry saved. ${failed}`,
