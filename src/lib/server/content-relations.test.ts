@@ -102,6 +102,7 @@ describe('a many_to_many field with more links than one read returns', () => {
 		const shown = offset === 0 ? rows.slice(hidden) : rows;
 		return { data: shown, total_count: held.length - (rows.length - shown.length) };
 	};
+	const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many' };
 	function longField() {
 		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
 			if ((init?.method ?? 'GET') === 'GET') return json(page(url));
@@ -132,9 +133,14 @@ describe('a many_to_many field with more links than one read returns', () => {
 		expect(fetch.mock.calls.every((call) => (call as unknown[])[1] === undefined || !((call as unknown[])[1] as RequestInit).method)).toBe(true);
 	});
 
+	it('shows a link once when a link added between two reads moves it to the next page', async () => {
+		const get = vi.fn(async (url: string) => (url.includes('offset=0') ? { data: held.slice(0, 500), total_count: 501 } : { data: held.slice(499, 501), total_count: 502 }));
+		const { links } = await readEntryLinks({ get } as never, 'e1', [tags] as never);
+		expect(links.tags).toEqual(held.slice(0, 501).map((r) => r.target_id));
+	});
+
 	it('shows every link in the editor, past a page the reader may see only part of', async () => {
 		const get = vi.fn(async (url: string) => page(url, 5));
-		const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many' };
 		const { links, failed } = await readEntryLinks({ get } as never, 'e1', [tags] as never);
 		expect(failed).toEqual([]);
 		expect(links.tags).toEqual(held.slice(5).map((r) => r.target_id));
