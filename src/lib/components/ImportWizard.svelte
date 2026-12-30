@@ -597,11 +597,26 @@
 						{/each}
 					</tbody>
 				</Table>
-				<p class="text-xs text-muted">
-					Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
-					{#if skipped > 0}{@render skips()}{/if}
-					The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
-				</p>
+				{#if importable === 0}
+					<Alert tone="info" announce>
+						There is nothing to import.
+						{#if skipped > 0}{@render skips()}{/if}
+						Go back to change the mapping, or fix the file and start again from the Source step.
+					</Alert>
+				{:else}
+					<p class="text-xs text-muted">
+						Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
+						{#if skipped > 0}{@render skips()}{/if}
+						The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
+					</p>
+				{/if}
+			{:else if checked.total_rows === 0}
+				<Alert tone="info" announce>The file has no rows to import.</Alert>
+			{:else if importable === 0}
+				<Alert tone="info" announce>
+					There is nothing to import. Every row matches an existing entry or an earlier row. To update those entries, go back and
+					choose Create and update.
+				</Alert>
 			{:else}
 				<Alert tone="success" announce>
 					Every row passes.

@@ -356,9 +356,55 @@ describe('the check of a create-only import', () => {
 		expect(text).toContain('Import now to add the 2 good rows. 1 row matches an existing entry or an earlier row, and will be skipped.');
 	});
 
-	it('offers no import when every row would be skipped', async () => {
+	it('offers no import when every row would be skipped, and says why', async () => {
 		await check({}, { dry_run_counts: { create: 0, update: 0, skip: 2, refuse: 0 } });
 		expect(screen.getByRole('button', { name: 'Import 0 rows' }).hasAttribute('disabled')).toBe(true);
+		await screen.findByText(/There is nothing to import\. Every row matches an existing entry or an earlier row\./);
+		expect(document.body.textContent).not.toContain('Every row passes');
+	});
+
+	it('does not say to import now when the rest of the rows are rejected', async () => {
+		const text = await check(
+			{},
+			{
+				valid_rows: 1,
+				error_rows: 1,
+				errors: [{ row_index: 1, message: 'bad date' }],
+				dry_run_counts: { create: 0, update: 0, skip: 1, refuse: 1 },
+			},
+		);
+		await screen.findByText(
+			/There is nothing to import\. 1 row matches an existing entry or an earlier row, and will be skipped\. Go back to change the mapping, or fix the file/,
+		);
+		expect(text).not.toContain('Import now');
+		expect(screen.getByRole('button', { name: 'Import 0 rows' }).hasAttribute('disabled')).toBe(true);
+	});
+
+	it('says so when an engine without the counts rejects every row', async () => {
+		const text = await check({}, { valid_rows: 0, error_rows: 2, errors: [{ row_index: 0, message: 'bad date' }, { row_index: 1, message: 'bad date' }] });
+		await screen.findByText(/There is nothing to import\. Go back to change the mapping, or fix the file and start again from the Source step\./);
+		expect(text).not.toContain('Import now');
+	});
+
+	it('points at the mapping when an update rejects the whole file', async () => {
+		const text = await check(
+			{ mode: 'upsert' },
+			{
+				valid_rows: 0,
+				error_rows: 2,
+				errors: [{ row_index: -1, message: "source_field 'placed_at' not found in data" }],
+				dry_run_counts: { create: 0, update: 0, skip: 0, refuse: 2 },
+			},
+		);
+		await screen.findByText(/There is nothing to import\. Go back to change the mapping/);
+		expect(text).not.toContain('Import now');
+		expect(document.body.textContent).not.toContain('Every row');
+	});
+
+	it('says that a file with only a header has no rows', async () => {
+		await check({ mode: 'upsert' }, { total_rows: 0, valid_rows: 0, dry_run_counts: { create: 0, update: 0, skip: 0, refuse: 0 } });
+		await screen.findByText('The file has no rows to import.');
+		expect(document.body.textContent).not.toContain('Every row');
 	});
 
 	it('counts created and updated rows together in an update', async () => {

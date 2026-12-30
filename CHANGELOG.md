@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Check step of an import says that there is nothing to import, and what to do about it, when every row would be skipped or rejected. A file with only a header says that it has no rows. A screen reader reads these out. It said that every row passes, or to import now, beside a button that was off.
 - An entry asks before typed translation text is lost to a link, Back or a reload. It asked about the entry's own fields only. Text typed for one entry no longer shows on the next one you open.
 - A relation field, and a list filter on one, say when your role cannot view the linked entries. They asked you to reload the page, which could not help.
 - A click into a rich text field that ends in a heading, a quote or a code block no longer adds an empty paragraph, which the next save then stored.
