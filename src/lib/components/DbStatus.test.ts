@@ -85,6 +85,28 @@ describe('DbStatus', () => {
 		expect(button.textContent).toContain('3 pending');
 	});
 
+	// The header of a phone has room for the icon and the count. With the word
+	// beside them the row ran over the button that opens the navigation.
+	it.each([
+		['pending', { pending: 12 }, '12 pending migrations'],
+		['failed', { pending: 0, failed: [{ schema_name: 'posts', version: 3, description: 'drop column _posts.title' }] }, '1 failed migration'],
+	])('keeps the word %s for a screen reader alone on a phone', (word, props, name) => {
+		render(DbStatus, { props: { ...props, redirectTo: '/admin' } });
+
+		const button = screen.getByRole('button', { name });
+		const hidden = within(button).getByText(word);
+		expect(hidden.className.split(' ')).toEqual(expect.arrayContaining(['sr-only', 'sm:not-sr-only']));
+	});
+
+	it('caps a long count on a phone and names the whole count to a screen reader', () => {
+		render(DbStatus, { props: { pending: 1200, redirectTo: '/admin' } });
+
+		const button = screen.getByRole('button', { name: '1,200 pending migrations' });
+		expect(within(button).getByText('99+').className).toBe('sm:hidden');
+		// With the wider padding, 99+ still pushes the row over the navigation button.
+		expect(button.className.split(' ')).toContain('max-sm:px-2');
+	});
+
 	/*
 	 * The queue holds every tenant's pending drops on the tables they share, and
 	 * a dropped column takes its data with it. One click on a header chip that

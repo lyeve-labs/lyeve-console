@@ -11,7 +11,7 @@
 	/**
 	 * The event trigger: a choice between a content event, which names a
 	 * schema and a change, and a system event, which names the hook a plugin
-	 * publishes and an optional filter. The kind is a segmented row rather
+	 * publishes. Either takes an optional filter. The kind is a segmented row rather
 	 * than a select because there are two of them and the choice redraws the
 	 * form below it.
 	 */

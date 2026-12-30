@@ -169,6 +169,9 @@
 	// icon of its own shape, so the status never says which state it is in by
 	// color alone.
 	const words = 'sr-only xl:not-sr-only';
+	// Below sm the count stands alone beside its icon. The word with it is wide
+	// enough to push the row over the button that opens the navigation.
+	const word = 'sr-only sm:not-sr-only';
 </script>
 
 {#if !pending && failed.length === 0}
@@ -204,6 +207,7 @@
 		size="sm"
 		type="button"
 		data-testid="db-status"
+		class="max-sm:px-2"
 		loading={syncing}
 		title={[
 			failed.length ? `${formatCount(failed.length)} ${plural(failed.length, 'migration')} failed` : '',
@@ -219,15 +223,17 @@
 	>
 		{#if failed.length}
 			<CircleX size={ICON.sm} class="shrink-0 text-danger" aria-hidden="true" />
-			<span class="text-danger">{formatCount(failed.length)} failed</span>
+			<span class="text-danger">{@render count(failed.length)} <span class={word}>failed</span></span>
 			<span class="text-danger {words}">{plural(failed.length, 'migration')}{pending ? `, ${pending} pending` : ''}</span>
 		{:else}
 			<CircleAlert size={ICON.sm} class="shrink-0 text-warn" aria-hidden="true" />
-			<span class="text-warn">{pending} pending</span>
+			<span class="text-warn">{@render count(pending ?? 0)} <span class={word}>pending</span></span>
 			<span class="text-warn {words}">{plural(pending ?? 0, 'migration')}</span>
 		{/if}
 	</Button>
 {/if}
+<!-- Three characters are as many as the header of a 320 pixel phone has room for. -->
+{#snippet count(n: number)}{#if n > 99}<span class="sm:hidden" aria-hidden="true">99+</span><span class={word}>{formatCount(n)}</span>{:else}{n}{/if}{/snippet}
 {#snippet statement(item: PendingStatement)}
 	<span class="min-w-0">
 		<span class="block font-mono break-all text-fg">{item.description}</span>

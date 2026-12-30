@@ -24,7 +24,7 @@ export const SCOPE_HINT =
  * under content only. The rest of the schema, if any, shows under both.
  */
 const KIND_KEYS: Record<EventKind, string[]> = {
-	content: ['schema', 'event'],
+	content: ['schema', 'event', 'filter'],
 	system: ['name', 'schema', 'filter'],
 };
 
@@ -76,10 +76,10 @@ export function kindSchema(schema: JsonSchema, kind: EventKind): JsonSchema {
 /**
  * The config after a kind change: the new kind, and only the keys the
  * schema declares for neither kind in particular. The other kind's keys
- * would leave a content trigger naming a hook, and the schema means a
- * different thing on each side (a content schema, then a publisher's key),
- * so a content schema carried into a system event would scope it to
- * nothing. Both go.
+ * would leave a content trigger naming a hook, and the two they share mean a
+ * different thing on each side. The schema is a content type, then a
+ * publisher's key, and the filter reads a record, then the publisher's
+ * payload. Carried over, either could match nothing, so both go.
  */
 export function switchKind(schema: JsonSchema, config: Record<string, unknown>, kind: EventKind): Record<string, unknown> {
 	const claimed = new Set([KIND_KEY, ...Object.values(KIND_KEYS).flat()]);

@@ -1,4 +1,4 @@
-import type { HttpClient } from '@lyeve-labs/client';
+import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import { checked } from '#lib/checkbox.ts';
 import { inSentence } from './gate';
 
@@ -63,6 +63,8 @@ export interface OwnerRow {
 
 export interface GoroutineEngineViews {
 	snapshot: GoroutineSnapshot | null;
+	/** Whether the engine refused the snapshot for the reader's role, which no retry changes. */
+	snapshotRefused: boolean;
 	pool: PoolView | null;
 	parallel: ParallelView | null;
 	asyncHooks: AsyncHooksView | null;
@@ -205,14 +207,18 @@ export async function readTuningLicensed(client: HttpClient): Promise<boolean> {
 
 /** The four views, each null where the engine did not answer, and the tuning flag. */
 export async function readGoroutineEngine(client: HttpClient): Promise<GoroutineEngineViews> {
+	let snapshotRefused = false;
 	const [snapshot, pool, parallel, asyncHooks, licensed] = await Promise.all([
-		client.get<GoroutineSnapshot>(ROOT).catch(() => null),
+		client.get<GoroutineSnapshot>(ROOT).catch((err: unknown) => {
+			snapshotRefused = err instanceof ApiError && err.status === 403;
+			return null;
+		}),
 		client.get<PoolView>(`${ROOT}/pool`).catch(() => null),
 		client.get<ParallelView>(`${ROOT}/parallel`).catch(() => null),
 		client.get<AsyncHooksView>(`${ROOT}/async-hooks`).catch(() => null),
 		readTuningLicensed(client),
 	]);
-	return { snapshot, pool, parallel, asyncHooks, licensed };
+	return { snapshot, snapshotRefused, pool, parallel, asyncHooks, licensed };
 }
 
 export function putPoolSize(client: HttpClient, body: PoolBody): Promise<PoolView> {

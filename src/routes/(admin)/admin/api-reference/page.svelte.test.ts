@@ -364,6 +364,43 @@ describe('try it', () => {
 	});
 });
 
+describe('the path of a tried endpoint', () => {
+	const load = () =>
+		({
+			groups: [
+				{
+					id: 'content',
+					label: 'Content',
+					description: '',
+					server: 'api',
+					endpoints: ['{schema}', '{schema}/{id}'].map((rest) => ({
+						method: 'GET',
+						path: `/api/v1/content/${rest}`,
+						summary: `GET ${rest}`,
+						auth: 'bearer',
+					})),
+				},
+			],
+			collections: 0,
+			source: 'engine',
+			canSeeAdmin: true,
+		}) as unknown as PageData;
+
+	// Send reloads the page's data, which brings the same endpoints as new objects.
+	it('keeps what the reader typed when the answer comes back', async () => {
+		const { container, rerender, getByRole } = render(ApiReferencePage, { props: { data: load(), form: null } });
+		await fireEvent.click(getByRole('button', { name: /GET \{schema\}\/\{id\}/ }));
+		await fireEvent.click(getByRole('button', { name: /GET \{schema\}$|GET \{schema\}[^/]/ }));
+		const [first, second] = [...container.querySelectorAll<HTMLInputElement>('input[name="path"]')];
+		await fireEvent.input(first, { target: { value: '/api/v1/content/notes' } });
+
+		await rerender({ data: load(), form: { tried: { status: 200, body: '{}', durationMs: 3, contentType: 'application/json', truncated: false } } as never });
+
+		expect(first.isConnected && first.value).toBe('/api/v1/content/notes');
+		expect(second.value).toBe('/api/v1/content/{schema}/{id}');
+	});
+});
+
 describe('api reference disclosures', () => {
 	const withPlugin = [
 		...groups,

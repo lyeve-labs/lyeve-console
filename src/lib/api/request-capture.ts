@@ -74,6 +74,8 @@ export interface CaptureDiff {
 	status_match: boolean;
 	status_code1: number;
 	status_code2: number;
+	/** False when a capture holds no response body, so no body_diff says nothing. An engine older than the field compared every body. */
+	body_compared?: boolean;
 	body_diff?: string;
 	headers_diff?: string;
 	duration1_ms: number;
@@ -229,7 +231,10 @@ export function capturePath(url: string): string {
 	}
 }
 
-/** Whether a replay changed what the caller saw: the status, the headers or the body. */
-export function diffChanged(d: CaptureDiff): boolean {
-	return !d.status_match || !!d.body_diff || !!d.headers_diff;
+/** What a replay came to: a change, the same response, or the same status and headers with no body to compare. */
+export type ReplayVerdict = 'changed' | 'same' | 'same-without-body';
+
+export function replayVerdict(d: CaptureDiff): ReplayVerdict {
+	if (!d.status_match || d.body_diff || d.headers_diff) return 'changed';
+	return d.body_compared === false ? 'same-without-body' : 'same';
 }
