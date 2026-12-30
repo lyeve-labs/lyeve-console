@@ -332,9 +332,7 @@ export function validate(
 		if (v === null || v === undefined || v === '') {
 			errors[f.name] = f.options?.length ? chooseMessage(f) : `Enter ${f.name}.`;
 		} else if (f.field_type === 'rich_text') {
-			if (!String(v).replace(/<[^>]*>/g, '').trim()) {
-				errors[f.name] = `Enter ${f.name}.`;
-			}
+			if (isBlankRichText(String(v))) errors[f.name] = `Enter ${f.name}.`;
 		}
 	}
 	return errors;

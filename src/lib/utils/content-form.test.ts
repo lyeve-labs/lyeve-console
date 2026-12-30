@@ -349,6 +349,10 @@ describe('rich_text stored as a document', () => {
 });
 
 describe('validate - rich_text', () => {
+	it.each(['<hr>', '<p></p><img src="/a.png">'])('takes a required value that holds no text, such as %s', (html) => {
+		expect(validate([field({ name: 'intro', field_type: 'rich_text', required: true })], { intro: html })).toEqual({});
+	});
+
 	it('reports an error when rich_text contains only empty markup', () => {
 		const errors = validate(
 			[field({ name: 'body', field_type: 'rich_text', required: true })],
