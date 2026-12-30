@@ -87,9 +87,9 @@ describe('FlowInspector validation errors', () => {
 	});
 
 	it('does the same for the trigger and flow settings when nothing is selected', () => {
-		// The wire omits node_id on a flow-level error.
+		// The flow plugin names the trigger by its node id, and omits the id on a flow-level error.
 		const { getByTestId, container } = setup(null, [
-			{ path: '/trigger/config/method', message: 'unknown method' },
+			{ node_id: 'trigger', path: '/config/method', message: 'unknown method' },
 			{ path: '/settings/timeout', message: 'not a duration' },
 		]);
 		expect(container.textContent).toContain('unknown method');
@@ -299,7 +299,7 @@ describe('FlowInspector event trigger', () => {
 				catalog: fixtureCatalog,
 				selected: null,
 				eventTypes: fixtureEventTypes,
-				errors: [{ path: '/trigger/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
+				errors: [{ node_id: 'trigger', path: '/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
 				onchange: vi.fn(),
 				onselect: vi.fn(),
 			},

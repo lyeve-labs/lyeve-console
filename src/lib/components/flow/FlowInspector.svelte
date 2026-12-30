@@ -169,7 +169,7 @@
 		nodeErrors.filter((e) => !nodeSpec || !hasKnownKey(nodeSpec.config_schema, '/config', e.path))
 	);
 	const orphanFlowErrors = $derived(
-		flowErrors.filter((e) => !triggerSpec || !hasKnownKey(triggerSpec.config_schema, '/trigger/config', e.path))
+		flowErrors.filter((e) => !triggerSpec || !hasKnownKey(triggerSpec.config_schema, '/config', e.path))
 	);
 
 	function patchTrigger(type: string) {
@@ -319,7 +319,7 @@
 				<EventTriggerForm
 					schema={triggerSpec.config_schema}
 					value={definition.trigger.config}
-					path="/trigger/config"
+					path="/config"
 					errors={flowErrors}
 					idPrefix="trigger"
 					{schemas}
@@ -342,7 +342,7 @@
 				<NodeConfigForm
 					schema={triggerSpec.config_schema}
 					value={definition.trigger.config}
-					path="/trigger/config"
+					path="/config"
 					errors={flowErrors}
 					idPrefix="trigger"
 					{schemas}
