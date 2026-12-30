@@ -460,6 +460,17 @@ describe('DbStatus with a failed migration', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
+	it('keeps the page under the dialog when a refused decision finds it not served', async () => {
+		pageServed(false);
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit({ type: 'failure', status: 409, location: '/admin', data: { error: 'Review it again.' } });
+
+		expect(within(screen.getByRole('dialog')).getByText('Review it again.')).toBeTruthy();
+		expect(nav.invalidate).not.toHaveBeenCalled();
+	});
+
 	it('gives the reason in the dialog when the decision was refused', async () => {
 		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));

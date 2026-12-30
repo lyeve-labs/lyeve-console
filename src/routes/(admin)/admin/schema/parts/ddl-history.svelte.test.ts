@@ -99,6 +99,14 @@ describe('DdlHistory', () => {
 		expect(apply).toHaveBeenCalledTimes(1);
 	});
 
+	it('leaves the page alone when an apply fails and the page is not served', async () => {
+		pageServed(false);
+		const { ddl } = setup();
+		await answer(ddl.submitApply, { type: 'failure', data: { error: 'A statement failed.' } });
+		expect(ddl.applyError).toBe('A statement failed.');
+		expect(nav.invalidate).not.toHaveBeenCalled();
+	});
+
 	it('says how to check an apply the console never answered, and reads the history again', async () => {
 		const { ddl, submit } = setup();
 		await answer(ddl.submitApply, { type: 'error' });
