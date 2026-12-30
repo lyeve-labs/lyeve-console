@@ -414,6 +414,52 @@ describe('editing a probe whose secrets no read returns', () => {
 	});
 });
 
+describe('the response a webhook probe expects', () => {
+	const hook = probe({
+		name: 'Hook',
+		type: 'webhook_delivery',
+		config: { webhook_url: 'https://example.com/hook', expected_response: { status: 'ok', note: 'a\nb' } },
+	});
+	const posted = () => JSON.parse((document.querySelector('#probe-form input[name="expected_response"]') as HTMLInputElement).value);
+	const edit = async () => {
+		render(SyntheticPage, { props: props({ probes: [hook] }) });
+		await fireEvent.click(screen.getByLabelText('Edit Hook'));
+	};
+
+	it('shows each stored field and value, and posts them unchanged', async () => {
+		await edit();
+		expect(screen.getAllByLabelText('Field').map((i) => (i as HTMLInputElement).value)).toEqual(['status', 'note']);
+		expect((screen.getAllByLabelText('Value')[0] as HTMLInputElement).value).toBe('ok');
+		// A text input draws a line break as nothing, and the post keeps it.
+		expect(posted()).toEqual([{ name: 'status', value: 'ok' }, { name: 'note', value: 'a\nb' }]);
+	});
+
+	it('posts a field changed, added and removed', async () => {
+		await edit();
+		await fireEvent.input(screen.getAllByLabelText('Value')[0], { target: { value: 'done' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove expected field note' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+		const names = screen.getAllByLabelText('Field');
+		await fireEvent.input(names[names.length - 1], { target: { value: 'count' } });
+		expect(posted()).toEqual([{ name: 'status', value: 'done' }, { name: 'count', value: '' }]);
+	});
+
+	it('posts no field once every one is removed, and keeps the keyboard in the form', async () => {
+		await edit();
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove expected field status' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove expected field note' }));
+		expect(posted()).toEqual([]);
+		await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('Add field'));
+	});
+
+	it('starts a new probe with none, after an edit too', async () => {
+		await edit();
+		await fireEvent.click(screen.getByRole('button', { name: /new probe/i }));
+		await fireEvent.click(screen.getByLabelText(/Webhook delivery/));
+		expect(posted()).toEqual([]);
+	});
+});
+
 describe('the probe search box', () => {
 	it('is named for a screen reader', () => {
 		const { container } = render(SyntheticPage, { props: props() });

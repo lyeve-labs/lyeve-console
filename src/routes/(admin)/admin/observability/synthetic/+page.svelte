@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		Alert,
@@ -156,6 +157,9 @@
 	let username = $state('');
 	let expectedRedirect = $state('');
 	let webhookUrl = $state('');
+	let expectedFields = $state<{ id: number; name: string; value: string }[]>([]);
+	let nextField = 0;
+	let addField = $state<HTMLElement>();
 	let secret = $state('');
 
 	// The plugin replaces a probe's config whole on a save and masks its
@@ -178,7 +182,15 @@
 		username = '';
 		expectedRedirect = '';
 		webhookUrl = '';
+		expectedFields = [];
 		secret = '';
+	}
+
+	/** Removes a row and leaves the keyboard on the button that adds one. */
+	async function removeField(id: number) {
+		expectedFields = expectedFields.filter((f) => f.id !== id);
+		await tick();
+		addField?.querySelector('button')?.focus();
 	}
 
 	function openCreate() {
@@ -212,6 +224,7 @@
 		username = c.username ?? '';
 		expectedRedirect = c.expected_redirect ?? '';
 		webhookUrl = c.webhook_url ?? '';
+		expectedFields = Object.entries(c.expected_response ?? {}).map(([name, value]) => ({ id: nextField++, name, value }));
 		open = true;
 	}
 
@@ -592,6 +605,38 @@
 					bind:value={webhookUrl}
 					required
 				/>
+				<fieldset class="flex flex-col gap-2">
+					<legend class="text-sm font-medium text-fg">Expected response</legend>
+					<p class="text-xs text-muted">
+						The probe fails unless the response is a JSON object with each of these fields and values. Add none to
+						check only the status code.
+					</p>
+					<!-- One list rather than an input per field, because a text input
+					     drops a line break from a stored value nobody edited. -->
+					<input
+						type="hidden"
+						name="expected_response"
+						value={JSON.stringify(expectedFields.map(({ name, value }) => ({ name, value })))}
+					/>
+					{#each expectedFields as f, i (f.id)}
+						<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
+							<Input id="probe-expected-field-{f.id}" label="Field" bind:value={f.name} class="min-w-0 flex-1" />
+							<Input id="probe-expected-value-{f.id}" label="Value" bind:value={f.value} class="min-w-0 flex-1" />
+							<Button variant="ghost" size="sm" aria-label="Remove expected field {f.name || i + 1}" onclick={() => removeField(f.id)}>
+								<Trash2 size={ICON.sm} />
+							</Button>
+						</div>
+					{/each}
+					<div bind:this={addField}>
+						<Button
+							variant="secondary"
+							size="sm"
+							onclick={() => (expectedFields = [...expectedFields, { id: nextField++, name: '', value: '' }])}
+						>
+							<Plus size={ICON.sm} /> Add field
+						</Button>
+					</div>
+				</fieldset>
 			{/if}
 
 			<div class="grid gap-4 sm:grid-cols-2">

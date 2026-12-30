@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The form of a **Webhook delivery** probe shows the fields and values the response must have, and lets you change or remove them. Only the API could show them before. The probe checks them from the next engine release after 0.70.0, and earlier engines check only the status code.
 - The Cache page calls a provider **Healthy** only when a circuit breaker watches it. An in-memory provider reads **No circuit breaker**, and a provider whose breaker is off reads **Circuit breaker off**. Engines up to 0.70.0 do not say whether the breaker is on, so a networked provider reads **Not reported** there until its breaker trips.
 - Text typed for a translation stays when you save another language, mark a translation as translated or restore the entry. The page filled every language again. **Save** on the entry asks first while a translation holds unsaved text.
 - The Streams tab says which writes send an event: publishing an entry, or saving a published one. It said that saving any entry sends one, and a draft sends none.
