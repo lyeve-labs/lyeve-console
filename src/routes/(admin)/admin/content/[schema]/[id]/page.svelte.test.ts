@@ -956,6 +956,18 @@ describe('content entry editor, a content type changed while the entry is open',
 		await rerender(at(tags, { tags: ['t1'] }, { relations, linksFailed: [] }));
 		expect(posted('m2m_relations')).toEqual({ tags: ['t1'] });
 	});
+
+	it('keeps a link the reader removed while a reload could not read the links', async () => {
+		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } };
+		const read = () => at(tags, { tags: ['t1'] }, { relations, linksFailed: [] });
+		const { rerender } = render(EntryPage, { props: read() });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		expect(posted('m2m_relations')).toEqual({ tags: [] });
+		await rerender(at(tags, {}, { relations, linksFailed: ['tags'] }));
+		await rerender(read());
+		expect(posted('m2m_relations')).toEqual({ tags: [] });
+	});
 });
 
 describe('content entry editor, a restore that changed nothing', () => {

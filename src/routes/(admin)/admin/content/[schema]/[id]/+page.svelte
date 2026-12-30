@@ -76,8 +76,14 @@
 		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
 		const keep = !replacing && data.item?.id === seededId;
 		const typed = (key: string) => keep && JSON.stringify(current[key]) !== seededFields[key];
-		const merged = Object.fromEntries(Object.keys(stored).map((key) => [key, typed(key) ? current[key] : stored[key]]));
-		seededFields = fieldText(stored);
+		// Links this reload could not read say nothing of what is stored, so
+		// the field keeps what it holds until a later one reads them.
+		const unread = (key: string) => keep && key in seededFields && (data.linksFailed ?? []).includes(key);
+		const merged = Object.fromEntries(
+			Object.keys(stored).map((key) => [key, typed(key) || unread(key) ? current[key] : stored[key]]),
+		);
+		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
+		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
 		seededId = data.item?.id;
 		formValues = merged;
 	});
