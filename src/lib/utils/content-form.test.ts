@@ -657,12 +657,18 @@ describe('valuesDigest', () => {
 		['text that reads like an attribute', { intro: '<p>say rel="a"</p>' }, { intro: '<p>say</p>' }],
 		['the order of a list', { extra: [1, 2] }, { extra: [2, 1] }],
 		['the last digit of an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740992' }],
+		['the language of a code block', { intro: '<pre><code class="language-go">x</code></pre>' }, { intro: '<pre><code class="language-python">x</code></pre>' }],
 		['a json false', { extra: false }, { extra: null }],
 		['the two times one wall clock names when summer time ends', { starts: '2026-10-25T00:30:00Z' }, { starts: '2026-10-25T01:30:00Z' }],
 		['a switch', { live: true }, { live: false }],
 		['which field holds the value', { title: '7' }, { price: '7' }],
 	])('differs by %s', (_what, sent, stored) => {
 		expect(same(sent, stored)).toBe(false);
+	});
+
+	// The API reads a time without a zone as UTC, and the browser's zone is the reader's.
+	it('reads a time that names no zone as UTC', () => {
+		expect(same({ starts: '2026-05-01T10:00:00' }, { starts: '2026-05-01T10:00:00Z' })).toBe(true);
 	});
 
 	it('stays short for a long entry', () => {

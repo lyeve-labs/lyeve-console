@@ -1378,6 +1378,13 @@ describe('content entry editor, Save', () => {
 			await after?.({ result: { type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } }, formElement: status, update: async () => {} });
 			await tick();
 			expect(tried()).toEqual([holding('One')]);
+
+			// Once a save may have landed, the values from before it are no longer the reader's own.
+			await answer({ type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } });
+			const again = await (forms.submits.get(status) as Submit)({ cancel: vi.fn(), formData: new FormData(status), formElement: status });
+			await again?.({ result: { type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } }, formElement: status, update: async () => {} });
+			await tick();
+			expect(tried()).toEqual([holding('One'), holding('Two'), holding('Two')]);
 		});
 
 		it('sends a link again when the console never answered', async () => {

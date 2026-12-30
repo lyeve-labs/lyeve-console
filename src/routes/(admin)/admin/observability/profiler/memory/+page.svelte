@@ -67,7 +67,7 @@
 	{#if form?.form === 'reset'}
 		{#if 'error' in form && form.error}
 			<Alert tone="danger">{form.error}</Alert>
-		{:else}
+		{:else if 'reset' in form}
 			<Alert tone="success" autoDismiss>Profiler reset.</Alert>
 		{/if}
 	{/if}

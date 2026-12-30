@@ -458,7 +458,7 @@ function storedHtml(html: string): string {
 				spaced = true;
 				if (name === 'pre') code = !part.startsWith('</');
 			}
-			out.push(part.replace(/ (?:target|rel|class)="[^"]*"/g, ''));
+			out.push(part.replace(/ (?:target|rel)="[^"]*"/g, ''));
 			continue;
 		}
 		let text = code ? part : part.replace(/[ \t\n\f\r]+/g, ' ');
@@ -504,7 +504,7 @@ export function valuesDigest(fields: SchemaField[], data: Record<string, unknown
 		if (f.field_type === 'rich_text') values[key] = storedHtml(value);
 		// By its instant, because the form's wall clock names two of them in the
 		// hour a time zone repeats.
-		if (f.field_type === 'datetime') values[key] = Date.parse(String(data[key])) || value;
+		if (f.field_type === 'datetime') values[key] = toInstant(data[key], 'utc')?.getTime() ?? value;
 	}
 	const held = Object.entries(values).filter(([, value]) => value !== null && value !== '');
 	const sorted = (_key: string, value: unknown) =>

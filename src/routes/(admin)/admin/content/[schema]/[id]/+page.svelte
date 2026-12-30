@@ -124,8 +124,12 @@
 	// the entry and hands its revision back.
 	const item = $derived(data.item);
 	let next = $derived<{ etag?: string; held: Record<string, unknown>; tried: string[] }>({ etag: item.etag, held: item.data, tried: [] });
-	function noteWrite(result: ActionResult, values: Record<string, unknown>) {
-		if (mayHaveLanded(result)) next = { ...next, tried: [...next.tried, valuesDigest(userFields, values)] };
+	// A write of the status leaves the values, so after a lost save it names
+	// that save's again. The values from before it then stay somebody else's.
+	function noteWrite(result: ActionResult, sent?: Record<string, unknown>) {
+		if (!mayHaveLanded(result)) return;
+		const digest = (!sent && next.tried.at(-1)) || valuesDigest(userFields, sent ?? next.held);
+		next = { ...next, tried: [...next.tried, digest] };
 	}
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here. Save goes to the list, and the translations
@@ -164,7 +168,7 @@
 		};
 	});
 	const setStatus = () => async ({ result, update }: { result: ActionResult; update: () => Promise<void> }) => {
-		noteWrite(result, next.held);
+		noteWrite(result);
 		await update();
 	};
 	const publish = tracked(setStatus);
