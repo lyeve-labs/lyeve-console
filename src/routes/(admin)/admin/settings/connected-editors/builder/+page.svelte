@@ -544,7 +544,7 @@
 							<Alert tone="warn">
 								{SERVER_KEY_SAID.pagesRefused}
 								{#if data.canEditRules}
-									Give it read access on the <a href="/admin/settings/permissions" class="link-inline">Permissions</a> page. {SERVER_KEY_SAID.noRules}
+									Give the editor role read access on the <a href="/admin/settings/permissions" class="link-inline">Permissions</a> page. {SERVER_KEY_SAID.noRules}
 								{:else}
 									{SERVER_KEY_SAID.askForRule}
 								{/if}

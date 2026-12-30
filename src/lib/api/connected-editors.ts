@@ -251,7 +251,7 @@ export const SERVER_KEY_SAID = {
 	lacksRole: "This server key has no role, so the site's server cannot read its pages with it. Create a new server key below, then deploy it.",
 	pagesRefused: "The editor role cannot read the builder's content types, so the site's server cannot read its pages with this key.",
 	noRules: 'If that page shows no rules for these content types, turn the builder off and on again to add them.',
-	askForRule: 'Ask a super admin to give it read access.',
+	askForRule: 'Ask a super admin to give the editor role read access.',
 	needsRole: 'To create a server key, your account needs the editor role as well. Ask a super admin to give you the role or to create the key.',
 	label: 'Create server key',
 } as const;
