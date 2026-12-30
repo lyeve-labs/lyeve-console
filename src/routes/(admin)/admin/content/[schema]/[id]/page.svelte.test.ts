@@ -1087,6 +1087,49 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		await vi.waitFor(() => expect(nav.goto).toHaveBeenCalledWith(list));
 	});
 
+	/** An entry whose only field besides the title is a many_to_many one, holding one link. */
+	const tagged = () =>
+		data({
+			schemaDef: {
+				name: 'article',
+				display_name: 'Articles',
+				with_draft_publish: true,
+				fields: [
+					{ name: 'title', field_type: 'text' },
+					{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' },
+				],
+			},
+			item: { id: 'e1', created_at: '2026-09-19T10:00:00Z', updated_at: '2026-09-19T10:00:00Z', data: { title: 'One', tags: ['t1'], _status: 'draft' } },
+			relations: { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } },
+			revisions: [{ id: 'r4', revision_num: 4, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } }],
+			revisionWindow: { hiddenOlder: 0, windowDays: null },
+		});
+
+	it('asks before a link leaves a link the reader changed, and says beside Publish that it is not included', async () => {
+		render(EntryPage, { props: { data: tagged(), form: null } });
+		expect(leave()).not.toHaveBeenCalled();
+		expect(document.getElementById('publish-unsaved')).toBeNull();
+
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		expect(leave()).toHaveBeenCalled();
+		const unload = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(unload);
+		expect(unload.defaultPrevented).toBe(true);
+		expect(document.getElementById('publish-unsaved')).toBeTruthy();
+	});
+
+	it('asks before a restore throws away a changed link', async () => {
+		forms.confirm.mockResolvedValue(false);
+		const openedRevision = { id: 'r4', revision_num: 4, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } };
+		render(EntryPage, { props: { data: tagged(), form: { openedRevision } as never } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		const form = screen.getByTestId('opened-revision').querySelector('form') as HTMLFormElement;
+		const cancel = vi.fn();
+		await (forms.submits.get(form) as Submit)({ cancel, formData: new FormData(form), formElement: form });
+		expect(forms.confirm).toHaveBeenCalledWith('Restore revision 4?', 'Your unsaved changes to this entry are lost.', expect.objectContaining({ confirmLabel: 'Restore' }));
+		expect(cancel).toHaveBeenCalled();
+	});
+
 	it('asks the browser before a reload drops typed edits', async () => {
 		render(EntryPage, { props: { data: draft(), form: null } });
 		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });

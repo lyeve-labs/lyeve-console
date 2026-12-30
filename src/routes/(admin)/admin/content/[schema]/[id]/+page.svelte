@@ -179,7 +179,7 @@
 	// whether it would throw away edits nobody saved.
 	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
 	const restore = tracked(async ({ cancel, formData }) => {
-		if (serialized !== pristine) {
+		if (dirty) {
 			const revision = String(formData.get('rev_num') ?? '');
 			if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
 				cancel();
@@ -239,9 +239,10 @@
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
 	let canPublish = $derived(canUpdate && !!data.canPublish);
-	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
-	// so the page says so beside them while there are any.
-	let dirty = $derived(canUpdate && serialized !== pristine);
+	// Edits nobody saved, a changed link included. A link is stored beside the
+	// entry and not in its values, so it is compared on its own. Publish and
+	// Unpublish post the stored entry, so the page says so beside them.
+	let dirty = $derived(canUpdate && (serialized !== pristine || m2mRelations !== '{}'));
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.
