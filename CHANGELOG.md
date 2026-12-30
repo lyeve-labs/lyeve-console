@@ -41,10 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Save** on an entry changes only the links you added or removed. It removed any link another person added while the entry was open.
 - The form of a **Webhook delivery** probe shows the fields and values the response must have, and lets you change or remove them. Only the API could show them before. The probe checks them from the next engine release after 0.70.0, and earlier engines check only the status code.
 - The Cache page calls a provider **Healthy** only when a circuit breaker watches it. An in-memory provider reads **No circuit breaker**, and a provider whose breaker is off reads **Circuit breaker off**. Engines up to 0.70.0 do not say whether the breaker is on, so a networked provider reads **Not reported** there until its breaker trips.
 - An open entry and the New entry form keep working when someone adds a field to the content type. The next reload stopped the page with your typed text on it. The new field now shows, and what you typed stays.
-- An open entry shows the links a reload brings, such as one another person added or one that could not be loaded before, unless you changed that field. The field kept its old links, and the next **Save** removed the others.
+- An open entry shows the links a reload brings, such as one another person added or one that could not be loaded before, and keeps the change you made to that field. The field kept its old links, and the next **Save** removed the others.
 - After **Entry created. Your role cannot open entries**, the next entry you type stays when the page reloads. The form was cleared again.
 - A field whose type changed while its entry is open shows the stored value. Text typed before the change was saved under the new type, so a word could turn a **false** into **true**.
 - Text typed for a translation stays when you save another language, mark a translation as translated or restore the entry. The page filled every language again. **Save** on the entry asks first while a translation holds unsaved text.

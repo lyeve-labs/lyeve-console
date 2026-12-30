@@ -430,21 +430,22 @@ describe('content entry editor, many_to_many links', () => {
 		});
 	}
 
-	it('posts the links it loaded, and leaves out a field whose links could not be read', () => {
+	it('posts no link nobody changed, and says which links could not be read', () => {
 		const { container } = render(EntryPage, { props: { data: linkedData(['topics']), form: null } });
 
 		const posted = container.querySelector('input[name="m2m_relations"]') as HTMLInputElement;
-		expect(JSON.parse(posted.value)).toEqual({ tags: ['t1'] });
+		expect(JSON.parse(posted.value)).toEqual({});
 		expect(
 			screen.getByText('Could not load the linked entries. Reload the page to try again. Saving leaves the links as they are.'),
 		).toBeTruthy();
 	});
 
-	it('posts every many_to_many field when each one loaded', () => {
+	it('posts the link the reader removed, and nothing for a field left alone', async () => {
 		const { container } = render(EntryPage, { props: { data: linkedData([]), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
 
 		const posted = container.querySelector('input[name="m2m_relations"]') as HTMLInputElement;
-		expect(JSON.parse(posted.value)).toEqual({ tags: ['t1'], topics: [] });
+		expect(JSON.parse(posted.value)).toEqual({ tags: { add: [], remove: ['t1'] } });
 		expect(screen.queryByText(/Could not load the linked entries/)).toBeNull();
 	});
 });
@@ -966,7 +967,8 @@ describe('content entry editor, a content type changed while the entry is open',
 		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
 		await rerender(at([{ ...tags, ...change }], { tags: [] }, { relations }));
 		await rerender(at([tags], { tags: ['t1', 't2'] }, { relations }));
-		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+		expect(posted('m2m_relations')).toEqual({});
+		expect(screen.getByRole('button', { name: /Remove Alpha/ })).toBeTruthy();
 	});
 
 	it('takes a link added elsewhere, which leaves the update time as it was', async () => {
@@ -975,8 +977,21 @@ describe('content entry editor, a content type changed while the entry is open',
 		const { rerender } = render(EntryPage, { props: at(tags, { title: 'One', tags: ['t1'] }, { relations }) });
 		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
 		await rerender(at(tags, { title: 'One', tags: ['t1', 't2'] }, { relations }));
-		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+		expect(posted('m2m_relations')).toEqual({});
+		expect(screen.getByRole('button', { name: /Remove Beta/ })).toBeTruthy();
 		expect(input('title').value).toBe('Typed');
+	});
+
+	it('keeps a removed link removed and takes one added elsewhere, when a reload brings both', async () => {
+		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const items = [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }, { id: 't3', title: 'Delta' }];
+		const relations = { tag: { items, total: 3, failed: false } };
+		const { rerender } = render(EntryPage, { props: at(tags, { tags: ['t1', 't2'] }, { relations }) });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender(at(tags, { tags: ['t1', 't2', 't3'] }, { relations }));
+		expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t1'] } });
+		expect(screen.queryByRole('button', { name: /Remove Alpha/ })).toBeNull();
+		expect(screen.getByRole('button', { name: /Remove Delta/ })).toBeTruthy();
 	});
 
 	it('takes the links a later read brings, so a save never deletes them', async () => {
@@ -985,7 +1000,8 @@ describe('content entry editor, a content type changed while the entry is open',
 		const { rerender } = render(EntryPage, { props: at(tags, {}, { relations, linksFailed: ['tags'] }) });
 		expect(posted('m2m_relations')).toEqual({});
 		await rerender(at(tags, { tags: ['t1'] }, { relations, linksFailed: [] }));
-		expect(posted('m2m_relations')).toEqual({ tags: ['t1'] });
+		expect(posted('m2m_relations')).toEqual({});
+		expect(screen.getByRole('button', { name: /Remove Alpha/ })).toBeTruthy();
 	});
 
 	it('keeps a link the reader removed while a reload could not read the links', async () => {
@@ -994,10 +1010,10 @@ describe('content entry editor, a content type changed while the entry is open',
 		const read = () => at(tags, { tags: ['t1'] }, { relations, linksFailed: [] });
 		const { rerender } = render(EntryPage, { props: read() });
 		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
-		expect(posted('m2m_relations')).toEqual({ tags: [] });
+		expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t1'] } });
 		await rerender(at(tags, {}, { relations, linksFailed: ['tags'] }));
 		await rerender(read());
-		expect(posted('m2m_relations')).toEqual({ tags: [] });
+		expect(posted('m2m_relations')).toEqual({ tags: { add: [], remove: ['t1'] } });
 	});
 });
 

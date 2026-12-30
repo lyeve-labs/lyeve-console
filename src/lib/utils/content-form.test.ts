@@ -7,6 +7,8 @@ import {
 	validate,
 	serialize,
 	extractM2MRelations,
+	changeLinks,
+	changedLinks,
 } from './content-form';
 
 // helpers
@@ -242,6 +244,25 @@ describe('extractM2MRelations', () => {
 			{ tags: ['id1'] },
 		);
 		expect(result).toEqual([]);
+	});
+});
+
+describe('changes to many_to_many links', () => {
+	const tags = field({ name: 'tags', field_type: 'relation', relation_type: 'many_to_many' });
+	const topics = field({ name: 'topics', field_type: 'relation', relation_type: 'many_to_many' });
+
+	it('names what each field gained and lost, and no field left as it was', () => {
+		expect(
+			changedLinks([tags, topics], { tags: ['t1', 't2'], topics: ['p1'] }, { tags: ['t2', 't3'], topics: ['p1'] }),
+		).toEqual({ tags: { add: ['t3'], remove: ['t1'] } });
+	});
+
+	it('counts every link of a new entry as added', () => {
+		expect(changedLinks([tags, topics], {}, { tags: ['t1'], topics: [] })).toEqual({ tags: { add: ['t1'], remove: [] } });
+	});
+
+	it('makes a change to links that moved on, and adds none twice', () => {
+		expect(changeLinks(['t1', 't2', 't3'], { add: ['t3', 't4'], remove: ['t1', 'gone'] })).toEqual(['t2', 't3', 't4']);
 	});
 });
 

@@ -53,13 +53,14 @@ const relations = vi.hoisted(() => ({
 	// Takes the event, not a fetch and a token: the CSRF header the write needs
 	// is built from the event's cookies in one place.
 	setEntryRelations: vi.fn(
-		async (_event: unknown, _entryID: string, _byField: Record<string, string[]>): Promise<string | null> => null,
+		async (_event: unknown, _entryID: string, _byField: Record<string, LinkChanges>): Promise<string | null> => null,
 	),
 }));
 vi.mock('#lib/server/content-relations.ts', () => relations);
 
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { actions, load } from './+page.server';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
 
 function cookies(): Cookies {
 	return { get: vi.fn(() => 'tok') } as unknown as Cookies;
@@ -67,7 +68,7 @@ function cookies(): Cookies {
 
 async function create(
 	data: Record<string, unknown>,
-	m2m?: Record<string, string[]>,
+	m2m?: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/surveys/new',
 ) {
 	const form = new FormData();
@@ -142,19 +143,19 @@ describe('creating a content entry', () => {
 	});
 
 	it('writes the relations against the id the admin store gave back', async () => {
-		await create({ title: 'Contact' }, { tags: ['t1', 't2'] });
+		await create({ title: 'Contact' }, { tags: { add: ['t1', 't2'], remove: [] } });
 		expect(relations.setEntryRelations).toHaveBeenCalledOnce();
 		const [event, entryID, byField] = relations.setEntryRelations.mock.calls[0];
 		// The event carries the session and CSRF cookies. Anything else here
 		// sends Bearer alone, which the engine refuses with 403.
 		expect(event).toHaveProperty('cookies');
 		expect(entryID).toBe('e1');
-		expect(byField).toEqual({ tags: ['t1', 't2'] });
+		expect(byField).toEqual({ tags: { add: ['t1', 't2'], remove: [] } });
 	});
 
 	it('reports links the plugin refused instead of redirecting as a success', async () => {
 		relations.setEntryRelations.mockResolvedValueOnce('In tags, 1 link could not be added.');
-		const { result, threw } = await create({ title: 'Contact' }, { tags: ['t1'] });
+		const { result, threw } = await create({ title: 'Contact' }, { tags: { add: ['t1'], remove: [] } });
 		expect(threw).toBeUndefined();
 		const data = (result as { data: { error: string; created: string } }).data;
 		expect(data.error).toContain('Entry created.');

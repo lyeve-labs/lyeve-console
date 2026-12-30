@@ -14,7 +14,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey, fieldTypes } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, extractM2MRelations, fieldKey, fieldTypes } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -54,9 +54,10 @@
 	// another tab shows its new value, so the next Save never writes the old
 	// one back. Another entry, or a restore, refills every field. A content
 	// type that gained or retyped a field fills again too. So does a read that
-	// brings other links, which leave the update time as it was. Without them
-	// the next Save would delete the links the form does not show. Plain
-	// variables, not $state, so the effect does not depend on what it writes.
+	// brings other links, which leave the update time as it was. A field whose
+	// links the reader changed takes the new ones too, with that change made to
+	// them. Plain variables, not $state, so the effect does not depend on what
+	// it writes.
 	const loadedVersion = () =>
 		JSON.stringify([data.item?.id, data.item?.updated_at, data.item?.data, fieldTypes(userFields), data.linksFailed]);
 	const fieldText = (values: Record<string, unknown>) =>
@@ -84,8 +85,15 @@
 		// Links this reload could not read say nothing of what is stored, so
 		// the field keeps what it holds until a later one reads them.
 		const unread = (key: string) => keep(key) && (data.linksFailed ?? []).includes(key);
+		const links = new Set(extractM2MRelations(userFields, stored).map((r) => r.fieldName));
+		const relinked = (key: string) =>
+			changeLinks(stored[key] as string[], linkChanges(JSON.parse(seededFields[key]), current[key] as string[]));
 		const merged = Object.fromEntries(
-			Object.keys(stored).map((key) => [key, typed(key) || unread(key) ? current[key] : stored[key]]),
+			Object.keys(stored).map((key) => {
+				if (unread(key)) return [key, current[key]];
+				if (!typed(key)) return [key, stored[key]];
+				return [key, links.has(key) ? relinked(key) : current[key]];
+			}),
 		);
 		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
 		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
@@ -143,14 +151,14 @@
 	let translationsDirty = $state(false);
 	const translationsUnsaved = $derived(!!data.localization && translationsDirty);
 	guardUnsaved({ dirty: () => dirty || translationsUnsaved });
-	// A field whose links could not be read opened empty, and posting it would
-	// delete every link it holds, so the save leaves it out.
+	// A field whose links could not be read has nothing to compare with, and
+	// the page says a save leaves its links as they are.
 	let m2mRelations = $derived(
 		JSON.stringify(
-			Object.fromEntries(
-				extractM2MRelations(userFields, formValues)
-					.filter((r) => !(data.linksFailed ?? []).includes(r.fieldName))
-					.map((r) => [r.fieldName, r.ids]),
+			changedLinks(
+				userFields.filter((f) => !(data.linksFailed ?? []).includes(f.name)),
+				buildFromData(userFields, data.item?.data ?? {}),
+				formValues,
 			),
 		),
 	);

@@ -18,7 +18,7 @@ vi.mock('@lyeve-labs/client-rest', () => ({
 import { isHttpError } from '@sveltejs/kit';
 import { load, actions } from './+page.server';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { buildFromData, extractM2MRelations, serialize } from '#lib/utils/content-form.ts';
+import { buildFromData, extractM2MRelations, serialize, type LinkChanges } from '#lib/utils/content-form.ts';
 import type { PluginSet } from '#lib/plugins.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -746,7 +746,7 @@ function relationFetch(held: { id: string; target_id: string }[]) {
 
 function saveEvent(
 	fetchFn: typeof globalThis.fetch,
-	m2m: Record<string, string[]>,
+	m2m: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/article/e1?/save',
 ) {
 	const fd = new FormData();
@@ -986,7 +986,7 @@ describe('content editor save, many_to_many fields', () => {
 			{ id: 'rel-drop', target_id: 't2' }
 		]);
 
-		const failure = await runSave(saveEvent(fn, { tags: ['t1', 't3'] }));
+		const failure = await runSave(saveEvent(fn, { tags: { add: ['t3'], remove: ['t2'] } }));
 		expect(failure, 'a save carrying a many_to_many field must not fail').toBeUndefined();
 
 		const deletes = calls.filter((c) => c.method === 'DELETE');
@@ -1014,7 +1014,7 @@ describe('content editor save, many_to_many fields', () => {
 
 	it('never names a field where the route expects a relationship id', async () => {
 		const { fn, calls } = relationFetch([]);
-		await runSave(saveEvent(fn, { tags: ['t1'] }));
+		await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
 		// A PUT of the whole set to .../relationships/tags answers `invalid UUID
 		// for parameter "relID"` and fails every save of an entry carrying a
@@ -1030,14 +1030,14 @@ describe('content editor save, many_to_many fields', () => {
 			return json({ ok: true });
 		}) as unknown as typeof globalThis.fetch;
 
-		const failure = await runSave(saveEvent(fn, { tags: ['t1'] }));
+		const failure = await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
 		expect(failure?.data?.error).toBe('Entry saved. Check whether the links in tags were saved, then try again.');
 	});
 
-	it('leaves a set that has not changed alone', async () => {
+	it('writes nothing for a link another client already added', async () => {
 		const { fn, calls } = relationFetch([{ id: 'rel-1', target_id: 't1' }]);
-		await runSave(saveEvent(fn, { tags: ['t1'] }));
+		await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
 		expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
 		expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);

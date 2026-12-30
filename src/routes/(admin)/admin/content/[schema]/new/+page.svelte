@@ -8,7 +8,7 @@
 	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
-	import { buildEmpty, fieldTypes, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
+	import { buildEmpty, fieldTypes, validate, serialize, changedLinks } from '#lib/utils/content-form.ts';
 	import ContentForm from '#lib/components/ContentForm.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
@@ -55,9 +55,7 @@
 		if (locales.length > 0) base._locale = selectedLocale;
 		return JSON.stringify(base);
 	});
-	let m2mRelations = $derived(JSON.stringify(
-		Object.fromEntries(extractM2MRelations(userFields, formValues).map((r) => [r.fieldName, r.ids]))
-	));
+	let m2mRelations = $derived(JSON.stringify(changedLinks(userFields, {}, formValues)));
 
 	// A value the plugin refused comes back by field, so each control marks its
 	// own message the way a value refused before sending does.

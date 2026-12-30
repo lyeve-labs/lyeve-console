@@ -444,3 +444,42 @@ export function extractM2MRelations(
 				.filter(Boolean),
 		}));
 }
+
+/** The links of one many_to_many field a save adds and removes. */
+export interface LinkChanges {
+	add: string[];
+	remove: string[];
+}
+
+/** What turns the links `from` into the links `to`. */
+export function linkChanges(from: readonly string[], to: readonly string[]): LinkChanges {
+	return {
+		add: to.filter((id) => !from.includes(id)),
+		remove: from.filter((id) => !to.includes(id)),
+	};
+}
+
+/** The links `stored` with `changes` made to them. */
+export function changeLinks(stored: readonly string[], changes: LinkChanges): string[] {
+	const kept = stored.filter((id) => !changes.remove.includes(id));
+	return [...kept, ...changes.add.filter((id) => !kept.includes(id))];
+}
+
+/**
+ * The links each many_to_many field gained and lost between `stored` and
+ * `formValues`, without the fields that did not change. A save posts these
+ * rather than the whole set, so a link somebody else added since the entry
+ * was read stays.
+ */
+export function changedLinks(
+	fields: SchemaField[],
+	stored: Record<string, unknown>,
+	formValues: Record<string, unknown>,
+): Record<string, LinkChanges> {
+	const held = new Map(extractM2MRelations(fields, stored).map((r) => [r.fieldName, r.ids]));
+	return Object.fromEntries(
+		extractM2MRelations(fields, formValues)
+			.map((r) => [r.fieldName, linkChanges(held.get(r.fieldName) ?? [], r.ids)] as const)
+			.filter(([, { add, remove }]) => add.length + remove.length > 0),
+	);
+}

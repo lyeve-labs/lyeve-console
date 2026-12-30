@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
@@ -114,6 +114,28 @@ describe('new entry, drafts', () => {
 	it('says nothing of drafts when the content type has none', () => {
 		const { container } = render(NewEntryPage, { props: { data: data({ ok: true, value: [] }), form: null } });
 		expect(container.textContent).not.toContain(DRAFT);
+	});
+});
+
+describe('new entry, many_to_many links', () => {
+	it('posts each chosen link as one to add', async () => {
+		const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' };
+		const { container } = render(NewEntryPage, {
+			props: {
+				data: {
+					schemaDef: { ...schemaDef, fields: [...schemaDef.fields, tags] },
+					relations: { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } },
+					locales: null,
+					mediaChoices: [],
+				} as never,
+				form: null,
+			},
+		});
+		const posted = () => JSON.parse((container.querySelector('input[name="m2m_relations"]') as HTMLInputElement).value);
+		expect(posted()).toEqual({});
+		await fireEvent.click(screen.getByRole('combobox', { name: /tags/i }));
+		await fireEvent.click(await screen.findByRole('option', { name: /Alpha/ }));
+		expect(posted()).toEqual({ tags: { add: ['t1'], remove: [] } });
 	});
 });
 
