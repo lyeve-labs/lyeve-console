@@ -1118,8 +1118,9 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(document.getElementById('publish-unsaved')).toBeTruthy();
 	});
 
+	const failed = () => ({ ...tagged(), item: { ...tagged().item, data: { title: 'One', _status: 'draft' } }, linksFailed: ['tags'] }) as PageData;
+
 	it('still asks for a changed link after a reload that could not read the links', async () => {
-		const failed = () => ({ ...tagged(), item: { ...tagged().item, data: { title: 'One', _status: 'draft' } }, linksFailed: ['tags'] }) as PageData;
 		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
 		await rerender({ data: failed(), form: null });
 		expect(leave()).not.toHaveBeenCalled();
@@ -1132,6 +1133,15 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		await rerender({ data: tagged(), form: null });
 		expect(screen.queryByRole('button', { name: /Remove Alpha/ })).toBeNull();
 		expect(leave()).toHaveBeenCalled();
+	});
+
+	it('stops asking once a read brings the link as the reader changed it', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		const removed = tagged();
+		await rerender({ data: { ...removed, item: { ...removed.item, data: { title: 'One', tags: [], _status: 'draft' } } } as PageData, form: null });
+		expect(leave()).not.toHaveBeenCalled();
 	});
 
 	it('asks before a restore throws away a changed link', async () => {
@@ -1254,6 +1264,20 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		await fireEvent.input(document.querySelector('input[name="title"]') as HTMLInputElement, { target: { value: 'Typed' } });
 		expect(await postEntry()).not.toHaveBeenCalled();
 		expect(forms.confirm).not.toHaveBeenCalled();
+	});
+
+	it('asks before a save leaves out a changed link the page could not read', async () => {
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		expect(await postEntry()).toHaveBeenCalled();
+		expect(forms.confirm).toHaveBeenCalledWith(
+			'Discard your changed links?',
+			'Saving the entry does not save them, because the links could not be loaded.',
+			expect.objectContaining({ confirmLabel: 'Discard and save' }),
+		);
+		forms.confirm.mockResolvedValue(true);
+		expect(await postEntry()).not.toHaveBeenCalled();
 	});
 
 	it('drops the translation text of the entry the reader left', async () => {

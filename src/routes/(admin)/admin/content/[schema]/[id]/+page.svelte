@@ -158,6 +158,17 @@
 				return;
 			}
 		}
+		if (linksWaiting) {
+			const discard = await confirm(
+				'Discard your changed links?',
+				'Saving the entry does not save them, because the links could not be loaded.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) {
+				cancel();
+				return;
+			}
+		}
 		return async ({ result, update }) => {
 			const sent = JSON.parse(String(formData.get('data')));
 			if (result.type === 'failure' && result.data?.triedLinks) {
