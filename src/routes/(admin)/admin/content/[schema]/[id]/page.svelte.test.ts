@@ -948,6 +948,24 @@ describe('content entry editor, a content type changed while the entry is open',
 		expect(posted('data')).toEqual({ notes: { a: 2 } });
 	});
 
+	it('drops text typed in a field whose type changed, so it never overwrites the stored value', async () => {
+		const { rerender } = render(EntryPage, { props: at([text('title'), text('live')], { title: 'One', live: 'yes' }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await fireEvent.input(input('live'), { target: { value: 'no' } });
+		await rerender(at([text('title'), { name: 'live', field_type: 'boolean' }], { title: 'One', live: false }));
+		expect(posted('data')).toEqual({ title: 'Typed', live: false });
+	});
+
+	it('takes a link added elsewhere, which leaves the update time as it was', async () => {
+		const tags = [text('title'), { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false } };
+		const { rerender } = render(EntryPage, { props: at(tags, { title: 'One', tags: ['t1'] }, { relations }) });
+		await fireEvent.input(input('title'), { target: { value: 'Typed' } });
+		await rerender(at(tags, { title: 'One', tags: ['t1', 't2'] }, { relations }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+		expect(input('title').value).toBe('Typed');
+	});
+
 	it('takes the links a later read brings, so a save never deletes them', async () => {
 		const tags = [{ name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
 		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }], total: 1, failed: false } };

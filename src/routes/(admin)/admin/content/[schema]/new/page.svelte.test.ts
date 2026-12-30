@@ -134,6 +134,16 @@ describe('new entry, a content type changed while the form is open', () => {
 		expect(input('summary').value).toBe('');
 	});
 
+	it('starts a field over when its type changed', async () => {
+		const typed = (type: string) =>
+			({ schemaDef: { ...schemaDef, fields: [...schemaDef.fields, { name: 'live', field_type: type }] }, relations: {}, locales: null, mediaChoices: [] }) as never;
+		const { rerender } = render(NewEntryPage, { props: { data: typed('boolean'), form: null } });
+		await fireEvent.input(input('title'), { target: { value: 'Draft one' } });
+		await rerender({ data: typed('text'), form: null });
+		expect(input('title').value).toBe('Draft one');
+		expect(input('live').value).toBe('');
+	});
+
 	it('starts over with the added field after a create the reader cannot open', async () => {
 		const { rerender } = render(NewEntryPage, { props: { data: data(null), form: null } });
 		await fireEvent.input(input('title'), { target: { value: 'Draft one' } });
