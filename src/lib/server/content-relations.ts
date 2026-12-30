@@ -3,7 +3,7 @@ import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve
 import { getSchema } from '@lyeve-labs/client-rest';
 import type { InverseEntries } from '#lib/components/content/inverse-entries.ts';
 import { inverseKey, isInverse } from '#lib/relations.ts';
-import { totalOf, type ListEnvelope } from '#lib/api/list.ts';
+import { statedTotal, totalOf, type ListEnvelope } from '#lib/api/list.ts';
 import { entryLabel } from '#lib/utils/entry-identity.ts';
 import { DEFAULT_LIMIT, apiQuery, listPath, readView, viewQuery } from '#lib/utils/entry-view.ts';
 import { authedHeaders } from '#lib/server/authz.ts';
@@ -11,14 +11,28 @@ import { couldNotLoad } from '#lib/outage.ts';
 import { plural } from '#lib/format.ts';
 import type { LinkChanges } from '#lib/utils/content-form.ts';
 
-/**
- * The most links of one field a read takes. The editor's read and the save's
- * read ask for the same rows, so a link past them is neither shown nor removed.
- */
-const LINK_LIMIT = 500;
+/** The most links the engine returns in one read. */
+const LINK_PAGE = 500;
 
-function linksPath(entryID: string, fieldName: string): string {
-	return `/api/admin/content/${encodeURIComponent(entryID)}/relationships?field=${encodeURIComponent(fieldName)}&limit=${LINK_LIMIT}&offset=0`;
+type LinkRow = { id: string; target_id: string };
+
+/**
+ * Every link of one field. The editor's read and the save's read both take
+ * all of them, so a link is shown, removed or left alone wherever it sits.
+ * The engine leaves out the links the reader may not see, and takes them off
+ * the total of that page alone, so what remains is counted per page.
+ */
+async function readLinks(read: (path: string) => Promise<unknown>, entryID: string, fieldName: string): Promise<LinkRow[]> {
+	const links: LinkRow[] = [];
+	for (let offset = 0; ; offset += LINK_PAGE) {
+		const body = (await read(
+			`/api/admin/content/${encodeURIComponent(entryID)}/relationships?field=${encodeURIComponent(fieldName)}&limit=${LINK_PAGE}&offset=${offset}`,
+		)) as ListEnvelope<LinkRow> | LinkRow[] | null;
+		const rows = Array.isArray(body) ? body : body?.data;
+		if (!Array.isArray(rows)) throw new Error('the answer holds no list of links');
+		links.push(...rows);
+		if ((statedTotal(body) ?? 0) - offset - rows.length <= 0) return links;
+	}
 }
 
 /**
@@ -39,11 +53,8 @@ export async function readEntryLinks(
 	const read = await Promise.all(
 		linked.map(async (f) => {
 			try {
-				const body = await client.get<unknown>(linksPath(entryID, f.name));
-				const rows = Array.isArray(body) ? body : (body as { data?: unknown } | null)?.data;
-				if (!Array.isArray(rows)) return { name: f.name, ids: null };
-				const ids = rows.map((row) => String((row as { target_id?: unknown }).target_id ?? '')).filter(Boolean);
-				return { name: f.name, ids };
+				const rows = await readLinks((path) => client.get<unknown>(path), entryID, f.name);
+				return { name: f.name, ids: [...new Set(rows.map((row) => row.target_id).filter(Boolean))] };
 			} catch {
 				return { name: f.name, ids: null };
 			}
@@ -107,15 +118,18 @@ export async function setRelations(
 	const fetch = event.fetch;
 	const base = `/api/admin/content/${encodeURIComponent(entryID)}/relationships`;
 
-	const res = await fetch(linksPath(entryID, fieldName), { headers });
-	if (!res.ok) {
+	// Read whole before the first write, so a page that fails changes nothing.
+	const current = await readLinks(
+		async (path) => {
+			const res = await fetch(path, { headers });
+			if (!res.ok) throw new Error(`the links answered ${res.status}`);
+			return res.json();
+		},
+		entryID,
+		fieldName,
+	).catch(() => {
 		throw new RelationWriteError(fieldName, couldNotLoad(`the links in ${fieldName}`, { reload: true }));
-	}
-	const body = await res.json();
-	const current = (Array.isArray(body) ? body : (body?.data ?? [])) as {
-		id: string;
-		target_id: string;
-	}[];
+	});
 
 	const held = new Set(current.map((r) => r.target_id));
 
@@ -148,7 +162,8 @@ export async function setRelations(
 	);
 
 	const refused = (r: Response) => !r.ok && r.status < 500;
-	const notRemoved = removed.filter(refused).length;
+	// A 404 says somebody else removed the link after the read above.
+	const notRemoved = removed.filter((r) => refused(r) && r.status !== 404).length;
 	const notAdded = added.filter(refused).length;
 	const lost = [...removed, ...added].some((r) => r.status >= 500);
 	const said: string[] = [];

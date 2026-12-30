@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/server/authz.ts', () => ({ authedHeaders: () => ({ Authorization: 'Bearer tok' }) }));
 
-import { setEntryRelations, setRelations, RelationWriteError } from './content-relations';
+import { readEntryLinks, setEntryRelations, setRelations, RelationWriteError } from './content-relations';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -89,5 +89,67 @@ describe('reconciling a many_to_many field', () => {
 
 		expect(failed).toBe('Could not add 1 link in authors.');
 		expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2);
+	});
+});
+
+describe('a many_to_many field with more links than one read returns', () => {
+	const held = Array.from({ length: 1003 }, (_, i) => ({ id: `r${i}`, target_id: `t${i}` }));
+	/** One page of `held` as the list route answers it: `hidden` rows are left out of the page and of its count. */
+	const page = (url: string, hidden = 0) => {
+		const q = new URL(url, 'http://localhost').searchParams;
+		const offset = Number(q.get('offset'));
+		const rows = held.slice(offset, offset + Number(q.get('limit')));
+		const shown = offset === 0 ? rows.slice(hidden) : rows;
+		return { data: shown, total_count: held.length - (rows.length - shown.length) };
+	};
+	function longField() {
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			if ((init?.method ?? 'GET') === 'GET') return json(page(url));
+			return init?.method === 'POST' ? json({}, 201) : new Response(null, { status: 204 });
+		});
+		const writes = () => fetch.mock.calls.filter(([, init]) => init?.method).map(([url, init]) => `${init?.method} ${url}`);
+		return { event: { fetch, cookies: { get: () => 'tok' } } as never, writes };
+	}
+
+	it('removes a link held past the first read', async () => {
+		const { event, writes } = longField();
+		await setRelations(event, 'e1', 'tags', { add: [], remove: ['t1002'] });
+		expect(writes()).toEqual(['DELETE /api/admin/content/e1/relationships/r1002']);
+	});
+
+	it('does not add a link again that is held past the first read', async () => {
+		const { event, writes } = longField();
+		await setRelations(event, 'e1', 'tags', { add: ['t700'], remove: [] });
+		expect(writes()).toEqual([]);
+	});
+
+	it('changes nothing when a later read fails', async () => {
+		const fetch = vi.fn(async (url: string) => (url.includes('offset=0') ? json(page(url)) : json({ error: 'x' }, 503)));
+		const event = { fetch, cookies: { get: () => 'tok' } } as never;
+		await expect(setRelations(event, 'e1', 'tags', { add: ['new'], remove: ['t1'] })).rejects.toThrow(
+			'Could not load the links in tags. Reload the page to try again.',
+		);
+		expect(fetch.mock.calls.every((call) => (call as unknown[])[1] === undefined || !((call as unknown[])[1] as RequestInit).method)).toBe(true);
+	});
+
+	it('shows every link in the editor, past a page the reader may see only part of', async () => {
+		const get = vi.fn(async (url: string) => page(url, 5));
+		const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many' };
+		const { links, failed } = await readEntryLinks({ get } as never, 'e1', [tags] as never);
+		expect(failed).toEqual([]);
+		expect(links.tags).toEqual(held.slice(5).map((r) => r.target_id));
+		expect(get).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe('a link somebody else removed first', () => {
+	it('counts as removed when the delete finds it gone', async () => {
+		const { event } = eventWith([{ id: 'r1', target_id: 't1' }], () => 404);
+		expect(await setEntryRelations(event, 'e1', { tags: { add: [], remove: ['t1'] } })).toBeNull();
+	});
+
+	it('still names a link that could not be added because its entry is gone', async () => {
+		const { event } = eventWith([], () => 404);
+		expect(await setEntryRelations(event, 'e1', { tags: { add: ['t1'], remove: [] } })).toBe('Could not add 1 link in tags.');
 	});
 });
