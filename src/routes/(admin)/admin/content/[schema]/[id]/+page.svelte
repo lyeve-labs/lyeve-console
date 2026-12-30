@@ -74,6 +74,9 @@
 	// The links a save tried to write and may have written, until the entry is
 	// read again.
 	let triedLinks = $state<Record<string, LinkChanges>>({});
+	// Whether the reader changed links that the last read could not bring. A
+	// save leaves them out, and they are still something to lose.
+	let linksWaiting = $state(false);
 	// svelte-ignore state_referenced_locally
 	let readItem = data.item;
 	// Before the draw, because a field needs its value when it first shows.
@@ -110,6 +113,7 @@
 			}),
 		);
 		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
+		linksWaiting = waiting.some(([key]) => typed(key));
 		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
 		seededTypes = types;
 		seededId = data.item?.id;
@@ -242,7 +246,7 @@
 	// Edits nobody saved, a changed link included. A link is stored beside the
 	// entry and not in its values, so it is compared on its own. Publish and
 	// Unpublish post the stored entry, so the page says so beside them.
-	let dirty = $derived(canUpdate && (serialized !== pristine || m2mRelations !== '{}'));
+	let dirty = $derived(canUpdate && (serialized !== pristine || m2mRelations !== '{}' || linksWaiting));
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.

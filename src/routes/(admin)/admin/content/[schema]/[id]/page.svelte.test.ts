@@ -1118,6 +1118,22 @@ describe('content entry editor, leaving with unsaved edits', () => {
 		expect(document.getElementById('publish-unsaved')).toBeTruthy();
 	});
 
+	it('still asks for a changed link after a reload that could not read the links', async () => {
+		const failed = () => ({ ...tagged(), item: { ...tagged().item, data: { title: 'One', _status: 'draft' } }, linksFailed: ['tags'] }) as PageData;
+		const { rerender } = render(EntryPage, { props: { data: tagged(), form: null } });
+		await rerender({ data: failed(), form: null });
+		expect(leave()).not.toHaveBeenCalled();
+		await rerender({ data: tagged(), form: null });
+
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender({ data: failed(), form: null });
+		expect(leave()).toHaveBeenCalled();
+		expect(document.getElementById('publish-unsaved')).toBeTruthy();
+		await rerender({ data: tagged(), form: null });
+		expect(screen.queryByRole('button', { name: /Remove Alpha/ })).toBeNull();
+		expect(leave()).toHaveBeenCalled();
+	});
+
 	it('asks before a restore throws away a changed link', async () => {
 		forms.confirm.mockResolvedValue(false);
 		const openedRevision = { id: 'r4', revision_num: 4, created_at: '2026-09-19T10:00:00Z', created_by: 'u1', data: { title: 'One' } };
