@@ -43,7 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A pending or failed migration no longer covers the button that opens the navigation on a narrow phone. In a window narrower than 640 pixels the header shows its count beside the icon, without the word.
 - The Goroutines page says that only a super admin can see the tracker. It told an admin that the tracker could not be loaded, beside a list of 0 owners.
 - **Try it** on the API reference keeps the path you typed after you press Send. The path went back to the documented one.
-- Search shows the text around each match. The results had no such text before. It needs an engine on PostgreSQL, or a search provider that marks matches.
+- Search shows the text around each match. The results had no such text before.
 - The flow editor offers a filter for a content event. It offered one for a system event only, although the engine applies it to both.
 - A replay set tells a response whose body matched from one whose body could not be compared, because the capture has no response body. Both read Same before.
 - The **Event type** hint on a new retention policy says that an empty value also covers events another policy keeps for longer. It said such events were left out, and they were deleted by the shorter policy.
