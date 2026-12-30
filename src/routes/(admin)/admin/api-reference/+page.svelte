@@ -41,6 +41,9 @@
 	// would show the same response, because the form result is one value for
 	// the whole page.
 	let triedKey = $state('');
+	// The path typed for each endpoint. Send reloads the page's data, which would
+	// put the documented path back over it.
+	let typedPaths = $state<Record<string, string>>({});
 	const tried = $derived((form as { tried?: TryResult } | null)?.tried ?? null);
 	const tryError = $derived((form as { tryError?: string } | null)?.tryError ?? '');
 
@@ -570,7 +573,7 @@
 				id="try-path-{key}"
 				name="path"
 				label="Path"
-				value={ep.path}
+				bind:value={() => typedPaths[key] ?? ep.path, (path) => (typedPaths[key] = path)}
 				hint={missing.length > 0
 					? `Replace ${missing.map((m) => `{${m}}`).join(', ')} with real values before sending.`
 					: 'The request goes to this engine, signed in as you.'}
