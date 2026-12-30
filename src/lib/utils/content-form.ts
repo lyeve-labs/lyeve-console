@@ -436,6 +436,12 @@ function decimalDigits(text: string): string {
 /** The elements whose edges take no space. */
 const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'br', 'hr', 'pre']);
 
+/** The code languages the API stores. It drops any other class. */
+const LANGUAGES = new Set(
+	('bash c cpp csharp css diff dockerfile go html java javascript json jsx kotlin markdown php python ruby rust ' +
+		'sql svelte swift toml tsx typescript vue yaml').split(' '),
+);
+
 /**
  * Rich text without what the API drops from the editor's HTML or writes another
  * way. Outside a code block a run of white space reads as one space, also
@@ -458,7 +464,8 @@ function storedHtml(html: string): string {
 				spaced = true;
 				if (name === 'pre') code = !part.startsWith('</');
 			}
-			out.push(part.replace(/ (?:target|rel)="[^"]*"/g, ''));
+			const language = name === 'code' ? (/ class="language-(\w+)"/.exec(part)?.[1] ?? '') : '';
+			out.push(part.replace(LANGUAGES.has(language) ? / (?:target|rel)="[^"]*"/g : / (?:target|rel|class)="[^"]*"/g, ''));
 			continue;
 		}
 		let text = code ? part : part.replace(/[ \t\n\f\r]+/g, ' ');

@@ -638,6 +638,8 @@ describe('valuesDigest', () => {
 		['a space on both sides of the end of a mark', { intro: '<p>a <strong>b </strong> c</p>' }, { intro: '<p>a <strong>b </strong>c</p>' }],
 		['empty paragraphs', { intro: '<p>a</p><p></p><p>b</p><p> </p>' }, { intro: '<p>a</p><p>b</p>' }],
 		['rich text that holds a space alone', { intro: '<p> </p>' }, { intro: '' }],
+		['a code language the API does not store', { intro: '<pre><code class="language-js">x</code></pre>' }, { intro: '<pre><code>x</code></pre>' }],
+		['a class on a link', { intro: '<p><a class="btn" href="/a">x</a></p>' }, { intro: '<p><a href="/a">x</a></p>' }],
 		['a time', { starts: '2026-05-01T10:00:00.000Z' }, { starts: '2026-05-01T10:00:00Z' }],
 		['the keys of an object', { extra: { b: 1, a: { d: 1, c: 2 } } }, { extra: { a: { c: 2, d: 1 }, b: 1 } }],
 		['an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740993' }],

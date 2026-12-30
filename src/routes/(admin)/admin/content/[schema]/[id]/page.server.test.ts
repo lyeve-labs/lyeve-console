@@ -1660,11 +1660,12 @@ describe('saving an entry someone changed since it was read', () => {
 			['changed a value that save wrote', { ...mine, title: 'Theirs' }],
 			['set a value that save left empty', { ...mine, secret: 'Theirs' }],
 			['wrote before that save, which never landed', { title: 'Theirs' }],
-		])('writes nothing when somebody else %s', async (_what, stored) => {
+			['restored an older state of the database', { title: 'Theirs' }, '"12"'],
+		])('writes nothing when somebody else %s', async (_what, stored, etag = '"7"') => {
 			const engine = engineAt8(stored);
 			const moved = 'This entry changed after you opened it. Reload it to see the latest version.';
-			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 412, data: { error: moved } });
-			expect(engine.writes).toEqual(['"7"']);
+			expect(await saveAgain(engine.fn, [mine], etag)).toMatchObject({ status: 412, data: { error: moved } });
+			expect(engine.writes).toEqual([etag]);
 		});
 
 		// The entry is at 8. One write moved it from 7, or two from 6.
@@ -1676,6 +1677,12 @@ describe('saving an entry someone changed since it was read', () => {
 			const engine = engineAt8(mine);
 			await saveAgain(engine.fn, Array.from({ length: lost }, () => mine), etag);
 			expect(engine.writes).toEqual(writes);
+		});
+
+		it('keeps earlier values somebody else put back after a later save', async () => {
+			const engine = engineAt8({ title: 'One' });
+			expect(await saveAgain(engine.fn, [{ title: 'One' }, mine, mine], '"6"')).toMatchObject({ status: 412 });
+			expect(engine.writes).toEqual(['"6"']);
 		});
 
 		it('claims nothing while the entry cannot be read to compare', async () => {

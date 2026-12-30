@@ -347,15 +347,16 @@ function revisionOf(etag: string | undefined): number {
  * and undefined when it holds anything else. A write whose answer was lost may
  * have moved the entry on, and only equal values show that the revision is
  * the reader's own and not somebody else's change. Each write moves it by one
- * at most, so an entry further from `etag` than that was changed by somebody
- * else, who may have put the reader's own earlier values back.
+ * at most, so an entry further from `etag` than the last write of its values
+ * was changed by somebody else, who may have put earlier values back.
  */
 async function ownRevision({ params }: RequestEvent, client: HttpClient, etag: string, tried: string[]): Promise<string | undefined> {
 	if (tried.length === 0) return undefined;
 	const fields = (await getSchema(params.schema, client)).fields ?? [];
 	const item = await getEntry(client, params.id, Promise.resolve(fields));
 	const moved = revisionOf(item.etag) - revisionOf(etag);
-	return moved <= tried.length && tried.includes(valuesDigest(fields, item.data)) ? item.etag : undefined;
+	const at = tried.lastIndexOf(valuesDigest(fields, item.data));
+	return at >= 0 && moved <= at + 1 ? item.etag : undefined;
 }
 
 /** The failure of a write of the entry, which says when the write may have been stored all the same. */
