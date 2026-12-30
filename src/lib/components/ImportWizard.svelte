@@ -598,10 +598,21 @@
 					</tbody>
 				</Table>
 				<p class="text-xs text-muted">
-					Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
-					{#if skipped > 0}{@render skips()}{/if}
-					The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
+					{#if importable === 0}
+						There is nothing to import.
+						{#if skipped > 0}{@render skips()}{/if}
+						Fix the rejected rows in your file, then read it again.
+					{:else}
+						Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
+						{#if skipped > 0}{@render skips()}{/if}
+						The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
+					{/if}
 				</p>
+			{:else if importable === 0}
+				<Alert tone="info" announce>
+					There is nothing to import. Every row matches an existing entry or an earlier row. To update those entries, go back and
+					choose Create and update.
+				</Alert>
 			{:else}
 				<Alert tone="success" announce>
 					Every row passes.
