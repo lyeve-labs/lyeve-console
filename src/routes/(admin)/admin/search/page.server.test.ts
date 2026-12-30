@@ -88,6 +88,7 @@ describe('the search load', () => {
 		const asked = new URL(calls.find((c) => c.path.startsWith('/api/admin/search?'))!.path, 'http://x');
 		expect(asked.searchParams.get('limit')).toBe('20');
 		expect(asked.searchParams.get('offset')).toBe('0');
+		expect(asked.searchParams.get('highlight')).toBe('true');
 		expect(result.results).toEqual({ ok: true, value: { results: [{ entry_id: 'e1' }], total: 73 } });
 	});
 

@@ -48,10 +48,10 @@ export interface SearchPage {
 /**
  * One page of a search. The plugin answers 20 rows unless asked for more,
  * and its total counts every match, which the page states instead of the
- * rows it holds.
+ * rows it holds. It sends the snippets around each match only when asked.
  */
 export async function searchPage(client: HttpClient, q: string, limit: number, offset: number): Promise<SearchPage> {
-	const query = new URLSearchParams({ q, limit: String(limit), offset: String(offset) });
+	const query = new URLSearchParams({ q, limit: String(limit), offset: String(offset), highlight: 'true' });
 	const res = await client.get<{ results?: SearchResult[] | null; total?: number }>(`/api/admin/search?${query}`);
 	const results = res.results ?? [];
 	return { results, total: typeof res.total === 'number' ? Math.max(res.total, results.length) : results.length };
