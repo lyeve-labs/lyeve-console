@@ -89,10 +89,7 @@
 	let filled = seed();
 	// svelte-ignore state_referenced_locally
 	let filledEntry = entryId;
-	$effect(() => {
-		const v = version();
-		if (v === draft.version) return;
-		draft.version = v;
+	function fill() {
 		const stored = seed();
 		const current = untrack(() => $state.snapshot(draft.values));
 		const text = (locale: string, name: string) => {
@@ -104,6 +101,12 @@
 		);
 		filled = stored;
 		filledEntry = entryId;
+	}
+	$effect(() => {
+		const v = version();
+		if (v === draft.version) return;
+		draft.version = v;
+		fill();
 	});
 	$effect(() => {
 		dirty = !readOnly && JSON.stringify(draft.values) !== JSON.stringify(seed());
@@ -307,10 +310,13 @@
 							const posted = $state.snapshot(draft.values[locale]);
 							return async ({ result, update }) => {
 								submitting = false;
-								// Saved text is no longer the reader's own, so the reload shows
-								// what was stored for it, such as the title an empty box gets.
-								if (result.type === 'redirect') filled[locale] = posted;
+								if (result.type !== 'redirect') return update();
+								// Saved text is no longer the reader's own, so the box shows what
+								// was stored for it, such as the title an empty box gets. A save
+								// that changed nothing brings no new version, so it fills here.
+								filled[locale] = posted;
 								await update();
+								fill();
 							};
 						}}
 						class="flex flex-col gap-4"

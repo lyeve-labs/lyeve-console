@@ -312,6 +312,13 @@ describe('TranslationsPanel after a write', () => {
 		expect(box('fr').value).toBe('Bonjour');
 	});
 
+	it('shows the stored title again when the save of an empty box changed nothing', async () => {
+		mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', '');
+		await (await save('redirect', async () => {}))();
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
 	it('keeps what is typed while the save runs', async () => {
 		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
 		await type('fr', 'Salut');
