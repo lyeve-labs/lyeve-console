@@ -75,9 +75,12 @@
 	let createdUnreadable = $derived(
 		form && 'createdUnreadable' in form && typeof form.createdUnreadable === 'string' ? form.createdUnreadable : '',
 	);
+	// Derived and untracked, so a reload that brings no new result never
+	// clears the next entry being typed.
+	const answer = $derived(form);
 	$effect(() => {
-		if (!form || !('createdUnreadable' in form)) return;
-		formValues = buildEmpty(data.schemaDef?.fields ?? []);
+		if (!answer || !('createdUnreadable' in answer)) return;
+		formValues = untrack(() => buildEmpty(userFields));
 		validationErrors = {};
 		errorKeys = {};
 		pathErrors = {};

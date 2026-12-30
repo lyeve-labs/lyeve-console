@@ -256,10 +256,10 @@ export function fieldKey(f: SchemaField): string {
 	return f.name;
 }
 
-/** Each field's type by its form key. A form value belongs to the type it was filled for. */
+/** Each field's type, and what a relation points at, by its form key. A form value belongs to the type it was filled for. */
 export function fieldTypes(fields: SchemaField[]): Record<string, string> {
 	return Object.fromEntries(
-		fields.filter((f) => !f.system).map((f) => [fieldKey(f), `${f.field_type} ${f.relation_type ?? ''}`]),
+		fields.filter((f) => !f.system).map((f) => [fieldKey(f), `${f.field_type} ${f.relation_type ?? ''} ${f.relation_to ?? ''}`]),
 	);
 }
 

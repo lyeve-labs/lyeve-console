@@ -956,6 +956,19 @@ describe('content entry editor, a content type changed while the entry is open',
 		expect(posted('data')).toEqual({ title: 'Typed', live: false });
 	});
 
+	it.each([
+		['its target', { relation_type: 'many_to_many', relation_to: 'topic' }],
+		['its kind', { relation_type: 'has_many', relation_to: 'tag' }],
+	])('drops links edited before the relation changed %s', async (_what, change) => {
+		const tags = { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' };
+		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false } };
+		const { rerender } = render(EntryPage, { props: at([tags], { tags: ['t1', 't2'] }, { relations }) });
+		await fireEvent.click(screen.getByRole('button', { name: /Remove Alpha/ }));
+		await rerender(at([{ ...tags, ...change }], { tags: [] }, { relations }));
+		await rerender(at([tags], { tags: ['t1', 't2'] }, { relations }));
+		expect(posted('m2m_relations')).toEqual({ tags: ['t1', 't2'] });
+	});
+
 	it('takes a link added elsewhere, which leaves the update time as it was', async () => {
 		const tags = [text('title'), { name: 'tags', field_type: 'relation', relation_type: 'many_to_many', relation_to: 'tag' }];
 		const relations = { tag: { items: [{ id: 't1', title: 'Alpha' }, { id: 't2', title: 'Beta' }], total: 2, failed: false } };

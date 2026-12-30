@@ -144,6 +144,14 @@ describe('new entry, a content type changed while the form is open', () => {
 		expect(input('live').value).toBe('');
 	});
 
+	it('keeps the next entry being typed when a reload follows a create the reader cannot open', async () => {
+		const { rerender } = render(NewEntryPage, { props: { data: data(null), form: { createdUnreadable: 'Entry created.' } as never } });
+		await fireEvent.input(input('title'), { target: { value: 'Draft two' } });
+		// A reload brings new data and leaves the form result as it was.
+		await rerender({ data: grown });
+		expect(input('title').value).toBe('Draft two');
+	});
+
 	it('starts over with the added field after a create the reader cannot open', async () => {
 		const { rerender } = render(NewEntryPage, { props: { data: data(null), form: null } });
 		await fireEvent.input(input('title'), { target: { value: 'Draft one' } });
