@@ -292,6 +292,11 @@ describe('email page fallback transport', () => {
 		expect(text).not.toContain('restart');
 	});
 
+	it('confirms a saved setting for the next message', () => {
+		const { getByTestId } = setup([smtp], { mail: { ok: true, value: mail } }, { key: 'SMTP_HOST', success: true });
+		expect(getByTestId('setting-saved-SMTP_HOST').textContent).toBe('Saved. It applies to the next message.');
+	});
+
 	it('says the transport could not be read rather than leaving it out', () => {
 		const { container } = setup([smtp], { mail: { ok: false, gate: { state: 'error', message: 'Could not load the fallback transport.' } } });
 		expect(container.textContent).toContain('Fallback transport');
