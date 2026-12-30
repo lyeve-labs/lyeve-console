@@ -433,9 +433,27 @@ function decimalDigits(text: string): string {
 	return parts[1] === '-' && digits !== '0' ? `-${digits}` : digits;
 }
 
-/** Rich text without what the API drops from the editor's HTML or writes another way. */
+/**
+ * Rich text without what the API drops from the editor's HTML or writes another
+ * way. Outside a code block a run of white space reads as one space, also
+ * across the end of a mark, and one at the edge of a block as none. An empty
+ * paragraph is dropped.
+ */
 function storedHtml(html: string): string {
-	return html.replace(/&nbsp;/g, '\u{A0}').replace(/ (?:target|rel|class)="[^"]*"(?=[^<>]*>)/g, '');
+	return html
+		.replace(/&nbsp;/g, '\u{A0}')
+		.replace(/ (?:target|rel|class)="[^"]*"(?=[^<>]*>)/g, '')
+		.split(/(<pre>[^]*?<\/pre>)/)
+		.map((part, i) =>
+			i % 2 === 1
+				? part
+				: part
+						.replace(/[ \t\n\f\r]+/g, ' ')
+						.replace(/ ?(<\/?(?:p|h[1-6]|ul|ol|li|blockquote|br|hr)>) ?/g, '$1')
+						.replace(/ ((?:<[^<>]*>)+) /g, ' $1')
+						.replace(/<p><\/p>/g, ''),
+		)
+		.join('');
 }
 
 /** A short hash (cyrb53), which needs no secure context as the browser's own does. */
@@ -460,12 +478,13 @@ function hash(text: string): string {
  */
 export function valuesDigest(fields: SchemaField[], data: Record<string, unknown>): string {
 	const values = JSON.parse(serialize(fields, buildFromData(fields, data))) as Record<string, unknown>;
-	const held = fields.flatMap((f) => {
-		const value = f.system ? null : values[fieldKey(f)];
-		if (value === null || value === undefined || value === false) return [];
-		if (f.field_type === 'decimal') return [[fieldKey(f), decimalDigits(String(value))]];
-		return [[fieldKey(f), f.field_type === 'rich_text' ? storedHtml(String(value)) : value]];
-	});
+	for (const f of fields) {
+		const value = values[fieldKey(f)];
+		if (typeof value !== 'string') continue;
+		if (f.field_type === 'decimal') values[fieldKey(f)] = decimalDigits(value);
+		if (f.field_type === 'rich_text') values[fieldKey(f)] = storedHtml(value);
+	}
+	const held = Object.entries(values).filter(([, value]) => value !== null && value !== false && value !== '');
 	const sorted = (_key: string, value: unknown) =>
 		value !== null && typeof value === 'object' && !Array.isArray(value)
 			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
