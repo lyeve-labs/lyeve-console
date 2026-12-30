@@ -276,6 +276,13 @@ describe('TranslationsPanel with a rich text box typed in and cleared', () => {
 		expect(screen.getByText('Readers of fr see the source while this is empty.')).toBeTruthy();
 	});
 
+	it.each(['<p></p>', '', { document: { type: 'doc', content: [] }, html: '<p></p>' }])('says a stored %j hides the source until a save', (body) => {
+		const stored = { ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body } };
+		mount([stored], { fields: rich });
+		expect(screen.getByText('Readers of fr see this field empty. Save to show the source instead.')).toBeTruthy();
+		expect(screen.queryByText(/see the source while this is empty/)).toBeNull();
+	});
+
 	it.each(['<p>Salut</p>', '<p><img src="/a.png"></p>', '<hr>'])('keeps %s', async (html) => {
 		const seen = await cleared(html);
 		expect(JSON.parse(hidden('data').value)).toEqual({ title: '', body: html });

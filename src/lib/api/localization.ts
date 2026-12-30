@@ -181,6 +181,17 @@ function storedValue(t: Translation | undefined, name: string): unknown {
 }
 
 /**
+ * Whether a stored translation holds a field with nothing in it. The plugin
+ * lays it over the source, so readers get an empty field. A save leaves the
+ * field out.
+ */
+export function hidesSource(t: Translation | undefined, field: SchemaField): boolean {
+	const v = field.name === 'title' ? undefined : storedValue(t, field.name);
+	const text = isRichTextDocument(v) ? v.html : v;
+	return typeof text === 'string' && writtenText({ [field.name]: text }, [field])[field.name].trim() === '';
+}
+
+/**
  * Flatten a translation into the editor's field map, the way the entry
  * itself is flattened: body first, then the title column over it. A rich
  * text value stored as a document is edited as the HTML drawn from it.

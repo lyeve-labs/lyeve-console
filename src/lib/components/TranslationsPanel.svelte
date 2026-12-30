@@ -6,6 +6,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
+		hidesSource,
 		translatableFields,
 		translationValues,
 		usesMarkedFields,
@@ -375,6 +376,8 @@
 											A new translation needs a title. If you leave it empty, it copies the current source title, and later changes to the source do not update it.
 										{:else if field.name === 'title'}
 											If you leave it empty, the title saved for {draft.active} stays as it is.
+										{:else if hidesSource(t, field)}
+											Readers of {draft.active} see this field empty. Save to show the source instead.
 										{:else if from === locales.default_locale}
 											Readers of {draft.active} see the source while this is empty.
 										{:else}
