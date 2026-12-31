@@ -7,6 +7,7 @@ vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/sett
 
 import Page from './+page.svelte';
 import { expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
+import { playMotion, watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
 
@@ -156,6 +157,33 @@ describe('content history settings', () => {
 			await expectReadOnlyChoice(segment(container, id));
 		}
 		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
+	});
+
+	it('takes the height of the lock banner in one step, so the form under it holds still', () => {
+		const stop = playMotion();
+		try {
+			const animate = vi.spyOn(Element.prototype, 'animate');
+			const { container } = render(Page, { props: props({ locked: ['history_mode'], env: { history: 'off', activity: 'console' } }) });
+			const banner = [...container.querySelectorAll('.border-b')].find((el) => said(el as HTMLElement).includes('CONTENT_HISTORY=off')) as Element;
+			const moved = animate.mock.contexts as Element[];
+			expect(moved).toContain(banner);
+			expect(moved.filter((el) => el !== banner && el.contains(banner))).toEqual([]);
+		} finally {
+			stop();
+		}
+	});
+
+	it('draws the box of a stored limit open at once, and eases one open that the reader asks for', async () => {
+		const motion = watchTransitions();
+		try {
+			const { container } = render(Page, { props: props({ settings: { ...SETTINGS, activity_keep_days: 60 }, readsOlder: true }) });
+			for (const label of ['Content types that keep history', 'Versions', 'Days']) expect(said(container)).toContain(label);
+			expect(motion.entered).toEqual([]);
+			await fireEvent.click(within(segment(container, 'keep-days-limit')).getByRole('radio', { name: 'A number of days' }));
+			expect(motion.entered.filter((el) => el.querySelector('#keep-days'))).toHaveLength(1);
+		} finally {
+			motion.stop();
+		}
 	});
 
 	it('shows no lock banner when the tenant decides everything', () => {

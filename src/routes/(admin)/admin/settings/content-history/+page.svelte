@@ -64,29 +64,20 @@
 	const locked = $derived(new Set<SettingField>(read?.locked ?? []));
 	const isLocked = (field: SettingField) => locked.has(field);
 
-	// The controls start from what is stored and follow a save.
-	let mode = $state<HistoryMode>('off');
-	let schemas = $state<string[]>([]);
-	let daysLimit = $state<Limit>('none');
-	let keepDays = $state(30);
-	let versionsLimit = $state<Limit>('none');
-	let keepVersions = $state(50);
-	let activity = $state<'on' | 'off'>('on');
-	let activityLimit = $state<Limit>('none');
-	let activityDays = $state(90);
-	$effect(() => {
-		const s = read?.settings;
-		if (!s) return;
-		mode = s.history_mode;
-		schemas = [...s.schemas];
-		daysLimit = s.keep_days > 0 ? 'set' : 'none';
-		if (s.keep_days > 0) keepDays = s.keep_days;
-		versionsLimit = s.keep_versions > 0 ? 'set' : 'none';
-		if (s.keep_versions > 0) keepVersions = s.keep_versions;
-		activity = s.activity_enabled ? 'on' : 'off';
-		activityLimit = s.activity_keep_days > 0 ? 'set' : 'none';
-		if (s.activity_keep_days > 0) activityDays = s.activity_keep_days;
-	});
+	// The controls start from what is stored and follow a save. The server draws
+	// them from it too, so no box opens once the page has loaded. A box opens
+	// and shuts on a local transition, because a global one also plays as the
+	// page loads.
+	const stored = $derived(read?.settings);
+	let mode = $derived<HistoryMode>(stored?.history_mode ?? 'off');
+	let schemas = $derived<string[]>([...(stored?.schemas ?? [])]);
+	let daysLimit = $derived<Limit>(stored?.keep_days ? 'set' : 'none');
+	let keepDays = $derived(stored?.keep_days || 30);
+	let versionsLimit = $derived<Limit>(stored?.keep_versions ? 'set' : 'none');
+	let keepVersions = $derived(stored?.keep_versions || 50);
+	let activity = $derived<'on' | 'off'>(!stored || stored.activity_enabled ? 'on' : 'off');
+	let activityLimit = $derived<Limit>(stored?.activity_keep_days ? 'set' : 'none');
+	let activityDays = $derived(stored?.activity_keep_days || 90);
 
 	const typeOptions = $derived.by(() => {
 		const known = data.schemas.ok ? data.schemas.value : [];
@@ -189,7 +180,9 @@
 		/>
 	{:else}
 		{#if lockText}
-			<Banner tone="warn">{lockText}</Banner>
+			<!-- Its row takes no part in the entrance, which also plays as the page loads
+			     and would move the form. -->
+			<Banner tone="warn" collapse={false}>{lockText}</Banner>
 		{/if}
 
 		<FormErrors message={errorOf('save')} {fields} refused={actionName === 'save' ? formRefusal(form) : null} />
@@ -210,7 +203,7 @@
 						/>
 
 						{#if mode === 'selected'}
-							<div class="grid" transition:motion.collapse|global>
+							<div class="grid" transition:motion.collapse>
 								<div class="min-h-0">
 									{#if !data.schemas.ok}
 										<GateNotice
@@ -244,7 +237,7 @@
 									bind:value={daysLimit}
 								/>
 								{#if daysLimit === 'set'}
-									<div class="grid" transition:motion.collapse|global>
+									<div class="grid" transition:motion.collapse>
 										<div class="min-h-0">
 											<NumberInput
 												id="keep-days"
@@ -269,7 +262,7 @@
 									bind:value={versionsLimit}
 								/>
 								{#if versionsLimit === 'set'}
-									<div class="grid" transition:motion.collapse|global>
+									<div class="grid" transition:motion.collapse>
 										<div class="min-h-0">
 											<NumberInput
 												id="keep-versions"
@@ -322,7 +315,7 @@
 								bind:value={activityLimit}
 							/>
 							{#if activityLimit === 'set'}
-								<div class="grid" transition:motion.collapse|global>
+								<div class="grid" transition:motion.collapse>
 									<div class="min-h-0">
 										<NumberInput
 											id="activity-keep-days"
