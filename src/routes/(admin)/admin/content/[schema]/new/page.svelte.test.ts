@@ -146,8 +146,20 @@ describe('new entry sent again after a lost answer', () => {
 		expect(tried, 'the first try with this slug').toBe('');
 		await send(lost);
 		expect(tried, 'the same slug again').toBe('my-contact');
+		await slug('other-contact');
+		await send(lost);
+		expect(tried, 'another slug').toBe('');
+		await slug('my-contact');
+		await send(lost);
+		expect(tried, 'the first typed slug again').toBe('my-contact');
 		await slug('');
 		expect(await send(lost)).toBe(first);
+		await slug('my-contact');
+		await send({ type: 'success', data: { createdUnreadable: 'Entry created.' } });
+		await type(container, 'Contact');
+		await slug('my-contact');
+		await send(lost);
+		expect(tried, 'the next entry starts over').toBe('');
 	});
 
 	it('names the entry again after a refusal, which stored nothing', async () => {

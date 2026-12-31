@@ -45,9 +45,10 @@
 	let pathErrors = $state<Record<string, string>>({});
 	// The slug of a create that got no answer. Every later one sends it again, so
 	// it meets the entry the first one may have made instead of adding another.
-	// One the reader typed is sent beside it, so the same slug reads as a retry.
+	// One the reader typed is sent beside it when a lost create had it, so the
+	// same slug reads as a retry whatever was tried in between.
 	let lostSlug = '';
-	let lostTyped = '';
+	const lostTyped = new Set<string>();
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here.
 	const create = tracked(({ cancel, formData }) => {
@@ -63,12 +64,15 @@
 		const typed = authoredSlug(values);
 		const slug = typed ? '' : entryIdentity(values, userFields, lostSlug).slug;
 		formData.set('slug', slug);
-		formData.set('tried', lostTyped);
+		formData.set('tried', lostTyped.has(typed) ? typed : '');
 		return async ({ result, update }) => {
 			if (mayHaveLanded(result)) {
 				lostSlug = slug || lostSlug;
-				lostTyped = typed || lostTyped;
-			} else if (result.type === 'success') lostSlug = lostTyped = '';
+				if (typed) lostTyped.add(typed);
+			} else if (result.type === 'success') {
+				lostSlug = '';
+				lostTyped.clear();
+			}
 			await update();
 		};
 	});
