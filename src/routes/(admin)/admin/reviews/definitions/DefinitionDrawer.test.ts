@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import DefinitionDrawer from './DefinitionDrawer.svelte';
+import { expectReachable, expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
@@ -50,6 +51,25 @@ describe('the definition drawer', () => {
 		const quorum = document.querySelector('input[id^="stage-quorum-"]') as HTMLInputElement;
 		expect(quorum.disabled).toBe(true);
 		expect(document.querySelector('[data-testid="stage-paid-settings"] [data-testid="not-enabled"]')).not.toBeNull();
+	});
+
+	it('keeps the paid settings readable by keyboard, and posts what it posted', async () => {
+		render(DefinitionDrawer, { props: props({ stagesLocked: true }) });
+		const stages = () => (document.querySelector('input[name="stages"]') as HTMLInputElement).value;
+		const before = stages();
+		const field = document.querySelector('input[id^="stage-condition-field-"]') as HTMLInputElement;
+		expectReachable(field);
+		expect(field.readOnly).toBe(true);
+
+		// An SLA of 0 leaves nothing to escalate, so the choice does not apply.
+		const escalate = screen.getByRole('radiogroup', { name: 'Escalate to' });
+		for (const radio of within(escalate).getAllByRole('radio')) expect((radio as HTMLButtonElement).disabled).toBe(true);
+		expect(stages()).toBe(before);
+
+		const sla = document.querySelector('input[id^="stage-sla-"]') as HTMLInputElement;
+		await fireEvent.input(sla, { target: { value: '24' } });
+		await expectReadOnlyChoice(escalate);
+		expect(JSON.parse(stages())[0].escalate_kind).toBe('none');
 	});
 
 	it('opens them when it would take them', async () => {
