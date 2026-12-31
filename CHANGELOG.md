@@ -41,6 +41,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Generate token** on the API access page says when the account needs a second factor to sign in. It showed neither a token nor an error.
+- The Trusted devices page keeps the form to trust this device when the device looks like one you already trust. The page compares only the browser, so on a second network it said the device was trusted when a sign-in from there would not be recognized, and you had to forget the device first.
+- The Trusted devices page still says which trusted device you seem to be using while a search or a later page leaves that device out of the list.
 - An import of content types that already match says that nothing was imported. Before, when the types came to match between the check and the import, it said that 0 content types were imported.
 - A failed save, delete or import no longer replaces the page with the error page when the engine is down, so an open form keeps what you typed. This covers admin tokens, schema presets, the Schema builder, residency regions, site members, builder connections and queued migrations.
 - **Save** works again after an entry was saved and one of its links was not. The second try was refused, and the page said that someone else had changed the entry.
