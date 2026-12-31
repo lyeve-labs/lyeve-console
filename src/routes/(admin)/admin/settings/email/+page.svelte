@@ -30,7 +30,7 @@
 	import MailPlus from '@lucide/svelte/icons/mail-plus';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import SettingRow from '#lib/components/SettingRow.svelte';
-	import type { ConfigSetting } from './+page.server';
+	import { whyFixed } from '#lib/config-forms.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import type { ActionData, PageData } from './$types';
 	import { API_METHODS, BODY_PLACEHOLDERS, WEBHOOK_EVENTS, webhookPath, type EmailProvider } from '#lib/api/email.ts';
@@ -77,16 +77,6 @@
 
 	function settingLabel(key: string): string {
 		return key.replace(/^SMTP_/, '').toLowerCase();
-	}
-
-	function settingHint(setting: ConfigSetting): string {
-		if (setting.source === 'env') return 'Set by an environment variable, which always wins.';
-		if (setting.source === 'file') {
-			return setting.origin
-				? `Set in ${setting.origin}. Tag the value !overridable there to edit it here.`
-				: 'Set in the configuration file. Tag the value !overridable there to edit it here.';
-		}
-		return '';
 	}
 
 	const TRANSPORT_OPTIONS = [
@@ -369,7 +359,7 @@
 										</code>
 									{/if}
 								</div>
-								<p class="mt-1 text-xs text-faint">{settingHint(setting)}</p>
+								<p class="mt-1 text-xs text-faint">{whyFixed(setting)}</p>
 							{/if}
 						</div>
 					{/each}

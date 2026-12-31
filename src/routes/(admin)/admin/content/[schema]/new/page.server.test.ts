@@ -485,6 +485,13 @@ describe('a create sent again after a lost answer', () => {
 			expect(((await again()).result as Failure).data).toEqual({ error: 'An entry with this slug already exists. Your first try may have created it.' });
 		});
 
+		it('names no entry when the slug is taken in the tenant and none of this type has it', async () => {
+			const elsewhere = 'slug is already taken in this tenant';
+			client.post.mockRejectedValueOnce(Object.assign(new FakeApiError(elsewhere, 409), { body: { error: elsewhere, code: 'conflict' } }));
+			reads.get.mockResolvedValueOnce({ data: [] });
+			expect(((await again()).result as Failure).data).toEqual({ error: 'An entry with this slug already exists. Your first try may have created it.' });
+		});
+
 		it('relays that another content type has the slug', async () => {
 			const other = 'slug is already taken by content type "pages"; a slug is unique per tenant, not per content type';
 			client.post.mockRejectedValueOnce(Object.assign(new FakeApiError(other, 409), { body: { error: other, code: 'conflict' } }));

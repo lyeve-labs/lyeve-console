@@ -19,7 +19,7 @@
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import { ICON } from '#lib/icon.ts';
-	import { settingForms, settingMatches } from '#lib/config-forms.ts';
+	import { settingForms, settingMatches, whyFixed } from '#lib/config-forms.ts';
 	import { progressive } from '#lib/progressive.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -49,17 +49,6 @@
 	// that fill a tall window and the rest after the first paint, so drawing
 	// them does not hold the page.
 	const rows = progressive(() => shown.length, 12, 24);
-
-	// Why a setting cannot be edited here, in the operator's terms.
-	function pinnedBy(setting: ConfigSetting): string {
-		if (setting.source === 'env') return 'Set by an environment variable, which always wins.';
-		if (setting.source === 'file') {
-			return setting.origin
-				? `Set in ${setting.origin}. Tag the value !overridable there to edit it here.`
-				: 'Set in the configuration file. Tag the value !overridable there to edit it here.';
-		}
-		return 'Not editable.';
-	}
 </script>
 
 <PageShell
@@ -123,8 +112,8 @@
 					lower case, <code class="font-mono text-xs">jwt_expiry_secs: 900</code>, or nested, with each
 					underscore a level: <code class="font-mono text-xs">database:</code> then
 					<code class="font-mono text-xs">url: ...</code> is <code class="font-mono text-xs">DATABASE_URL</code>. A
-					<code class="font-mono text-xs">$include</code> key pulls in other files. A value tagged
-					<code class="font-mono text-xs">!overridable</code> becomes a default you can change on this page.
+					<code class="font-mono text-xs">$include</code> key pulls in other files. For most
+					settings, a value tagged <code class="font-mono text-xs">!overridable</code> becomes a default you can change on this page.
 					Any other file value is fixed here.
 				</p>
 				<p>
@@ -194,7 +183,9 @@
 									<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
 										{#if setting.default}<span>Default: {setting.default}</span>{/if}
 										<span>Environment <code class="font-mono">{settingForms(setting.key).env}</code></span>
-										<span>File <code class="font-mono">{settingForms(setting.key).file}</code></span>
+										{#if setting.pinned_by !== 'env_only'}
+											<span>File <code class="font-mono">{settingForms(setting.key).file}</code></span>
+										{/if}
 									</p>
 
 									{#if setting.editable}
@@ -219,7 +210,7 @@
 											<Lock size={ICON.xs} class="text-faint" aria-hidden="true" />
 											{#if setting.secret}
 												<span class="flex-1 rounded-lg bg-surface-2 px-3 py-1.5 text-sm text-faint">
-													Stored, not shown.
+													{setting.source === 'default' ? 'Not set.' : 'Stored, not shown.'}
 												</span>
 											{:else}
 												<code
@@ -229,7 +220,7 @@
 												</code>
 											{/if}
 										</div>
-										<p class="mt-1 text-xs text-faint">{pinnedBy(setting)}</p>
+										<p class="mt-1 text-xs text-faint">{whyFixed(setting)}</p>
 									{/if}
 								</div>
 							{/each}

@@ -252,6 +252,12 @@ describe('email providers page', () => {
 		expect(drawerText(container)).not.toContain(failed);
 	});
 
+	it('names the file that holds a mail setting, and the tag that opens it', () => {
+		const pass = { key: 'SMTP_PASS', source: 'file', origin: '/etc/lyeve.yaml:3', editable: false, secret: true, pinned_by: 'file' };
+		const { container } = setup([smtp], { mail: { ok: true, value: [pass] } });
+		expect(container.textContent).toContain('Set in /etc/lyeve.yaml:3. Tag the value !overridable there to edit it here.');
+	});
+
 	it('keeps a mail setting failure out of the provider drawer', async () => {
 		const { getAllByText, container } = setup([smtp], {}, { key: 'SMTP_HOST', error: 'This setting cannot be changed here.' });
 		await fireEvent.click(getAllByText('New provider')[0]);
