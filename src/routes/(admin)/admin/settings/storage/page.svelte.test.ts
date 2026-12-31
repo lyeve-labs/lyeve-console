@@ -27,7 +27,7 @@ const provider: StorageProvider = {
 };
 
 const props = (over: Record<string, unknown> = {}) => ({
-	data: { providers: [provider], gate: { state: 'ok' }, canConfigure: true, ...over } as never,
+	data: { providers: [provider], health: [], region: '', tenant: 'default', gate: { state: 'ok' }, canConfigure: true, ...over } as never,
 	form: null as never,
 });
 
@@ -85,19 +85,65 @@ describe('the provider that receives uploads', () => {
 	it('says so and marks none when the health report could not be loaded', () => {
 		const { container, queryByText } = render(StoragePage, { props: props({ health: null }) });
 		expect(container.textContent).toContain('Could not load the health of these providers.');
-		expect(container.textContent).not.toContain('No provider here can receive uploads.');
+		expect(container.textContent).not.toContain('No provider here can receive uploads');
 		expect(queryByText('Receiving uploads')).toBeNull();
 	});
 
 	it('marks none while the only provider fails its health check, and names it on its row', () => {
 		const { container, queryByText } = render(StoragePage, { props: props({ health: [{ provider_id: 'p1', status: 'unhealthy' }] }) });
 		expect(queryByText('Receiving uploads')).toBeNull();
-		expect(container.textContent).toContain('No provider here can receive uploads.');
+		expect(container.textContent).toContain('No provider here can receive uploads');
 		expect(container.querySelector('tbody')?.textContent).toContain('Out of use after failed health checks');
 		const state = (health: unknown) => render(StoragePage, { props: props({ health }) }).container.querySelector('tbody td:nth-child(3) span')?.className;
 		const failing = state([{ provider_id: 'p1', status: 'unhealthy' }]);
 		cleanup();
 		expect(failing).not.toBe(state([{ provider_id: 'p1', status: 'healthy' }]));
+	});
+});
+
+describe('uploads that go to no provider of the tenant', () => {
+	const text = (over: Record<string, unknown>) => (render(StoragePage, { props: props(over) }).container.textContent ?? '').replace(/\s+/g, ' ');
+	const DIRECTORY = "Uploads are written to the engine's own directory.";
+	const SHARED = "Uploads go to a provider of the default tenant, or to the engine's own directory if it has none.";
+
+	it("sends a tenant with no provider to the default tenant's, and the default tenant to the engine's directory", () => {
+		expect(text({ providers: [], tenant: 'acme' })).toContain(SHARED);
+		cleanup();
+		const own = text({ providers: [], tenant: 'default' });
+		expect(own).toContain(DIRECTORY);
+		expect(own).not.toContain(SHARED);
+	});
+
+	it('names both places when the engine does not say which tenant it is', () => {
+		expect(text({ providers: [], tenant: null })).toContain(SHARED);
+	});
+
+	it.each([
+		['fails its health check', { health: [{ provider_id: 'p1', status: 'unhealthy' }] }],
+		['is disabled', { providers: [{ ...provider, enabled: false }] }],
+	])('says where uploads go while the only provider %s', (_, state) => {
+		expect(text({ ...state, tenant: 'acme' })).toContain(
+			"No provider here can receive uploads, so they go to a provider of the default tenant, or to the engine's own directory if it has none.",
+		);
+		cleanup();
+		expect(text({ ...state, tenant: 'default' })).toContain("No provider here can receive uploads, so they go to the engine's own directory.");
+	});
+
+	it('names no provider for a session with no tenant', () => {
+		const said = text({ tenant: '', health: [{ provider_id: 'p1', status: 'healthy' }] });
+		expect(said).toContain("Your session has no tenant, so this list shows every tenant's providers.");
+		expect(said).not.toContain('New uploads go to');
+		expect(said).not.toContain('Receiving uploads');
+		cleanup();
+		const empty = text({ tenant: '', providers: [] });
+		expect(empty).not.toContain(DIRECTORY);
+		expect(empty).not.toContain(SHARED);
+	});
+
+	it('says the health report failed when there is no provider either', () => {
+		const said = text({ providers: [], health: null, tenant: null });
+		expect(said).toContain('Could not load where uploads go. Reload the page to try again.');
+		expect(said).not.toContain(SHARED);
 	});
 });
 
@@ -121,6 +167,17 @@ describe('a tenant pinned to a region', () => {
 		expect(said).not.toContain('Receiving uploads');
 		expect(said).toContain("This tenant's uploads must stay in eu-west-1, and no provider here in that region can receive them.");
 		expect(said).toContain('save it with Enabled on');
+	});
+
+	it('says whether the uploads are refused or go to the default tenant', () => {
+		const SHARED = 'They go to a provider the default tenant has in that region, and are refused if there is none.';
+		const refused = text({ providers: [us], tenant: 'acme' });
+		expect(refused).toContain('They are refused.');
+		expect(refused).not.toContain(SHARED);
+		cleanup();
+		expect(text({ providers: [{ ...us, enabled: false }], tenant: 'acme' })).toContain(SHARED);
+		cleanup();
+		expect(text({ providers: [{ ...us, enabled: false }], tenant: 'default' })).toContain('They are refused.');
 	});
 
 	it('does not promise the engine directory to a tenant with no provider', () => {

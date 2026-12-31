@@ -48,6 +48,7 @@
 		type ProviderType,
 		type StorageProvider,
 	} from '#lib/api/storage.ts';
+	import { DEFAULT_TENANT } from '#lib/api/users.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
@@ -151,13 +152,22 @@
 	}
 
 	const save = submitter(() => (drawerOpen = false), { reloadOnFailure: true });
-	const active = $derived(data.health && activeProvider(data.providers, data.health, data.region));
+	// With no tenant the list holds every tenant's providers, and no upload
+	// goes to any of them.
+	const noTenant = $derived(data.tenant === '');
+	const active = $derived(data.health && !noTenant ? activeProvider(data.providers, data.health, data.region) : null);
+	const ownsTheDefaults = $derived(data.tenant === DEFAULT_TENANT);
+	// A provider that takes uploads outside the region keeps the tenant on its
+	// own providers, so nothing falls back to the default tenant's.
+	const refusedOutright = $derived(ownsTheDefaults || (data.health !== null && activeProvider(data.providers, data.health) !== null));
 	// The engine's directory has no region, so a pinned tenant never uploads
 	// there. Without a health report the pin is unknown, and neither is named.
 	const emptyNote = $derived.by(() => {
+		if (noTenant) return 'Add an object store to choose where uploads are kept.';
 		if (data.region) return `This tenant's uploads must stay in ${data.region}. They go to a provider the default tenant has in that region, and are refused if there is none. Add a provider with that region to choose where they are kept.`;
 		if (!data.health) return 'Add an object store to choose where uploads are kept.';
-		return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
+		if (ownsTheDefaults) return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
+		return "Uploads go to a provider of the default tenant, or to the engine's own directory if it has none. Add an object store to keep them elsewhere.";
 	});
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
@@ -230,8 +240,14 @@
 			</Alert>
 		{/if}
 
-		{#if data.providers.length > 0 && !data.health}
-			<Alert tone="warn">Could not load the health of these providers. Reload the page to try again.</Alert>
+		{#if !data.health}
+			<Alert tone="warn">
+				Could not load {data.providers.length > 0 ? 'the health of these providers' : 'where uploads go'}. Reload the page to try again.
+			</Alert>
+		{:else if noTenant && data.providers.length > 0}
+			<Alert tone="info">
+				Your session has no tenant, so this list shows every tenant's providers. Each tenant uploads to its own. You cannot upload files without a tenant.
+			</Alert>
 		{:else if active}
 			<p class="text-xs text-muted">
 				New uploads go to <span class="font-medium text-fg">{active.name}</span>.
@@ -241,11 +257,15 @@
 			</p>
 		{:else if data.providers.length > 0 && data.region}
 			<Alert tone="danger">
-				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
+				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. {refusedOutright
+					? 'They are refused.'
+					: 'They go to a provider the default tenant has in that region, and are refused if there is none.'} Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
 			</Alert>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider here can receive uploads. Test one, correct its settings, then save it with Enabled on.
+				No provider here can receive uploads, so they go to {ownsTheDefaults
+					? "the engine's own directory"
+					: "a provider of the default tenant, or to the engine's own directory if it has none"}. Test one, correct its settings, then save it with Enabled on.
 			</Alert>
 		{/if}
 

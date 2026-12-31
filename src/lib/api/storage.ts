@@ -77,6 +77,8 @@ export interface ProviderHealth {
 
 export interface HealthReport {
 	providers: ProviderHealth[];
+	/** The tenant the request ran as. Empty for none, whose uploads are refused, and absent from an engine that does not report one. */
+	tenant?: string;
 	/** The region the tenant's uploads are pinned to. Empty without a pin, and absent from an engine that does not report one. */
 	region?: string;
 }

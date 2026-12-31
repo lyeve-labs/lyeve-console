@@ -31,6 +31,7 @@ export const load: PageServerLoad = async (event) => {
 	let providers: StorageProvider[] = [];
 	let health: ProviderHealth[] | null = null;
 	let region = '';
+	let tenant: string | null = null;
 	// The shell says why the page is unavailable while its plugin does not run.
 	let gate: Gate = notRunning(plugins, PLUGIN.storage) ? { state: 'absent' } : GATE_OK;
 	if (gate.state === 'ok') {
@@ -41,12 +42,13 @@ export const load: PageServerLoad = async (event) => {
 			providers = rowsOf(list);
 			health = report?.providers ?? null;
 			region = report?.region ?? '';
+			tenant = report?.tenant ?? null;
 		} catch (err) {
 			gate = gateOf(err, 'Could not load storage providers.');
 		}
 	}
 
-	return { providers, health, region, gate, canConfigure };
+	return { providers, health, region, tenant, gate, canConfigure };
 };
 
 export const actions: Actions = {
