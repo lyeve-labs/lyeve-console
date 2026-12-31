@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
+import { toast } from '@lyeve-labs/ui-kit';
 
 const forms = vi.hoisted(() => ({ handlers: new Map<string, SubmitFunction>() }));
 vi.mock('$app/forms', () => ({
@@ -81,6 +82,31 @@ describe('ImportDrawer', () => {
 		await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'create', missing: ['authors'] }] } } });
 		expect(screen.getByText(/articles depends on a content type that is in neither the file nor this engine/)).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+	});
+
+	it('shows no change and offers no import when every content type already matches', async () => {
+		setup();
+		await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'unchanged' }] } } });
+		const shown = screen.getByTestId('import-plan');
+		expect(shown.textContent).toContain('Unchanged');
+		expect(shown.textContent).not.toContain('Changes');
+		expect(shown.textContent).toContain('Every content type in the file already matches.');
+		expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+	});
+
+	it('counts only the content types an import changed, and says when it changed none', async () => {
+		const success = vi.spyOn(toast, 'success');
+		const info = vi.spyOn(toast, 'info');
+		const ran = (...actions: string[]) => ({
+			type: 'success',
+			data: { ...plan, applied: true, plan: { schemas: actions.map((action, i) => ({ name: `type_${i}`, action })) } },
+		});
+		setup();
+		await answer(ran('unchanged', 'update'));
+		expect(success).toHaveBeenCalledExactlyOnceWith('Imported one content type');
+		await answer(ran('unchanged', 'unchanged'));
+		expect(success).toHaveBeenCalledTimes(1);
+		expect(info).toHaveBeenCalledExactlyOnceWith('Nothing was imported. Every content type in the file already matches.');
 	});
 
 	it('throws the plan away once the paste changes', async () => {
