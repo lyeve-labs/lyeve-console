@@ -41,12 +41,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a rule's tag needs an engine newer than 0.70.0.
 - The table on Cache > Stored wraps long tags, so Expires no longer falls past the edge of a 1440 pixel window.
 - The notice on Quotas and usage gives each reason a quota does not stop its tenant. Before, it said Hard limit was off for a quota that had it on and only lacked the block.
 - With no broker set, Last publish on the Message broker page shows when the last event was discarded. Before, it said that nothing had been published beside a count of events.
 - Settings > Storage says where uploads go when no provider of the tenant can take them: to the default tenant's provider or to the engine's own directory. It names no provider to a super admin with no tenant, and says so when the health report could not be loaded. Telling those tenants apart needs an engine newer than 0.70.0.
 - The job drawer locks the Slack, Discord, webhook and PagerDuty fields when your license does not include them, and says why. Before, they looked usable until the save was refused. This needs an engine newer than 0.70.0.
-- Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a rule's tag needs an engine newer than 0.70.0.
+- Content activity names a change to the history settings and a deletion of history in words, and the profiler sets the endpoint count apart from the sentence before it.
 - A sign-in and a trusted device are told apart by the browser's language, encodings and client hints as well as its name. The console sent its own server's for everyone, so two browsers with one name behind one address read as one device. A device you trusted before this release has to be trusted again. Recognizing a trusted device at sign-in needs a later engine release than 0.70.0.
 - The drawer that adds an address to a tenant's deny list warns a super admin too that denying their own address would lock them out. A denied super admin keeps access only until their session token expires.
 - **Generate token** on the API access page says when the account needs a second factor to sign in. It showed neither a token nor an error.

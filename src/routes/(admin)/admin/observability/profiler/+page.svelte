@@ -128,8 +128,7 @@
 		<div class="flex flex-wrap items-center gap-2">
 			<SectionHeading level={2}>Slowest endpoints</SectionHeading>
 			<span class="text-xs text-faint">
-				The 20 slowest, by p95.{#if data.endpoints.ok}
-					{formatCount(data.endpoints.value.length)} endpoints sampled.{/if}
+				The 20 slowest, by p95.{#if data.endpoints.ok}{' '}{formatCount(data.endpoints.value.length)} endpoints sampled.{/if}
 			</span>
 		</div>
 		{#if !data.slowest.ok}

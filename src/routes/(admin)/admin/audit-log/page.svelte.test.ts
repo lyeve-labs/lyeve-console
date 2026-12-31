@@ -34,6 +34,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 	openDialog: kit.openDialog,
 }));
 
+import { Card } from '@lyeve-labs/ui-kit';
 import AuditLogPage from './+page.svelte';
 
 beforeEach(() => {
@@ -201,6 +202,8 @@ describe('Audit log prune', () => {
 		expect(options.title).toBe('Delete older audit entries?');
 		expect(options.body, 'the dialog carries no body for the date picker').toBeTypeOf('function');
 		expect(options.footer).toBeTypeOf('function');
+		const body = render(Card, { props: { children: options.body as never } });
+		expect(body.container.textContent).toContain('They cannot be recovered or exported afterward.');
 		expect(submit).not.toHaveBeenCalled();
 	});
 

@@ -113,7 +113,7 @@
 {#snippet pruneBody()}
 	<div class="flex flex-col gap-3">
 		<p class="text-sm text-muted">
-			Entries older than this date are deleted. They cannot be recovered or exported afterwards.
+			Entries older than this date are deleted. They cannot be recovered or exported afterward.
 		</p>
 		<DatePicker
 			id="prune-older-than"
