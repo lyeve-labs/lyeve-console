@@ -706,7 +706,7 @@
 					description="A person owns the entries they create. A permission rule can then limit people to their own entries.{saved && !saved.with_owner ? ' Entries saved before you turn this on have no owner, so such a rule does not cover them.' : ''}"
 					hint={ownerHint}
 					checked={schema.with_owner === true}
-					disabled={ownerHint !== undefined}
+					disabled={ownerHint !== undefined && (canWrite || !schema.with_owner)}
 					readonly={!canWrite}
 					onchange={(checked) => (schema.with_owner = checked || undefined)}
 				/>

@@ -722,8 +722,8 @@ describe('SchemaEditor for a role that cannot write', () => {
 		return s;
 	}
 
-	async function openAll() {
-		const { props } = setup({ schema: full(), saved: full(), canWrite: false });
+	async function openAll(schema = full()) {
+		const { props } = setup({ schema, saved: JSON.parse(JSON.stringify(schema)), canWrite: false });
 		await fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
 		await fireEvent.click(screen.getByRole('button', { name: /, title$/, expanded: false }));
 		return { props, group: screen.getByRole('group', { name: /Definition of Posts/ }) };
@@ -753,8 +753,21 @@ describe('SchemaEditor for a role that cannot write', () => {
 		expect((screen.getByLabelText('Scale') as HTMLInputElement).disabled).toBe(true);
 	});
 
-	it('changes nothing when each control is clicked and typed in', async () => {
-		const { props, group } = await openAll();
+	it('leaves a recorded owner in reach while the organization holds it on', async () => {
+		await openAll({ ...full(), with_organization: true });
+		for (const name of [/^Record the owner/, /^Record the organization/]) {
+			const box = screen.getByRole('checkbox', { name }) as HTMLInputElement;
+			expect(box.checked).toBe(true);
+			expectReachable(box);
+			expect(box.getAttribute('aria-readonly')).toBe('true');
+		}
+	});
+
+	it.each([
+		['with every setting on', full],
+		['with no setting on', posts],
+	])('changes nothing when each control of a type %s is clicked and typed in', async (_, type) => {
+		const { props, group } = await openAll(type());
 		const before = JSON.stringify(props.schema);
 		for (const box of within(group).getAllByRole('checkbox')) await fireEvent.click(box);
 		for (const box of within(group).getAllByRole('combobox')) {
