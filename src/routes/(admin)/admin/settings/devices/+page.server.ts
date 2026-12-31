@@ -55,12 +55,14 @@ export const load: PageServerLoad = async (event) => {
 		if (back !== null) redirect(307, withOffset(event.url, back));
 	}
 
-	// Decided apart from the rows on screen, which a search or a page narrows.
+	// Decided apart from the rows on screen, which a search or a page narrows,
+	// so the page names one device whatever the reader looks for.
 	// A failed read leaves it unknown, and the page then only offers the form.
 	let thisDevice: Device | null = null;
 	if (read.ok && userAgent) {
-		thisDevice = read.value.rows.find((d) => looksLikeThisDevice(d, userAgent)) ?? null;
-		if (!thisDevice && (q || offset > 0 || read.value.hasMore)) {
+		const fromTop = !q && offset === 0;
+		if (fromTop) thisDevice = read.value.rows.find((d) => looksLikeThisDevice(d, userAgent)) ?? null;
+		if (!thisDevice && (!fromTop || read.value.hasMore)) {
 			const found = await section(findThisDevice(client, userAgent), '');
 			if (found.ok) thisDevice = found.value;
 		}

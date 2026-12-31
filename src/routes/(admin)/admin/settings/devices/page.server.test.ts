@@ -97,6 +97,16 @@ describe('the device this one looks like', () => {
 		expect(out.thisDevice?.id).toBe('d1');
 	});
 
+	// One browser trusted on two networks is two devices with one user agent.
+	it('is the same device whatever the search keeps', async () => {
+		const home = { id: 'home', label: 'Home', user_agent: CHROME };
+		const office = { id: 'office', label: 'Office', user_agent: CHROME };
+		for (const search of ['', '?q=office', '?limit=1&offset=1']) {
+			const { out } = await readFrom(CHROME, [home, office], search);
+			expect(out.thisDevice?.id, search).toBe('home');
+		}
+	});
+
 	// The engine refuses a search over 200 characters.
 	it('is found by a user agent longer than a search may be', async () => {
 		const long = `${CHROME} ${'x'.repeat(200)}`;
