@@ -134,12 +134,12 @@ describe('an engine with no broker', () => {
 		expect(said(container)).not.toContain('no broker connection was open');
 	});
 
-	it('says the last event was discarded beside a count, and that nothing was published beside none', () => {
+	it('gives the time of the last event beside a count, and says that nothing was published beside none', () => {
 		const last = (over: Partial<BrokerStatus>) => {
 			const { container } = render(BrokerPage, props({ status: status({ backend: '', target: '', stream: '', tls: false, ...over }) }));
 			return [...container.querySelectorAll('th')].find((th) => th.textContent?.trim() === 'Last publish')?.nextElementSibling?.textContent?.trim();
 		};
-		expect(last({ published: 11 })).toMatch(/^Last event discarded .*2026/);
+		expect(last({ published: 11 })).toMatch(/^Last event .*2026/);
 		cleanup();
 		expect(last({ published: 0, last_publish_at: undefined })).toBe('No events published yet');
 	});

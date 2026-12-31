@@ -206,7 +206,7 @@
 							{:else if broker}
 								{formatDateTime(data.status.last_publish_at)}
 							{:else}
-								Last event discarded {formatDateTime(data.status.last_publish_at)}
+								Last event {formatDateTime(data.status.last_publish_at)}
 							{/if}
 						</td>
 					</tr>
