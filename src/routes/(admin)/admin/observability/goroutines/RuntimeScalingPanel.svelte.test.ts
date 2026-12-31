@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RuntimeScalingPanel from './RuntimeScalingPanel.svelte';
+import { expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
@@ -131,7 +132,10 @@ function setup(rt: unknown, form: Record<string, unknown> | null = null) {
 	return render(RuntimeScalingPanel, { props: { runtime: rt as never, form: form as never } });
 }
 
-const fieldset = (c: HTMLElement, key: string) => c.querySelector(`[data-testid="runtime-field-${key}"]`) as HTMLFieldSetElement;
+const fieldOf = (c: HTMLElement, key: string) => c.querySelector(`[data-testid="runtime-field-${key}"]`) as HTMLElement;
+/** Whether the reader may change a setting: no choice is read-only and no number is disabled. */
+const editable = (c: HTMLElement, key: string) =>
+	fieldOf(c, key).querySelector('[aria-readonly="true"], input:disabled') === null;
 const posted = (c: HTMLElement) =>
 	[...c.querySelectorAll('form[action="?/runtime"] [name]')].map((el) => el.getAttribute('name'));
 const SETTINGS = ['cpu', 'memory', 'gc_percent', 'database_max_connections'];
@@ -139,7 +143,7 @@ const SETTINGS = ['cpu', 'memory', 'gc_percent', 'database_max_connections'];
 describe('RuntimeScalingPanel', () => {
 	it('shows the values in force read-only on an unlicensed engine and says the license does not include tuning or recommendations', () => {
 		const { container } = setup(runtime({ licensed: false }));
-		for (const key of SETTINGS) expect(fieldset(container, key).disabled).toBe(true);
+		for (const key of SETTINGS) expect(editable(container, key)).toBe(false);
 		expect(container.querySelector('[data-testid="runtime-license-note"]')?.textContent).toContain(
 			'Your license does not include tuning the runtime settings or seeing recommendations for them. You can still see the values in force below.',
 		);
@@ -150,19 +154,31 @@ describe('RuntimeScalingPanel', () => {
 		expect(container.querySelector('[data-testid="runtime-recommendations"]')).toBeNull();
 	});
 
-	it('draws the CPU and memory controls disabled with the fields around them', () => {
-		const segments = (c: HTMLElement, key: string) => [...fieldset(c, key).querySelectorAll('[role="radio"]')];
-		const { container } = setup(runtime({ licensed: false }));
-		for (const key of ['cpu', 'memory']) {
-			expect(segments(container, key).length).toBeGreaterThan(0);
-			for (const radio of segments(container, key)) expect(radio.hasAttribute('disabled')).toBe(true);
-			expect(fieldset(container, key).querySelector('[role="radiogroup"]')?.classList.contains('opacity-50')).toBe(true);
+	it('keeps the CPU and memory choices readable by keyboard on an unlicensed engine', async () => {
+		const settings = {
+			...answer().settings,
+			cpu: setting(4, { mode: 'fixed', source: 'console' }),
+			memory: setting(0.7 * GIB, { mode: 'ratio', ratio: 0.7, source: 'console', live: true }),
+		};
+		const { container } = setup(runtime({ licensed: false, settings }));
+		for (const key of ['cpu', 'memory']) await expectReadOnlyChoice(within(fieldOf(container, key)).getByRole('radiogroup'));
+		for (const id of ['#rt-cpu-threads', '#rt-memory-percent']) {
+			expect((container.querySelector(id) as HTMLInputElement).disabled).toBe(true);
 		}
-		cleanup();
-		const open = setup(runtime());
-		for (const key of ['cpu', 'memory']) {
-			for (const radio of segments(open.container, key)) expect(radio.hasAttribute('disabled')).toBe(false);
-		}
+		expect(posted(container)).toEqual(['revision']);
+	});
+
+	// A read-only choice posts its value, where a disabled one posted none.
+	it('stops posting an edited choice once the deployment pins it', async () => {
+		const open = runtime();
+		const { container, rerender } = setup(open);
+		await fireEvent.click(within(fieldOf(container, 'cpu')).getByRole('radio', { name: 'Fixed' }));
+		expect(posted(container)).toContain('cpu_mode');
+		const pinned = runtime({
+			settings: { ...answer().settings, cpu: setting(4, { source: 'environment', variable: 'GOMAXPROCS', pinned: true }) },
+		});
+		await rerender({ runtime: pinned as never, form: null as never });
+		expect(posted(container)).not.toContain('cpu_mode');
 	});
 
 	it('keeps every segmented label short enough for one line at 390 pixels', () => {
@@ -175,7 +191,7 @@ describe('RuntimeScalingPanel', () => {
 
 	it('offers presets, recommendations and editable fields to a licensed super admin', () => {
 		const { container, getByRole } = setup(runtime());
-		for (const key of SETTINGS) expect(fieldset(container, key).disabled).toBe(false);
+		for (const key of SETTINGS) expect(editable(container, key)).toBe(true);
 		expect(getByRole('radio', { name: 'One server' })).toBeTruthy();
 		expect(getByRole('radio', { name: 'Replicas' })).toBeTruthy();
 		expect(container.textContent).toContain(
@@ -247,8 +263,8 @@ describe('RuntimeScalingPanel', () => {
 				},
 			}),
 		);
-		expect(fieldset(container, 'database_max_connections').disabled).toBe(true);
-		expect(fieldset(container, 'gc_percent').disabled).toBe(false);
+		expect(editable(container, 'database_max_connections')).toBe(false);
+		expect(editable(container, 'gc_percent')).toBe(true);
 		expect(container.querySelector('[data-testid="runtime-pinned-database_max_connections"]')?.textContent).toBe(
 			'Set by DATABASE_MAX_CONNECTIONS. Change it where the engine is deployed, then restart the engine.',
 		);
@@ -264,7 +280,7 @@ describe('RuntimeScalingPanel', () => {
 				},
 			}),
 		);
-		expect(fieldset(container, 'gc_percent').disabled).toBe(true);
+		expect(editable(container, 'gc_percent')).toBe(false);
 		expect(container.querySelector('[data-testid="runtime-pinned-gc_percent"]')?.textContent).toBe(
 			'Set by runtime.gc_percent in the configuration file. Change it there, then restart the engine.',
 		);
@@ -281,7 +297,7 @@ describe('RuntimeScalingPanel', () => {
 				},
 			}),
 		);
-		expect(within(fieldset(container, 'cpu')).getByRole('radio', { name: 'Fixed' }).getAttribute('aria-checked')).toBe('true');
+		expect(within(fieldOf(container, 'cpu')).getByRole('radio', { name: 'Fixed' }).getAttribute('aria-checked')).toBe('true');
 		expect((container.querySelector('#rt-cpu-threads') as HTMLInputElement).value).toBe('4');
 		expect(getByRole('radio', { name: 'Share' }).getAttribute('aria-checked')).toBe('true');
 		expect((container.querySelector('#rt-memory-percent') as HTMLInputElement).value).toBe('70');
@@ -491,9 +507,9 @@ describe('RuntimeScalingPanel dependent fields', () => {
 		const { container } = setup(runtime());
 		const watch = watchTransitions();
 		try {
-			await fireEvent.click(within(fieldset(container, 'cpu')).getByRole('radio', { name: 'Fixed' }));
+			await fireEvent.click(within(fieldOf(container, 'cpu')).getByRole('radio', { name: 'Fixed' }));
 			expect(onRow(watch.entered, container.querySelector('#rt-cpu-threads'))).toBe(true);
-			await fireEvent.click(within(fieldset(container, 'memory')).getByRole('radio', { name: 'Share' }));
+			await fireEvent.click(within(fieldOf(container, 'memory')).getByRole('radio', { name: 'Share' }));
 			expect(onRow(watch.entered, container.querySelector('#rt-memory-percent'))).toBe(true);
 		} finally {
 			watch.stop();

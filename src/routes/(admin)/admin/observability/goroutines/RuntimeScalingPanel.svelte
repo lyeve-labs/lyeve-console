@@ -96,7 +96,8 @@
 	let saving = $state(false);
 
 	// Only a field the reader changed is posted, so a value left alone keeps
-	// its source instead of becoming a console setting.
+	// its source instead of becoming a console setting. A read-only choice posts
+	// its value, so a locked one gives up its name.
 	const f = $derived(draft.fields);
 	const seed = $derived(draft.seed);
 	const cpuDirty = $derived(f.cpuMode !== seed.cpuMode || (f.cpuMode === 'fixed' && f.cpuThreads !== seed.cpuThreads));
@@ -132,8 +133,7 @@
 	];
 
 	const pinned = (s: RuntimeSetting | undefined) => Boolean(s?.pinned);
-	// The kit's controls draw their disabled state only from their own prop, not
-	// from the fieldset around them, so each control takes this as well.
+	/** A value the license, the role or the deployment holds. The reader may read it and not change it. */
 	const locked = (s: RuntimeSetting | undefined) => !canEdit || !s || pinned(s);
 
 	/** A preset fills the fields it covers and saves nothing. A pinned field keeps its value. */
@@ -281,7 +281,7 @@
 					options={presetOptions}
 					bind:value={draft.preset}
 					onchange={applyPreset}
-					disabled={!canEdit}
+					readonly={!canEdit}
 					hint="A preset fills the fields below. Nothing changes until you save."
 				/>
 			{/if}
@@ -293,13 +293,13 @@
 					{/snippet}
 					<div class="flex flex-col gap-4">
 						{@render inForce('cpu', read.settings.cpu)}
-						<fieldset disabled={locked(read.settings.cpu)} class="flex flex-col gap-4" data-testid="runtime-field-cpu">
+						<div class="flex flex-col gap-4" data-testid="runtime-field-cpu">
 							<SegmentedControl
 								label="CPU threads"
 								labelHidden
-								name={cpuDirty ? 'cpu_mode' : undefined}
+								name={cpuDirty && !locked(read.settings.cpu) ? 'cpu_mode' : undefined}
 								options={cpuOptions}
-								disabled={locked(read.settings.cpu)}
+								readonly={locked(read.settings.cpu)}
 								bind:value={draft.fields.cpuMode}
 								hint="Automatic follows the CPU limit of the container or machine."
 							/>
@@ -313,13 +313,14 @@
 											min={1}
 											max={hostCores}
 											hint={hostCores ? `1 to ${formatCount(hostCores)}.` : undefined}
+											disabled={locked(read.settings.cpu)}
 											error={errors.cpu_threads}
 											bind:value={draft.fields.cpuThreads}
 										/>
 									</div>
 								</div>
 							{/if}
-						</fieldset>
+						</div>
 						{@render advice('cpu', read.settings.cpu)}
 					</div>
 				</Card>
@@ -330,13 +331,13 @@
 					{/snippet}
 					<div class="flex flex-col gap-4">
 						{@render inForce('memory', read.settings.memory)}
-						<fieldset disabled={locked(read.settings.memory)} class="flex flex-col gap-4" data-testid="runtime-field-memory">
+						<div class="flex flex-col gap-4" data-testid="runtime-field-memory">
 							<SegmentedControl
 								label="Soft memory limit"
 								labelHidden
-								name={memoryDirty ? 'memory_mode' : undefined}
+								name={memoryDirty && !locked(read.settings.memory) ? 'memory_mode' : undefined}
 								options={memoryOptions}
-								disabled={locked(read.settings.memory)}
+								readonly={locked(read.settings.memory)}
 								bind:value={draft.fields.memoryMode}
 								hint="Automatic uses 85% of the memory limit and follows it when it changes."
 							/>
@@ -352,6 +353,7 @@
 												min={MEMORY_PERCENT.min}
 												max={MEMORY_PERCENT.max}
 												hint="{MEMORY_PERCENT.min} to {MEMORY_PERCENT.max} percent of the memory limit."
+												disabled={locked(read.settings.memory)}
 												error={errors.memory_percent}
 												bind:value={draft.fields.memoryPercent}
 											/>
@@ -362,6 +364,7 @@
 												label="Size (MB)"
 												min={MEMORY_MB_MIN}
 												hint="At least {MEMORY_MB_MIN} MB."
+												disabled={locked(read.settings.memory)}
 												error={errors.memory_mb}
 												bind:value={draft.fields.memoryMb}
 											/>
@@ -369,7 +372,7 @@
 									</div>
 								</div>
 							{/if}
-						</fieldset>
+						</div>
 						{@render advice('memory', read.settings.memory)}
 					</div>
 				</Card>
