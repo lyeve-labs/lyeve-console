@@ -236,7 +236,8 @@ function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 		if (ix.fields.length < 2) return push('Choose at least two fields.');
 		if (ix.fields.length > MAX_INDEX_FIELDS) return push(`Choose at most ${MAX_INDEX_FIELDS} fields.`);
 		for (const name of ix.fields) {
-			if ((name === 'created_at' && s.with_created_at) || (name === 'updated_at' && s.with_updated_at)) {
+			if (name === 'created_at' || name === 'updated_at') {
+				if (!s[`with_${name}`]) return push(`This content type does not keep ${name}. Turn it on in Table settings, or remove it from the index.`);
 				if (ix.unique) return push(`A unique index cannot include ${name}, which the engine sets on every entry. Remove it, or clear Unique.`);
 				continue;
 			}
