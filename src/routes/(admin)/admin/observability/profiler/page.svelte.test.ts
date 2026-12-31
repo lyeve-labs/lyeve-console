@@ -51,7 +51,7 @@ describe('the profiler page', () => {
 
 	it('sets the sampled count apart from the sentence before it', () => {
 		const { getByTestId } = render(ProfilerPage, props(page()));
-		expect(getByTestId('profiler-slowest').textContent).toMatch(/by p95\.\s+1 endpoints sampled\./);
+		expect(getByTestId('profiler-slowest').textContent).toMatch(/by p95\.\s+1 endpoint sampled\./);
 	});
 
 	it('links every endpoint row to its own detail by query parameter', () => {
