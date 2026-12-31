@@ -16,7 +16,7 @@ import {
 	consoleSignature
 } from '#lib/server/engine.ts';
 
-async function call(url: string, headers: Record<string, string> = {}, browser?: string): Promise<Request> {
+async function call(url: string, headers: Record<string, string> = {}, browser: Record<string, string> = {}): Promise<Request> {
 	const sent: Request[] = [];
 	const fetch = vi.fn(async (req: Request) => {
 		sent.push(req);
@@ -26,7 +26,7 @@ async function call(url: string, headers: Record<string, string> = {}, browser?:
 		url: new URL('https://admin.example.com/admin/users'),
 		getClientAddress: () => '203.0.113.9',
 		request: new Request('https://admin.example.com/admin/users', {
-			headers: browser ? { 'User-Agent': browser } : {}
+			headers: browser
 		})
 	};
 	await handleFetch({
@@ -61,8 +61,49 @@ describe('handleFetch', () => {
 
 	it('names the browser to the engine, not this server', async () => {
 		const browser = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 Safari/605.1.15';
-		const req = await call('https://admin.example.com/api/admin/devices', {}, browser);
+		const req = await call('https://admin.example.com/api/admin/devices', {}, { 'User-Agent': browser });
 		expect(req.headers.get('user-agent')).toBe(browser);
+	});
+
+	// The engine recognizes a trusted device by these as well as by its user
+	// agent, and Brave sends the same user agent as Chrome.
+	it.each(['/api/admin/auth/login', '/api/admin/devices/trust'])('tells two browsers with one user agent apart at %s', async (path) => {
+		const chrome = {
+			'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+			'accept-language': 'en-US,en;q=0.9',
+			'accept-encoding': 'gzip, deflate, br, zstd',
+			'sec-ch-ua': '"Chromium";v="140", "Google Chrome";v="140"',
+			'sec-ch-ua-platform': '"Linux"',
+			'sec-ch-ua-mobile': '?0',
+		};
+		const brave = { ...chrome, 'accept-language': 'de-DE', 'sec-ch-ua': '"Chromium";v="140", "Brave";v="140"' };
+		for (const browser of [chrome, brave]) {
+			const req = await call(`https://admin.example.com${path}`, {}, browser);
+			const sent = Object.fromEntries(Object.keys(browser).map((name) => [name, req.headers.get(name)]));
+			expect(sent).toEqual(browser);
+		}
+	});
+
+	// One browser asks for a page, a form answer and a script's fetch with a
+	// different Accept each, so passing it on would make it several devices.
+	it('keeps the Accept of the call, not the one the browser asked this page with', async () => {
+		const req = await call('https://admin.example.com/api/admin/auth/login', { Accept: '*/*' }, { Accept: 'text/html' });
+		expect(req.headers.get('accept')).toBe('*/*');
+	});
+
+	// The engine merges a translation over the source of an entry it reads for a
+	// language, and the editor saves back what it read.
+	it.each(['/api/admin/content/e1', '/api/admin/schemas', '/api/v1/auth/token'])('keeps the language of the browser off %s', async (path) => {
+		const req = await call(`https://admin.example.com${path}`, {}, { 'User-Agent': 'Firefox', 'Accept-Language': 'fr-CA', 'Accept-Encoding': 'br' });
+		expect(req.headers.get('user-agent')).toBe('Firefox');
+		expect(req.headers.has('accept-language')).toBe(false);
+		expect(req.headers.has('accept-encoding')).toBe(false);
+	});
+
+	it('sends no client hint for a browser that has none', async () => {
+		const req = await call('https://admin.example.com/api/admin/auth/login', {}, { 'User-Agent': 'Firefox' });
+		expect(req.headers.has('sec-ch-ua')).toBe(false);
+		expect(req.headers.has('accept-encoding')).toBe(false);
 	});
 
 	it('leaves a call to another origin alone', async () => {
