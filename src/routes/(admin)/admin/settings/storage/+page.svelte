@@ -54,6 +54,8 @@
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
+	const SHARED_IN_REGION = 'They go to a provider the default tenant has in that region, and are refused if none there can receive them.';
+
 	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -163,11 +165,14 @@
 	// The engine's directory has no region, so a pinned tenant never uploads
 	// there. Without a health report the pin is unknown, and neither is named.
 	const emptyNote = $derived.by(() => {
-		if (noTenant) return 'Add an object store to choose where uploads are kept.';
-		if (data.region) return `This tenant's uploads must stay in ${data.region}. They go to a provider the default tenant has in that region, and are refused if there is none. Add a provider with that region to choose where they are kept.`;
+		if (noTenant) return 'You cannot upload files without a tenant. Add an object store to choose where uploads are kept.';
+		if (data.region) {
+			const fate = ownsTheDefaults ? 'They are refused until a provider in that region can receive them.' : `${SHARED_IN_REGION} Add a provider with that region to choose where they are kept.`;
+			return `This tenant's uploads must stay in ${data.region}. ${fate}`;
+		}
 		if (!data.health) return 'Add an object store to choose where uploads are kept.';
 		if (ownsTheDefaults) return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
-		return "Uploads go to a provider of the default tenant, or to the engine's own directory if it has none. Add an object store to keep them elsewhere.";
+		return "Uploads go to a provider of the default tenant, or to the engine's own directory if none of them can receive uploads. Add an object store to keep them elsewhere.";
 	});
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
@@ -221,13 +226,12 @@
 		{/if}
 
 		{#if broken.length > 0}
-			<!-- A row whose secrets will not decrypt looks configured and fails
-			     every write. The failure surfaces as a media error far from
-			     here, so this is the only place it is named. -->
+			<!-- The engine does not load a row whose secrets will not decrypt,
+			     and only this page says so. -->
 			<Alert tone="danger">
 				{broken.length}
-				{plural(broken.length, 'provider has', 'providers have')} credentials that can no longer be decrypted, so every upload
-				to {plural(broken.length, 'it', 'them')} fails. Enter {plural(broken.length, 'its', 'their')} credentials again.
+				{plural(broken.length, 'provider has', 'providers have')} credentials that can no longer be decrypted, so
+				{plural(broken.length, 'it receives', 'they receive')} no uploads. Enter {plural(broken.length, 'its', 'their')} credentials again.
 			</Alert>
 		{/if}
 
@@ -246,7 +250,7 @@
 			</Alert>
 		{:else if noTenant && data.providers.length > 0}
 			<Alert tone="info">
-				Your session has no tenant, so this list shows every tenant's providers. Each tenant uploads to its own. You cannot upload files without a tenant.
+				Your session has no tenant, so this list shows every tenant's providers. You cannot upload files without a tenant.
 			</Alert>
 		{:else if active}
 			<p class="text-xs text-muted">
@@ -259,13 +263,13 @@
 			<Alert tone="danger">
 				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. {refusedOutright
 					? 'They are refused.'
-					: 'They go to a provider the default tenant has in that region, and are refused if there is none.'} Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
+					: SHARED_IN_REGION} Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
 			</Alert>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
 				No provider here can receive uploads, so they go to {ownsTheDefaults
 					? "the engine's own directory"
-					: "a provider of the default tenant, or to the engine's own directory if it has none"}. Test one, correct its settings, then save it with Enabled on.
+					: "a provider of the default tenant, or to the engine's own directory if none of them can receive uploads"}. Test one, correct its settings, then save it with Enabled on.
 			</Alert>
 		{/if}
 

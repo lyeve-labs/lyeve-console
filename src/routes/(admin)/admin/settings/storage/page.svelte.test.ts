@@ -104,7 +104,7 @@ describe('the provider that receives uploads', () => {
 describe('uploads that go to no provider of the tenant', () => {
 	const text = (over: Record<string, unknown>) => (render(StoragePage, { props: props(over) }).container.textContent ?? '').replace(/\s+/g, ' ');
 	const DIRECTORY = "Uploads are written to the engine's own directory.";
-	const SHARED = "Uploads go to a provider of the default tenant, or to the engine's own directory if it has none.";
+	const SHARED = "Uploads go to a provider of the default tenant, or to the engine's own directory if none of them can receive uploads.";
 
 	it("sends a tenant with no provider to the default tenant's, and the default tenant to the engine's directory", () => {
 		expect(text({ providers: [], tenant: 'acme' })).toContain(SHARED);
@@ -123,7 +123,7 @@ describe('uploads that go to no provider of the tenant', () => {
 		['is disabled', { providers: [{ ...provider, enabled: false }] }],
 	])('says where uploads go while the only provider %s', (_, state) => {
 		expect(text({ ...state, tenant: 'acme' })).toContain(
-			"No provider here can receive uploads, so they go to a provider of the default tenant, or to the engine's own directory if it has none.",
+			"No provider here can receive uploads, so they go to a provider of the default tenant, or to the engine's own directory if none of them can receive uploads.",
 		);
 		cleanup();
 		expect(text({ ...state, tenant: 'default' })).toContain("No provider here can receive uploads, so they go to the engine's own directory.");
@@ -136,8 +136,15 @@ describe('uploads that go to no provider of the tenant', () => {
 		expect(said).not.toContain('Receiving uploads');
 		cleanup();
 		const empty = text({ tenant: '', providers: [] });
+		expect(empty).toContain('You cannot upload files without a tenant.');
 		expect(empty).not.toContain(DIRECTORY);
 		expect(empty).not.toContain(SHARED);
+	});
+
+	it('says a provider whose credentials do not decrypt receives nothing, and where uploads go', () => {
+		const said = text({ providers: [{ ...provider, credentials_unavailable: true }], tenant: 'default' });
+		expect(said).toContain('1 provider has credentials that can no longer be decrypted, so it receives no uploads.');
+		expect(said).toContain("so they go to the engine's own directory.");
 	});
 
 	it('says the health report failed when there is no provider either', () => {
@@ -170,7 +177,7 @@ describe('a tenant pinned to a region', () => {
 	});
 
 	it('says whether the uploads are refused or go to the default tenant', () => {
-		const SHARED = 'They go to a provider the default tenant has in that region, and are refused if there is none.';
+		const SHARED = 'They go to a provider the default tenant has in that region, and are refused if none there can receive them.';
 		const refused = text({ providers: [us], tenant: 'acme' });
 		expect(refused).toContain('They are refused.');
 		expect(refused).not.toContain(SHARED);
@@ -184,7 +191,10 @@ describe('a tenant pinned to a region', () => {
 		const said = text({ providers: [], health: [] });
 		expect(said).not.toContain("Uploads are written to the engine's own directory.");
 		expect(said).toContain("This tenant's uploads must stay in eu-west-1.");
-		expect(said).toContain('They go to a provider the default tenant has in that region');
+		expect(said).toContain('They are refused until a provider in that region can receive them.');
+		expect(said).not.toContain('They go to a provider the default tenant has in that region');
+		cleanup();
+		expect(text({ providers: [], health: [], tenant: 'acme' })).toContain('They go to a provider the default tenant has in that region');
 		cleanup();
 		expect(text({ providers: [], health: null, region: '' })).not.toContain("Uploads are written to the engine's own directory.");
 		cleanup();
