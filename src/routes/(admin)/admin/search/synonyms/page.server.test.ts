@@ -113,12 +113,29 @@ describe('the synonym groups', () => {
 		expect(calls[0]).toMatchObject({ method: 'POST', body: { name: 'tv', base_term: 'tv', synonyms: ['telly', 'television'] } });
 	});
 
-	it('relays the reason the plugin refused a group', async () => {
+	// Engines up to 0.70.0 send the general conflict code with a sentence that names no cause.
+	it.each([
+		['synonym_term_taken', 'This term already has a synonym group.'],
+		['conflict', 'failed to create synonym'],
+	])('says under the term that it already has a group on the code %s', async (code, error) => {
 		const { event } = actionEvent({ base_term: 'tv', synonyms: 'telly' }, {
-			'POST /api/admin/search/synonyms': () => json({ error: 'synonym group already exists', code: 'conflict' }, 409),
+			'POST /api/admin/search/synonyms': () => json({ error, code }, 409),
 		});
 
-		expect(((await actions.createSynonym(event)) as Failure).data.synonymError).toBe('synonym group already exists');
+		const out = (await actions.createSynonym(event)) as Failure;
+		expect(out.status).toBe(409);
+		expect(out.data).toEqual({
+			synonymError: 'Check the highlighted fields.',
+			fields: { base_term: 'This term already has a synonym group. Enter another term, or delete the existing group first.' },
+		});
+	});
+
+	it('relays the reason the plugin refused a group', async () => {
+		const { event } = actionEvent({ base_term: 'tv', synonyms: 'telly' }, {
+			'POST /api/admin/search/synonyms': () => json({ error: 'at least one synonym is required', code: 'bad_request' }, 400),
+		});
+
+		expect(((await actions.createSynonym(event)) as Failure).data.synonymError).toBe('at least one synonym is required');
 	});
 
 	it('keeps outage detail out of a failed create', async () => {

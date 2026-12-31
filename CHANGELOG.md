@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Creating a synonym group for a term that already has one says so under the term and tells you what to do. Before, the drawer read "failed to create synonym".
 - Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a full tag as the table shows it needs an engine newer than 0.70.0.
 - The table on Cache > Stored wraps long tags, so Expires no longer falls past the edge of a 1440 pixel window.
 - The notice on Quotas and usage gives each reason a quota does not stop its tenant. Before, it said Hard limit was off for a quota that had it on and only lacked the block.
