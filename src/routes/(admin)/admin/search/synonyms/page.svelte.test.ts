@@ -61,6 +61,15 @@ describe('Synonyms page', () => {
 		expect(getByText('Could not delete the synonym. Try again.')).toBeTruthy();
 		expect(getAllByText('Could not delete the synonym. Try again.')).toHaveLength(1);
 	});
+
+	// A refusal that names a field is drawn at the field, which the closed drawer hides.
+	it.each([
+		['a refusal of the whole group', { synonymError: 'Could not save the synonym. Try again.' }, 'Could not save the synonym. Try again.', 1],
+		['a refusal of one field', { synonymError: 'Check the highlighted fields.', fields: { base_term: 'Taken' } }, 'Check the highlighted fields.', 0],
+	])('with the drawer closed, handles %s', (_name, form, text, shown) => {
+		render(SynonymsPage, { props: { data: data({ synonyms: ok({ groups, total: 1 }) }) as never, form: form as never } });
+		expect(screen.queryAllByText(text)).toHaveLength(shown);
+	});
 });
 
 describe('heading outline', () => {

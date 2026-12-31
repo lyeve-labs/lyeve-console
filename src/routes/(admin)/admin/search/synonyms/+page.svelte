@@ -57,7 +57,7 @@
 
 	{#if form && 'synonymDeleteError' in form && form.synonymDeleteError}
 		<Alert tone="danger">{form.synonymDeleteError}</Alert>
-	{:else if form?.synonymError && !synonymOpen}
+	{:else if form?.synonymError && !synonymOpen && Object.keys(synFields).length === 0}
 		<Alert tone="danger">{form.synonymError}</Alert>
 	{/if}
 
