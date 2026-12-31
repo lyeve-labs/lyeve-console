@@ -45,7 +45,9 @@
 	let pathErrors = $state<Record<string, string>>({});
 	// The slug of a create that got no answer. Every later one sends it again, so
 	// it meets the entry the first one may have made instead of adding another.
+	// One the reader typed is sent beside it, so the same slug reads as a retry.
 	let lostSlug = '';
+	let lostTyped = '';
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here.
 	const create = tracked(({ cancel, formData }) => {
@@ -58,11 +60,15 @@
 			return;
 		}
 		const values = JSON.parse(serialized()) as Record<string, unknown>;
-		const slug = authoredSlug(values) ? '' : entryIdentity(values, userFields, lostSlug).slug;
+		const typed = authoredSlug(values);
+		const slug = typed ? '' : entryIdentity(values, userFields, lostSlug).slug;
 		formData.set('slug', slug);
+		formData.set('tried', lostTyped);
 		return async ({ result, update }) => {
-			if (mayHaveLanded(result)) lostSlug = slug || lostSlug;
-			else if (result.type === 'success') lostSlug = '';
+			if (mayHaveLanded(result)) {
+				lostSlug = slug || lostSlug;
+				lostTyped = typed || lostTyped;
+			} else if (result.type === 'success') lostSlug = lostTyped = '';
 			await update();
 		};
 	});
@@ -110,6 +116,10 @@
 	// Set once the create answered but a link did not land. The entry exists,
 	// so the form offers the entry instead of a second Create.
 	let created = $derived(form && 'created' in form && typeof form.created === 'string' ? form.created : '');
+
+	// The entry that has the typed slug, which an earlier try may have made. The
+	// reader can also change the slug, so Create stays beside it.
+	let holder = $derived(form && 'holder' in form && typeof form.holder === 'string' ? form.holder : '');
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
@@ -190,6 +200,9 @@
 				     the reader publishes it as a step of its own. -->
 				{#if data.schemaDef?.with_draft_publish}
 					<p class="text-sm text-muted">A new entry starts as a draft, which you publish from its page.</p>
+				{/if}
+				{#if holder}
+					<Button variant="secondary" href={`/admin/content/${schemaName}/${encodeURIComponent(holder)}`}>Open the entry</Button>
 				{/if}
 				<Button type="submit" loading={create.pending}>Create</Button>
 			{/if}

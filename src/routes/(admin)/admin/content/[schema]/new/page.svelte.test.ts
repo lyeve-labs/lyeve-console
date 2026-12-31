@@ -109,11 +109,13 @@ describe('new entry refusals', () => {
 
 describe('new entry sent again after a lost answer', () => {
 	type After = (o: unknown) => Promise<void>;
+	let tried: unknown;
 	/** Sends the form once, and hands back the slug it posted. */
 	async function send(result: Record<string, unknown>): Promise<string> {
 		const formData = new FormData();
 		const after = (await (forms.submit as (o: unknown) => Promise<unknown>)({ cancel: vi.fn(), formData, formElement: document.createElement('form') })) as After;
 		await after({ result, update: vi.fn(async () => {}), formElement: document.createElement('form') });
+		tried = formData.get('tried');
 		return String(formData.get('slug'));
 	}
 	const type = (container: HTMLElement, value: string) => fireEvent.input(container.querySelector('#field-title') as HTMLInputElement, { target: { value } });
@@ -141,6 +143,9 @@ describe('new entry sent again after a lost answer', () => {
 		const first = await send(lost);
 		await slug('my-contact');
 		expect(await send(lost)).toBe('');
+		expect(tried, 'the first try with this slug').toBe('');
+		await send(lost);
+		expect(tried, 'the same slug again').toBe('my-contact');
 		await slug('');
 		expect(await send(lost)).toBe(first);
 	});
@@ -151,6 +156,14 @@ describe('new entry sent again after a lost answer', () => {
 		await send({ type: 'failure', status: 422, data: { error: 'Refused.' } });
 		await type(container, 'Imprint');
 		expect(await send({ type: 'redirect', status: 303, location: '/' })).toMatch(/^imprint-/);
+	});
+});
+
+describe('new entry whose typed slug an earlier try may hold', () => {
+	it('offers that entry and keeps Create for another slug', () => {
+		const { getByRole } = render(NewEntryPage, { props: { data: data(null), form: { error: 'An entry with this slug already exists.', holder: 'e7' } as never } });
+		expect(getByRole('link', { name: 'Open the entry' }).getAttribute('href')).toBe('/admin/content/posts/e7');
+		expect(getByRole('button', { name: 'Create' })).toBeTruthy();
 	});
 });
 

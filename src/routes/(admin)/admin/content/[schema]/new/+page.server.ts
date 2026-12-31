@@ -28,15 +28,20 @@ type LocaleChoice = { code: string; name: string; is_default: boolean };
 
 const LOCALES_FAILED = couldNotLoad('the locales');
 
+/** How the engine starts the refusal of a slug that an entry of the same type may hold. */
+const SLUG_TAKEN = /^slug is already taken (by another entry|in this tenant)/;
+
 /**
- * The entry that holds a slug the form derived, or nothing when none is
- * found or the reader's role may not see it.
+ * The entry that holds a slug, or nothing when none is found or the reader's
+ * role may not see it. A slug the reader typed is a field of the type. One the
+ * form derived is not in the entry's fields, so the search finds it.
  */
-async function entryWithSlug(client: HttpClient, schema: string, slug: string): Promise<string> {
+async function entryWithSlug(client: HttpClient, schema: string, slug: string, typed: boolean): Promise<string> {
+	const by = typed ? { 'filters[slug]': slug } : { q: slug };
 	const found = await client
-		.get<{ data?: { id: string }[] | null }>(`/api/admin/content${query({ schema, 'filters[slug]': slug, limit: 1 })}`)
+		.get<{ data?: { id: string; slug: string }[] | null }>(`/api/admin/content${query({ schema, ...by, limit: 5 })}`)
 		.catch(() => null);
-	return found?.data?.[0]?.id ?? '';
+	return found?.data?.find((entry) => entry.slug === slug)?.id ?? '';
 }
 
 /** The roles the create route admits. */
@@ -128,15 +133,21 @@ export const actions: Actions = {
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		let schemaDef: Schema | null = null;
 		let created = '';
-		// Set while the slug is the form's own, never one the reader typed.
-		let derived = '';
+		let slug = '';
+		// Whether the reader typed the slug, and whether they sent the same one
+		// in a try that got no answer.
+		let typed = false;
+		let sentBefore = false;
 		let links: Record<string, LinkChanges> | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
 			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			schemaDef = await getSchema(params.schema, client).catch(() => null);
-			const { title, slug } = entryIdentity(data, schemaDef?.fields ?? [], String(form.get('slug') ?? ''));
-			if (!authoredSlug(data)) derived = slug;
+			const identity = entryIdentity(data, schemaDef?.fields ?? [], String(form.get('slug') ?? ''));
+			const { title } = identity;
+			slug = identity.slug;
+			typed = authoredSlug(data) !== '';
+			sentBefore = typed && form.get('tried') === slug;
 
 			// title and slug are columns on the entry and stay in the body as
 			// well. The engine validates the body against the schema, so a title
@@ -157,14 +168,18 @@ export const actions: Actions = {
 			const refused = fieldRefusalOf(err, shown);
 			if (refused) return fail(422, refused);
 			// The random part of a slug the form derived leaves one holder: the
-			// entry an earlier try made, whose answer was lost. A 409 can also be
-			// about another unique field, which the engine then names.
-			if (derived && err instanceof ApiError && err.status === 409) {
-				const before = await entryWithSlug(client, params.schema, derived);
-				if (before) return fail(409, { error: 'This entry was already created. Open it to check what was saved.', created: before });
-				if (err.message.startsWith('slug is already taken')) {
-					return fail(409, { error: 'This entry was already created, but it could not be loaded. Try again, or reload the page to start a new one.' });
+			// entry an earlier try made, whose answer was lost. A typed slug can be
+			// anybody's, so it is only a possibility. A 409 can also be about
+			// another unique field, which the engine then names.
+			if (err instanceof ApiError && err.status === 409 && (!typed || sentBefore)) {
+				const holder = await entryWithSlug(client, params.schema, slug, typed);
+				const taken = SLUG_TAKEN.test(err.message);
+				if (typed && (holder || taken)) {
+					const exists = 'An entry with this slug already exists. Your first try may have created it.';
+					return fail(409, holder ? { error: `${exists} Open it to check.`, holder } : { error: exists });
 				}
+				if (holder) return fail(409, { error: 'This entry was already created. Open it to check what was saved.', created: holder });
+				if (taken) return fail(409, { error: 'This entry was already created, but it could not be loaded. Try again, or reload the page to start a new one.' });
 			}
 			const failed = actionFailure(err, 'Could not create the entry. Try again.');
 			return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;

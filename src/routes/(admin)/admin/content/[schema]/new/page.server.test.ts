@@ -71,11 +71,13 @@ async function create(
 	m2m?: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/surveys/new',
 	slug = '',
+	tried = '',
 ) {
 	const form = new FormData();
 	form.set('data', JSON.stringify(data));
 	if (m2m) form.set('m2m_relations', JSON.stringify(m2m));
 	if (slug) form.set('slug', slug);
+	if (tried) form.set('tried', tried);
 	const event = {
 		url: new URL(address),
 		request: { formData: async () => form },
@@ -427,9 +429,9 @@ describe('a create sent again after a lost answer', () => {
 
 	it('links to the entry the first one made', async () => {
 		client.post.mockRejectedValueOnce(taken());
-		reads.get.mockResolvedValueOnce({ data: [{ id: 'e7' }] });
+		reads.get.mockResolvedValueOnce({ data: [{ id: 'e6', slug: 'x-contact-abc123' }, { id: 'e7', slug: 'contact-abc123' }] });
 		const { result } = await create({ title: 'Contact us' }, undefined, NEW, 'contact-abc123');
-		expect(reads.get).toHaveBeenLastCalledWith('/api/admin/content?schema=surveys&filters%5Bslug%5D=contact-abc123&limit=1');
+		expect(reads.get).toHaveBeenLastCalledWith('/api/admin/content?schema=surveys&q=contact-abc123&limit=5');
 		expect((result as Failure).data).toEqual({ error: 'This entry was already created. Open it to check what was saved.', created: 'e7' });
 	});
 
@@ -456,7 +458,42 @@ describe('a create sent again after a lost answer', () => {
 		expect((result as Failure).data).toEqual({ error: 'email is already in use' });
 	});
 
-	it('claims nothing about a slug the reader typed', async () => {
+	it('finds the entry of a type whose slug field was left empty', async () => {
+		client.post.mockRejectedValueOnce(taken());
+		reads.get.mockResolvedValueOnce({ data: [{ id: 'e7', slug: 'contact-abc123' }] });
+		const { result } = await create({ title: 'Contact', slug: '' }, undefined, NEW, 'contact-abc123');
+		expect(reads.get, 'a filter would read the empty field').toHaveBeenLastCalledWith('/api/admin/content?schema=surveys&q=contact-abc123&limit=5');
+		expect((result as Failure).data.created).toBe('e7');
+	});
+
+	describe('with the slug the reader typed the first time', () => {
+		const again = () => create({ title: 'Contact', slug: 'contact' }, undefined, NEW, '', 'contact');
+
+		it('says that the first try may have made the entry, and names it', async () => {
+			client.post.mockRejectedValueOnce(taken());
+			reads.get.mockResolvedValueOnce({ data: [{ id: 'e7', slug: 'contact' }] });
+			expect(((await again()).result as Failure).data).toEqual({
+				error: 'An entry with this slug already exists. Your first try may have created it. Open it to check.',
+				holder: 'e7',
+			});
+			expect(reads.get).toHaveBeenLastCalledWith('/api/admin/content?schema=surveys&filters%5Bslug%5D=contact&limit=5');
+		});
+
+		it('blames no other entry when it cannot be loaded', async () => {
+			client.post.mockRejectedValueOnce(taken());
+			reads.get.mockRejectedValueOnce(new FakeApiError('no', 403));
+			expect(((await again()).result as Failure).data).toEqual({ error: 'An entry with this slug already exists. Your first try may have created it.' });
+		});
+
+		it('relays that another content type has the slug', async () => {
+			const other = 'slug is already taken by content type "pages"; a slug is unique per tenant, not per content type';
+			client.post.mockRejectedValueOnce(Object.assign(new FakeApiError(other, 409), { body: { error: other, code: 'conflict' } }));
+			reads.get.mockResolvedValueOnce({ data: [] });
+			expect(((await again()).result as Failure).data).toEqual({ error: other });
+		});
+	});
+
+	it('claims nothing about a typed slug on its first try', async () => {
 		reads.get.mockClear();
 		client.post.mockRejectedValueOnce(taken());
 		const { result } = await create({ title: 'Contact', slug: 'contact' }, undefined, NEW, 'contact-abc123');
