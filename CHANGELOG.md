@@ -41,7 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- A sign-in and a trusted device are told apart by the browser's language, encodings and client hints as well as its name. The console sent its own server's for everyone, so two browsers with one name behind one address read as one device. A device you trusted before this release has to be trusted again.
+- A sign-in and a trusted device are told apart by the browser's language, encodings and client hints as well as its name. The console sent its own server's for everyone, so two browsers with one name behind one address read as one device. A device you trusted before this release has to be trusted again. Recognizing a trusted device at sign-in needs a later engine release than 0.70.0.
 - **Generate token** on the API access page says when the account needs a second factor to sign in. It showed neither a token nor an error.
 - The Trusted devices page keeps the form to trust this device when the device looks like one you already trust. The page compares only the browser, so on a second network it said the device was trusted when a sign-in from there would not be recognized, and you had to forget the device first.
 - The Trusted devices page still says which trusted device you seem to be using while a search or a later page leaves that device out of the list.

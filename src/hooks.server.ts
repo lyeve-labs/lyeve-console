@@ -114,8 +114,10 @@ function withSecurityHeaders(response: Response, framed: boolean, signedIn: bool
 	}
 }
 
-// The calls whose sender the engine fingerprints: a password sign-in, and the
-// trust that a later sign-in is compared with.
+// The calls that say which device a person is on: a password sign-in, and the
+// trust that a later sign-in is compared with. The engine fingerprints the API
+// token call too. It stays out, because that form stands for an external app
+// and shows the engine's refusals, which come in the caller's language.
 const FINGERPRINTED = new Set(['/api/admin/auth/login', '/api/admin/devices/trust']);
 
 // What the fingerprint reads beside the user agent. Only the calls above carry
