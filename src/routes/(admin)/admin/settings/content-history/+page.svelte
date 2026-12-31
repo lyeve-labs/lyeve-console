@@ -72,12 +72,21 @@
 	let mode = $derived<HistoryMode>(stored?.history_mode ?? 'off');
 	let schemas = $derived<string[]>([...(stored?.schemas ?? [])]);
 	let daysLimit = $derived<Limit>(stored?.keep_days ? 'set' : 'none');
-	let keepDays = $derived(stored?.keep_days || 30);
 	let versionsLimit = $derived<Limit>(stored?.keep_versions ? 'set' : 'none');
-	let keepVersions = $derived(stored?.keep_versions || 50);
 	let activity = $derived<'on' | 'off'>(!stored || stored.activity_enabled ? 'on' : 'off');
 	let activityLimit = $derived<Limit>(stored?.activity_keep_days ? 'set' : 'none');
-	let activityDays = $derived(stored?.activity_keep_days || 90);
+	// A number outlives a save or a reload that stores no limit, so choosing the
+	// limit again offers it.
+	// svelte-ignore state_referenced_locally
+	const first = stored;
+	let keepDays = $state(first?.keep_days || 30);
+	let keepVersions = $state(first?.keep_versions || 50);
+	let activityDays = $state(first?.activity_keep_days || 90);
+	$effect(() => {
+		if (stored?.keep_days) keepDays = stored.keep_days;
+		if (stored?.keep_versions) keepVersions = stored.keep_versions;
+		if (stored?.activity_keep_days) activityDays = stored.activity_keep_days;
+	});
 
 	const typeOptions = $derived.by(() => {
 		const known = data.schemas.ok ? data.schemas.value : [];

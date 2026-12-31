@@ -106,6 +106,36 @@ describe('content history settings', () => {
 		expect(hidden(container, 'activity_keep_days')).toEqual([]);
 	});
 
+	it.each([
+		['keep-days', 'A number of days', 'keep_days'],
+		['keep-versions', 'A number of versions', 'keep_versions'],
+		['activity-keep', 'A number of days', 'activity_keep_days'],
+	])('offers the number of %s again after a reload that stores no limit', async (id, limit, name) => {
+		const none = { ...SETTINGS, keep_days: 0, keep_versions: 0, activity_keep_days: 0 };
+		const { container, rerender } = render(Page, { props: props({ settings: { ...none, [name]: 45 } }) });
+		await rerender(props({ settings: { ...none } }));
+		await fireEvent.click(within(segment(container, `${id}-limit`)).getByRole('radio', { name: limit }));
+		expect(hidden(container, name)).toEqual(['45']);
+	});
+
+	it('offers a typed number again after a reload', async () => {
+		const { container, rerender } = render(Page, { props: props() });
+		const choose = () => fireEvent.click(within(segment(container, 'keep-days-limit')).getByRole('radio', { name: 'A number of days' }));
+		await choose();
+		await fireEvent.input(container.querySelector('#keep-days') as HTMLInputElement, { target: { value: '45' } });
+		await fireEvent.change(container.querySelector('#keep-days') as HTMLInputElement, { target: { value: '45' } });
+		await rerender(props({ settings: { ...SETTINGS } }));
+		await choose();
+		expect(hidden(container, 'keep_days')).toEqual(['45']);
+	});
+
+	it('takes the number a save stored', async () => {
+		const { container, rerender } = render(Page, { props: props({ settings: { ...SETTINGS, keep_days: 14 } }) });
+		await rerender(props({ settings: { ...SETTINGS, keep_days: 60 } }));
+		expect((container.querySelector('#keep-days') as HTMLInputElement).value).toBe('60');
+		expect(hidden(container, 'keep_days')).toEqual([]);
+	});
+
 	it('sends the stored types along when the reader switches to Selected types', async () => {
 		const { container } = render(Page, { props: props({ settings: { ...SETTINGS, history_mode: 'all' } }) });
 		expect(screen.queryByLabelText('Articles')).toBeNull();
