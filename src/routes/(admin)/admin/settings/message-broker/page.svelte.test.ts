@@ -98,7 +98,7 @@ describe('what the numbers mean', () => {
 	// today's number to yesterday's needs to know which it is.
 	it('says that a restart or a change of broker starts the counters again', () => {
 		const { container } = render(BrokerPage, { props: props() });
-		expect(said(container)).toContain('Counted since the engine last started or last connected with new broker settings.');
+		expect(said(container)).toContain('Counted since the engine last started or last applied new broker settings.');
 	});
 
 	// The outbox figures come from a table, so a restart leaves them standing.

@@ -135,7 +135,7 @@
 			{/if}
 		</div>
 		<p class="text-xs text-muted">
-			Counted since the engine last started or last connected with new broker settings.
+			Counted since the engine last started or last applied new broker settings.
 			{#if outbox?.enabled}
 				Waiting and lost events are current outbox counts, which neither of these resets.
 			{/if}

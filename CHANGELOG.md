@@ -46,7 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The table on Cache > Stored wraps long tags, so Expires no longer falls past the edge of a 1440 pixel window.
 - The notice on Quotas and usage gives each reason a quota does not stop its tenant. Before, it said Hard limit was off for a quota that had it on and only lacked the block.
 - With no broker set, Last publish on the Message broker page shows when the engine last handled an event. Before, it said that nothing had been published beside a count of events.
-- The Message broker page says that its publish counts start again when the engine connects with new broker settings, which a later engine release than 0.70.0 does, and that the outbox counts do not. Before, it named only a restart.
+- The Message broker page says that its publish counts start again when the engine applies new broker settings, which a later engine release than 0.70.0 does, and that the outbox counts do not. Before, it named only a restart.
 - Settings > Storage says where uploads go when no provider of the tenant can take them: to the default tenant's provider or to the engine's own directory. It also says when the health report could not be loaded. With an engine newer than 0.70.0, it also names the engine's directory alone to the default tenant, and no provider to a super admin with no tenant.
 - The job drawer locks the Slack, Discord, webhook and PagerDuty fields when your license does not include them, and says why. Before, they looked usable until the save was refused. This needs an engine newer than 0.70.0.
 - Content activity names a change to the history settings and a deletion of history in words, and the profiler sets the endpoint count apart from the sentence before it.
