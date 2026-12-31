@@ -39,6 +39,7 @@ export interface ConfigSetting {
 	value?: string;
 	origin?: string;
 	editable: boolean;
+	pinned_by?: string;
 	secret?: boolean;
 }
 

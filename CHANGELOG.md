@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Configuration page says where to set a value that cannot be edited in the console, and when the engine then needs a restart. It suggests the tag in the configuration file only where the tag works, which it learns from engines later than 0.70.0. A secret that nobody set no longer reads as stored.
 - When the save of a webhook that gets a new signing secret has no answer, the page says how to get another secret. This covers failure alerts on jobs, probes, errors and log volume, analytics destinations and audit streaming. The Jobs list is read again as well, so a job that was stored shows before you send it a second time.
 - A drawer keeps what you typed when its plugin stopped, or its license ended, before you saved. Before, the page changed to a notice and the drawer closed with your text.
 - The review panel of an entry says when the engine is unavailable or the request rate was exceeded, and has a Try again button. Before, it said for every failure that the review plugin was not running.

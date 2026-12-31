@@ -16,6 +16,8 @@ export interface ConfigSetting {
 	value?: string;
 	origin?: string;
 	editable: boolean;
+	/** Why it cannot be edited. Engines up to 0.70.0 do not say. */
+	pinned_by?: string;
 	secret?: boolean;
 	/** What the setting does, when the engine describes it. */
 	description?: string;

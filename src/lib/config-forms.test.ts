@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pluginSettings, settingForms, settingMatches } from './config-forms';
+import { pluginSettings, settingForms, settingMatches, whyFixed } from './config-forms';
 
 describe('settingForms', () => {
 	it('writes the environment name and the file key', () => {
@@ -16,6 +16,39 @@ describe('settingMatches', () => {
 		expect(settingMatches(s, 'database')).toBe(false);
 		expect(settingMatches(s, '  ')).toBe(true);
 		expect(settingMatches({ key: 'X' }, 'lifetime')).toBe(false);
+	});
+});
+
+describe('whyFixed', () => {
+	const origin = '/etc/lyeve.yaml:3';
+	const anyPlace = 'This cannot be changed here. Set it in the environment or the configuration file, then restart the engine.';
+	const variable = 'This cannot be changed here. Set its environment variable, then restart the engine.';
+
+	it.each([
+		['operator', anyPlace],
+		['boot', anyPlace],
+		['env_only', variable],
+		[undefined, variable],
+	])('names each place that sets an unset one pinned by %s', (pinned_by, sentence) => {
+		expect(whyFixed({ source: 'default', pinned_by })).toBe(sentence);
+	});
+
+	it.each(['env', 'operator', 'boot', 'env_only', undefined])('never sends one a variable holds to the file, pinned by %s', (pinned_by) => {
+		expect(whyFixed({ source: 'env', pinned_by })).toBe('Set by an environment variable, which always wins.');
+	});
+
+	it.each([
+		['file', `Set in ${origin}. Tag the value !overridable there to edit it here.`],
+		['operator', `Set in ${origin}. Change it there, then restart the engine.`],
+		['boot', `Set in ${origin}. Change it there, then restart the engine.`],
+		['env_only', variable],
+		[undefined, variable],
+	])('offers the tag for a file value only where it works, pinned by %s', (pinned_by, sentence) => {
+		expect(whyFixed({ source: 'file', origin, pinned_by })).toBe(sentence);
+	});
+
+	it('names the configuration file when the engine does not say which', () => {
+		expect(whyFixed({ source: 'file', pinned_by: 'boot' })).toBe('Set in the configuration file. Change it there, then restart the engine.');
 	});
 });
 
