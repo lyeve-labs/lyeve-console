@@ -126,4 +126,13 @@ describe('AI settings page', () => {
 		expect((getByLabelText('Retention') as HTMLInputElement).value).toBe('720h');
 		expect(queryByTestId('retention-fixed')).toBeNull();
 	});
+
+	it('shows the retention window in force beside a shorter one the configuration holds', () => {
+		const licensed = { ...fixtureSettings, transcript_retention: { value: '1h', source: 'config', editable: true } };
+		const configured = instance.map((s) => (s.key === 'ai_transcript_retention' ? { ...s, value: '30m', source: 'env' } : s));
+		const { getByLabelText, getByText, queryByText } = setup({ aiSettings: licensed, instance: configured });
+		expect(getByText('1h (env)')).toBeTruthy();
+		expect(queryByText('30m (env)')).toBeNull();
+		expect((getByLabelText('Retention') as HTMLInputElement).value).toBe('30m');
+	});
 });
