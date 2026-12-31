@@ -339,7 +339,8 @@ export interface AddressListRead {
 /**
  * The codes the plugin gives the three refusals of a new entry, which all
  * answer 409: a deny entry that covers the caller's own address, a tenant
- * at its ceiling, and a range already listed.
+ * at its ceiling, and a range already listed. Removing the allow entry that
+ * keeps the caller from being denied answers the first one too.
  */
 export const ADDRESS_SELF_LOCKOUT = 'rate_limit.self_lockout';
 export const ADDRESS_LIST_FULL = 'rate_limit.list_full';
