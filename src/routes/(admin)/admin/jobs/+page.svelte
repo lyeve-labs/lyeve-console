@@ -386,7 +386,7 @@
 				Choose where to send an alert when a job starts failing and when it recovers. Leave every channel empty to send no alerts. Email alerts are always available.
 			</p>
 			<input type="hidden" name="alerts_stored" value={hasChannels(editing?.alerts) ? 'true' : 'false'} />
-			<AlertChannelFields prefix={ALERT_PREFIX} idPrefix="job-alert" value={editing?.alerts ?? null} />
+			<AlertChannelFields prefix={ALERT_PREFIX} idPrefix="job-alert" value={editing?.alerts ?? null} licensed={data.alertsLicensed} />
 			<NumberInput
 				id="job-alert-threshold"
 				label="Alert after this many failures in a row"

@@ -96,12 +96,12 @@ function jobForm(): FormData {
 }
 
 describe('engine calls', () => {
-	it('a client-side visit to jobs asks for the account and the list, and nothing of the shell', async () => {
+	it('a client-side visit to jobs asks for the account, the list and the alert license, and nothing of the shell', async () => {
 		const { calls, fetch } = engine();
 
 		await jobs(request(fetch).event());
 
-		expect(calls).toEqual(['GET /api/admin/auth/me', 'GET /api/admin/jobs']);
+		expect(calls).toEqual(['GET /api/admin/auth/me', 'GET /api/admin/jobs', 'GET /api/admin/cron/jobs']);
 	});
 
 	it('a full load asks for the account once, for the shell and the page together', async () => {
@@ -113,7 +113,7 @@ describe('engine calls', () => {
 		await Promise.all([req.shell(), jobs(req.event())]);
 
 		expect(calls.filter((c) => c === 'GET /api/admin/auth/me')).toHaveLength(1);
-		expect(calls).toHaveLength(alone.calls.length + 1);
+		expect(calls).toHaveLength(alone.calls.length + 2);
 	});
 
 	it('a write asks for the account once and then writes', async () => {

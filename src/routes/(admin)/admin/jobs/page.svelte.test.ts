@@ -131,6 +131,20 @@ describe('the job list toolbar', () => {
 });
 
 describe('the job alert channels', () => {
+	const slack = (alertsLicensed: boolean | null) => {
+		const { container } = setup({ openNew: true, alertsLicensed });
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		return { locked: dialog.querySelector('[data-testid="alert-channels-locked"]') !== null, disabled: (dialog.querySelector('#job-alert-slack') as HTMLInputElement).disabled };
+	};
+
+	it('holds the paid channels and says why without the license', () => {
+		expect(slack(false)).toEqual({ locked: true, disabled: true });
+	});
+
+	it.each([true, null])('leaves them open when the plugin answers %s', (answer) => {
+		expect(slack(answer)).toEqual({ locked: false, disabled: false });
+	});
+
 	it('shows each stored channel masked, PagerDuty included, so a save keeps them', () => {
 		const alerting = {
 			...job,
