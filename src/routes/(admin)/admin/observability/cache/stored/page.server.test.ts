@@ -90,8 +90,6 @@ describe('cache stored load', () => {
 		await expect(load(event as never)).rejects.toMatchObject({ status: 307 });
 	});
 
-	// The stored keys describe every tenant, so a tenant admin's page never
-	// asks for them, and their absence is not an error.
 	it("offers a tenant admin the tags of the tenant's own rules, once each", async () => {
 		api.listRules.mockResolvedValue({ data: [{ tags: ['posts', 'authors'] }, { tags: ['posts'] }, { tags: null }] });
 		const result = (await load(loadEvent(['admin']))) as Loaded;
@@ -113,6 +111,8 @@ describe('cache stored load', () => {
 		expect(api.listRules).not.toHaveBeenCalled();
 	});
 
+	// The stored keys describe every tenant, so a tenant admin's page never
+	// asks for them, and their absence is not an error.
 	it('never reads the stored keys for a tenant admin', async () => {
 		const result = (await load(loadEvent(['admin']))) as Loaded;
 		expect(api.listEntries).not.toHaveBeenCalled();
@@ -165,11 +165,21 @@ describe('cache flush', () => {
 		expect(api.flushAll).toHaveBeenCalled();
 	});
 
-	it.each(['admin', 'super_admin'])('flushes one tag for %s', async (role) => {
+	it.each(['admin', 'super_admin'])("flushes a rule's tag for %s through the purge", async (role) => {
 		authz.roles = [role];
-		api.flushTag.mockResolvedValue(undefined);
+		api.purgeResponses.mockResolvedValue(3);
 		expect(await actions.flush(formEvent({ tag: 'posts' }))).toEqual({ flushed: 'posts' });
-		expect(api.flushTag).toHaveBeenCalledWith(expect.anything(), 'posts');
+		expect(api.purgeResponses).toHaveBeenCalledWith(expect.anything(), 'posts');
+		expect(api.flushTag).not.toHaveBeenCalled();
+	});
+
+	it('flushes a stored tag as it is filed', async () => {
+		authz.roles = ['super_admin'];
+		const tag = 'rc:tag:posts:tenant:acme';
+		api.flushTag.mockResolvedValue(undefined);
+		expect(await actions.flush(formEvent({ tag }))).toEqual({ flushed: tag });
+		expect(api.flushTag).toHaveBeenCalledWith(expect.anything(), tag);
+		expect(api.purgeResponses).not.toHaveBeenCalled();
 	});
 
 	it('refuses a role the plugin does not admit', async () => {
@@ -178,6 +188,7 @@ describe('cache flush', () => {
 		await expect(actions.flush(formEvent({ tag: 'posts' }))).rejects.toThrow('403');
 		expect(api.flushAll).not.toHaveBeenCalled();
 		expect(api.flushTag).not.toHaveBeenCalled();
+		expect(api.purgeResponses).not.toHaveBeenCalled();
 	});
 
 	it("relays the plugin's refusal", async () => {

@@ -5,7 +5,7 @@ import { sessionTenant } from '#lib/server/session-refresh.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
-import { flushAll, flushTag, listEntries, listRules, tagsOf, type CacheEntry } from '#lib/api/cache.ts';
+import { flushAll, flushTag, listEntries, listRules, purgeResponses, tagIsSound, tagsOf, type CacheEntry } from '#lib/api/cache.ts';
 import { type Gate, GATE_OK, section } from '#lib/api/gate.ts';
 import { pageOf, pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
@@ -93,10 +93,12 @@ export const actions: Actions = {
 			const client = authedClient(event);
 			const form = await event.request.formData();
 			const tag = String(form.get('tag') ?? '').trim();
-			// Each tag belongs to one tenant: a bare tag names the caller's own
-			// responses, and the plugin refuses a tag that names another tenant.
+			// Each tag belongs to one tenant. A rule's tag names the caller's own
+			// responses, and only the purge evicts them on engines up to 0.70.0. A
+			// stored tag ends in its tenant, and the plugin refuses another's.
 			try {
-				if (tag) await flushTag(client, tag);
+				if (tagIsSound(tag)) await purgeResponses(client, tag);
+				else if (tag) await flushTag(client, tag);
 				else await flushAll(client);
 			} catch (err) {
 				return actionFailure(err, 'Could not flush the cache. Try again.', 400, 'Check whether the cache was flushed, then try again.');
