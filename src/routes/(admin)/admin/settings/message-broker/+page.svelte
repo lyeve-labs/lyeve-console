@@ -135,7 +135,10 @@
 			{/if}
 		</div>
 		<p class="text-xs text-muted">
-			Counted since the engine last started or the broker settings last changed.
+			Counted since the engine last started or last connected with new broker settings.
+			{#if outbox?.enabled}
+				Waiting and lost events are current outbox counts, which neither of these resets.
+			{/if}
 			{#if !broker}
 				With no broker set, Published counts events that were discarded.
 			{:else if rate !== null}

@@ -98,7 +98,18 @@ describe('what the numbers mean', () => {
 	// today's number to yesterday's needs to know which it is.
 	it('says that a restart or a change of broker starts the counters again', () => {
 		const { container } = render(BrokerPage, { props: props() });
-		expect(said(container)).toContain('Counted since the engine last started or the broker settings last changed.');
+		expect(said(container)).toContain('Counted since the engine last started or last connected with new broker settings.');
+	});
+
+	// The outbox figures come from a table, so a restart leaves them standing.
+	it('keeps the outbox figures out of what a reset clears', () => {
+		const outbox = 'Waiting and lost events are current outbox counts, which neither of these resets.';
+		const { container } = render(BrokerPage, {
+			props: props({ status: status({ published: 0, outbox: { enabled: true, available: true, pending: 0, dead: 2 } }) }),
+		});
+		expect(said(container)).toContain(outbox);
+		cleanup();
+		expect(said(render(BrokerPage, { props: props() }).container)).not.toContain(outbox);
 	});
 
 	it.each([true, false])('gives refused attempts no other window in the alert, outbox counts available: %s', (available) => {
