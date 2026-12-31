@@ -2,8 +2,8 @@
 	import { Button, Input, Modal, toast } from '@lyeve-labs/ui-kit';
 	import type { Schema } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const renameEdits = unsavedEdits();
@@ -45,7 +45,7 @@
 				onrenamed(from, stored);
 				open = false;
 				toast.success(`Renamed ${from} to ${stored.name}`);
-				await refreshAll();
+				await reloadIfServed();
 			} else if (result.type === 'failure') {
 				renameError = String((result.data as { error?: string })?.error ?? 'Could not rename the content type. Try again.');
 			}

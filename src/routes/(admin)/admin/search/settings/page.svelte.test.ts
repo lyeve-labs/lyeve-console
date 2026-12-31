@@ -15,8 +15,12 @@ vi.mock('$app/forms', () => ({
 
 import SettingsPage from './+page.svelte';
 import { outlineSkips } from '#lib/test-outline.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 type After = (o: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
 
@@ -359,6 +363,7 @@ describe('What visitors can find', () => {
 	});
 
 	it('leaves the focus in a drawer opened while the page reads its data again', async () => {
+		pageServed(true);
 		page(two(), null, { schemas: ok([BLOG, NEWS]) });
 		await open('blog');
 		const saved = await send(document.querySelector('form[action="?/publicRule"]') as HTMLFormElement);

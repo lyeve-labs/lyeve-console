@@ -43,6 +43,7 @@ import AdminLayout from './+layout.svelte';
 import { licensingOf, NO_LICENSING } from '#lib/api/license.ts';
 import EmptyChildren from './layout-empty-children.test.svelte';
 import UnderRoot from './layout-under-root.test.svelte';
+import FormChild from './layout-form-child.test.svelte';
 import FocusChild from './layout-focus-child.test.svelte';
 import AssistantChild from './layout-assistant-child.test.svelte';
 
@@ -555,6 +556,47 @@ describe('admin shell plugin gate', () => {
 		expect(screen.queryByTestId('page')).toBeNull();
 		expect(screen.getByTestId('not-running').dataset.state).toBe('unexplained');
 		expect(screen.getByRole('heading', { name: 'Search', level: 1 })).toBeTruthy();
+	});
+
+	describe('on a reload that finds the plugin stopped', () => {
+		const serving = { state: 'named', running: ['flow', 'search'], withheld: [] };
+		const props = (plugins: unknown) => ({ data: { user: { email: 'a@b.c', roles: SUPER }, plugins }, children: FormChild }) as never;
+		const frames = async () => {
+			for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+		};
+
+		async function reloadedAfter(typed: string) {
+			setViewport(false);
+			state.page.url = new URL('http://localhost/admin/flows');
+			const view = render(AdminLayout, { props: props(serving) });
+			await frames();
+			await fireEvent.input(screen.getByLabelText('Name'), { target: { value: typed } });
+			await view.rerender(props(kernel));
+			return view;
+		}
+
+		it('keeps the page and the text typed in it, and says the page is gone', async () => {
+			const view = await reloadedAfter('Orders');
+			expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Orders');
+			const banner = screen.getByText(/This page is no longer available/);
+			expect(banner.textContent, 'a lost answer may have been a save').not.toMatch(/saved|still here/);
+			await view.rerender(props({ ...kernel }));
+			expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Orders');
+		});
+
+		it('shows why in place of a page with nothing typed', async () => {
+			await reloadedAfter('');
+			expect(screen.queryByTestId('page-form')).toBeNull();
+			expect(screen.getByTestId('not-running').dataset.plugin).toBe('flow');
+		});
+
+		it('shows why on the next page, whatever the last one held', async () => {
+			const view = await reloadedAfter('Orders');
+			state.page.url = new URL('http://localhost/admin/search');
+			await view.rerender(props({ ...kernel }));
+			expect(screen.queryByTestId('page-form')).toBeNull();
+			expect(screen.getByTestId('not-running').dataset.plugin).toBe('search');
+		});
 	});
 
 	it('heads the reason one level under the page title', async () => {

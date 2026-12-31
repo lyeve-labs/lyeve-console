@@ -225,3 +225,24 @@ describe('deleting a destination', () => {
 		expect(engine.delete).not.toHaveBeenCalled();
 	});
 });
+
+describe('a destination whose save got no answer', () => {
+	const said = async (fields: Record<string, string>) => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		engine.put.mockRejectedValue(new TypeError('fetch failed'));
+		return ((await actions.save(actionEvent({ name: 'Hook', enabled: 'true', max_attempts: '1', backoff_seconds: '0', ...fields }))) as Failure).data.error;
+	};
+
+	it.each([
+		['a new webhook', { type: 'webhook', config_url: 'https://hooks.example.com/a' }],
+		['a new secret', { id: 'p1', type: 'webhook', rotate_secret: 'true' }],
+	])('says how to get another signing secret after %s', async (_what, fields) => {
+		expect(await said(fields)).toBe(
+			'Check whether your change was saved, then try again. If it was saved, edit the destination and select Make a new signing secret. The first one cannot be shown again.',
+		);
+	});
+
+	it('says nothing of a secret for an edit that makes none', async () => {
+		expect(await said({ id: 'p1', type: 'webhook' })).toBe('Check whether your change was saved, then try again.');
+	});
+});

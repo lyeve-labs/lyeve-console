@@ -206,3 +206,14 @@ describe('variables search', () => {
 		expect(queryByRole('link', { name: 'Clear' })).toBeNull();
 	});
 });
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup([]);
+		await fireEvent.click(getAllByRole('button', { name: /new variable/i })[0]);
+		await fireEvent.input(getByLabelText('Value'), { target: { value: 'typed' } });
+		await rerender({ data: { variables: [], locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText('Value') as HTMLInputElement).value).toBe('typed');
+	});
+});

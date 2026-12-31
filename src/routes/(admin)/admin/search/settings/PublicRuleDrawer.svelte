@@ -11,7 +11,6 @@
 		Textarea,
 	} from '@lyeve-labs/ui-kit';
 	import { tick } from 'svelte';
-	import { refreshAll } from '$app/navigation';
 	import type { Schema } from '@lyeve-labs/client';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -20,7 +19,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import { MAX_CONDITIONS, valuesText, type PublicRule } from '#lib/api/public-search.ts';
 	import type { Refusal } from '#lib/api/refusal.ts';
-	import { tracked } from '#lib/forms.svelte.ts';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	/** The rule of one public content type, opened through `edit`. */
@@ -162,7 +161,7 @@
 			}
 			// Applying a success moves the focus to the body. The data is read
 			// first, because the reader can open another drawer in that time.
-			await refreshAll();
+			await reloadIfServed();
 			const focus = stillOpen && !open ? opener : document.activeElement;
 			await update({ reset: false, refreshAll: false });
 			if (focus instanceof HTMLElement) focus.focus();

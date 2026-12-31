@@ -130,8 +130,7 @@ const review = {
 	stages: [{ stage_id: 's1', stage_name: 'Copy edit', sla_duration_seconds: 3600, entry_time: '', exit_time: null, exceeded: false, over_seconds: 0 }],
 	definitions: [],
 	userId: 'u1',
-	unavailable: false,
-	forbidden: false,
+	gate: null,
 };
 
 describe('content entry editor, review bar', () => {

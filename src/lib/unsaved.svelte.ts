@@ -81,6 +81,14 @@ function edited(): boolean {
 	return false;
 }
 
+/** What each page guard and each open drawer or dialog says about its own edits. */
+const holders = new Set<() => boolean>();
+
+/** Whether anything on the page holds edits nobody saved, a drawer's form included. */
+export function holdsEdits(): boolean {
+	return edited() || [...holders].some((holds) => holds());
+}
+
 function discard(): Promise<boolean> {
 	return confirm('Discard your unsaved changes?', 'They have not been saved. Save first to keep them.', { confirmLabel: 'Discard' });
 }
@@ -141,6 +149,13 @@ export function guardUnsaved({ dirty = () => false, ask = discard }: { dirty?: (
 	});
 
 	$effect(() => {
+		holders.add(dirty);
+		return () => {
+			holders.delete(dirty);
+		};
+	});
+
+	$effect(() => {
 		const unload = (e: BeforeUnloadEvent) => {
 			if (!leaving && holding()) e.preventDefault();
 		};
@@ -198,6 +213,7 @@ export function unsavedEdits() {
 		dirty = held;
 	};
 
+	const holds = () => dirty;
 	const form: Attachment<HTMLFormElement> = (node) => {
 		const take = () => {
 			if (!forms.has(node)) return;
@@ -205,6 +221,7 @@ export function unsavedEdits() {
 			read();
 		};
 		forms.set(node, null);
+		holders.add(holds);
 		panels.set(node, take);
 		// Read once the controls have drawn, as settle does for a page.
 		const opened = requestAnimationFrame(take);
@@ -231,6 +248,7 @@ export function unsavedEdits() {
 			document.removeEventListener('keyup', soon, true);
 			node.removeEventListener('reset', soon);
 			forms.delete(node);
+			if (forms.size === 0) holders.delete(holds);
 			panels.delete(node);
 			read();
 		};

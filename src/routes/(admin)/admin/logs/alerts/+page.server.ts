@@ -6,7 +6,7 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { GATE_OK, gateOf, type Gate } from '#lib/api/gate.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
-import { channelsFrom } from '#lib/api/alert-channels.ts';
+import { channelsFrom, channelsUnconfirmed } from '#lib/api/alert-channels.ts';
 import {
 	LOG_ALERT_LEVELS,
 	LOG_RULE_NOT_FOUND,
@@ -88,7 +88,7 @@ export const actions: Actions = {
 				: await createLogAlertRule(client, parsed.rule);
 		} catch (err) {
 			if (errorCodeOf(err) === LOG_RULE_NOT_FOUND) return fail(404, { error: RULE_GONE });
-			const failed = actionFailure(err, 'Could not save the rule. Try again.');
+			const failed = actionFailure(err, 'Could not save the rule. Try again.', 400, channelsUnconfirmed(parsed.rule.channels));
 			return fail(failed.status, { ...failed.data, drawer: true });
 		}
 		// The write that sets a new webhook URL answers its signing secret once.

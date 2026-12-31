@@ -403,111 +403,6 @@
 			/>
 		{/if}
 	</PageShell>
-
-	<!-- A drawer's own failure, first in its form: the sentence, where the
-	     feature is turned on when the plugin refused it, and each problem the
-	     plugin found in the definition. -->
-	{#snippet drawerFailure(f: Failure | null)}
-		<!-- A failure that concerns one field is drawn at that field, and the top
-		     of the form counts it. -->
-		<FormErrors message={f?.field ? undefined : f?.error} fields={f?.field ? { [f.field]: f.error } : {}} />
-		{#if f?.refusal}
-			{@const link = openableLink(f.refusal.upgradeUrl)}
-			{#if link}
-				<InlineUpgradeLink {link} raises={f.refusal.limit !== null} standalone />
-			{/if}
-		{/if}
-		{#if f && f.errors.length > 0}
-			<ul class="list-disc pl-5" aria-label="Problems in the definition">
-				{#each f.errors as err (`${err.node_id ?? ''}${err.path}${err.message}`)}
-					<li class="font-mono text-xs text-danger">{err.node_id ? `${err.node_id} ` : ''}{err.path}: {err.message}</li>
-				{/each}
-			</ul>
-		{/if}
-	{/snippet}
-
-	<!-- The drawer asks for a name and derives the slug, and nothing else. A
-	     template is a question for a reader who has a canvas to put it on, so
-	     the editor asks it, from its empty state, beside the palette and the
-	     import. -->
-	<Drawer dirty={createEdits.dirty} bind:open={showCreate} title="New flow">
-		<form {@attach createEdits.form} method="POST" action="?/create" id="flow-create-form" use:enhance={submit1.enhance} class="flex flex-col gap-4">
-			{@render drawerFailure(createFailure)}
-			<Input
-				id="create-name"
-				name="name"
-				label="Name"
-				value={createName}
-				oninput={onNameInput}
-				placeholder="Orders with shipments"
-				required
-			/>
-			<Input
-				id="create-slug"
-				name="slug"
-				label="Slug"
-				hint="Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter."
-				error={createFailure?.field === 'slug' ? createFailure.error : undefined}
-				bind:value={createSlug}
-				oninput={() => (slugTouched = true)}
-				required
-			/>
-		</form>
-		{#snippet footer()}
-			<Button variant="secondary" onclick={() => (showCreate = false)}>Cancel</Button>
-			<Button variant="primary" type="submit" form="flow-create-form" loading={submit1.pending}>Create</Button>
-		{/snippet}
-	</Drawer>
-
-	<Drawer dirty={importEdits.dirty} bind:open={showImport} title="Import a flow">
-		<form {@attach importEdits.form}
-			method="POST"
-			action="?/import"
-			id="flow-import-form"
-			enctype="multipart/form-data"
-			use:enhance={submit2.enhance}
-			class="flex flex-col gap-4"
-		>
-			{@render drawerFailure(importFailure)}
-			<FileInput
-				id="import-file"
-				name="file"
-				label="Definition file"
-				accept=".json,.yaml,.yml,application/json,application/yaml"
-				hint="JSON or YAML, as exported from a flow."
-			/>
-			<Textarea
-				id="import-text"
-				name="text"
-				label="Or paste the definition"
-				rows={8}
-				placeholder={'version: 1\nname: Orders with shipments'}
-				mono
-			/>
-			<RadioGroup name="mode" label="Mode" options={MODES} bind:value={importMode} />
-			{#if importMode === 'replace'}
-				<Input id="import-slug" name="slug" label="Slug of the flow to replace" bind:value={importSlug} required />
-			{:else}
-				<Input
-					id="import-slug"
-					name="slug"
-					label="Slug"
-					hint="Leave empty to use the slug in the definition."
-					error={importFailure?.field === 'slug' ? importFailure.error : undefined}
-					bind:value={importSlug}
-				/>
-				{#if importFailure?.field === 'slug'}
-					<div>
-						<Button variant="secondary" size="sm" onclick={() => (importMode = 'replace')}>Replace that flow's draft</Button>
-					</div>
-				{/if}
-			{/if}
-		</form>
-		{#snippet footer()}
-			<Button variant="secondary" onclick={() => (showImport = false)}>Cancel</Button>
-			<Button variant="primary" type="submit" form="flow-import-form" loading={submit2.pending}>Import</Button>
-		{/snippet}
-	</Drawer>
 {:else}
 	<PageShell title="Flows" width="wide">
 		<NotEnabled
@@ -516,3 +411,110 @@
 		/>
 	</PageShell>
 {/if}
+
+<!-- The drawers sit outside the gate, so a reload that finds the plugin
+     refusing keeps an open one and the text typed in it. -->
+<!-- A drawer's own failure, first in its form: the sentence, where the
+     feature is turned on when the plugin refused it, and each problem the
+     plugin found in the definition. -->
+{#snippet drawerFailure(f: Failure | null)}
+	<!-- A failure that concerns one field is drawn at that field, and the top
+	     of the form counts it. -->
+	<FormErrors message={f?.field ? undefined : f?.error} fields={f?.field ? { [f.field]: f.error } : {}} />
+	{#if f?.refusal}
+		{@const link = openableLink(f.refusal.upgradeUrl)}
+		{#if link}
+			<InlineUpgradeLink {link} raises={f.refusal.limit !== null} standalone />
+		{/if}
+	{/if}
+	{#if f && f.errors.length > 0}
+		<ul class="list-disc pl-5" aria-label="Problems in the definition">
+			{#each f.errors as err (`${err.node_id ?? ''}${err.path}${err.message}`)}
+				<li class="font-mono text-xs text-danger">{err.node_id ? `${err.node_id} ` : ''}{err.path}: {err.message}</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+<!-- The drawer asks for a name and derives the slug, and nothing else. A
+     template is a question for a reader who has a canvas to put it on, so
+     the editor asks it, from its empty state, beside the palette and the
+     import. -->
+<Drawer dirty={createEdits.dirty} bind:open={showCreate} title="New flow">
+	<form {@attach createEdits.form} method="POST" action="?/create" id="flow-create-form" use:enhance={submit1.enhance} class="flex flex-col gap-4">
+		{@render drawerFailure(createFailure)}
+		<Input
+			id="create-name"
+			name="name"
+			label="Name"
+			value={createName}
+			oninput={onNameInput}
+			placeholder="Orders with shipments"
+			required
+		/>
+		<Input
+			id="create-slug"
+			name="slug"
+			label="Slug"
+			hint="Used in the flow URL. Use lower case letters, digits, hyphens and underscores, starting with a letter."
+			error={createFailure?.field === 'slug' ? createFailure.error : undefined}
+			bind:value={createSlug}
+			oninput={() => (slugTouched = true)}
+			required
+		/>
+	</form>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={() => (showCreate = false)}>Cancel</Button>
+		<Button variant="primary" type="submit" form="flow-create-form" loading={submit1.pending}>Create</Button>
+	{/snippet}
+</Drawer>
+
+<Drawer dirty={importEdits.dirty} bind:open={showImport} title="Import a flow">
+	<form {@attach importEdits.form}
+		method="POST"
+		action="?/import"
+		id="flow-import-form"
+		enctype="multipart/form-data"
+		use:enhance={submit2.enhance}
+		class="flex flex-col gap-4"
+	>
+		{@render drawerFailure(importFailure)}
+		<FileInput
+			id="import-file"
+			name="file"
+			label="Definition file"
+			accept=".json,.yaml,.yml,application/json,application/yaml"
+			hint="JSON or YAML, as exported from a flow."
+		/>
+		<Textarea
+			id="import-text"
+			name="text"
+			label="Or paste the definition"
+			rows={8}
+			placeholder={'version: 1\nname: Orders with shipments'}
+			mono
+		/>
+		<RadioGroup name="mode" label="Mode" options={MODES} bind:value={importMode} />
+		{#if importMode === 'replace'}
+			<Input id="import-slug" name="slug" label="Slug of the flow to replace" bind:value={importSlug} required />
+		{:else}
+			<Input
+				id="import-slug"
+				name="slug"
+				label="Slug"
+				hint="Leave empty to use the slug in the definition."
+				error={importFailure?.field === 'slug' ? importFailure.error : undefined}
+				bind:value={importSlug}
+			/>
+			{#if importFailure?.field === 'slug'}
+				<div>
+					<Button variant="secondary" size="sm" onclick={() => (importMode = 'replace')}>Replace that flow's draft</Button>
+				</div>
+			{/if}
+		{/if}
+	</form>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={() => (showImport = false)}>Cancel</Button>
+		<Button variant="primary" type="submit" form="flow-import-form" loading={submit2.pending}>Import</Button>
+	{/snippet}
+</Drawer>

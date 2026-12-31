@@ -16,8 +16,12 @@ const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import ImportDrawer from './ImportDrawer.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
 	forms.handlers.clear();
 	nav.refreshAll.mockClear();
@@ -139,6 +143,7 @@ describe('ImportDrawer', () => {
 	});
 
 	it('closes and reloads once the import ran', async () => {
+		pageServed(true);
 		setup();
 		await answer({ type: 'success', data: { ...plan, applied: true } });
 		expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();

@@ -100,6 +100,12 @@
 	}
 
 	let open = $state(initiallyOpen());
+	// An open drawer stays when a reload finds the plugin refusing. A page that
+	// was never served draws none.
+	let served = $state(false);
+	$effect.pre(() => {
+		if (data.gate.state === 'ok') served = true;
+	});
 	let held = $state<Held>(nextHeld(null, initialDrawer()));
 	let codeInput = $state(initialDrawer()?.code ?? '');
 	let secret = $state('');
@@ -397,7 +403,7 @@
 	{/if}
 </PageShell>
 
-{#if data.gate.state === 'ok'}
+{#if data.gate.state === 'ok' || (served && open)}
 <Drawer dirty={drawerEdits.dirty} bind:open title="Approve a connection" onclose={close}>
 	<div class="flex flex-col gap-5">
 		<p class="text-sm text-muted">

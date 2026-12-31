@@ -40,6 +40,7 @@
 	import { accentStyle } from '#lib/api/customization.ts';
 	import { provideShell } from '#lib/shell.svelte.ts';
 	import { provideInstance } from '#lib/instance.svelte.ts';
+	import { holdsEdits } from '#lib/unsaved.svelte.ts';
 	import { hasLicenseModule } from '#lib/entitlements.ts';
 	import { PLUGIN } from '#lib/plugin-names.ts';
 	import { notRunning, runs, whyNotRunning, UNNAMED } from '#lib/plugins.ts';
@@ -97,6 +98,16 @@
 			title: pageLabel(page.url.pathname) ?? plugin,
 			reason: whyNotRunning(plugin, plugins, data.pluginStatus),
 		};
+	});
+	// A page reads its data again after a write that failed, and the plugin can
+	// have stopped since. The page then stays while something on it holds
+	// edits, because the notice in its place would take an open drawer and the
+	// text typed in it. The next page, and a reload with nothing to lose, get
+	// the notice.
+	let drawn = '';
+	const keptPage = $derived(!!gated && untrack(() => drawn === page.url.pathname && holdsEdits()));
+	$effect(() => {
+		drawn = gated && !keptPage ? '' : page.url.pathname;
 	});
 	const section = $derived(adminSection(page.url.pathname, navItems, appName(brand)));
 
@@ -381,12 +392,17 @@
 			{couldNotLoad('the list of running plugins')} The sidebar shows only the built-in pages. Reload the page to try again.
 		</Banner>
 	{/if}
-	{#if gated}
+	{#if gated && !keptPage}
 		<PageShell title={gated.title} width="wide">
 			<NotRunning level={2} title={gated.title} plugin={gated.plugin} reason={gated.reason} {operator} />
 		</PageShell>
 	{:else}
 		<ConfirmFallback />
+		{#if gated}
+			<Banner tone="warn">
+				This page is no longer available. Copy any text you still need before you leave.
+			</Banner>
+		{/if}
 		{@render children()}
 	{/if}
 </AppShell>

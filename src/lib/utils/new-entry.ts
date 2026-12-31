@@ -49,6 +49,11 @@ function disambiguator(): string {
 	return Math.random().toString(36).slice(2, 8).padEnd(6, '0');
 }
 
+/** The slug the operator typed, or nothing when the form has none. */
+export function authoredSlug(data: Record<string, unknown>): string {
+	return typeof data.slug === 'string' ? data.slug.trim() : '';
+}
+
 /**
  * Name a new entry the way the listing will label it.
  *
@@ -61,18 +66,22 @@ function disambiguator(): string {
  * A schema that offers no name at all still creates. The store requires a
  * title, so the fallback is the string the listing already prints for an entry
  * it cannot name, and the product says one thing in both places.
+ *
+ * `sent` is the slug the form derived itself. It stands in for a new one, so a
+ * create sent again after a lost answer meets the entry the first one made.
  */
 export function entryIdentity(
 	data: Record<string, unknown>,
 	fields: readonly SchemaField[],
+	sent = '',
 ): EntryIdentity {
 	const named = entryTitle({ id: '', data }, fields);
 	const title = named.source === 'none' ? UNTITLED : named.label;
 
 	// A slug the operator typed is theirs, including its collisions: the field
 	// is on the form and the conflict message names it, so they can fix it.
-	const authored = typeof data.slug === 'string' ? data.slug.trim() : '';
-	if (authored) return { title, slug: authored };
+	const slug = authoredSlug(data) || sent;
+	if (slug) return { title, slug };
 
 	const stem = slugify(title) || 'entry';
 	return { title, slug: `${stem}-${disambiguator()}` };

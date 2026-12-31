@@ -61,3 +61,27 @@ describe('job failure alerts', () => {
 		expect(engine.put.mock.calls[0][1]).toMatchObject({ alerts: { slack_url: 'https://hooks.slack.com/...1a2b' } });
 	});
 });
+
+describe('a job write whose answer was lost', () => {
+	const lost = 'Check whether your change was saved, then try again.';
+	const webhook = { ...job, id: 'j1', alert_webhook_url: 'https://hooks.example.com/cron' };
+
+	it.each(['create', 'update'] as const)('says how to get another signing secret after a %s that set a webhook', async (action) => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		engine.put.mockRejectedValue(new TypeError('fetch failed'));
+		const out = (await actions[action](event(webhook))) as Failure;
+		expect(out.data).toEqual({
+			action,
+			error: `${lost} If it was saved, remove the webhook URL, save, then add it again to get a new signing secret. The first one cannot be shown again.`,
+		});
+	});
+
+	it.each([
+		['no webhook', {}],
+		['the webhook it had', { alerts_stored: 'true', alert_webhook_url: 'https://hooks.example.com/...cron' }],
+	])('says nothing of a secret for a job that keeps %s', async (_what, fields) => {
+		engine.put.mockRejectedValue(new ApiError(503, 'down', {}));
+		const out = (await actions.update(event({ ...job, id: 'j1', ...fields }))) as Failure;
+		expect(out.data.error).toBe(lost);
+	});
+});

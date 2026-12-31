@@ -23,7 +23,6 @@
 	import type { KeysLeft } from './+page.server';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -34,7 +33,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
-	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, fieldErrors, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { MEMBER_ROLE, ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
 	import { DELETE_DETAIL, accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
@@ -243,7 +242,7 @@
 			if (result.type === 'success') {
 				passwordOpen = false;
 				newPassword = '';
-				await refreshAll();
+				await reloadIfServed();
 				const saved = result.data as { passkeysRemoved?: number } | undefined;
 				const removed = passkeysRemovedText(saved?.passkeysRemoved);
 				toast.success(`Password set for ${subject}. Their sessions have ended.${removed ? ` ${removed}` : ''}`);
@@ -263,7 +262,7 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
-				await refreshAll();
+				await reloadIfServed();
 				toast.success(
 					created
 						? accountCreatedText(subject, page.url.origin, chosenTenant)

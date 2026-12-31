@@ -15,8 +15,12 @@ const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import RenameModal from './RenameModal.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
 	forms.handlers.clear();
 	nav.refreshAll.mockClear();
@@ -60,6 +64,7 @@ describe('RenameModal', () => {
 	});
 
 	it('hands the stored schema back, closes and reloads', async () => {
+		pageServed(true);
 		const { show, onrenamed } = setup();
 		show();
 		const stored = { name: 'articles', display_name: 'Posts', fields: [] };
@@ -67,6 +72,15 @@ describe('RenameModal', () => {
 		expect(onrenamed).toHaveBeenCalledWith('posts', stored);
 		expect(screen.queryByRole('dialog', { name: 'Rename posts' })).toBeNull();
 		expect(nav.refreshAll).toHaveBeenCalled();
+	});
+
+	it('leaves the page as it is when the engine went away after the rename', async () => {
+		pageServed(false);
+		const { show, onrenamed } = setup();
+		show();
+		await answer({ type: 'success', data: { from: 'posts', saved: { name: 'articles', display_name: 'Posts', fields: [] } } });
+		expect(onrenamed).toHaveBeenCalled();
+		expect(nav.refreshAll, 'the error page would replace the page').not.toHaveBeenCalled();
 	});
 
 	it('shows the refusal on the field and stays open', async () => {

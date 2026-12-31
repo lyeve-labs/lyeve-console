@@ -80,6 +80,33 @@ describe('the job drawer', () => {
 		expect(dialog.textContent).toContain('Edit Nightly purge');
 	});
 
+	it.each([
+		['a new job', '?new=1', { openNew: true }],
+		['a linked job', '?edit=j1', { openJob: job }],
+	])('keeps what was typed for %s when the list is read again', async (_what, query, opens) => {
+		state.page.url = new URL(`http://localhost/admin/jobs${query}`);
+		const { container, rerender } = setup(opens);
+		const payload = () => container.querySelector('#job-payload') as HTMLTextAreaElement;
+		await fireEvent.input(payload(), { target: { value: '{"weeks": 2}' } });
+		const list = { jobs: { ok: true, value: [job] }, limit: 50, offset: 0, q: '', status: '', hasMore: false, openNew: false, openJob: null, entitlements };
+		// The first reload finds the engine refusing the list, the second reads it.
+		await rerender({ data: { ...list, jobs: { ok: false, gate: { state: 'busy' } } }, form: null } as never);
+		expect(payload().value).toBe('{"weeks": 2}');
+		await rerender({ data: { ...list, ...opens, ...('openJob' in opens ? { openJob: { ...job } } : {}) }, form: null } as never);
+		expect(payload().value).toBe('{"weeks": 2}');
+	});
+
+	it('leaves an open drawer alone when a reload can read the linked job at last', async () => {
+		state.page.url = new URL('http://localhost/admin/jobs?edit=j1');
+		const { container, getAllByRole, rerender } = setup({ openGate: { state: 'unavailable' } });
+		await fireEvent.click(getAllByRole('button', { name: /new job/i })[0]);
+		const name = () => container.querySelector('#job-name') as HTMLInputElement;
+		await fireEvent.input(name(), { target: { value: 'Typed job' } });
+		await rerender({ data: { jobs: { ok: true, value: [job] }, limit: 50, offset: 0, q: '', status: '', hasMore: false, openNew: false, openJob: job, entitlements }, form: null } as never);
+		expect(name().value).toBe('Typed job');
+		expect(container.querySelector('[role="dialog"]')?.textContent).toContain('New job');
+	});
+
 	it('opens empty when the address asks for a new job', () => {
 		state.page.url = new URL('http://localhost/admin/jobs?new=1');
 		const { container } = setup({ openNew: true });
@@ -132,6 +159,7 @@ describe('the job list toolbar', () => {
 
 describe('the job alert channels', () => {
 	const slack = (alertsLicensed: boolean | null) => {
+		state.page.url = new URL('http://localhost/admin/jobs?new=1');
 		const { container } = setup({ openNew: true, alertsLicensed });
 		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
 		return { locked: dialog.querySelector('[data-testid="alert-channels-locked"]') !== null, disabled: (dialog.querySelector('#job-alert-slack') as HTMLInputElement).disabled };
@@ -155,6 +183,7 @@ describe('the job alert channels', () => {
 				failure_threshold: 3,
 			},
 		};
+		state.page.url = new URL('http://localhost/admin/jobs?edit=j1');
 		const { container } = setup({ jobs: { ok: true, value: [alerting] }, openJob: alerting });
 		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
 		expect((dialog.querySelector('#job-alert-slack') as HTMLInputElement).value).toBe('https://hooks.slack.com/...1a2b');

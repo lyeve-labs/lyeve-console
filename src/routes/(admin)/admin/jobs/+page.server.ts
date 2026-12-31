@@ -4,6 +4,7 @@ import type { HttpClient } from '@lyeve-labs/client';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
+import { channelsUnconfirmed } from '#lib/api/alert-channels.ts';
 import { alertsFrom, type AlertConfig } from '#lib/api/cron-alerts.ts';
 import { section, type Gate, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
@@ -129,13 +130,13 @@ async function readJob(client: HttpClient, id: string): Promise<Section<Job>> {
 type JobAction = 'create' | 'update' | 'delete';
 
 /** A failed write, tagged with the action that failed. */
-function failed(action: JobAction, err: unknown, fallback: string) {
-	const out = actionFailure(err, fallback);
+function failed(action: JobAction, err: unknown, fallback: string, unconfirmed: string) {
+	const out = actionFailure(err, fallback, 400, unconfirmed);
 	return fail(out.status, { ...out.data, action });
 }
 
 /** The body both writes send, or the one sentence that stops them. */
-function jobBody(form: FormData): { body: Record<string, unknown> } | { error: string } {
+function jobBody(form: FormData): { body: Record<string, unknown>; unconfirmed: string } | { error: string } {
 	const body: Record<string, unknown> = {
 		name: String(form.get('name') ?? '').trim(),
 		description: String(form.get('description') ?? '').trim(),
@@ -162,7 +163,7 @@ function jobBody(form: FormData): { body: Record<string, unknown> } | { error: s
 	}
 	const alerts = alertsFrom(form);
 	if (alerts !== undefined) body.alerts = alerts;
-	return { body };
+	return { body, unconfirmed: channelsUnconfirmed(alerts) };
 }
 
 /** A job write's answer, which carries the webhook signing secret only once. */
@@ -186,7 +187,7 @@ export const actions: Actions = {
 		try {
 			saved = await client.post<SavedJob>('/api/admin/jobs', parsed.body);
 		} catch (err) {
-			return failed('create', err, 'Could not create the job. Try again.');
+			return failed('create', err, 'Could not create the job. Try again.', parsed.unconfirmed);
 		}
 		if (saved?.alert_signing_secret) return signingReveal(saved);
 		redirect(303, returnAddress(event.url, DRAWER_KEYS));
@@ -204,7 +205,7 @@ export const actions: Actions = {
 		try {
 			saved = await client.put<SavedJob>(`/api/admin/jobs/${encodeURIComponent(id)}`, parsed.body);
 		} catch (err) {
-			return failed('update', err, 'Could not save the job. Try again.');
+			return failed('update', err, 'Could not save the job. Try again.', parsed.unconfirmed);
 		}
 		if (saved?.alert_signing_secret) return signingReveal(saved);
 		redirect(303, returnAddress(event.url, DRAWER_KEYS));

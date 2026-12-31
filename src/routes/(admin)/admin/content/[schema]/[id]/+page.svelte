@@ -676,8 +676,7 @@
 					userId={data.review.userId}
 					people={data.review.people}
 					named={data.review.named}
-					unavailable={data.review.unavailable}
-					forbidden={data.review.forbidden}
+					gate={data.review.gate}
 					definitionsFailed={data.review.definitionsFailed}
 					error={reviewError?.message}
 					errorStatus={reviewError?.status}
