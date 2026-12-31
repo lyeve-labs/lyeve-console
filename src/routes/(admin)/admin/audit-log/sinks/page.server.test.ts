@@ -127,3 +127,18 @@ describe('deleting a destination', () => {
 		expect(engine.delete).not.toHaveBeenCalled();
 	});
 });
+
+describe('a destination whose create got no answer', () => {
+	const said = async (secret: Record<string, string>) => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		return ((await actions.create(event({ kind: 'https', name: 'S', url: 'https://s.example.com', ...secret }))) as Failure).data.error;
+	};
+
+	it('says how to replace the generated secret nobody saw', async () => {
+		expect(await said({})).toContain('edit it and enter a signing secret of your own');
+	});
+
+	it('says nothing of a secret the reader chose', async () => {
+		expect(await said({ secret: 'my-own' })).toBe('Check whether your change was saved, then try again.');
+	});
+});

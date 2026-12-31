@@ -30,7 +30,7 @@ import {
 	type ProbeLimits,
 } from '#lib/api/synthetic.ts';
 import { type Gate, GATE_OK, section, type Section } from '#lib/api/gate.ts';
-import { channelsFrom, hasChannels } from '#lib/api/alert-channels.ts';
+import { channelsFrom, channelsUnconfirmed, hasChannels } from '#lib/api/alert-channels.ts';
 
 /** What the notice channels drawer posts its fields under. */
 const CHANNEL_PREFIX = 'channel_';
@@ -364,7 +364,7 @@ export const actions: Actions = {
 		try {
 			saved = await putProbeChannels(authedClient(event), id, hasChannels(next) ? next : null);
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not save the notice channels. Try again.');
+			const failed = actionFailure(err, 'Could not save the notice channels. Try again.', 400, channelsUnconfirmed(next));
 			return fail(failed.status, { ...failed.data, channels: true });
 		}
 		return { channelsSaved: id, signingSecret: saved.webhook_signing_secret ?? '' };

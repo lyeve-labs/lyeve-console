@@ -49,7 +49,7 @@
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const submit = submitter(closeDrawer);
+	const submit = submitter(closeDrawer, { reloadOnFailure: true });
 
 	/*
 	 * The list is one page of the collection and the endpoint states no total, so
@@ -104,10 +104,17 @@
 	}
 
 	// The address can name the drawer, and the dashboard's alerts link to it
-	// that way.
+	// that way. Each address opens it once, so a reload of the list never
+	// replaces what the reader typed.
+	let openedFor = '';
 	$effect(() => {
-		if (data.openJob) openEdit(data.openJob);
-		else if (data.openNew) openCreate();
+		const { openJob, openNew } = data;
+		const address = DRAWER_KEYS.map((key) => page.url.searchParams.get(key) ?? '').join(' ').trim();
+		if (!address) openedFor = '';
+		if (address === openedFor || (!openJob && !openNew)) return;
+		openedFor = address;
+		if (openJob) openEdit(openJob);
+		else openCreate();
 	});
 
 	// The keys that open the drawer. Closing takes them out of the address, or

@@ -4,7 +4,7 @@ import { authedClient, requireRole } from '#lib/server/authz.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
-import { channelsFrom } from '#lib/api/alert-channels.ts';
+import { channelsFrom, channelsUnconfirmed } from '#lib/api/alert-channels.ts';
 import {
 	getAlertSettings,
 	listEvents,
@@ -58,18 +58,19 @@ export const actions: Actions = {
 			return fail(400, { error: 'Enter a minimum count of 1 or more errors, as a whole number.' });
 		}
 		if (zScore === 'invalid') return fail(400, { error: 'Enter a z-score above 0.' });
+		const channels = channelsFrom(form, SETTINGS_CHANNEL_PREFIX);
 		let saved: AlertSettings;
 		try {
 			// Every member is sent, so the write states the whole setting. A
 			// masked value sent back keeps what is stored, and an empty channels
 			// object removes every channel.
 			saved = await putAlertSettings(authedClient(event), {
-				channels: channelsFrom(form, SETTINGS_CHANNEL_PREFIX),
+				channels,
 				spike_min_count: minCount,
 				spike_z_score: zScore,
 			});
 		} catch (err) {
-			return actionFailure(err, 'Could not save the alert settings. Try again.');
+			return actionFailure(err, 'Could not save the alert settings. Try again.', 400, channelsUnconfirmed(channels));
 		}
 		return { saved: true, signingSecret: saved.webhook_signing_secret ?? '' };
 	},

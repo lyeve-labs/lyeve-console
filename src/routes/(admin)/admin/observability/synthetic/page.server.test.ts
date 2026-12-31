@@ -505,3 +505,11 @@ describe('acknowledging an alert', () => {
 		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
+
+describe('notice channels whose save got no answer', () => {
+	it('says how to get another signing secret when it set a webhook', async () => {
+		engine.put.mockRejectedValue(new TypeError('fetch failed'));
+		const out = (await actions.channels(actionEvent({ id: 'p1', channel_webhook_url: 'https://hooks.example.com/down' }))) as Failure;
+		expect(out.data.error).toContain('If it was saved, remove the webhook URL, save, then add it again to get a new signing secret.');
+	});
+});

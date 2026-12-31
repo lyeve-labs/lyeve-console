@@ -151,3 +151,11 @@ describe('deleting a rule and the cooldown', () => {
 		expect(body.thresholds).toHaveLength(2);
 	});
 });
+
+describe('a rule whose save got no answer', () => {
+	it('says how to get another signing secret when it set a webhook', async () => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		const out = (await actions.save(actionEvent({ ...RULE, channel_webhook_url: 'https://hooks.example.com/logs' }))) as Failure;
+		expect(out.data.error).toContain('If it was saved, remove the webhook URL, save, then add it again to get a new signing secret.');
+	});
+});

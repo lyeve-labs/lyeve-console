@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When the save of a webhook that gets a new signing secret has no answer, the page says how to get another secret. This covers failure alerts on jobs, probes, errors and log volume, analytics destinations and audit streaming. The Jobs list is read again as well, so a job that was stored shows before you send it a second time.
+- A drawer keeps what you typed when its plugin stopped, or its license ended, before you saved. Before, the page changed to a notice and the drawer closed with your text.
+- The review panel of an entry says when the engine is unavailable or the request rate was exceeded, and has a Try again button. Before, it said for every failure that the review plugin was not running.
+- Sending a new entry again after a first try that got no answer no longer stores it twice. The page says that the entry was already created and links to it.
 - The AI settings page refuses a transcript retention under 1h. Before, it saved and showed the shorter window, and transcripts were kept for 720h. When the environment or the configuration file sets a shorter window, the page shows the one in force.
 - Creating a synonym group for a term that already has one says so under the term and tells you what to do. Before, the drawer read "failed to create synonym".
 - Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a full tag as the table shows it needs an engine newer than 0.70.0.

@@ -113,3 +113,11 @@ describe('saving spike alerts', () => {
 		expect(out).toEqual({ saved: true, signingSecret: 's'.repeat(64) });
 	});
 });
+
+describe('alert settings whose save got no answer', () => {
+	it('says how to get another signing secret when it set a webhook', async () => {
+		engine.put.mockRejectedValue(new TypeError('fetch failed'));
+		const out = (await actions.save(actionEvent({ channel_webhook_url: 'https://hooks.example.com/errors' }))) as Failure;
+		expect(out.data.error).toContain('If it was saved, remove the webhook URL, save, then add it again to get a new signing secret.');
+	});
+});
