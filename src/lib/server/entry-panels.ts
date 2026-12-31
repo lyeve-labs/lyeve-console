@@ -60,9 +60,8 @@ export async function loadLocalization(
  * What the review bar renders, or null when the review plugin does not run.
  *
  * Without it the routes are 404 and a bar over them would offer actions that
- * cannot land. The assignment read is a 404 for an entry under no review and a 403
- * for a caller the permission rules refuse, and the two are told apart: one
- * is a bar that can start a review, the other is a bar that says so.
+ * cannot land. The assignment read is a 404 for an entry under no review, whose
+ * bar can start one. Any other failure keeps the bar and its reason.
  */
 export type EntryReview = {
 	assignment: ReviewAssignment | null;
@@ -75,8 +74,8 @@ export type EntryReview = {
 	people: Person[];
 	/** Every account the directory names, so an assignee outside the tenant still reads by email. */
 	named: Person[];
-	unavailable: boolean;
-	forbidden: boolean;
+	/** Why the review was not read, or null when it was. */
+	gate: Gate | null;
 	/** The definitions read failed, so the bar cannot offer to start a review. */
 	definitionsFailed: boolean;
 };
@@ -89,8 +88,7 @@ const REVIEW_NONE = (userId: string): EntryReview => ({
 	userId,
 	people: [],
 	named: [],
-	unavailable: false,
-	forbidden: false,
+	gate: null,
 	definitionsFailed: false,
 });
 
@@ -129,10 +127,7 @@ export async function loadReview(
 			const read = await definitions;
 			return { ...base, definitions: read.items, definitionsFailed: read.failed };
 		}
-		if (err instanceof ApiError && err.status === 403) {
-			return { ...base, forbidden: true };
-		}
-		return { ...base, unavailable: true };
+		return { ...base, gate: gateOf(err, couldNotLoad('the review')) };
 	}
 }
 

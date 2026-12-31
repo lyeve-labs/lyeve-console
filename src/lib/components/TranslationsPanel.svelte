@@ -2,7 +2,7 @@
 	import { Alert, Badge, Button, Card, Label, SectionHeading, Tabs, type StatusTone } from '@lyeve-labs/ui-kit';
 	import type { SchemaField } from '@lyeve-labs/client';
 	import { enhance } from '#lib/enhance.ts';
-	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
+	import { tracked } from '#lib/forms.svelte.ts';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
@@ -17,8 +17,7 @@
 		type TranslationStatus,
 	} from '#lib/api/localization.ts';
 	import type { Gate } from '#lib/api/gate.ts';
-	import { BUSY, OUTAGE, outageFor } from '#lib/outage.ts';
-	import GateNotice from './GateNotice.svelte';
+	import PanelGate from './PanelGate.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import FieldCell from './FieldCell.svelte';
 	import { ICON } from '#lib/icon.ts';
@@ -144,24 +143,6 @@
 		if (!gate && !targets.includes(draft.active)) draft.active = firstTab();
 	});
 
-	// The states a second read can clear. The notice every page shares retries
-	// with a link, and following one asks to discard the text typed here.
-	const retry = $derived.by(() => {
-		if (gate?.state === 'unavailable') return { tone: 'warn' as const, title: OUTAGE.title, body: outageFor('translations did not load') };
-		if (gate?.state === 'busy') return { tone: 'warn' as const, title: BUSY.title, body: BUSY.body };
-		if (gate?.state === 'error') return { tone: 'danger' as const, title: undefined, body: gate.message };
-		return null;
-	});
-	let retrying = $state(false);
-	async function readAgain() {
-		retrying = true;
-		try {
-			await reloadIfServed();
-		} finally {
-			retrying = false;
-		}
-	}
-
 	function current(locale: string): Translation | undefined {
 		return byLocale.get(locale);
 	}
@@ -255,20 +236,11 @@
 
 	<div class="flex flex-col gap-4" data-testid="translations-panel">
 		{#if gate}
-			{#if retry}
-				<Alert tone={retry.tone} title={retry.title}>
-					<p>{retry.body}</p>
-					<div class="mt-3">
-						<Button variant="secondary" size="sm" type="button" loading={retrying} onclick={readAgain}>{OUTAGE.action}</Button>
-					</div>
-				</Alert>
-			{:else}
-				<GateNotice
-					{gate}
-					title="Translations"
-					absent="The localization plugin is not running on this engine, so translations are not available."
-				/>
-			{/if}
+			<PanelGate
+				{gate}
+				title="Translations"
+				absent="The localization plugin is not running on this engine, so translations are not available."
+			/>
 			{#if dirty}
 				<p class="text-sm text-muted">The text you typed is kept on this page, but it has not been saved.</p>
 			{/if}

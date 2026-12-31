@@ -19,6 +19,8 @@
 	import { ICON } from '#lib/icon.ts';
 	import { actionWithQuery } from '#lib/back.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
+	import type { Gate } from '#lib/api/gate.ts';
+	import PanelGate from './PanelGate.svelte';
 
 	let {
 		entryId,
@@ -29,8 +31,7 @@
 		userId = '',
 		people = [],
 		named = [],
-		unavailable = false,
-		forbidden = false,
+		gate = null,
 		definitionsFailed = false,
 		error = null,
 		errorStatus = 0,
@@ -54,10 +55,8 @@
 		people?: { id: string; email: string }[];
 		/** Other accounts an assignee may be, so an older assignment reads by email. */
 		named?: { id: string; email: string }[];
-		/** The plugin is compiled in and did not answer. */
-		unavailable?: boolean;
-		/** The engine refused to show this entry's review to the caller. */
-		forbidden?: boolean;
+		/** Why the review was not read, or null when it was. */
+		gate?: Gate | null;
 		/** The definitions could not be read, so no review can be started from here. */
 		definitionsFailed?: boolean;
 		/** The last review action's refusal, as the engine worded it. */
@@ -165,15 +164,17 @@
 	<!-- The bar sits in the entry editor's side column on a wide window and
 	     spans the page on a narrow one, so its grids follow its own width. -->
 	<div class="@container flex flex-col gap-4" data-testid="review-bar">
-		{#if unavailable}
-			<Alert tone="warn" title="Could not load the review">
-				The review plugin is not running on this engine, so this review is not available.
-			</Alert>
-		{:else if forbidden}
+		{#if gate?.state === 'forbidden'}
 			<Alert tone="warn" title="You cannot see this entry's review">
 				Your roles have no read permission on reviews. Ask a super admin for a rule on
 				<span class="font-mono">reviews</span> or on the definition's own resource.
 			</Alert>
+		{:else if gate}
+			<PanelGate
+				{gate}
+				title="Reviews"
+				absent="The review plugin is not running on this engine, so reviews are not available."
+			/>
 		{:else if !assignment}
 			<p class="text-sm text-muted" data-testid="review-none">Not under review.</p>
 			{#if definitions.length > 0}
