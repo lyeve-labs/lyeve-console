@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The AI settings page refuses a transcript retention under 1h. Before, it saved and showed the shorter window, and transcripts were kept for 720h.
 - Creating a synonym group for a term that already has one says so under the term and tells you what to do. Before, the drawer read "failed to create synonym".
 - Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a full tag as the table shows it needs an engine newer than 0.70.0.
 - The table on Cache > Stored wraps long tags, so Expires no longer falls past the edge of a 1440 pixel window.

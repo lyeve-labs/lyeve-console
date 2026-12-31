@@ -130,6 +130,16 @@ describe('admin/ai/settings actions', () => {
 		const bad = actionEvent({}, formOf({ key: 'ai_transcript_retention', value: 'a week' }), { path });
 		expect(await actions.config(bad.event)).toMatchObject({ status: 400, data: { error: expect.stringContaining('720h') } });
 
+		for (const value of ['0h', '30m', '59.9m', '3599s', '0.5h']) {
+			const short = actionEvent({}, formOf({ key: 'ai_transcript_retention', value }), { path });
+			expect(await actions.config(short.event), value).toMatchObject({ status: 400, data: { error: 'Enter at least 1h, such as 720h.' } });
+			expect(short.calls.map((c) => c.url), value).not.toContain('/api/admin/config');
+		}
+		for (const value of ['1h', '60m', '3600s']) {
+			const least = actionEvent({ '/api/admin/config': () => json({ saved: [{ key: 'AI_TRANSCRIPT_RETENTION', value }] }) }, formOf({ key: 'ai_transcript_retention', value }), { path });
+			expect(await actions.config(least.event), value).toMatchObject({ success: true, value });
+		}
+
 		const other = actionEvent({}, formOf({ key: 'jwt_secret', value: 'x' }), { path });
 		expect(await actions.config(other.event)).toMatchObject({ status: 400 });
 	});
