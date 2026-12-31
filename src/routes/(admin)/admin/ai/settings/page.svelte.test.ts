@@ -2,6 +2,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import { fixtureSettings } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -111,9 +112,7 @@ describe('AI settings page', () => {
 		const fixed = { ...fixtureSettings, transcript_retention: { value: '720h', source: 'fixed', editable: false, reason } };
 		for (const isSuperAdmin of [true, false]) {
 			const { getByLabelText, getByTestId, queryByText } = setup({ aiSettings: fixed, isSuperAdmin });
-			const field = getByLabelText('Retention') as HTMLInputElement;
-			expect(field.value).toBe('30 days');
-			expect(field.hasAttribute('disabled')).toBe(true);
+			expectFixedValue(getByLabelText('Retention'), '30 days');
 			expect(getByTestId('retention-fixed').textContent).toContain(reason);
 			expect(queryByText(/Only a super admin can see and change the retention window/)).toBeNull();
 			cleanup();

@@ -214,8 +214,8 @@
 		{#if editing}
 			<input type="hidden" name="kind" value={editing.kind} />
 			<input type="hidden" name="model" value={editing.model} />
-			<Input id="price-kind" label="Kind" value={providerKindLabel(editing.kind)} disabled />
-			<Input id="price-model" label="Model" value={editing.model} disabled />
+			<Input id="price-kind" label="Kind" value={providerKindLabel(editing.kind)} readonly />
+			<Input id="price-model" label="Model" value={editing.model} readonly />
 		{:else}
 			<RadioGroup name="kind" label="Kind" options={kindOptions} bind:value={kind} />
 			<Input id="price-model" name="model" label="Model" required placeholder="gpt-4o-mini" bind:value={model} />

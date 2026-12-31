@@ -511,7 +511,7 @@
 
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />
-			<Input id="new-email" label="Email" value={email} disabled />
+			<Input id="new-email" label="Email" value={email} readonly />
 		{:else}
 			<Input
 				id="new-email"

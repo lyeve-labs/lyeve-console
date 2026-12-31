@@ -22,6 +22,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => ({
 }));
 
 import SinksPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 
 afterEach(cleanup);
 
@@ -86,6 +87,13 @@ describe('audit sink controls', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /new destination/i }));
 		expect(screen.getByRole('radio', { name: 'HTTPS endpoint' })).toBeTruthy();
 		expect(screen.getByRole('radiogroup', { name: 'Destination' })).toBeTruthy();
+	});
+
+	it('shows the type of a saved destination read-only, and posts none', async () => {
+		setup({ sinks: [sink] });
+		await fireEvent.click(screen.getByRole('button', { name: 'Edit Security SIEM' }));
+		expectFixedValue(document.querySelector('#sink-kind'), 'Splunk HEC');
+		expect(new FormData(document.querySelector('#sink-form') as HTMLFormElement).has('kind')).toBe(false);
 	});
 
 	it('names the destination in the delete confirmation title', async () => {

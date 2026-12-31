@@ -309,7 +309,7 @@
 		<Input id="destination-name" name="name" label="Name" required value={editing?.name ?? ''} placeholder="Product analytics" />
 		{#if editing}
 			<input type="hidden" name="type" value={editing.type} />
-			<Input id="destination-type" label="Type" value={typeLabel(editing.type)} disabled />
+			<Input id="destination-type" label="Type" value={typeLabel(editing.type)} readonly />
 		{:else}
 			<Select id="destination-type" name="type" label="Type" options={TYPES} bind:value={type} />
 		{/if}

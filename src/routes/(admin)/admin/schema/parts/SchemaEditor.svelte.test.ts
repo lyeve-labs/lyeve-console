@@ -763,8 +763,14 @@ describe('SchemaEditor for a role that cannot write', () => {
 		}
 	});
 
+	it('disables the owner box of a type on public delivery that records no owner', async () => {
+		await openAll({ ...posts(), public_delivery: true } as Schema);
+		const owner = screen.getByRole('checkbox', { name: /^Record the owner/ }) as HTMLInputElement;
+		expect([owner.checked, owner.disabled]).toEqual([false, true]);
+	});
+
 	it.each([
-		['with every setting on', full],
+		['with most settings on', full],
 		['with no setting on', posts],
 	])('changes nothing when each control of a type %s is clicked and typed in', async (_, type) => {
 		const { props, group } = await openAll(type());
@@ -825,6 +831,20 @@ describe('SchemaEditor rows drawn after the first paint', () => {
 		expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
 		expect(screen.getByTestId('schema-indexes')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'How relations work' })).toBeTruthy();
+	});
+
+	it.each([
+		['a reader, with no Tab stop on the list or a row', false, -1],
+		['a writer, with a Tab stop on each to move it from', true, 0],
+	])('gives the list and every row its role for %s', (_, canWrite, stop) => {
+		const { props } = setup({ schema: many(), saved: many(), drawnRows: 2, canWrite });
+		Object.assign(props, { drawnRows: Number.POSITIVE_INFINITY });
+		flushSync();
+		const rows = [...document.querySelectorAll('[data-field-row]')];
+		expect(rows.map((r) => r.getAttribute('role'))).toEqual(Array(5).fill('listitem'));
+		const list = rows[0].parentElement as HTMLElement;
+		expect(list.getAttribute('role')).toBe('list');
+		for (const el of [list, ...rows]) expect((el as HTMLElement).tabIndex).toBe(stop);
 	});
 
 	it('draws the first rows in their order', () => {
