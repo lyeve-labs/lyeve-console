@@ -133,6 +133,18 @@ describe('the tenant destination', () => {
 		expect(screen.queryByRole('button', { name: /Add header/ })).toBeNull();
 	});
 
+	it('holds a header typed before the license ended', async () => {
+		const { rerender } = render(TelemetryPage, props({ destination: null, licensed: true }));
+		await fireEvent.click(screen.getByRole('button', { name: /Add header/ }));
+		await fireEvent.input(screen.getByLabelText('Header'), { target: { value: 'Authorization' } });
+		await rerender(props({ destination: null, licensed: false }));
+		for (const field of [screen.getByLabelText('Header'), screen.getByLabelText('Value')] as HTMLInputElement[]) {
+			expectReachable(field);
+			expect(field.readOnly).toBe(true);
+		}
+		expect((screen.getByRole('button', { name: 'Remove header Authorization' }) as HTMLButtonElement).disabled).toBe(true);
+	});
+
 	it('takes no header on an unlicensed install with none stored', () => {
 		render(TelemetryPage, props({ destination: null, licensed: false }));
 		expect((screen.getByRole('button', { name: /Add header/ }) as HTMLButtonElement).disabled).toBe(true);

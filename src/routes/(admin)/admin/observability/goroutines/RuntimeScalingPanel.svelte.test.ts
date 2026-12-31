@@ -169,16 +169,19 @@ describe('RuntimeScalingPanel', () => {
 	});
 
 	// A read-only choice posts its value, where a disabled one posted none.
-	it('stops posting an edited choice once the deployment pins it', async () => {
-		const open = runtime();
-		const { container, rerender } = setup(open);
-		await fireEvent.click(within(fieldOf(container, 'cpu')).getByRole('radio', { name: 'Fixed' }));
-		expect(posted(container)).toContain('cpu_mode');
+	it.each([
+		{ key: 'cpu', variable: 'GOMAXPROCS', value: 4 },
+		{ key: 'memory', variable: 'GOMEMLIMIT', value: 2 * GIB },
+	])('stops posting an edited $key choice once the deployment pins it', async ({ key, variable, value }) => {
+		const { container, rerender } = setup(runtime());
+		await fireEvent.click(within(fieldOf(container, key)).getByRole('radio', { name: 'Fixed' }));
+		const sent = () => [...new FormData((container.querySelector('input[name="revision"]') as HTMLInputElement).form!).keys()];
+		expect(sent()).toContain(`${key}_mode`);
 		const pinned = runtime({
-			settings: { ...answer().settings, cpu: setting(4, { source: 'environment', variable: 'GOMAXPROCS', pinned: true }) },
+			settings: { ...answer().settings, [key]: setting(value, { source: 'environment', variable, pinned: true }) },
 		});
 		await rerender({ runtime: pinned as never, form: null as never });
-		expect(posted(container)).not.toContain('cpu_mode');
+		expect(sent()).toEqual(['revision']);
 	});
 
 	it('keeps every segmented label short enough for one line at 390 pixels', () => {
