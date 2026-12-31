@@ -7,7 +7,7 @@
  *
  * Two settings on a provider are dangerous in a way the row has to show.
  * Credentials that no longer decrypt leave a provider that looks configured
- * and fails every write. The engine marks those rows rather than hiding them.
+ * and that the engine never loads. It marks those rows rather than hiding them.
  * And a local provider set to hand out unsigned URLs is serving every object
  * to anyone holding the key, with no expiry, which is a deliberate choice for
  * a CDN in front of the directory and a data leak anywhere else.
@@ -148,9 +148,8 @@ export function activeProvider(
 /**
  * Providers configured but unusable.
  *
- * A row whose secrets will not decrypt looks configured and fails every write.
- * Nothing else reports it, because a failed upload surfaces as a media error
- * far from this page.
+ * A row whose secrets will not decrypt looks configured, and the engine does
+ * not load it. Its uploads go elsewhere, which no upload reports.
  */
 export function brokenCredentials(
 	providers: readonly StorageProvider[]

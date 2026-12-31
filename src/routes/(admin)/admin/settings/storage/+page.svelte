@@ -227,7 +227,7 @@
 
 		{#if broken.length > 0}
 			<!-- The engine does not load a row whose secrets will not decrypt,
-			     and only this page says so. -->
+			     and an upload that goes elsewhere does not say so. -->
 			<Alert tone="danger">
 				{broken.length}
 				{plural(broken.length, 'provider has', 'providers have')} credentials that can no longer be decrypted, so
@@ -288,7 +288,7 @@
 					again. Test a provider before you enable it, because a provider with wrong credentials fails every upload it receives.
 				</p>
 				<p>
-					Each tenant uploads to its own providers. A tenant with none uses the default tenant's providers, and if there are none, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. When a tenant's data must stay in one region, only providers set to that region receive its uploads, and an upload is refused if there are none. Every store keeps each tenant's files under a separate prefix.
+					Each tenant uploads to its own providers. A tenant with none that can receive uploads uses the default tenant's providers, and if none of those can, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. When a tenant's data must stay in one region, only providers set to that region receive its uploads, and an upload is refused if none of them can take it. Every store keeps each tenant's files under a separate prefix.
 				</p>
 				<p>
 					Providers are saved in this engine's database. While this page is available,

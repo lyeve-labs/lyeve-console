@@ -140,8 +140,7 @@ describe('which provider receives uploads', () => {
 });
 
 describe('providers that look fine and are not', () => {
-	// A row whose secrets will not decrypt fails every upload, and the failure
-	// surfaces as a media error far from this page.
+	// The engine does not load a row whose secrets will not decrypt.
 	it('finds the ones whose credentials will not decrypt', () => {
 		const providers = [provider(), provider({ id: 'x', credentials_unavailable: true })];
 		expect(brokenCredentials(providers).map((p) => p.id)).toEqual(['x']);
