@@ -759,7 +759,7 @@ describe('schema builder for a role that cannot write', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
-		expect((screen.getByRole('textbox', { name: 'Field name' }) as HTMLInputElement).closest('fieldset')?.disabled).toBe(true);
+		expect((screen.getByRole('textbox', { name: 'Field name' }) as HTMLInputElement).readOnly).toBe(true);
 		expect(screen.getByText('Only an admin or a super admin can change content types.')).toBeTruthy();
 	});
 });
@@ -790,7 +790,8 @@ describe('schema builder localization flag', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: /localization/ }) as HTMLInputElement;
 		expect(box.checked).toBe(true);
-		expect(box.disabled).toBe(true);
+		expect(box.disabled).toBe(false);
+		expect(box.getAttribute('aria-readonly')).toBe('true');
 		expect(view.container.textContent).toContain('Not used. Translations are stored per entry and locale.');
 		// The planned column stays listed with a note that nothing reads it, so
 		// nobody takes the row for a column in use.

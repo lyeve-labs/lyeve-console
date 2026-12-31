@@ -6,6 +6,7 @@ import type { Schema } from '@lyeve-labs/client';
 import type { Problem } from '#lib/schema/editor.ts';
 import { DdlHistory } from './ddl-history.svelte';
 import SchemaEditor from './SchemaEditor.svelte';
+import { expectReachable, expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 // The console is served from the origin that routes the engine's API, so a
@@ -469,9 +470,8 @@ describe('SchemaEditor', () => {
 		expect(names).not.toContain('number');
 	});
 
-	it('locks every control for a role that cannot write', () => {
+	it('offers no write to a role that cannot write', () => {
 		setup({ canWrite: false });
-		expect(screen.getByRole('group', { name: /Definition of Posts/ }).hasAttribute('disabled')).toBe(true);
 		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Remove field title' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /Rename/ })).toBeNull();
@@ -593,7 +593,10 @@ describe('SchemaEditor', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: 'Draft and publish' }) as HTMLInputElement;
 		expect(box.checked).toBe(true);
-		expect(box.disabled).toBe(true);
+		expectReachable(box);
+		expect(box.getAttribute('aria-readonly')).toBe('true');
+		await fireEvent.click(box);
+		expect(box.checked).toBe(true);
 		const hint = document.getElementById(box.getAttribute('aria-describedby')!.split(' ')[0])!;
 		expect(hint.textContent).toBe('Turning this off would serve every draft.');
 	});
@@ -697,6 +700,96 @@ describe('SchemaEditor column headings', () => {
 		setup({ canWrite: false });
 		const heads = widths([...header().children]);
 		expect(widths(fieldRow('title'))).toEqual(heads);
+	});
+});
+
+describe('SchemaEditor for a role that cannot write', () => {
+	/** A type whose rows draw every kind of control the editor has. */
+	function full(): Schema {
+		const s = posts();
+		const flags = { required: false, unique: false, indexed: false };
+		s.with_owner = true;
+		s.with_draft_publish = true;
+		s.with_localization = true;
+		s.fields[1] = { ...s.fields[1], options: ['new', 'used'], help_text: 'Shown on the card.' };
+		s.fields.push(
+			{ id: 'f-price', name: 'price', field_type: 'decimal', precision: 10, scale: 2, ...flags },
+			{ id: 'f-slug', name: 'slug', field_type: 'slug' as Schema['fields'][number]['field_type'], source: 'title', ...flags },
+			{ id: 'f-author', name: 'author', field_type: 'relation', relation_to: 'authors', relation_type: 'has_many', relation_fk_name: 'post_id', ...flags },
+			{ id: 'f-size', name: 'size', field_type: 'json', fields: [{ name: 'unit', field_type: 'text', required: true, options: ['cm', 'in'] }], ...flags } as Schema['fields'][number],
+		);
+		s.indexes = [{ fields: ['title', 'price'], unique: true }];
+		return s;
+	}
+
+	async function openAll(schema = full()) {
+		const { props } = setup({ schema, saved: JSON.parse(JSON.stringify(schema)), canWrite: false });
+		await fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
+		await fireEvent.click(screen.getByRole('button', { name: /, title$/, expanded: false }));
+		return { props, group: screen.getByRole('group', { name: /Definition of Posts/ }) };
+	}
+
+	it('leaves each value in reach of the keyboard, but for number boxes and choices that do not apply', async () => {
+		const { group } = await openAll();
+		const controls = [...within(group).getAllByRole('textbox'), ...within(group).getAllByRole('combobox'), ...within(group).getAllByRole('checkbox')];
+		const off = (c: HTMLElement) => c.hasAttribute('disabled');
+		for (const control of controls.filter((c) => !off(c))) {
+			expectReachable(control);
+			expect((control as HTMLInputElement).readOnly === true || control.getAttribute('aria-readonly') === 'true', control.id).toBe(true);
+		}
+		const names = controls.filter(off).map((c) => c.getAttribute('aria-label') ?? (c as HTMLInputElement).labels?.[0]?.textContent?.trim());
+		expect(names.map((n) => n?.match(/^Serve on public delivery|^[^.]*/)?.[0])).toEqual([
+			'Serve on public delivery',
+			'Translated per locale, price',
+			'Translated per locale, slug',
+			'Required, author',
+			'Indexed, author',
+			'Translated per locale, author',
+			'Read-only, author',
+			'Indexed, size',
+			'Translated per locale, size',
+		]);
+		expect((screen.getByLabelText('Precision') as HTMLInputElement).disabled).toBe(true);
+		expect((screen.getByLabelText('Scale') as HTMLInputElement).disabled).toBe(true);
+	});
+
+	it('leaves a recorded owner in reach while the organization holds it on', async () => {
+		await openAll({ ...full(), with_organization: true });
+		for (const name of [/^Record the owner/, /^Record the organization/]) {
+			const box = screen.getByRole('checkbox', { name }) as HTMLInputElement;
+			expect(box.checked).toBe(true);
+			expectReachable(box);
+			expect(box.getAttribute('aria-readonly')).toBe('true');
+		}
+	});
+
+	it.each([
+		['with every setting on', full],
+		['with no setting on', posts],
+	])('changes nothing when each control of a type %s is clicked and typed in', async (_, type) => {
+		const { props, group } = await openAll(type());
+		const before = JSON.stringify(props.schema);
+		for (const box of within(group).getAllByRole('checkbox')) await fireEvent.click(box);
+		for (const box of within(group).getAllByRole('combobox')) {
+			await fireEvent.click(box);
+			await fireEvent.keyDown(box, { key: 'ArrowDown' });
+			expect(screen.queryAllByRole('option')).toHaveLength(0);
+		}
+		for (const choice of within(group).getAllByRole('radiogroup')) await expectReadOnlyChoice(choice);
+		for (const box of within(group).getAllByRole('textbox')) {
+			await fireEvent.focus(box);
+			await fireEvent.blur(box);
+		}
+		expect(JSON.stringify(props.schema)).toBe(before);
+	});
+
+	it('lists the fields of an index in order, with nothing to move, remove or add', async () => {
+		await openAll();
+		const index = screen.getByTestId('index-0');
+		const list = within(index).getByRole('list', { name: 'Fields of index 1' });
+		expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['title', 'price']);
+		expect(within(index).queryByRole('button')).toBeNull();
+		expect(within(index).queryByRole('combobox')).toBeNull();
 	});
 });
 

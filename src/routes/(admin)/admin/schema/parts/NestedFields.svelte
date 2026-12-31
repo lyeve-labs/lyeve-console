@@ -62,6 +62,7 @@
 		label="Repeatable"
 		description="Accept a list of items with these fields instead of one."
 		checked={parent.repeatable === true}
+		readonly={!canWrite}
 		onchange={(checked) => (parent.repeatable = checked || undefined)}
 		error={problemAt(`json-repeatable-${at}`)}
 	/>
@@ -78,6 +79,7 @@
 							autocomplete="off"
 							placeholder="field_name"
 							bind:value={child.name}
+							readonly={!canWrite}
 							error={problemAt(fieldNameTarget(path))}
 							class="min-w-32 flex-1"
 						/>
@@ -87,6 +89,7 @@
 							searchable
 							options={TYPES}
 							value={child.field_type}
+							readonly={!canWrite}
 							onvaluechange={(v) => setType(child, v)}
 							error={problemAt(`field-type-${path}`)}
 							class="w-36 shrink-0"
@@ -98,6 +101,7 @@
 								label="Required, {label}"
 								labelHidden
 								checked={child.required === true}
+								readonly={!canWrite}
 								onchange={(checked) => (child.required = checked)}
 							/>
 						</span>
@@ -120,6 +124,7 @@
 								hint="One value a line. Leave empty to accept any text."
 								rows={2}
 								value={optionsText(child)}
+								readonly={!canWrite}
 								oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) => setOptions(child, e.currentTarget.value)}
 								error={problemAt(`options-${path}`)}
 							/>

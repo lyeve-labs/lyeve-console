@@ -65,7 +65,7 @@
 	type Labeling = 'for' | 'self' | 'group';
 
 	function labeling(field: SchemaField): Labeling {
-		// A locked field is one input, checkbox or textarea of the kit, which a label can name.
+		// A locked field is one input, checkbox, textarea or date button of the kit, which a label can name.
 		if (isLocked(field, stored)) return 'for';
 		// Segments are a group of buttons, which the control names itself.
 		if (field.field_type === 'text' && field.options?.length && optionChoices(field, '').segmented) return 'self';
