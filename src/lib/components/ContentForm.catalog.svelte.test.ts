@@ -86,13 +86,13 @@ describe('a read-only field', () => {
 		expect(screen.getByText('You cannot change it once you save it.')).toBeTruthy();
 	});
 
-	it('is disabled on edit with its reason in text, and the save sends the stored value', async () => {
+	it('is read-only on edit with its reason in text, and the save sends the stored value', async () => {
 		const stored = { title: 'One', sku: 'SKU-1' };
 		const formValues = $state({ title: 'One', sku: 'SKU-1' });
 		render(ContentForm, { props: { fields, formValues, stored } });
 
 		const input = screen.getByLabelText('Sku') as HTMLInputElement;
-		expect(input.disabled).toBe(true);
+		expect(input.readOnly).toBe(true);
 		expect(input.value).toBe('SKU-1');
 		const reason = document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
 		expect(reason).toContain('You cannot change a read-only value once it is saved.');
@@ -105,7 +105,7 @@ describe('a read-only field', () => {
 		const formValues = $state({ title: 'One', sku: '' });
 		render(ContentForm, { props: { fields, formValues, stored: { title: 'One' } } });
 
-		expect((screen.getByLabelText('Sku') as HTMLInputElement).disabled).toBe(false);
+		expect((screen.getByLabelText('Sku') as HTMLInputElement).readOnly).toBe(false);
 	});
 });
 

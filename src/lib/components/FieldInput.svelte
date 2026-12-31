@@ -269,15 +269,15 @@
 	<!-- Nothing here is posted: the save sends the stored value, which the
 	     engine refuses to see changed. No name, so an assistant never fills it. -->
 	{#if field.field_type === 'boolean'}
-		<Checkbox {id} {error} hint={lockedHint} checked={Boolean(value)} label={field.name} labelHidden disabled />
+		<Checkbox {id} {error} hint={lockedHint} checked={Boolean(value)} label={field.name} labelHidden readonly />
 	{:else if field.field_type === 'date'}
 		<DatePicker {id} {error} hint={lockedHint} value={String(value ?? '')} disabled />
 	{:else if field.field_type === 'datetime'}
 		<DateTimePicker {id} {error} hint={lockedHint} value={dateTimeValue} seconds={dateTimeSeconds} disabled />
 	{:else if field.field_type === 'json' || field.field_type === 'rich_text'}
-		<Textarea {id} {error} hint={lockedHint} value={lockedText} rows={4} mono={field.field_type === 'json'} disabled />
+		<Textarea {id} {error} hint={lockedHint} value={lockedText} rows={4} mono={field.field_type === 'json'} readonly />
 	{:else}
-		<Input {id} {error} hint={lockedHint} type="text" value={lockedText} autocomplete="off" disabled />
+		<Input {id} {error} hint={lockedHint} type="text" value={lockedText} autocomplete="off" readonly />
 	{/if}
 
 {:else if field.field_type === 'text' && field.options?.length}

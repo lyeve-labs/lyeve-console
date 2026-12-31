@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 
@@ -114,7 +114,7 @@ describe('FlowToolbar back link', () => {
 		const link = view.getByRole('link', { name: 'Flows' });
 		expect(bubble(link)?.classList).toContain('invisible');
 		await fireEvent.mouseEnter(link.parentElement as HTMLElement);
-		expect(bubble(link)?.classList).not.toContain('invisible');
+		await waitFor(() => expect(bubble(link)?.classList).not.toContain('invisible'));
 		await fireEvent.mouseLeave(link.parentElement as HTMLElement);
 		await fireEvent.focusIn(link);
 		expect(bubble(link)?.classList).not.toContain('invisible');
@@ -162,7 +162,7 @@ describe('FlowToolbar status hint', () => {
 		trigger.getBoundingClientRect = () => new DOMRect(455, 72, 140, 22);
 		await fireEvent.mouseEnter(trigger);
 		const hint = view.getByText('Published', { selector: '[role=tooltip]' });
-		expect(hint.classList).not.toContain('invisible');
+		await waitFor(() => expect(hint.classList).not.toContain('invisible'));
 		expect(parseFloat(hint.style.top)).toBeLessThan(72);
 	});
 });

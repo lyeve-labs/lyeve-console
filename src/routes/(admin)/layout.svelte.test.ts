@@ -767,7 +767,7 @@ describe('admin shell release notes', () => {
 
 	it('puts the theme toggle away below sm, where the account page offers the same choice', async () => {
 		await mount(SUPER);
-		const toggle = screen.getByRole('button', { name: /^Theme:/ });
+		const toggle = screen.getByRole('button', { name: /^Color scheme:/ });
 		expect(toggle.closest('.sm\\:contents')?.className).toBe('hidden sm:contents');
 		expect(screen.getByRole('link', { name: 'Account and appearance' }).getAttribute('href')).toBe('/admin/settings/account');
 	});

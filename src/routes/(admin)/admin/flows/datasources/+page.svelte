@@ -427,7 +427,7 @@
      with the reason, and posted as stored. -->
 {#snippet fixedTarget(id: string, name: string, label: string, value: string)}
 	<input type="hidden" {name} {value} />
-	<Input {id} {label} {value} disabled hint={GRANT_HINT} />
+	<Input {id} {label} {value} readonly hint={GRANT_HINT} />
 {/snippet}
 
 <Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
@@ -458,10 +458,9 @@
 			label="Kind"
 			options={KIND_OPTIONS}
 			value={kind}
-			disabled={!!editing}
+			readonly={!!editing}
 			onvaluechange={onKindChange}
 		/>
-		{#if editing}<input type="hidden" name="kind" value={kind} />{/if}
 
 		{#if isSql}
 			{#if targetFixed}

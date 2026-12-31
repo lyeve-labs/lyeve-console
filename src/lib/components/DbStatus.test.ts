@@ -532,7 +532,7 @@ describe('DbStatus with nothing to apply', () => {
 		render(DbStatus, { props: { pending: 0, redirectTo: '/admin' } });
 		const tip = screen.getByText('No migrations waiting.', { selector: 'span[aria-hidden="true"]' });
 		await fireEvent.mouseEnter(screen.getByTestId('db-status').parentElement!);
-		expect(tip.className).not.toContain('invisible');
+		await waitFor(() => expect(tip.className).not.toContain('invisible'));
 	});
 
 	it('draws a different icon for each state', () => {
