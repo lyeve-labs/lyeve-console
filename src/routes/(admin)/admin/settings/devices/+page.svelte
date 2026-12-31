@@ -35,9 +35,7 @@
 	let label = $state('');
 	const suggestedName = $derived(deviceName(data.userAgent ?? ''));
 
-	const thisOne = $derived(
-		data.devices.find((d) => looksLikeThisDevice(d, data.userAgent)) ?? null,
-	);
+	const thisOne = $derived(data.thisDevice);
 
 	// The plugin searches every device by its name and the browser it was
 	// trusted from, so a match past the first page shows on the first.

@@ -5,7 +5,9 @@ import { actionFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import {
+	findThisDevice,
 	listDevices,
+	looksLikeThisDevice,
 	trustThisDevice,
 	untrustDevice,
 	type Device,
@@ -32,6 +34,7 @@ export const load: PageServerLoad = async (event) => {
 	if (notRunning(plugins, PLUGIN.deviceFingerprint)) {
 		return {
 			devices: [] as Device[],
+			thisDevice: null as Device | null,
 			total: null as number | null,
 			limit,
 			offset,
@@ -52,8 +55,20 @@ export const load: PageServerLoad = async (event) => {
 		if (back !== null) redirect(307, withOffset(event.url, back));
 	}
 
+	// Decided apart from the rows on screen, which a search or a page narrows.
+	// A failed read leaves it unknown, and the page then only offers the form.
+	let thisDevice: Device | null = null;
+	if (read.ok && userAgent) {
+		thisDevice = read.value.rows.find((d) => looksLikeThisDevice(d, userAgent)) ?? null;
+		if (!thisDevice && (q || offset > 0 || read.value.hasMore)) {
+			const found = await section(findThisDevice(client, userAgent), '');
+			if (found.ok) thisDevice = found.value;
+		}
+	}
+
 	return {
 		devices: read.ok ? read.value.rows : [],
+		thisDevice,
 		total: read.ok ? read.value.total : null,
 		limit,
 		offset,

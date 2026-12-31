@@ -13,7 +13,7 @@
  * lying about what the endpoint does.
  */
 import type { HttpClient } from '@lyeve-labs/client';
-import { query, type ListEnvelope } from './list';
+import { MAX_SEARCH, query, type ListEnvelope } from './list';
 
 const DEVICES_URL = '/api/admin/devices';
 const TRUST_URL = '/api/admin/devices/trust';
@@ -44,6 +44,18 @@ export async function listDevices(
 	q = ''
 ): Promise<ListEnvelope<Device>> {
 	return client.get<ListEnvelope<Device>>(`${DEVICES_URL}${query({ limit, offset, q })}`);
+}
+
+/**
+ * The trusted device that looks like the browser reading the page, or null.
+ *
+ * A search or a page of the list can leave that device out, so this asks for
+ * it by its user agent. The engine matches any device whose user agent
+ * contains the search, and takes no more than MAX_SEARCH characters of it.
+ */
+export async function findThisDevice(client: HttpClient, userAgent: string): Promise<Device | null> {
+	const res = await listDevices(client, 100, 0, [...userAgent].slice(0, MAX_SEARCH).join(''));
+	return (res.data ?? []).find((d) => looksLikeThisDevice(d, userAgent)) ?? null;
 }
 
 /** Remembers the browser making this request under a label. */

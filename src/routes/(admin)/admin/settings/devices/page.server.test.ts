@@ -45,6 +45,74 @@ describe('devices load', () => {
 	});
 });
 
+const CHROME = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
+/** Reads the page from `agent`, over an engine that holds `held` and searches it as the plugin does. */
+async function readFrom(agent: string, held: { id: string; label: string; user_agent: string }[], search: string, failFrom = Infinity) {
+	const asked: URL[] = [];
+	const fetch = vi.fn(async (url: string) => {
+		const at = new URL(String(url), 'http://e');
+		asked.push(at);
+		if (asked.length >= failFrom) return new Response(JSON.stringify({ error: 'down' }), { status: 503 });
+		const q = (at.searchParams.get('q') ?? '').toLowerCase();
+		const kept = held.filter((d) => `${d.label}\n${d.user_agent}`.toLowerCase().includes(q));
+		const from = Number(at.searchParams.get('offset') ?? 0);
+		const rows = kept.slice(from, from + Number(at.searchParams.get('limit')));
+		return new Response(JSON.stringify({ data: rows, total_count: kept.length }), { status: 200, headers: { 'content-type': 'application/json' } });
+	});
+	const out = (await load({
+		fetch,
+		url: new URL(`http://admin/admin/settings/devices${search}`),
+		request: new Request('http://admin/admin/settings/devices', { headers: { 'user-agent': agent } }),
+		parent: async () => ({ plugins: { state: 'named', running: ['device-fingerprint'], withheld: [] } }),
+	} as never)) as { devices: { id: string }[]; thisDevice: { id: string } | null; gate: { state: string } };
+	return { out, asked };
+}
+
+describe('the device this one looks like', () => {
+	const laptop = { id: 'd1', label: 'Work laptop', user_agent: CHROME };
+	const phone = { id: 'd2', label: 'Phone', user_agent: 'Mozilla/5.0 (Android 16) Firefox/140.0' };
+
+	it('is found on the list without a second read', async () => {
+		const { out, asked } = await readFrom(CHROME, [phone, laptop], '');
+		expect(out.thisDevice?.id).toBe('d1');
+		expect(asked).toHaveLength(1);
+	});
+
+	it('is not looked for again when the whole list lacks it', async () => {
+		const { out, asked } = await readFrom(CHROME, [phone], '');
+		expect(out.thisDevice).toBeNull();
+		expect(asked).toHaveLength(1);
+	});
+
+	it('is found while a search hides it', async () => {
+		const { out } = await readFrom(CHROME, [phone, laptop], '?q=phone');
+		expect(out.devices.map((d) => d.id)).toEqual(['d2']);
+		expect(out.thisDevice?.id).toBe('d1');
+	});
+
+	it.each(['?limit=1', '?limit=1&offset=1'])('is found on another page of the list at %s', async (search) => {
+		const { out } = await readFrom(CHROME, search.includes('offset') ? [laptop, phone] : [phone, laptop], search);
+		expect(out.devices.map((d) => d.id)).toEqual(['d2']);
+		expect(out.thisDevice?.id).toBe('d1');
+	});
+
+	// The engine refuses a search over 200 characters.
+	it('is found by a user agent longer than a search may be', async () => {
+		const long = `${CHROME} ${'x'.repeat(200)}`;
+		const { out, asked } = await readFrom(long, [phone, laptop, { ...laptop, id: 'd3', user_agent: long }], '?q=phone');
+		expect(asked[1].searchParams.get('q')).toHaveLength(200);
+		expect(out.thisDevice?.id).toBe('d3');
+	});
+
+	it('is unknown, with the list still shown, when that read fails', async () => {
+		const { out } = await readFrom(CHROME, [phone, laptop], '?q=phone', 2);
+		expect(out.thisDevice).toBeNull();
+		expect(out.gate.state).toBe('ok');
+		expect(out.devices).toHaveLength(1);
+	});
+});
+
 type Call = { method: string; path: string; body: unknown };
 type Failure = { status: number; data: { error: string } };
 

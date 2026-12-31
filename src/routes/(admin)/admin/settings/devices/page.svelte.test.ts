@@ -39,6 +39,7 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 		q: '',
 		hasMore: false,
 		userAgent: EDGE_WIN,
+		thisDevice: null,
 		gate: { state: 'ok' },
 		licensed: true,
 		...over,
@@ -87,10 +88,18 @@ describe('this device', () => {
 
 	it('says so instead when this device is already trusted', () => {
 		const { container } = render(DevicesPage, {
-			props: props({ userAgent: CHROME_MAC }),
+			props: props({ userAgent: CHROME_MAC, thisDevice: device() }),
 		});
 		expect(said(container)).toContain('This device is already trusted, as Work laptop');
 		expect(said(container)).not.toContain('Each browser counts as its own device');
+	});
+
+	it('still says so while a search hides the device from the list', () => {
+		const { container } = render(DevicesPage, {
+			props: props({ userAgent: CHROME_MAC, thisDevice: device(), devices: [], total: 0, q: 'phone' }),
+		});
+		expect(said(container)).toContain('No devices match this search');
+		expect(said(container)).toContain('already trusted, as Work laptop');
 	});
 
 	// It states a standing condition, so it stays. A confirmation that clears
@@ -98,7 +107,7 @@ describe('this device', () => {
 	it('keeps saying this device is trusted after a while', async () => {
 		vi.useFakeTimers();
 		try {
-			const { container } = render(DevicesPage, { props: props({ userAgent: CHROME_MAC }) });
+			const { container } = render(DevicesPage, { props: props({ userAgent: CHROME_MAC, thisDevice: device() }) });
 			await vi.advanceTimersByTimeAsync(30_000);
 			expect(said(container)).toContain('already trusted, as Work laptop');
 		} finally {
@@ -148,7 +157,7 @@ describe('one name for the concept', () => {
 
 	it.each([
 		['not yet trusted', {}],
-		['already trusted', { userAgent: CHROME_MAC }],
+		['already trusted', { userAgent: CHROME_MAC, thisDevice: device() }],
 	])('never says remembered or this browser when %s', (_case, over) => {
 		const { container } = render(DevicesPage, { props: props(over) });
 		expect(said(container)).toContain('This device');
