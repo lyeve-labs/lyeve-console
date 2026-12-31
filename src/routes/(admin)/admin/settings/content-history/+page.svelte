@@ -204,7 +204,7 @@
 							label="Keep versions for"
 							hint="A version is stored when an entry changes. A save that changes nothing stores none."
 							options={MODE_OPTIONS}
-							disabled={isLocked('history_mode')}
+							readonly={isLocked('history_mode')}
 							error={fields.history_mode}
 							bind:value={mode}
 						/>
@@ -240,7 +240,7 @@
 									id="keep-days-limit"
 									label="Keep each version for"
 									options={DAYS_OPTIONS}
-									disabled={isLocked('keep_days')}
+									readonly={isLocked('keep_days')}
 									bind:value={daysLimit}
 								/>
 								{#if daysLimit === 'set'}
@@ -265,7 +265,7 @@
 									id="keep-versions-limit"
 									label="Keep at most, per entry"
 									options={VERSIONS_OPTIONS}
-									disabled={isLocked('keep_versions')}
+									readonly={isLocked('keep_versions')}
 									bind:value={versionsLimit}
 								/>
 								{#if versionsLimit === 'set'}
@@ -309,7 +309,7 @@
 							label="Record who changed which entry"
 							hint="Activity is separate from history and can stay on while history is off."
 							options={ACTIVITY_OPTIONS}
-							disabled={isLocked('activity_enabled')}
+							readonly={isLocked('activity_enabled')}
 							error={fields.activity_enabled}
 							bind:value={activity}
 						/>
@@ -318,7 +318,7 @@
 								id="activity-keep-limit"
 								label="Keep activity for"
 								options={DAYS_OPTIONS}
-								disabled={isLocked('activity_keep_days')}
+								readonly={isLocked('activity_keep_days')}
 								bind:value={activityLimit}
 							/>
 							{#if activityLimit === 'set'}

@@ -6,6 +6,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/settings/content-history') } }));
 
 import Page from './+page.svelte';
+import { expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
 
 afterEach(cleanup);
 
@@ -144,6 +145,16 @@ describe('content history settings', () => {
 		expect(pressed[0].textContent).toContain('All types');
 		expect((screen.getByLabelText('Days') as HTMLInputElement).value).toBe('14');
 		expect((screen.getByLabelText('Days') as HTMLInputElement).disabled).toBe(true);
+		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
+	});
+
+	it('keeps every locked choice readable by keyboard and posts none of them', async () => {
+		const { container } = render(Page, {
+			props: props({ locked: ['history_mode', 'schemas', 'keep_days', 'keep_versions', 'activity_enabled', 'activity_keep_days'] }),
+		});
+		for (const id of ['history-mode', 'keep-days-limit', 'keep-versions-limit', 'activity-enabled', 'activity-keep-limit']) {
+			await expectReadOnlyChoice(segment(container, id));
+		}
 		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
 	});
 
