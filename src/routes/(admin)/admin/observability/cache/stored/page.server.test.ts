@@ -72,6 +72,7 @@ beforeEach(() => {
 		return { id: 'u1', roles: authz.roles };
 	});
 	api.listEntries.mockResolvedValue({ data: [], total_count: 0 });
+	api.listRules.mockResolvedValue({ data: [] });
 });
 
 describe('cache stored load', () => {
@@ -91,6 +92,27 @@ describe('cache stored load', () => {
 
 	// The stored keys describe every tenant, so a tenant admin's page never
 	// asks for them, and their absence is not an error.
+	it("offers a tenant admin the tags of the tenant's own rules, once each", async () => {
+		api.listRules.mockResolvedValue({ data: [{ tags: ['posts', 'authors'] }, { tags: ['posts'] }, { tags: null }] });
+		const result = (await load(loadEvent(['admin']))) as Loaded;
+		expect(result.tags).toEqual(['authors', 'posts']);
+		expect(result.tagsGate).toBeNull();
+	});
+
+	it('says the tags could not be read rather than that there are none', async () => {
+		api.listRules.mockRejectedValue(new ApiError(503, 'down', {}));
+		const result = (await load(loadEvent(['admin']))) as Loaded;
+		expect(result.tags).toEqual([]);
+		expect(result.tagsGate).toEqual({ state: 'unavailable' });
+	});
+
+	it('offers a super admin the tags of the listed entries', async () => {
+		api.listEntries.mockResolvedValue({ data: [{ key: 'k', tags: ['rc:all:tenant:acme'] }], total_count: 1 });
+		const result = (await load(loadEvent(['super_admin']))) as Loaded;
+		expect(result.tags).toEqual(['rc:all:tenant:acme']);
+		expect(api.listRules).not.toHaveBeenCalled();
+	});
+
 	it('never reads the stored keys for a tenant admin', async () => {
 		const result = (await load(loadEvent(['admin']))) as Loaded;
 		expect(api.listEntries).not.toHaveBeenCalled();
@@ -143,23 +165,19 @@ describe('cache flush', () => {
 		expect(api.flushAll).toHaveBeenCalled();
 	});
 
-	it('flushes one tag for a super admin', async () => {
-		authz.roles = ['super_admin'];
+	it.each(['admin', 'super_admin'])('flushes one tag for %s', async (role) => {
+		authz.roles = [role];
 		api.flushTag.mockResolvedValue(undefined);
 		expect(await actions.flush(formEvent({ tag: 'posts' }))).toEqual({ flushed: 'posts' });
 		expect(api.flushTag).toHaveBeenCalledWith(expect.anything(), 'posts');
 	});
 
-	// A tag other than a tenant tag is flushed from every tenant's entries.
-	it('refuses a tag flush from a tenant admin', async () => {
-		await expect(actions.flush(formEvent({ tag: 'posts' }))).rejects.toThrow('403');
-		expect(api.flushTag).not.toHaveBeenCalled();
-	});
-
 	it('refuses a role the plugin does not admit', async () => {
 		authz.roles = ['editor'];
 		await expect(actions.flush(formEvent({}))).rejects.toThrow('403');
+		await expect(actions.flush(formEvent({ tag: 'posts' }))).rejects.toThrow('403');
 		expect(api.flushAll).not.toHaveBeenCalled();
+		expect(api.flushTag).not.toHaveBeenCalled();
 	});
 
 	it("relays the plugin's refusal", async () => {

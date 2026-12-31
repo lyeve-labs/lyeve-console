@@ -314,7 +314,7 @@ export function serves(provider: CacheProvider): boolean {
 }
 
 /** Every tag in use, so a targeted flush can offer them rather than ask. */
-export function tagsOf(entries: readonly CacheEntry[]): string[] {
+export function tagsOf(entries: readonly { tags: string[] | null }[]): string[] {
 	const seen = new Set<string>();
 	for (const e of entries) {
 		for (const tag of e.tags ?? []) seen.add(tag);
