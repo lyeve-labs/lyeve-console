@@ -2,13 +2,14 @@
 	import { Alert, Card, Breadcrumb, Button, PageShell, Select } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '#lib/enhance.ts';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { buildEmpty, fieldTypes, validate, serialize, changedLinks } from '#lib/utils/content-form.ts';
+	import { authoredSlug, entryIdentity } from '#lib/utils/new-entry.ts';
 	import ContentForm from '#lib/components/ContentForm.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
@@ -42,15 +43,28 @@
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
+	// The slug of a create that got no answer. Every later one sends it again, so
+	// it meets the entry the first one may have made instead of adding another.
+	let lostSlug = '';
 	// enhance posts the form whatever an onsubmit handler decided, so a wrong
 	// field cancels the post here.
-	const create = tracked(({ cancel }) => {
+	const create = tracked(({ cancel, formData }) => {
 		const errors = validate(userFields, formValues, true);
-		if (Object.keys(errors).length === 0) return;
-		validationErrors = errors;
-		errorKeys = {};
-		pathErrors = {};
-		cancel();
+		if (Object.keys(errors).length > 0) {
+			validationErrors = errors;
+			errorKeys = {};
+			pathErrors = {};
+			cancel();
+			return;
+		}
+		const values = JSON.parse(serialized()) as Record<string, unknown>;
+		const slug = authoredSlug(values) ? '' : entryIdentity(values, userFields, lostSlug).slug;
+		formData.set('slug', slug);
+		return async ({ result, update }) => {
+			if (mayHaveLanded(result)) lostSlug = slug;
+			else if (result.type === 'success') lostSlug = '';
+			await update();
+		};
 	});
 
 	// Locale. Default to first locale's code or 'en'. A schema that is not

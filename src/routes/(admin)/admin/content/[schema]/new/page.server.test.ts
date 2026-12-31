@@ -70,10 +70,12 @@ async function create(
 	data: Record<string, unknown>,
 	m2m?: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/surveys/new',
+	slug = '',
 ) {
 	const form = new FormData();
 	form.set('data', JSON.stringify(data));
 	if (m2m) form.set('m2m_relations', JSON.stringify(m2m));
+	if (slug) form.set('slug', slug);
 	const event = {
 		url: new URL(address),
 		request: { formData: async () => form },
@@ -408,5 +410,42 @@ describe('opening the new entry form', () => {
 		const data = await open([]);
 
 		expect(data.relations.author).toEqual({ items: [], total: 0, failed: true });
+	});
+});
+
+describe('a create sent again after a lost answer', () => {
+	const NEW = 'http://localhost/admin/content/surveys/new';
+	const taken = () => Object.assign(new FakeApiError('slug is already taken by another entry of this content type', 409), { body: { error: 'slug is already taken by another entry of this content type', code: 'conflict' } });
+	type Failure = { status: number; data: Record<string, unknown> };
+
+	it('says that the first answer was lost, so the form keeps its slug', async () => {
+		client.post.mockRejectedValueOnce(new TypeError('fetch failed'));
+		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
+		expect((result as Failure).data).toEqual({ error: 'Check whether your change was saved, then try again.', unanswered: true });
+		expect(client.post.mock.calls[0][1]).toMatchObject({ slug: 'contact-abc123' });
+	});
+
+	it('links to the entry the first one made', async () => {
+		client.post.mockRejectedValueOnce(taken());
+		reads.get.mockResolvedValueOnce({ data: [{ id: 'e7' }] });
+		const { result } = await create({ title: 'Contact us' }, undefined, NEW, 'contact-abc123');
+		expect(reads.get).toHaveBeenLastCalledWith('/api/admin/content?schema=surveys&filters%5Bslug%5D=contact-abc123&limit=1');
+		expect((result as Failure).data).toEqual({ error: 'This entry was already created. Open it to check what was saved.', created: 'e7' });
+	});
+
+	it('relays the refusal when no entry has the slug', async () => {
+		client.post.mockRejectedValueOnce(taken());
+		reads.get.mockResolvedValueOnce({ data: [] });
+		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
+		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
+	});
+
+	it('claims nothing about a slug the reader typed', async () => {
+		reads.get.mockClear();
+		client.post.mockRejectedValueOnce(taken());
+		const { result } = await create({ title: 'Contact', slug: 'contact' }, undefined, NEW, 'contact-abc123');
+		expect(client.post.mock.calls[0][1]).toMatchObject({ slug: 'contact' });
+		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
+		expect(reads.get).not.toHaveBeenCalled();
 	});
 });

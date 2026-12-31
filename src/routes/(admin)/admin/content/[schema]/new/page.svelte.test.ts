@@ -107,6 +107,40 @@ describe('new entry refusals', () => {
 	});
 });
 
+describe('new entry sent again after a lost answer', () => {
+	type After = (o: unknown) => Promise<void>;
+	/** Sends the form once, and hands back the slug it posted. */
+	async function send(result: Record<string, unknown>): Promise<string> {
+		const formData = new FormData();
+		const after = (await (forms.submit as (o: unknown) => Promise<unknown>)({ cancel: vi.fn(), formData, formElement: document.createElement('form') })) as After;
+		await after({ result, update: vi.fn(async () => {}), formElement: document.createElement('form') });
+		return String(formData.get('slug'));
+	}
+	const type = (container: HTMLElement, value: string) => fireEvent.input(container.querySelector('#field-title') as HTMLInputElement, { target: { value } });
+
+	it.each([
+		['the engine', { type: 'failure', status: 400, data: { error: 'Check.', unanswered: true } }],
+		['the console', { type: 'error', status: 502 }],
+	])('posts the slug of the first one when %s did not answer, whatever the title is now', async (_who, lost) => {
+		const { container } = render(NewEntryPage, { props: { data: data(null), form: null } });
+		await type(container, 'Contact');
+		const first = await send(lost);
+		expect(first).toMatch(/^contact-/);
+		await type(container, 'Contact us');
+		expect(await send({ type: 'failure', status: 422, data: { error: 'Refused.' } })).toBe(first);
+		expect(await send({ type: 'success', data: { createdUnreadable: 'Entry created.' } })).toBe(first);
+		expect(await send(lost), 'the next entry gets its own slug').not.toBe(first);
+	});
+
+	it('names the entry again after a refusal, which stored nothing', async () => {
+		const { container } = render(NewEntryPage, { props: { data: data(null), form: null } });
+		await type(container, 'Contact');
+		await send({ type: 'failure', status: 422, data: { error: 'Refused.' } });
+		await type(container, 'Imprint');
+		expect(await send({ type: 'redirect', status: 303, location: '/' })).toMatch(/^imprint-/);
+	});
+});
+
 /*
  * A role that may create but not read stays on the form after a create, so
  * the form says the entry was made and clears for the next one.

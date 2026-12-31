@@ -1,15 +1,16 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
-import type { Schema } from '@lyeve-labs/client';
+import { ApiError, type HttpClient, type Schema } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, requireUser, stripProtectedFields } from '#lib/server/authz.ts';
-import { actionFailure } from '#lib/server/action-error.ts';
+import { actionFailure, unconfirmedBy } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { setEntryRelations } from '#lib/server/content-relations.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
-import { entryIdentity } from '#lib/utils/new-entry.ts';
+import { authoredSlug, entryIdentity } from '#lib/utils/new-entry.ts';
 import type { LinkChanges } from '#lib/utils/content-form.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
+import { query } from '#lib/api/list.ts';
 import { getLocales } from '#lib/api/localization.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import { readContentAccess } from '#lib/api/content-access.ts';
@@ -26,6 +27,18 @@ import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 type LocaleChoice = { code: string; name: string; is_default: boolean };
 
 const LOCALES_FAILED = couldNotLoad('the locales');
+
+/**
+ * The entry an earlier create of this form made and whose answer was lost. The
+ * random part of a slug the form derived leaves no other holder. A 409 can be
+ * about another unique field, so nothing is claimed without the entry.
+ */
+async function createdBefore(client: HttpClient, schema: string, slug: string): Promise<string> {
+	const found = await client
+		.get<{ data?: { id: string }[] | null }>(`/api/admin/content${query({ schema, 'filters[slug]': slug, limit: 1 })}`)
+		.catch(() => null);
+	return found?.data?.[0]?.id ?? '';
+}
 
 /** The roles the create route admits. */
 const CREATORS = ['admin', 'super_admin'];
@@ -116,12 +129,15 @@ export const actions: Actions = {
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		let schemaDef: Schema | null = null;
 		let created = '';
+		// Set while the slug is the form's own, never one the reader typed.
+		let derived = '';
 		let links: Record<string, LinkChanges> | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
 			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			schemaDef = await getSchema(params.schema, client).catch(() => null);
-			const { title, slug } = entryIdentity(data, schemaDef?.fields ?? []);
+			const { title, slug } = entryIdentity(data, schemaDef?.fields ?? [], String(form.get('slug') ?? ''));
+			if (!authoredSlug(data)) derived = slug;
 
 			// title and slug are columns on the entry and stay in the body as
 			// well. The engine validates the body against the schema, so a title
@@ -141,7 +157,12 @@ export const actions: Actions = {
 			const shown = (schemaDef?.fields ?? []).filter((f) => !f.system).map((f) => f.name);
 			const refused = fieldRefusalOf(err, shown);
 			if (refused) return fail(422, refused);
-			return actionFailure(err, 'Could not create the entry. Try again.');
+			if (derived && err instanceof ApiError && err.status === 409) {
+				const before = await createdBefore(client, params.schema, derived);
+				if (before) return fail(409, { error: 'This entry was already created. Open it to check what was saved.', created: before });
+			}
+			const failed = actionFailure(err, 'Could not create the entry. Try again.');
+			return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
 		}
 
 		// The entry exists once the create answered, so a refused link is
