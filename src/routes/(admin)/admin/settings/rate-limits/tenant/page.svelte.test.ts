@@ -134,18 +134,18 @@ describe('tenant rate limits', () => {
 		expect(drawer.replace(/\s+/g, ' ')).toContain('only someone signing in from another address could undo that');
 	});
 
-	// The plugin skips the check for a super admin.
-	it('warns of the refused deny entry only to a reader the check applies to', async () => {
-		const warning = 'A deny entry that covers the address you are signed in from is refused';
-		const denyDrawer = async (superAdmin: boolean) => {
-			render(TenantPage, { props: props({ superAdmin }) });
-			await fireEvent.click(screen.getAllByRole('button', { name: 'New address' })[1]);
+	// A super admin's sign-in carries no role yet, so the deny list refuses it too.
+	it('warns on the deny list alone that your own address would lock you out', async () => {
+		const warning = 'Denying the address you are signed in from would lock you out.';
+		const drawerOf = async (card: number) => {
+			render(TenantPage, { props: props() });
+			await fireEvent.click(screen.getAllByRole('button', { name: 'New address' })[card]);
 			const text = (document.body.querySelector('form#address-form')?.textContent ?? '').replace(/\s+/g, ' ');
 			cleanup();
 			return text;
 		};
-		expect(await denyDrawer(false)).toContain(warning);
-		expect(await denyDrawer(true)).not.toContain(warning);
+		expect(await drawerOf(1)).toContain(warning);
+		expect(await drawerOf(0)).not.toContain(warning);
 	});
 
 	it('says what an unlicensed install keeps', () => {
