@@ -48,10 +48,13 @@
 		type ProviderType,
 		type StorageProvider,
 	} from '#lib/api/storage.ts';
+	import { DEFAULT_TENANT } from '#lib/api/users.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
+
+	const SHARED_IN_REGION = 'They go to a provider the default tenant has in that region, and are refused if none there can receive them.';
 
 	const drawerEdits = unsavedEdits();
 
@@ -151,13 +154,25 @@
 	}
 
 	const save = submitter(() => (drawerOpen = false), { reloadOnFailure: true });
-	const active = $derived(data.health && activeProvider(data.providers, data.health, data.region));
+	// With no tenant the list holds every tenant's providers, and no upload
+	// goes to any of them.
+	const noTenant = $derived(data.tenant === '');
+	const active = $derived(data.health && !noTenant ? activeProvider(data.providers, data.health, data.region) : null);
+	const ownsTheDefaults = $derived(data.tenant === DEFAULT_TENANT);
+	// A provider that takes uploads outside the region keeps the tenant on its
+	// own providers, so nothing falls back to the default tenant's.
+	const refusedOutright = $derived(ownsTheDefaults || (data.health !== null && activeProvider(data.providers, data.health) !== null));
 	// The engine's directory has no region, so a pinned tenant never uploads
 	// there. Without a health report the pin is unknown, and neither is named.
 	const emptyNote = $derived.by(() => {
-		if (data.region) return `This tenant's uploads must stay in ${data.region}. They go to a provider the default tenant has in that region, and are refused if there is none. Add a provider with that region to choose where they are kept.`;
+		if (noTenant) return 'You cannot upload files without a tenant. Add an object store to choose where uploads are kept.';
+		if (data.region) {
+			const fate = ownsTheDefaults ? 'They are refused until a provider in that region can receive them.' : `${SHARED_IN_REGION} Add a provider with that region to choose where they are kept.`;
+			return `This tenant's uploads must stay in ${data.region}. ${fate}`;
+		}
 		if (!data.health) return 'Add an object store to choose where uploads are kept.';
-		return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
+		if (ownsTheDefaults) return "Uploads are written to the engine's own directory. Add an object store to keep them elsewhere.";
+		return "Uploads go to a provider of the default tenant, or to the engine's own directory if none of them can receive uploads. Add an object store to keep them elsewhere.";
 	});
 	const broken = $derived(brokenCredentials(data.providers));
 	const open = $derived(publiclyReadable(data.providers));
@@ -211,13 +226,12 @@
 		{/if}
 
 		{#if broken.length > 0}
-			<!-- A row whose secrets will not decrypt looks configured and fails
-			     every write. The failure surfaces as a media error far from
-			     here, so this is the only place it is named. -->
+			<!-- The engine does not load a row whose secrets will not decrypt,
+			     and an upload that goes elsewhere does not say so. -->
 			<Alert tone="danger">
 				{broken.length}
-				{plural(broken.length, 'provider has', 'providers have')} credentials that can no longer be decrypted, so every upload
-				to {plural(broken.length, 'it', 'them')} fails. Enter {plural(broken.length, 'its', 'their')} credentials again.
+				{plural(broken.length, 'provider has', 'providers have')} credentials that can no longer be decrypted, so
+				{plural(broken.length, 'it receives', 'they receive')} no uploads. Enter {plural(broken.length, 'its', 'their')} credentials again.
 			</Alert>
 		{/if}
 
@@ -230,8 +244,14 @@
 			</Alert>
 		{/if}
 
-		{#if data.providers.length > 0 && !data.health}
-			<Alert tone="warn">Could not load the health of these providers. Reload the page to try again.</Alert>
+		{#if !data.health}
+			<Alert tone="warn">
+				Could not load {data.providers.length > 0 ? 'the health of these providers' : 'where uploads go'}. Reload the page to try again.
+			</Alert>
+		{:else if noTenant && data.providers.length > 0}
+			<Alert tone="info">
+				Your session has no tenant, so this list shows every tenant's providers. You cannot upload files without a tenant.
+			</Alert>
 		{:else if active}
 			<p class="text-xs text-muted">
 				New uploads go to <span class="font-medium text-fg">{active.name}</span>.
@@ -241,11 +261,15 @@
 			</p>
 		{:else if data.providers.length > 0 && data.region}
 			<Alert tone="danger">
-				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
+				This tenant's uploads must stay in {data.region}, and no provider here in that region can receive them. {refusedOutright
+					? 'They are refused.'
+					: SHARED_IN_REGION} Add a provider with {data.region} as its region, or test the one that has it, correct its settings, then save it with Enabled on.
 			</Alert>
 		{:else if data.providers.length > 0}
 			<Alert tone="danger">
-				No provider here can receive uploads. Test one, correct its settings, then save it with Enabled on.
+				No provider here can receive uploads, so they go to {ownsTheDefaults
+					? "the engine's own directory"
+					: "a provider of the default tenant, or to the engine's own directory if none of them can receive uploads"}. Test one, correct its settings, then save it with Enabled on.
 			</Alert>
 		{/if}
 
@@ -264,7 +288,7 @@
 					again. Test a provider before you enable it, because a provider with wrong credentials fails every upload it receives.
 				</p>
 				<p>
-					Each tenant uploads to its own providers. A tenant with none uses the default tenant's providers, and if there are none, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. When a tenant's data must stay in one region, only providers set to that region receive its uploads, and an upload is refused if there are none. Every store keeps each tenant's files under a separate prefix.
+					Each tenant uploads to its own providers. A tenant with none that can receive uploads uses the default tenant's providers, and if none of those can, the engine's directory. Among the providers that can take an upload, one with a cost weight set through the API is preferred, lowest weight first. Otherwise the lowest priority number receives it. When a tenant's data must stay in one region, only providers set to that region receive its uploads, and an upload is refused if none of them can take it. Every store keeps each tenant's files under a separate prefix.
 				</p>
 				<p>
 					Providers are saved in this engine's database. While this page is available,

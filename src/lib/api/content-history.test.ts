@@ -13,6 +13,11 @@ describe('activity actions', () => {
 		for (const action of ACTIVITY_ACTIONS) expect(actionLabel(action), action).not.toBe(action);
 	});
 
+	it('labels the rows a change to the history settings writes', () => {
+		expect(actionLabel('history_settings')).toBe('History settings changed');
+		expect(actionLabel('history_deleted')).toBe('History deleted');
+	});
+
 	it('shows an action it does not know as the plugin sent it', () => {
 		expect(actionLabel('imported')).toBe('imported');
 	});

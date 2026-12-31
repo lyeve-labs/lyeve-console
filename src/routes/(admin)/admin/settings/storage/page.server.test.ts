@@ -62,6 +62,12 @@ describe('loading the page', () => {
 		expect(await load(loadEvent(json({ providers: [] })))).toMatchObject({ region: '' });
 	});
 
+	it('returns the tenant the engine ran the request as, and null from one that does not say', async () => {
+		expect(await load(loadEvent(json({ providers: [], tenant: '' })))).toMatchObject({ tenant: '' });
+		expect(await load(loadEvent(json({ providers: [], tenant: 'acme' })))).toMatchObject({ tenant: 'acme' });
+		expect(await load(loadEvent(json({ providers: [] })))).toMatchObject({ tenant: null });
+	});
+
 	it('still lists the providers when the health report fails', async () => {
 		expect(await load(loadEvent(OUTAGE))).toMatchObject({ providers: [{ id: 'p1' }], health: null, gate: { state: 'ok' } });
 	});

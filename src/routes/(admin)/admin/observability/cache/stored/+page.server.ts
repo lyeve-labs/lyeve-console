@@ -5,7 +5,7 @@ import { sessionTenant } from '#lib/server/session-refresh.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
-import { flushAll, flushTag, listEntries, type CacheEntry } from '#lib/api/cache.ts';
+import { flushAll, flushTag, listEntries, listRules, purgeResponses, tagIsSound, tagsOf, type CacheEntry } from '#lib/api/cache.ts';
 import { type Gate, GATE_OK, section } from '#lib/api/gate.ts';
 import { pageOf, pageWindow, pastEndOffset, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
@@ -18,8 +18,8 @@ export const load: PageServerLoad = async (event) => {
 	const { plugins, user } = await event.parent();
 	const { limit, offset } = pageWindow(event.url, DEFAULT_LIMIT, MAX_LIMIT);
 	// The stored keys describe every tenant, so the engine serves them to a
-	// super admin only. A tenant admin's page is the flush, and never asks for
-	// the keys.
+	// super admin only. A tenant admin's page never asks for the keys, and takes
+	// the tags it can flush from the tenant's own cache rules.
 	const superAdmin = user?.roles?.includes('super_admin') ?? false;
 	// The plugin flushes only the request's tenant whenever the request names
 	// one. A session names its own tenant, and a tenant admin's session always
@@ -34,6 +34,8 @@ export const load: PageServerLoad = async (event) => {
 		running && superAdmin
 			? await section(listEntries(authedClient(event), limit + 1, offset), couldNotLoad('stored entries'))
 			: null;
+	const rulesRead =
+		running && !superAdmin ? await section(listRules(authedClient(event)), couldNotLoad('cache tags')) : null;
 
 	// A failed read of the stored keys keeps its reason. Drawn as no rows, it
 	// said nothing is cached beside a counter of thousands of entries.
@@ -54,8 +56,15 @@ export const load: PageServerLoad = async (event) => {
 		}
 	}
 
+	const tags = superAdmin
+		? tagsOf(entries.rows)
+		: tagsOf(rulesRead?.ok ? (rulesRead.value?.data ?? []) : []);
+	const tagsGate = rulesRead && !rulesRead.ok ? rulesRead.gate : null;
+
 	return {
 		superAdmin,
+		tags,
+		tagsGate,
 		entries: entries.rows,
 		entriesGate,
 		unlisted,
@@ -84,11 +93,12 @@ export const actions: Actions = {
 			const client = authedClient(event);
 			const form = await event.request.formData();
 			const tag = String(form.get('tag') ?? '').trim();
-			// The plugin scopes only a tenant tag to the tenant. Any other tag is
-			// flushed from every tenant's entries, so it stays with a super admin.
-			if (tag) await requireRole(event, ['super_admin']);
+			// Each tag belongs to one tenant. A rule's tag names the caller's own
+			// responses, and only the purge evicts them on engines up to 0.70.0. A
+			// stored tag ends in its tenant, and the plugin refuses another's.
 			try {
-				if (tag) await flushTag(client, tag);
+				if (tagIsSound(tag)) await purgeResponses(client, tag);
+				else if (tag) await flushTag(client, tag);
 				else await flushAll(client);
 			} catch (err) {
 				return actionFailure(err, 'Could not flush the cache. Try again.', 400, 'Check whether the cache was flushed, then try again.');

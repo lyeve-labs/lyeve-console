@@ -58,6 +58,16 @@ async function listJobs(
 	return Array.isArray(res) ? res : (res?.jobs ?? []);
 }
 
+/**
+ * Whether the plugin would take a new chat, webhook or PagerDuty channel.
+ * Null when it does not say or could not be read, which leaves the fields
+ * open and a refused save to its own 402.
+ */
+async function readAlertsLicensed(client: HttpClient): Promise<boolean | null> {
+	const read = await client.get<{ alerts_licensed?: boolean }>('/api/admin/cron/jobs?limit=1').catch(() => null);
+	return read?.alerts_licensed ?? null;
+}
+
 export const load: PageServerLoad = async (event) => {
 	const { url } = event;
 	const user = await loadUser(event);
@@ -74,10 +84,13 @@ export const load: PageServerLoad = async (event) => {
 	 * next page exists and nothing more, and it is dropped before the page sees
 	 * it.
 	 */
-	const read = await section(listJobs(client, limit + 1, offset, q, status), LIST_FAILED);
+	const [read, alertsLicensed] = await Promise.all([
+		section(listJobs(client, limit + 1, offset, q, status), LIST_FAILED),
+		readAlertsLicensed(client),
+	]);
 	// The page draws the gate in place of the list. Nothing was read, so the
 	// drawer stays shut whatever the address asks for.
-	if (!read.ok) return { jobs: read, limit, offset, q, status, hasMore: false, openNew: false, openJob: null, openGate: null };
+	if (!read.ok) return { jobs: read, limit, offset, q, status, hasMore: false, openNew: false, openJob: null, openGate: null, alertsLicensed };
 	const page = pageOf<Job>(read.value, limit, offset);
 	const back = pastEndOffset(page.rows.length, limit, offset, null);
 	if (back !== null) redirect(307, withOffset(url, back));
@@ -98,7 +111,7 @@ export const load: PageServerLoad = async (event) => {
 	// Typed, because a bare literal widens `ok` to boolean and the page could
 	// no longer tell the two cases apart.
 	const jobs: Section<Job[]> = { ok: true, value: page.rows };
-	return { jobs, limit, offset, q, status, hasMore: page.hasMore, openNew, openJob, openGate };
+	return { jobs, limit, offset, q, status, hasMore: page.hasMore, openNew, openJob, openGate, alertsLicensed };
 };
 
 /** The job a link names, or why the drawer cannot open on it. An answer without a job is one that was not found. */

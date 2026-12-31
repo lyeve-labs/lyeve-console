@@ -60,6 +60,40 @@ describe('Requests for more', () => {
 	});
 });
 
+describe('Quotas that do not stop a tenant', () => {
+	const quota = (id: string, is_hard_limit: boolean, block_on_exceeded: boolean) => ({
+		id,
+		tenant_id: id,
+		requests_limit: 1000,
+		storage_bytes_limit: 0,
+		bandwidth_bytes_limit: 0,
+		is_hard_limit,
+		block_on_exceeded,
+		grace_period_hours: 0,
+		warn_at_pct_80: true,
+		warn_at_pct_90: true,
+		blocked_at: null,
+	});
+	const text = (...quotas: ReturnType<typeof quota>[]) => said(render(UsagePage, { props: props({ quotas, quotaTotal: quotas.length }) }).container);
+	const SOFT = 'because Hard limit is off.';
+	const UNBLOCKED = '1 quota has Hard limit on but does not block, because Block the tenant past a limit is off.';
+
+	it('does not blame Hard limit for a quota that has it on', () => {
+		const out = text(quota('a', true, false));
+		expect(out).toContain(`${UNBLOCKED} Tenants can go past those limits.`);
+		expect(out).not.toContain(SOFT);
+	});
+
+	it('counts each reason on its own', () => {
+		const out = text(quota('a', true, false), quota('b', false, false), quota('c', false, true), quota('d', true, true));
+		expect(out).toContain(`2 quotas are reported but not enforced, ${SOFT} ${UNBLOCKED}`);
+	});
+
+	it('says nothing when every quota blocks', () => {
+		expect(text(quota('a', true, true))).not.toContain('Tenants can go past those limits.');
+	});
+});
+
 describe('Quotas when the usage could not be read', () => {
 	const quota = {
 		id: 'q1',

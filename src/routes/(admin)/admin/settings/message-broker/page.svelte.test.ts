@@ -120,13 +120,28 @@ describe('an engine with no broker', () => {
 		expect(text).toContain('Published counts events that were discarded');
 	});
 
-	it('states no connection, TLS setting or publish time', () => {
+	it('states no connection or TLS setting', () => {
 		const { container } = render(BrokerPage, none(''));
 		const row = (name: string) =>
 			[...container.querySelectorAll('th')].find((th) => th.textContent?.trim() === name)?.nextElementSibling?.textContent?.trim();
 		expect(row('Connected')).toBe('-');
 		expect(row('TLS')).toBe('-');
-		expect(row('Last publish')).toBe('No events published yet');
+	});
+
+	// Events dropped under a lapsed license stay in the count after a renewal.
+	it('blames no broken connection for a dropped event', () => {
+		const { container } = render(BrokerPage, props({ status: status({ backend: '', target: '', stream: '', tls: false, connected: false, published: 0, dropped: 3 }) }));
+		expect(said(container)).not.toContain('no broker connection was open');
+	});
+
+	it('gives the time of the last event beside a count, and says that nothing was published beside none', () => {
+		const last = (over: Partial<BrokerStatus>) => {
+			const { container } = render(BrokerPage, props({ status: status({ backend: '', target: '', stream: '', tls: false, ...over }) }));
+			return [...container.querySelectorAll('th')].find((th) => th.textContent?.trim() === 'Last publish')?.nextElementSibling?.textContent?.trim();
+		};
+		expect(last({ published: 11 })).toMatch(/^Last event .*2026/);
+		cleanup();
+		expect(last({ published: 0, last_publish_at: undefined })).toBe('No events published yet');
 	});
 
 	it('still states the delivery rate with a broker', () => {

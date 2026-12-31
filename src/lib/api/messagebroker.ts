@@ -72,8 +72,9 @@ export const BACKEND_LABELS: Readonly<Record<string, string>> = {
 
 /**
  * The backends that publish nowhere. With either one the plugin hands each
- * event to a publisher that discards it, counts it as published, and reports
- * itself connected, so neither figure says anything reached a broker.
+ * event to a publisher that discards it and counts it as published, and an
+ * engine up to 0.70.0 reports itself connected. Neither figure says anything
+ * reached a broker.
  */
 const NO_BROKER: readonly string[] = ['', 'noop'];
 

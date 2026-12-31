@@ -97,7 +97,7 @@
 				{plural(data.status.failed, 'event')}. Refused events are not retried, but the content
 				changes behind them were all saved.
 			</Alert>
-		{:else if data.status.dropped > 0 && !data.status.connected}
+		{:else if broker && data.status.dropped > 0 && !data.status.connected}
 			<Alert tone="warn">
 				{data.status.dropped}
 				{plural(data.status.dropped, 'event')} were dropped because no broker connection was open.
@@ -201,9 +201,13 @@
 					<tr>
 						<th scope="row">Last publish</th>
 						<td class="text-xs text-faint">
-							{broker && data.status.last_publish_at
-								? formatDateTime(data.status.last_publish_at)
-								: HEALTH_LABELS.idle}
+							{#if !data.status.last_publish_at}
+								{HEALTH_LABELS.idle}
+							{:else if broker}
+								{formatDateTime(data.status.last_publish_at)}
+							{:else}
+								Last event {formatDateTime(data.status.last_publish_at)}
+							{/if}
 						</td>
 					</tr>
 				</tbody>
