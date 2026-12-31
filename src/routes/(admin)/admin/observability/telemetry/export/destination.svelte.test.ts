@@ -19,6 +19,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import TelemetryPage from './+page.svelte';
+import { expectReachable, expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
@@ -117,19 +118,24 @@ describe('the tenant destination', () => {
 		const { container } = render(TelemetryPage, props({ destination: STORED, licensed: false }));
 		const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
 		expect(save.disabled).toBe(true);
-		expect((screen.getByLabelText(/^URL/) as HTMLInputElement).matches(':disabled')).toBe(true);
 		expect(said(container)).toContain('Not included in your license.');
 		expect((screen.getByRole('button', { name: 'Delete destination' }) as HTMLButtonElement).disabled).toBe(false);
 	});
 
-	// A disabled fieldset stops a press but not the arrow keys, which the
-	// header choice handles itself, so the choice has to be disabled too.
-	it('leaves the header choice unmovable on an unlicensed install', async () => {
+	it('keeps the stored destination readable by keyboard on an unlicensed install', async () => {
 		const { container } = render(TelemetryPage, props({ destination: STORED, licensed: false }));
-		const keep = screen.getByRole('radio', { name: 'Keep the stored headers' });
-		await fireEvent.keyDown(keep, { key: 'ArrowRight' });
+		const url = screen.getByLabelText(/^URL/) as HTMLInputElement;
+		expectReachable(url);
+		expect(url.readOnly).toBe(true);
+		await expectReadOnlyChoice(screen.getByRole('radiogroup', { name: 'Protocol' }));
+		await expectReadOnlyChoice(screen.getByRole('radiogroup', { name: 'Headers' }));
 		expect(said(container)).toContain('Their values are never shown');
 		expect(screen.queryByRole('button', { name: /Add header/ })).toBeNull();
+	});
+
+	it('takes no header on an unlicensed install with none stored', () => {
+		render(TelemetryPage, props({ destination: null, licensed: false }));
+		expect((screen.getByRole('button', { name: /Add header/ }) as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	it('keeps the save live on a licensed install', () => {
