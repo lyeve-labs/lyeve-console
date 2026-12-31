@@ -343,7 +343,7 @@
 		<FormErrors message={grantError} fields={fieldErrors(memberFailure.drawer)} refused={grantRefusal} />
 		{#if editingMember}
 			<input type="hidden" name="user_id" value={editingMember.id} />
-			<Input id="member-email" label="Account" value={memberEmail} disabled />
+			<Input id="member-email" label="Account" value={memberEmail} readonly />
 		{:else}
 			<Input
 				id="member-email"

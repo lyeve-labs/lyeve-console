@@ -364,7 +364,7 @@
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />
 			<!-- The slug is the tenant's address, and the engine offers no rename. -->
-			<Input id="slug" label="Slug" value={slug} disabled />
+			<Input id="slug" label="Slug" value={slug} readonly />
 		{:else}
 			<Input
 				id="slug"

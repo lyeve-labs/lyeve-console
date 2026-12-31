@@ -22,6 +22,7 @@ vi.mock('@lyeve-labs/ui-kit', async (original) => ({
 }));
 
 import TenantsPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import { rowAction, rowActions } from '#lib/test-row-menu.ts';
 const appState = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/state', () => appState);
@@ -326,6 +327,13 @@ describe('the tenant drawer fields', () => {
 		expect(document.body.textContent).toContain('Lowercase letters, digits and underscores, starting with a letter.');
 		// The plugin allows 63 characters on every database.
 		expect(document.body.textContent).toContain('At most 63 characters. It cannot be changed later.');
+	});
+
+	it('shows the slug of a saved tenant read-only, and posts none', async () => {
+		render(TenantsPage, { props: props() });
+		await rowAction('Tenant 0', 'Edit');
+		expectFixedValue(document.body.querySelector('#slug'), 'tenant-0');
+		expect(new FormData(document.body.querySelector('#tenant-form') as HTMLFormElement).has('slug')).toBe(false);
 	});
 
 	it('says what an emptied plan is stored as', async () => {

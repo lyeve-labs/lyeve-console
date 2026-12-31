@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
 import Page from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import { fixturePrice, fixtureSettings } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -65,6 +66,8 @@ describe('AI prices page', () => {
 		const form = dialog.querySelector('form[action="?/save"]') as HTMLFormElement;
 		expect((form.querySelector('input[name="kind"]') as HTMLInputElement).value).toBe('openai');
 		expect((form.querySelector('input[name="model"]') as HTMLInputElement).value).toBe('gpt-4o');
+		expectFixedValue(form.querySelector('#price-kind'), 'OpenAI');
+		expectFixedValue(form.querySelector('#price-model'), 'gpt-4o');
 		expect((form.querySelector('input[name="output_per_1k"]') as HTMLInputElement).valueAsNumber).toBe(0.01);
 		expect(dialog.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
 	});

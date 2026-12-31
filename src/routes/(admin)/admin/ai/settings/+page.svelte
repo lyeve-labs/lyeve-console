@@ -121,7 +121,7 @@
 								label="Retention"
 								value={retentionDays(fixedRetention.value)}
 								hint={fixedRetention.reason}
-								disabled
+								readonly
 								class="sm:max-w-xs"
 							/>
 						</div>

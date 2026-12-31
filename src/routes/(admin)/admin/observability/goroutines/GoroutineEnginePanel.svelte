@@ -28,8 +28,10 @@
 
 	const geAnswered = $derived(Boolean(ge.snapshot || ge.pool || ge.parallel || ge.asyncHooks));
 	// The writes need super_admin and a license that lets tuning through. A
-	// form that could only ever answer 403 or 402 is shown disabled with the
-	// reason. The tiles above it are reads and stay either way.
+	// form that could only ever answer 403 or 402 is shown locked with the
+	// reason. A value the kit can lock as read-only stays in reach of the Tab
+	// key, and a number box is disabled because the kit gives it no read-only
+	// state. The tiles above are reads and stay either way.
 	const canTune = $derived(ge.superAdmin && ge.licensed);
 
 	// The forms open on the live values and send them all back, so a field
@@ -251,7 +253,7 @@
 					<SectionHeading level={3}>Parallel engine</SectionHeading>
 				{/snippet}
 				<form method="POST" action="?/parallel" use:enhance={tunable('parallel')} class="flex flex-col gap-4" aria-label="Reconfigure the parallel engine">
-					<fieldset disabled={!canTune || !ge.parallel} class="flex flex-col gap-4">
+					<fieldset disabled={!ge.parallel} class="flex flex-col gap-4">
 						<NumberInput
 							id="ge-parallel-max"
 							name="max_concurrent"
@@ -259,6 +261,7 @@
 							hint="Items processed at the same time, {PARALLEL_MAX_CONCURRENT.min} to {PARALLEL_MAX_CONCURRENT.max}."
 							min={PARALLEL_MAX_CONCURRENT.min}
 							max={PARALLEL_MAX_CONCURRENT.max}
+							disabled={!canTune}
 							bind:value={parallelMax}
 						/>
 						<Input
@@ -267,12 +270,13 @@
 							label="Timeout"
 							hint="Per-item deadline as a duration, up to {PARALLEL_TIMEOUT_MAX}."
 							placeholder="30s"
+							readonly={!canTune}
 							bind:value={parallelTimeout}
 							autocomplete="off"
 							mono
 						/>
 						<div>
-							<Button type="submit" variant="primary" size="sm" loading={saving === 'parallel'}>Apply</Button>
+							<Button type="submit" variant="primary" size="sm" loading={saving === 'parallel'} disabled={!canTune}>Apply</Button>
 						</div>
 					</fieldset>
 					{@render tunableStatus('parallel')}
@@ -284,7 +288,7 @@
 					<SectionHeading level={3}>Async hooks</SectionHeading>
 				{/snippet}
 				<form method="POST" action="?/asyncHooks" use:enhance={tunable('asyncHooks')} class="flex flex-col gap-4" aria-label="Reconfigure the async hooks">
-					<fieldset disabled={!canTune || !ge.asyncHooks} class="flex flex-col gap-4">
+					<fieldset disabled={!ge.asyncHooks} class="flex flex-col gap-4">
 						<NumberInput
 							id="ge-async-workers"
 							name="workers"
@@ -292,6 +296,7 @@
 							hint="{ASYNC_WORKERS.min} to {ASYNC_WORKERS.max}."
 							min={ASYNC_WORKERS.min}
 							max={ASYNC_WORKERS.max}
+							disabled={!canTune}
 							bind:value={asyncWorkers}
 						/>
 						<NumberInput
@@ -301,6 +306,7 @@
 							hint="How many hooks can wait for a worker before the next one runs inline, {ASYNC_QUEUE_SIZE.min} to {ASYNC_QUEUE_SIZE.max}."
 							min={ASYNC_QUEUE_SIZE.min}
 							max={ASYNC_QUEUE_SIZE.max}
+							disabled={!canTune}
 							bind:value={asyncQueue}
 						/>
 						<Input
@@ -309,6 +315,7 @@
 							label="Timeout"
 							hint="Per-hook deadline as a duration, up to {ASYNC_TIMEOUT_MAX}."
 							placeholder="5s"
+							readonly={!canTune}
 							bind:value={asyncTimeout}
 							autocomplete="off"
 							mono
@@ -318,10 +325,11 @@
 							name="enabled"
 							label="Run hooks asynchronously"
 							description="When on, hooks run in the background on the async workers. When off, each hook runs during the request that fired it."
+							readonly={!canTune}
 							bind:checked={asyncEnabled}
 						/>
 						<div>
-							<Button type="submit" variant="primary" size="sm" loading={saving === 'asyncHooks'}>Apply</Button>
+							<Button type="submit" variant="primary" size="sm" loading={saving === 'asyncHooks'} disabled={!canTune}>Apply</Button>
 						</div>
 					</fieldset>
 					{@render tunableStatus('asyncHooks')}

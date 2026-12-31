@@ -238,7 +238,7 @@
 		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
 		<Input id="sink-name" name="name" label="Name" required bind:value={name} error={errors.name} placeholder="Security team SIEM" />
 		{#if editing}
-			<Input id="sink-kind" label="Destination" value={SINK_KIND_LABELS[kind]} disabled hint="The destination type cannot be changed. Create a new destination instead." />
+			<Input id="sink-kind" label="Destination" value={SINK_KIND_LABELS[kind]} readonly hint="The destination type cannot be changed. Create a new destination instead." />
 		{:else}
 			<SegmentedControl
 				name="kind"

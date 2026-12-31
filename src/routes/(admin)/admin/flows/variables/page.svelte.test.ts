@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import VariablesPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import type { Entitlements } from '#lib/entitlements.ts';
 import type { Variable } from '#lib/api/flows.ts';
 
@@ -97,6 +98,7 @@ describe('variables page', () => {
 		expect((form.querySelector('[name="value"]') as HTMLInputElement).value).toBe('eu');
 		expect((form.querySelector('[name="existing"]') as HTMLInputElement).value).toBe('true');
 		expect((form.querySelector('[name="key"]') as HTMLInputElement).value).toBe('region');
+		expectFixedValue(form.querySelector('#variable-key'), 'region');
 		expect(dialog.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
 	});
 

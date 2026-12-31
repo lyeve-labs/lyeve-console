@@ -26,3 +26,16 @@ export async function expectReadOnlyChoice(group: HTMLElement): Promise<void> {
 	await fireEvent.keyDown(stops[0], { key: 'ArrowRight' });
 	expect(chosen()).toEqual(before);
 }
+
+/**
+ * Holds a value that is fixed once created to what an edit form shows of it:
+ * Tab reaches it, typing cannot change it, and it has no name, so the form
+ * posts it only through its own hidden field.
+ */
+export function expectFixedValue(control: Element | null, value: string): void {
+	const input = control as HTMLInputElement;
+	expect(input.value).toBe(value);
+	expectReachable(input);
+	expect(input.readOnly).toBe(true);
+	expect(input.name).toBe('');
+}

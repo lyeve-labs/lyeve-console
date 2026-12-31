@@ -26,6 +26,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import UsersPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 
 afterEach(() => {
 	cleanup();
@@ -185,6 +186,13 @@ describe('Users create', () => {
 			.filter((el) => el.checked)
 			.map((el) => el.value);
 		expect(ticked).toEqual(['editor', 'translator']);
+	});
+
+	it('shows the email of an account read-only, and posts none', async () => {
+		const { container } = render(UsersPage, { props: props({ users: accounts(1) }) });
+		await rowAction('user0@b.co', 'Edit roles');
+		expectFixedValue(container.querySelector('#new-email'), 'user0@b.co');
+		expect(new FormData(container.querySelector('#user-form') as HTMLFormElement).has('email')).toBe(false);
 	});
 
 	it('names a site member in words, and never offers a role beside theirs', async () => {

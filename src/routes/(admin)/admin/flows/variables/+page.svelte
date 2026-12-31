@@ -228,7 +228,7 @@
 			<!-- The key is the variable's name in every expression, so it is not renamed here. -->
 			<input type="hidden" name="key" value={editing.key} />
 			<input type="hidden" name="existing" value="true" />
-			<Input id="variable-key" label="Key" value={key} disabled />
+			<Input id="variable-key" label="Key" value={key} readonly />
 		{:else}
 			<Input id="variable-key" name="key" label="Key" placeholder="region" bind:value={key} required />
 		{/if}

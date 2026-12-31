@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import TenantPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 
 afterEach(cleanup);
 
@@ -61,6 +62,14 @@ describe('the member drawer and the failures of other actions', () => {
 		expect(container.textContent).toContain('Could not remove the membership. Try again.');
 		await fireEvent.click(screen.getByRole('button', { name: /new member/i }));
 		expect(drawerText()).not.toContain('Could not remove the membership');
+	});
+
+	it('shows the account of a member read-only, and posts its id', async () => {
+		render(TenantPage, { props: props() });
+		await fireEvent.click(screen.getByRole('button', { name: 'Edit roles for ada@example.com' }));
+		expectFixedValue(document.body.querySelector('#member-email'), 'ada@example.com');
+		const sent = new FormData(document.body.querySelector('#member-form') as HTMLFormElement);
+		expect([sent.get('user_id'), sent.has('email')]).toEqual(['u2', false]);
 	});
 
 	it('starts a new member with the reading role', async () => {
