@@ -361,10 +361,10 @@
 				required
 			/>
 			<Input id="address-note" name="note" label="Note" hint="Why it is here, for whoever reads the list next." bind:value={note} />
-			{#if list === 'deny' && !data.superAdmin}
+			{#if list === 'deny'}
 				<p class="text-xs text-muted">
-					A deny entry that covers the address you are signed in from is refused unless that address is on the
-					allow list.
+					Denying the address you are signed in from would lock you out. Add it to the allow list before you deny
+					a range that covers it.
 				</p>
 			{/if}
 		</div>

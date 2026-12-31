@@ -23,13 +23,11 @@ import {
 import { asked } from '#lib/server/asked.ts';
 
 export const load: PageServerLoad = async (event) => {
-	const { plugins, user } = await event.parent();
-	const superAdmin = user?.roles?.includes('super_admin') ?? false;
+	const { plugins } = await event.parent();
 	if (notRunning(plugins, PLUGIN.rateLimit)) {
 		const gate: Gate = { state: 'absent' };
 		return {
 			gate,
-			superAdmin,
 			limit: { ok: false, gate } as Section<TenantGlobalRead>,
 			addresses: { ok: false, gate } as Section<AddressListRead>,
 		};
@@ -47,7 +45,7 @@ export const load: PageServerLoad = async (event) => {
 		),
 	]);
 
-	return { gate: GATE_OK as Gate, superAdmin, limit, addresses };
+	return { gate: GATE_OK as Gate, limit, addresses };
 };
 
 function num(raw: FormDataEntryValue | null): number {
