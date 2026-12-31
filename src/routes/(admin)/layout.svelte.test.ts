@@ -578,7 +578,8 @@ describe('admin shell plugin gate', () => {
 		it('keeps the page and the text typed in it, and says the page is gone', async () => {
 			const view = await reloadedAfter('Orders');
 			expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Orders');
-			expect(screen.getByText(/This page is no longer available/)).toBeTruthy();
+			const banner = screen.getByText(/This page is no longer available/);
+			expect(banner.textContent, 'a lost answer may have been a save').not.toMatch(/saved|still here/);
 			await view.rerender(props({ ...kernel }));
 			expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Orders');
 		});

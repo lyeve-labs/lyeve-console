@@ -101,9 +101,11 @@
 
 	let open = $state(initiallyOpen());
 	// An open drawer stays when a reload finds the plugin refusing. A page that
-	// opened refused draws none.
-	// svelte-ignore state_referenced_locally
-	const served = data.gate.state === 'ok';
+	// was never served draws none.
+	let served = $state(false);
+	$effect.pre(() => {
+		if (data.gate.state === 'ok') served = true;
+	});
 	let held = $state<Held>(nextHeld(null, initialDrawer()));
 	let codeInput = $state(initialDrawer()?.code ?? '');
 	let secret = $state('');

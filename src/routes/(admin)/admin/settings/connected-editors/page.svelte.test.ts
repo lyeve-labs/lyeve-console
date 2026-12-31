@@ -555,6 +555,16 @@ describe('a code being read on a reload that finds the plugin refusing', () => {
 		expect(code(), 'clearing the field closes nothing').not.toBeNull();
 	});
 
+	it('keeps the drawer on a page that opened refused and was served since', async () => {
+		const { rerender, getByRole } = render(Page, { props: refused() });
+		await rerender(props());
+		await fireEvent.click(getByRole('link', { name: 'Approve connection' }));
+		const code = () => document.getElementById('connected-editors-code') as HTMLInputElement | null;
+		await fireEvent.input(code()!, { target: { value: 'K7F3' } });
+		await rerender(refused());
+		expect(code()?.value).toBe('K7F3');
+	});
+
 	it('draws no drawer on a page that opens refused', () => {
 		render(Page, { props: props({ openApprove: true, gate: { state: 'absent' }, connections: [] }) });
 		expect(document.getElementById('connected-editors-code')).toBeNull();

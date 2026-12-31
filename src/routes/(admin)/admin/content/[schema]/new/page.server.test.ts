@@ -71,13 +71,11 @@ async function create(
 	m2m?: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/surveys/new',
 	slug = '',
-	resent = false,
 ) {
 	const form = new FormData();
 	form.set('data', JSON.stringify(data));
 	if (m2m) form.set('m2m_relations', JSON.stringify(m2m));
 	if (slug) form.set('slug', slug);
-	if (resent) form.set('resent', 'true');
 	const event = {
 		url: new URL(address),
 		request: { formData: async () => form },
@@ -435,30 +433,27 @@ describe('a create sent again after a lost answer', () => {
 		expect((result as Failure).data).toEqual({ error: 'This entry was already created. Open it to check what was saved.', created: 'e7' });
 	});
 
-	it('relays the refusal when no entry has the slug', async () => {
-		client.post.mockRejectedValueOnce(taken());
-		reads.get.mockResolvedValueOnce({ data: [] });
-		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
-		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
-	});
-
 	it.each([
-		['a role that may not read it', 403],
-		['an outage', 503],
-	])('says that the first try may have made the entry when %s keeps it from being read', async (_what, status) => {
+		['a role that may not read it', () => reads.get.mockRejectedValueOnce(new FakeApiError('no', 403))],
+		['a role the engine shows no draft', () => reads.get.mockResolvedValueOnce({ data: [] })],
+		['an outage', () => reads.get.mockRejectedValueOnce(new FakeApiError('no', 503))],
+	])('says that the entry was created when %s keeps it from being loaded', async (_what, answer) => {
 		client.post.mockRejectedValueOnce(taken());
-		reads.get.mockRejectedValueOnce(new FakeApiError('no', status));
-		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123', true);
+		answer();
+		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
 		expect((result as Failure).data).toEqual({
-			error: 'Your first try may already have created this entry, but it could not be loaded to check. Reload the page to start a new one.',
+			error: 'This entry was already created, but it could not be loaded. Try again, or reload the page to start a new one.',
 		});
 	});
 
-	it('relays the refusal of a first try, which no entry of its own can cause', async () => {
-		client.post.mockRejectedValueOnce(taken());
-		reads.get.mockRejectedValueOnce(new FakeApiError('no', 403));
+	it.each([
+		['no entry has the slug', () => reads.get.mockResolvedValueOnce({ data: [] })],
+		['the entry could not be looked up', () => reads.get.mockRejectedValueOnce(new FakeApiError('no', 503))],
+	])('relays a refusal about another unique field when %s', async (_what, answer) => {
+		client.post.mockRejectedValueOnce(Object.assign(new FakeApiError('email is already in use', 409), { body: { error: 'email is already in use', code: 'conflict' } }));
+		answer();
 		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
-		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
+		expect((result as Failure).data).toEqual({ error: 'email is already in use' });
 	});
 
 	it('claims nothing about a slug the reader typed', async () => {
