@@ -109,11 +109,13 @@ describe('new entry refusals', () => {
 
 describe('new entry sent again after a lost answer', () => {
 	type After = (o: unknown) => Promise<void>;
+	let resent: unknown;
 	/** Sends the form once, and hands back the slug it posted. */
 	async function send(result: Record<string, unknown>): Promise<string> {
 		const formData = new FormData();
 		const after = (await (forms.submit as (o: unknown) => Promise<unknown>)({ cancel: vi.fn(), formData, formElement: document.createElement('form') })) as After;
 		await after({ result, update: vi.fn(async () => {}), formElement: document.createElement('form') });
+		resent = formData.get('resent');
 		return String(formData.get('slug'));
 	}
 	const type = (container: HTMLElement, value: string) => fireEvent.input(container.querySelector('#field-title') as HTMLInputElement, { target: { value } });
@@ -126,10 +128,25 @@ describe('new entry sent again after a lost answer', () => {
 		await type(container, 'Contact');
 		const first = await send(lost);
 		expect(first).toMatch(/^contact-/);
+		expect(resent).toBe('false');
 		await type(container, 'Contact us');
 		expect(await send({ type: 'failure', status: 422, data: { error: 'Refused.' } })).toBe(first);
+		expect(resent).toBe('true');
 		expect(await send({ type: 'success', data: { createdUnreadable: 'Entry created.' } })).toBe(first);
 		expect(await send(lost), 'the next entry gets its own slug').not.toBe(first);
+	});
+
+	it('keeps the first slug through a lost create whose slug the reader typed', async () => {
+		const withSlug = { ...schemaDef, fields: [...schemaDef.fields, { ...schemaDef.fields[0], name: 'slug' }] };
+		const { container } = render(NewEntryPage, { props: { data: { schemaDef: withSlug, relations: {}, locales: null, mediaChoices: [] } as never, form: null } });
+		const lost = { type: 'error', status: 502 };
+		const slug = (value: string) => fireEvent.input(container.querySelector('#field-slug') as HTMLInputElement, { target: { value } });
+		await type(container, 'Contact');
+		const first = await send(lost);
+		await slug('my-contact');
+		expect(await send(lost)).toBe('');
+		await slug('');
+		expect(await send(lost)).toBe(first);
 	});
 
 	it('names the entry again after a refusal, which stored nothing', async () => {

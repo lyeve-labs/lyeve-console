@@ -71,11 +71,13 @@ async function create(
 	m2m?: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/surveys/new',
 	slug = '',
+	resent = false,
 ) {
 	const form = new FormData();
 	form.set('data', JSON.stringify(data));
 	if (m2m) form.set('m2m_relations', JSON.stringify(m2m));
 	if (slug) form.set('slug', slug);
+	if (resent) form.set('resent', 'true');
 	const event = {
 		url: new URL(address),
 		request: { formData: async () => form },
@@ -436,6 +438,25 @@ describe('a create sent again after a lost answer', () => {
 	it('relays the refusal when no entry has the slug', async () => {
 		client.post.mockRejectedValueOnce(taken());
 		reads.get.mockResolvedValueOnce({ data: [] });
+		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
+		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
+	});
+
+	it.each([
+		['a role that may not read it', 403],
+		['an outage', 503],
+	])('says that the first try may have made the entry when %s keeps it from being read', async (_what, status) => {
+		client.post.mockRejectedValueOnce(taken());
+		reads.get.mockRejectedValueOnce(new FakeApiError('no', status));
+		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123', true);
+		expect((result as Failure).data).toEqual({
+			error: 'Your first try may already have created this entry, but it could not be loaded to check. Reload the page to start a new one.',
+		});
+	});
+
+	it('relays the refusal of a first try, which no entry of its own can cause', async () => {
+		client.post.mockRejectedValueOnce(taken());
+		reads.get.mockRejectedValueOnce(new FakeApiError('no', 403));
 		const { result } = await create({ title: 'Contact' }, undefined, NEW, 'contact-abc123');
 		expect((result as Failure).data).toEqual({ error: 'slug is already taken by another entry of this content type' });
 	});

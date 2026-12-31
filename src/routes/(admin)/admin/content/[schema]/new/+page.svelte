@@ -60,8 +60,9 @@
 		const values = JSON.parse(serialized()) as Record<string, unknown>;
 		const slug = authoredSlug(values) ? '' : entryIdentity(values, userFields, lostSlug).slug;
 		formData.set('slug', slug);
+		formData.set('resent', String(!!slug && slug === lostSlug));
 		return async ({ result, update }) => {
-			if (mayHaveLanded(result)) lostSlug = slug;
+			if (mayHaveLanded(result)) lostSlug = slug || lostSlug;
 			else if (result.type === 'success') lostSlug = '';
 			await update();
 		};

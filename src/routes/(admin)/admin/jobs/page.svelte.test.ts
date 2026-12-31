@@ -96,6 +96,17 @@ describe('the job drawer', () => {
 		expect(payload().value).toBe('{"weeks": 2}');
 	});
 
+	it('leaves an open drawer alone when a reload can read the linked job at last', async () => {
+		state.page.url = new URL('http://localhost/admin/jobs?edit=j1');
+		const { container, getAllByRole, rerender } = setup({ openGate: { state: 'unavailable' } });
+		await fireEvent.click(getAllByRole('button', { name: /new job/i })[0]);
+		const name = () => container.querySelector('#job-name') as HTMLInputElement;
+		await fireEvent.input(name(), { target: { value: 'Typed job' } });
+		await rerender({ data: { jobs: { ok: true, value: [job] }, limit: 50, offset: 0, q: '', status: '', hasMore: false, openNew: false, openJob: job, entitlements }, form: null } as never);
+		expect(name().value).toBe('Typed job');
+		expect(container.querySelector('[role="dialog"]')?.textContent).toContain('New job');
+	});
+
 	it('opens empty when the address asks for a new job', () => {
 		state.page.url = new URL('http://localhost/admin/jobs?new=1');
 		const { container } = setup({ openNew: true });

@@ -104,8 +104,8 @@
 	}
 
 	// The address can name the drawer, and the dashboard's alerts link to it
-	// that way. Each address opens it once, so a reload of the list never
-	// replaces what the reader typed.
+	// that way. Each address opens it once and never over an open drawer, so a
+	// reload of the list never replaces what the reader typed.
 	let openedFor = '';
 	$effect(() => {
 		const { openJob, openNew } = data;
@@ -113,6 +113,7 @@
 		if (!address) openedFor = '';
 		if (address === openedFor || (!openJob && !openNew)) return;
 		openedFor = address;
+		if (untrack(() => open)) return;
 		if (openJob) openEdit(openJob);
 		else openCreate();
 	});

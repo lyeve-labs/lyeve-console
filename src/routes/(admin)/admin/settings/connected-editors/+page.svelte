@@ -100,6 +100,10 @@
 	}
 
 	let open = $state(initiallyOpen());
+	// An open drawer stays when a reload finds the plugin refusing. A page that
+	// opened refused draws none.
+	// svelte-ignore state_referenced_locally
+	const served = data.gate.state === 'ok';
 	let held = $state<Held>(nextHeld(null, initialDrawer()));
 	let codeInput = $state(initialDrawer()?.code ?? '');
 	let secret = $state('');
@@ -397,8 +401,7 @@
 	{/if}
 </PageShell>
 
-<!-- A code being read stays when a reload finds the plugin refusing. -->
-{#if data.gate.state === 'ok' || drawerEdits.dirty}
+{#if data.gate.state === 'ok' || (served && open)}
 <Drawer dirty={drawerEdits.dirty} bind:open title="Approve a connection" onclose={close}>
 	<div class="flex flex-col gap-5">
 		<p class="text-sm text-muted">

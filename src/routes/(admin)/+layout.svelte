@@ -400,8 +400,7 @@
 		<ConfirmFallback />
 		{#if gated}
 			<Banner tone="warn">
-				This page is no longer available. The text you typed is still here, but it has not been saved. Copy what you
-				need before you leave.
+				This page is no longer available. Copy any text you still need before you leave.
 			</Banner>
 		{/if}
 		{@render children()}

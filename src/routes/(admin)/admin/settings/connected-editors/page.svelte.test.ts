@@ -551,6 +551,8 @@ describe('a code being read on a reload that finds the plugin refusing', () => {
 		await fireEvent.input(code()!, { target: { value: 'K7F3' } });
 		await rerender(refused());
 		expect(code()?.value).toBe('K7F3');
+		await fireEvent.input(code()!, { target: { value: '' } });
+		expect(code(), 'clearing the field closes nothing').not.toBeNull();
 	});
 
 	it('draws no drawer on a page that opens refused', () => {

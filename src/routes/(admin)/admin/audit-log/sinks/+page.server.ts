@@ -42,15 +42,15 @@ function common(form: FormData) {
 	};
 }
 
+/** What a create that generates the signing secret says when the answer that carries it was lost. */
+const SECRET_UNCONFIRMED =
+	'Check whether the destination is in the list. If it is, edit it and enter a signing secret of your own, because the generated one cannot be shown again. If it is not, try again.';
+
 /**
  * A failed write, tagged with the action that made it. Every form on the page
  * reports through one result, and the tag is how the drawer tells its own
  * failure from a delete or a test made from a row.
  */
-/** What a create that generates the signing secret says when the answer that carries it was lost. */
-const SECRET_UNCONFIRMED =
-	'Check whether the destination is in the list. If it is, edit it and enter a signing secret of your own, because the generated one cannot be shown again. If it is not, try again.';
-
 function failure(action: string, err: unknown, fallback: string, unconfirmed?: string) {
 	const refused = refusalOf(err);
 	if (refused) return fail(402, { action, error: refusalText(refused), refused });

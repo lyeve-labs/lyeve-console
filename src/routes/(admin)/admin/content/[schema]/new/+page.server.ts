@@ -31,13 +31,14 @@ const LOCALES_FAILED = couldNotLoad('the locales');
 /**
  * The entry an earlier create of this form made and whose answer was lost. The
  * random part of a slug the form derived leaves no other holder. A 409 can be
- * about another unique field, so nothing is claimed without the entry.
+ * about another unique field, so nothing is claimed without the entry. Null is
+ * a read that failed, such as one the reader's role may not make.
  */
-async function createdBefore(client: HttpClient, schema: string, slug: string): Promise<string> {
+async function createdBefore(client: HttpClient, schema: string, slug: string): Promise<string | null> {
 	const found = await client
 		.get<{ data?: { id: string }[] | null }>(`/api/admin/content${query({ schema, 'filters[slug]': slug, limit: 1 })}`)
 		.catch(() => null);
-	return found?.data?.[0]?.id ?? '';
+	return found && (found.data?.[0]?.id ?? '');
 }
 
 /** The roles the create route admits. */
@@ -160,6 +161,10 @@ export const actions: Actions = {
 			if (derived && err instanceof ApiError && err.status === 409) {
 				const before = await createdBefore(client, params.schema, derived);
 				if (before) return fail(409, { error: 'This entry was already created. Open it to check what was saved.', created: before });
+				// Only a slug sent before can be held by this form's own entry.
+				if (before === null && form.get('resent') === 'true') {
+					return fail(409, { error: 'Your first try may already have created this entry, but it could not be loaded to check. Reload the page to start a new one.' });
+				}
 			}
 			const failed = actionFailure(err, 'Could not create the entry. Try again.');
 			return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
