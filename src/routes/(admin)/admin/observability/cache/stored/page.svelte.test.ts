@@ -95,6 +95,17 @@ describe('flushing one tag', () => {
 });
 
 describe('stored entries', () => {
+	// Three tags on one line pushed Expires past the edge of a 1440 px window.
+	it('lets the tags wrap while the size and the expiry stay on one line', () => {
+		const entry = {
+			key: 'rc:default:1', size: 10, expires_at: '2026-09-23T12:00:00Z', created_at: '2026-09-23T11:00:00Z', ttl_mode: 'fixed',
+			tags: ['rc:all:tenant:default', 'rc:tag:posts:tenant:default'],
+		};
+		const { container } = render(StoredPage, { props: props({ superAdmin: true, entries: [entry], total: 1 }) });
+		const cells = [...container.querySelectorAll('tbody td')].map((td) => td.getAttribute('data-cell'));
+		expect(cells).toEqual([null, 'nowrap', null, 'nowrap']);
+	});
+
 	it('stops an entry size at GB', () => {
 		const entry = { key: 'page:/', size: 2 * 1024 ** 4, expires_at: '2026-09-23T12:00:00Z', created_at: '2026-09-23T11:00:00Z', ttl_mode: 'fixed', tags: null };
 		const { container } = render(StoredPage, { props: props({ superAdmin: true, entries: [entry], total: 1 }) });

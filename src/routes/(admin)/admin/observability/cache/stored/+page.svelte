@@ -138,7 +138,7 @@
 							<tr>
 								<td class="max-w-md truncate font-mono text-xs" title={e.key}>{e.key}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{formatBytes(e.size, 'GB')}</td>
-								<td data-cell="nowrap" class="text-xs text-faint">
+								<td class="text-xs text-faint">
 									{(e.tags ?? []).join(', ') || '-'}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-faint">
