@@ -226,7 +226,8 @@ function nestedProblems(f: SchemaField, fieldId: string, at: string, named: stri
 /**
  * The problems of the indexes over several fields. Each names two to
  * MAX_INDEX_FIELDS fields of the content type that keep a column an index
- * can key, and no two name the same fields in the same order.
+ * can key, and no two name the same fields in the same order. An index that
+ * is not unique may also name a timestamp the content type keeps.
  */
 function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 	const seen = new Set<string>();
@@ -235,6 +236,10 @@ function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 		if (ix.fields.length < 2) return push('Choose at least two fields.');
 		if (ix.fields.length > MAX_INDEX_FIELDS) return push(`Choose at most ${MAX_INDEX_FIELDS} fields.`);
 		for (const name of ix.fields) {
+			if ((name === 'created_at' && s.with_created_at) || (name === 'updated_at' && s.with_updated_at)) {
+				if (ix.unique) return push(`A unique index cannot include ${name}, which the engine sets on every entry. Remove it, or clear Unique.`);
+				continue;
+			}
 			const f = named(s, name, renaming);
 			if (!f) return push(`${name} is not a field of this content type. Remove it from the index.`);
 			if (f.field_type === 'json' || f.field_type === 'rich_text') {

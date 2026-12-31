@@ -371,6 +371,17 @@ describe('the field catalog keys', () => {
 		]);
 	});
 
+	it('takes a timestamp the content type keeps in an index that is not unique', () => {
+		const s = catalog();
+		const messages = (x: Schema) => problemsOf(x, [], false).map((p) => p.message);
+		s.indexes = [{ fields: ['title', 'updated_at'] }];
+		expect(messages(s)).toEqual(['updated_at is not a field of this content type. Remove it from the index.']);
+		s.with_updated_at = true;
+		expect(messages(s)).toEqual([]);
+		s.indexes[0].unique = true;
+		expect(messages(s)).toEqual(['A unique index cannot include updated_at, which the engine sets on every entry. Remove it, or clear Unique.']);
+	});
+
 	it('refuses an index of fewer than two fields, a field no index can key and a repeated index', () => {
 		const s = catalog();
 		s.indexes = [{ fields: ['title'] }];
