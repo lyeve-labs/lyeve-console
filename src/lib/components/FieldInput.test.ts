@@ -2,6 +2,7 @@
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FieldInput from './FieldInput.svelte';
+import { expectReachable } from '#lib/read-only.test-support.ts';
 import type { Content, FieldType, SchemaField } from '@lyeve-labs/client';
 
 afterEach(() => {
@@ -762,5 +763,35 @@ describe('FieldInput reports validation on the control', () => {
 			},
 		});
 		expect(getByRole('combobox').getAttribute('aria-describedby')).toBe('field-f-error');
+	});
+});
+
+describe('FieldInput locked', () => {
+	it('keeps a locked boolean in reach of Tab and refuses a click', async () => {
+		const { getByRole, container } = render(FieldInput, {
+			props: { field: field('boolean', { read_only: true }), id: 'f', value: true, locked: true },
+		});
+		const box = getByRole('checkbox', { name: 'f' }) as HTMLInputElement;
+		expectReachable(box);
+		expect(box.getAttribute('aria-readonly')).toBe('true');
+		await fireEvent.click(box);
+		expect(box.checked).toBe(true);
+		expect(container.querySelector('[name]')).toBeNull();
+	});
+
+	it.each([
+		['text', 'Draft'],
+		['integer', 7],
+		['json', { a: 1 }],
+		['rich_text', '<p>Draft</p>'],
+	] as [FieldType, unknown][])('keeps a locked %s in reach of Tab, read-only and out of the post', (type, value) => {
+		const { getByRole, container } = render(FieldInput, {
+			props: { field: field(type, { read_only: true }), id: 'f', value, locked: true },
+		});
+		const box = getByRole('textbox') as HTMLInputElement;
+		expectReachable(box);
+		expect(box.readOnly).toBe(true);
+		expect(box.value).not.toBe('');
+		expect(container.querySelector('[name]')).toBeNull();
 	});
 });
