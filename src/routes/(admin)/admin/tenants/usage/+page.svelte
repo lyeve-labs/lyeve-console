@@ -146,9 +146,9 @@
 	}
 	const waiting = $derived(data.requests.ok ? pending(data.requests.value) : []);
 	const stopped = $derived(blocked(data.quotas));
-	const reportingOnly = $derived(
-		data.quotas.filter((q) => hasAnyLimit(q) && !enforces(q)),
-	);
+	const unenforced = $derived(data.quotas.filter((q) => hasAnyLimit(q) && !enforces(q)));
+	const soft = $derived(unenforced.filter((q) => !q.is_hard_limit));
+	const unblocked = $derived(unenforced.filter((q) => q.is_hard_limit));
 	// The plugin searches every quota by tenant, so a match past the first page
 	// shows on the first. An admin's list holds one quota, so the box is a
 	// super admin's.
@@ -231,15 +231,24 @@
 			/>
 		</div>
 
-		{#if reportingOnly.length > 0}
+		{#if unenforced.length > 0}
 			<!-- A soft quota is a reporting line: the tenant passes it and
 			     nothing stops. It is also what unticked boxes give you, so a
 			     page showing numbers alone describes enforcement that may not
 			     exist. -->
 			<Alert tone="warn">
-				{reportingOnly.length}
-				{plural(reportingOnly.length, 'quota is', 'quotas are')} reported but not enforced, because
-				Hard limit is off. Tenants can go past those limits.
+				{#if soft.length > 0}
+					{soft.length}
+					{plural(soft.length, 'quota is', 'quotas are')} reported but not enforced, because Hard limit
+					is off.
+				{/if}
+				{#if unblocked.length > 0}
+					{unblocked.length}
+					{plural(unblocked.length, 'quota has', 'quotas have')} Hard limit on but
+					{plural(unblocked.length, 'does', 'do')} not block, because Block the tenant past a limit is
+					off.
+				{/if}
+				Tenants can go past those limits.
 			</Alert>
 		{/if}
 

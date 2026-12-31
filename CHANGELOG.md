@@ -42,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The table on Cache > Stored wraps long tags, so Expires no longer falls past the edge of a 1440 pixel window.
+- The notice on Quotas and usage gives each reason a quota does not stop its tenant. Before, it said Hard limit was off for a quota that had it on and only lacked the block.
 - Cache > Stored offers an admin a Flush button for each tag of the tenant's own cache rules. Before, only a super admin could flush one tag. The question no longer says that every tenant loses the entries: a tag belongs to one tenant. Flushing a rule's tag needs an engine newer than 0.70.0.
 - A sign-in and a trusted device are told apart by the browser's language, encodings and client hints as well as its name. The console sent its own server's for everyone, so two browsers with one name behind one address read as one device. A device you trusted before this release has to be trusted again. Recognizing a trusted device at sign-in needs a later engine release than 0.70.0.
 - The drawer that adds an address to a tenant's deny list warns a super admin too that denying their own address would lock them out. A denied super admin keeps access only until their session token expires.
