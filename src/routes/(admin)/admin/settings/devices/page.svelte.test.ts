@@ -67,11 +67,13 @@ describe('the gate', () => {
 
 describe('this device', () => {
 	// The endpoint fingerprints the request, so the form can only ever trust
-	// the browser reading the page. Offering it while that browser is already
-	// trusted would create a second row for one device.
+	// the browser reading the page.
 	it('offers to trust when this device is not trusted', () => {
 		const { container } = render(DevicesPage, { props: props() });
-		expect(said(container)).toContain('Each browser counts as its own device');
+		expect(said(container)).toContain(
+			"You can trust only the device you're using now. Each browser on each network counts as its own device, so trust each one you sign in from.",
+		);
+		expect(said(container)).not.toContain('This looks like');
 	});
 
 	it('puts Trust this device on the name field row, with the hint under the input', () => {
@@ -86,12 +88,15 @@ describe('this device', () => {
 		expect(trust?.parentElement).toBe(name.parentElement?.parentElement);
 	});
 
-	it('says so instead when this device is already trusted', () => {
-		const { container } = render(DevicesPage, {
-			props: props({ userAgent: CHROME_MAC, thisDevice: device() }),
-		});
-		expect(said(container)).toContain('This device is already trusted, as Work laptop');
-		expect(said(container)).not.toContain('Each browser counts as its own device');
+	// The match is on the user agent alone, and the engine also compares the
+	// network, so a device that looks trusted can still need trusting here.
+	it('says which trusted device this one looks like, and still offers to trust it', () => {
+		const { container } = render(DevicesPage, { props: props({ userAgent: CHROME_MAC, thisDevice: device() }) });
+		expect(said(container)).toContain(
+			"This looks like Work laptop, which you already trust. If you're on a different network, trust it again here.",
+		);
+		expect(said(container)).not.toContain('This device is already trusted');
+		expect(container.querySelector('form[action="?/trust"] #device-label')).toBeTruthy();
 	});
 
 	it('still says so while a search hides the device from the list', () => {
@@ -99,17 +104,17 @@ describe('this device', () => {
 			props: props({ userAgent: CHROME_MAC, thisDevice: device(), devices: [], total: 0, q: 'phone' }),
 		});
 		expect(said(container)).toContain('No devices match this search');
-		expect(said(container)).toContain('already trusted, as Work laptop');
+		expect(said(container)).toContain('This looks like Work laptop');
 	});
 
 	// It states a standing condition, so it stays. A confirmation that clears
-	// itself would leave the section a heading over nothing.
-	it('keeps saying this device is trusted after a while', async () => {
+	// itself would leave the reader without it on the next look.
+	it('keeps saying what this device looks like after a while', async () => {
 		vi.useFakeTimers();
 		try {
 			const { container } = render(DevicesPage, { props: props({ userAgent: CHROME_MAC, thisDevice: device() }) });
 			await vi.advanceTimersByTimeAsync(30_000);
-			expect(said(container)).toContain('already trusted, as Work laptop');
+			expect(said(container)).toContain('This looks like Work laptop');
 		} finally {
 			vi.useRealTimers();
 		}

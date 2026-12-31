@@ -120,9 +120,10 @@ export function deviceLabel(d: Device): string {
  * Whether this row is the browser reading the page.
  *
  * Matched on the user agent because it is the only thing the list and the
- * current request share: the fingerprint hash never leaves the engine. Two
- * identical browsers on one account therefore both match, so the screen says
- * "looks like this device" rather than claiming to know which one it is.
+ * current request share: the fingerprint hash never leaves the engine. The
+ * engine compares the network as well, and two identical browsers on one
+ * account both match, so the screen says what this device looks like and
+ * still offers to trust it.
  */
 export function looksLikeThisDevice(d: Device, userAgent: string | null | undefined): boolean {
 	return !!userAgent && !!d.user_agent && d.user_agent === userAgent;
