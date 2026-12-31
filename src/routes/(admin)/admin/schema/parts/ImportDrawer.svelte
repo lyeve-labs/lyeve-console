@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Collapsible, Drawer, FileInput, Panel, SectionHeading, Select, Textarea, toast } from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { ImportPlan } from '../+page.server';
 	import { IMPORT_SOURCES } from '../import-sources';
@@ -86,7 +86,7 @@
 					// The types can come to match between the check and the import.
 					if (n === 0) toast.info('Nothing was imported. Every content type in the file already matches.');
 					else toast.success(n === 1 ? 'Imported one content type' : `Imported ${n} content types`);
-					await refreshAll();
+					await reloadIfServed();
 					return;
 				}
 				importPlan = d.plan;

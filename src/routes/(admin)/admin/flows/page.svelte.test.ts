@@ -581,3 +581,14 @@ describe('flows list links', () => {
 		expect(hoverSnaps(container)).toEqual([]);
 	});
 });
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup();
+		await fireEvent.click(getAllByRole('button', { name: /new flow/i })[0]);
+		await fireEvent.input(getByLabelText(/^Name/), { target: { value: 'typed' } });
+		await rerender({ data: { flows: [], limit: 50, offset: 0, total: null, hasMore: false, status: '', q: '', locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText(/^Name/) as HTMLInputElement).value).toBe('typed');
+	});
+});

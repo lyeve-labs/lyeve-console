@@ -397,7 +397,8 @@
 	{/if}
 </PageShell>
 
-{#if data.gate.state === 'ok'}
+<!-- A code being read stays when a reload finds the plugin refusing. -->
+{#if data.gate.state === 'ok' || drawerEdits.dirty}
 <Drawer dirty={drawerEdits.dirty} bind:open title="Approve a connection" onclose={close}>
 	<div class="flex flex-col gap-5">
 		<p class="text-sm text-muted">

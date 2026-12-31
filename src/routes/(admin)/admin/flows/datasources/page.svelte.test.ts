@@ -507,3 +507,14 @@ describe('a stored header turned secret', () => {
 		expect(rule.textContent).toContain('If you type a secret or turn on Secret for a header, all stored secrets are replaced');
 	});
 });
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup([]);
+		await fireEvent.click(getAllByRole('button', { name: /new datasource/i })[0]);
+		await fireEvent.input(getByLabelText(/^Host/), { target: { value: 'typed' } });
+		await rerender({ data: { datasources: [], locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText(/^Host/) as HTMLInputElement).value).toBe('typed');
+	});
+});

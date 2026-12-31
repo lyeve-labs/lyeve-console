@@ -415,199 +415,201 @@
 			</Table>
 		{/if}
 	</PageShell>
-
-	<!-- A target field an admin may not move on a granted row: shown, fixed,
-	     with the reason, and posted as stored. -->
-	{#snippet fixedTarget(id: string, name: string, label: string, value: string)}
-		<input type="hidden" {name} {value} />
-		<Input {id} {label} {value} disabled hint={GRANT_HINT} />
-	{/snippet}
-
-	<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
-		<form {@attach drawerEdits.form} {@attach unsaved.form}
-			method="POST"
-			action={editing ? '?/update' : '?/create'}
-			id="datasource-form"
-			use:enhance={submit.enhance}
-			class="flex flex-col gap-4"
-		>
-			<FormErrors message={saveFailure?.error} />
-			{#if saveFailure?.refused && enableLink}
-				<InlineUpgradeLink link={enableLink} standalone />
-			{/if}
-			{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
-			<Input
-				id="ds-name"
-				name="name"
-				label="Name"
-				hint="Nodes use this name to refer to the datasource. Use lower case letters, digits, dashes and underscores, starting with a letter."
-				error={saveFailure?.nameError || undefined}
-				value={editing?.name ?? ''}
-				required
-			/>
-			<Select
-				id="ds-kind"
-				name="kind"
-				label="Kind"
-				options={KIND_OPTIONS}
-				value={kind}
-				disabled={!!editing}
-				onvaluechange={onKindChange}
-			/>
-			{#if editing}<input type="hidden" name="kind" value={kind} />{/if}
-
-			{#if isSql}
-				{#if targetFixed}
-					{@render fixedTarget('ds-host', 'host', 'Host', host)}
-					{@render fixedTarget('ds-port', 'port', 'Port', port)}
-				{:else}
-					<Input id="ds-host" name="host" label="Host" bind:value={host} required />
-					<Input id="ds-port" name="port" label="Port" inputmode="numeric" bind:value={port} />
-				{/if}
-				<Input id="ds-database" name="database" label="Database" bind:value={database} required />
-				<Input id="ds-user" name="user" label="User" bind:value={user} />
-				<PasswordInput
-					id="ds-password"
-					name="password"
-					label="Password"
-					hint={editing?.has_secret ? 'Stored and never shown. Leave blank to keep it.' : 'Encrypted at rest.'}
-				/>
-				<RadioGroup
-					name="ssl"
-					label="TLS"
-					hint="How the connection is encrypted."
-					options={sslChoices}
-					value={ssl ?? ''}
-					onchange={(v) => (ssl = v)}
-				/>
-			{:else if kind === 'http'}
-				{#if targetFixed}
-					{@render fixedTarget('ds-base-url', 'base_url', 'Base URL', baseUrl)}
-				{:else}
-					<Input id="ds-base-url" name="base_url" label="Base URL" placeholder="https://api.example.com" bind:value={baseUrl} required />
-				{/if}
-				<Input
-					id="ds-chat-id"
-					name="chat_id"
-					label="Chat id (optional)"
-					placeholder="@channel or a numeric id"
-					hint="For a Telegram bot API base. A chat.notify node posts to this chat unless the node sets its own."
-					bind:value={chatId}
-				/>
-				{#if editing?.has_secret}
-					<!-- The plugin stores the token, password, client secret and
-					     secret headers as one sealed value and replaces it whole. A
-					     plain header turned secret carries its value into that half,
-					     so the switch replaces them as typing does. -->
-					<p class="text-xs text-muted" data-testid="secret-rule">
-						Stored secrets, including secret headers, are never shown. Leave every secret field empty to keep
-						them all. If you type a secret or turn on Secret for a header, all stored secrets are replaced, so enter every secret this
-						datasource needs.
-					</p>
-				{/if}
-				<div class="flex flex-col gap-3 rounded-md border border-line p-3" data-testid="auth-section">
-					<SectionHeading level={3} variant="eyebrow">Authentication</SectionHeading>
-					{#if authFixed}<input type="hidden" name="auth_type" value={auth.type} />{/if}
-					<RadioGroup
-						name={authFixed ? undefined : 'auth_type'}
-						label="Type"
-						hint={authFixed
-							? `Sent with every request of an http.request node. ${GRANT_HINT}`
-							: 'Sent with every request of an http.request node. An explicit Authorization header on the node wins.'}
-						options={authChoices}
-						value={auth.type}
-						disabled={authFixed}
-						onchange={(v) => {
-							if (isAuthType(v)) auth = { ...auth, type: v };
-						}}
-					/>
-					{#if auth.type === 'bearer'}
-						<PasswordInput id="ds-auth-token" name="auth_token" label="Token" hint={secretHint} required={!keepSecret} autocomplete="off" />
-					{:else if auth.type === 'basic'}
-						<Input id="ds-auth-user" name="auth_user" label="User" bind:value={auth.user} required />
-						<PasswordInput id="ds-auth-password" name="auth_password" label="Password" hint={secretHint} required={!keepSecret} autocomplete="off" />
-					{:else if auth.type === 'oauth2_client_credentials'}
-						{#if authFixed}
-							{@render fixedTarget('ds-auth-token-url', 'auth_token_url', 'Token URL', auth.token_url)}
-						{:else}
-							<Input id="ds-auth-token-url" name="auth_token_url" label="Token URL" placeholder="https://auth.example.com/oauth/token" bind:value={auth.token_url} required />
-						{/if}
-						<Input id="ds-auth-client-id" name="auth_client_id" label="Client id" bind:value={auth.client_id} required />
-						<PasswordInput id="ds-auth-client-secret" name="auth_client_secret" label="Client secret" hint={secretHint} required={!keepSecret} autocomplete="off" />
-						<Input id="ds-auth-scopes" name="auth_scopes" label="Scopes" placeholder="read write" hint="Space separated." bind:value={auth.scopes} />
-						<Input id="ds-auth-audience" name="auth_audience" label="Audience" hint="Optional. Sent as audience in the token request." bind:value={auth.audience} />
-					{:else}
-						<p class="text-xs text-muted">No credential beyond the headers below.</p>
-					{/if}
-				</div>
-				<fieldset class="flex flex-col gap-2">
-					<legend class="text-xs font-semibold uppercase tracking-wide text-faint">Headers</legend>
-					{#each headers as h, i (h.id)}
-						<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
-							<Input id="ds-header-key-{h.id}" name="header_key" label="Header" bind:value={h.key} class="min-w-0 flex-1" />
-							{#if h.secret}
-								<PasswordInput id="ds-header-value-{h.id}" name="header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
-							{:else}
-								<Input id="ds-header-value-{h.id}" name="header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
-							{/if}
-							<input type="hidden" name="header_secret" value={h.secret ? 'true' : 'false'} />
-							<Toggle id="ds-header-secret-{h.id}" label="Secret" size="sm" bind:checked={h.secret} />
-							<Button variant="ghost" size="sm" aria-label="Remove header {h.key || i + 1}" onclick={() => (headers = headers.filter((row) => row.id !== h.id))}>
-								<Trash2 size={ICON.sm} />
-							</Button>
-						</div>
-					{/each}
-					<div>
-						<Button variant="secondary" size="sm" onclick={() => (headers = [...headers, headerRow()])}>
-							<Plus size={ICON.sm} />
-							Add header
-						</Button>
-					</div>
-				</fieldset>
-			{:else}
-				<Textarea
-					id="ds-sa"
-					name="service_account_json"
-					label="Service account JSON"
-					rows={8}
-					hint={editing?.has_secret ? 'Stored and never shown. Leave blank to keep it.' : 'The key file Google issued for the service account. Encrypted at rest.'}
-					mono
-				/>
-				{#if targetFixed}
-					{@render fixedTarget('ds-api-base', 'api_base', 'API base', apiBase)}
-				{:else}
-					<Input id="ds-api-base" name="api_base" label="API base (optional)" placeholder="https://sheets.googleapis.com" bind:value={apiBase} />
-				{/if}
-			{/if}
-
-			<div>
-				<input type="hidden" name="allow_writes" value={allowWrites ? 'true' : 'false'} />
-				<Toggle
-					id="ds-allow-writes"
-					label="Allow writes"
-					hint={superAdmin ? 'A db.query node may commit when this is on.' : `A db.query node may commit when this is on. ${GRANT_HINT}`}
-					disabled={!superAdmin}
-					bind:checked={allowWrites}
-				/>
-			</div>
-			<div>
-				<input type="hidden" name="allow_private" value={allowPrivate ? 'true' : 'false'} />
-				<Toggle
-					id="ds-allow-private"
-					label="Allow private addresses"
-					hint={superAdmin ? 'When on, hosts that resolve to a private address range are allowed.' : `When on, hosts that resolve to a private address range are allowed. ${GRANT_HINT}`}
-					disabled={!superAdmin}
-					bind:checked={allowPrivate}
-				/>
-			</div>
-		</form>
-		{#snippet footer()}
-			<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-			<Button variant="primary" type="submit" form="datasource-form" loading={submit.pending}>{editing ? 'Save' : 'Create'}</Button>
-		{/snippet}
-	</Drawer>
 {:else}
 	<PageShell title="Flows" documentTitle="Datasources - Flows" width="wide">
 		<NotEnabled level={2} title="Flows" />
 	</PageShell>
 {/if}
+
+<!-- The drawers sit outside the gate, so a reload that finds the plugin
+     refusing keeps an open one and the text typed in it. -->
+<!-- A target field an admin may not move on a granted row: shown, fixed,
+     with the reason, and posted as stored. -->
+{#snippet fixedTarget(id: string, name: string, label: string, value: string)}
+	<input type="hidden" {name} {value} />
+	<Input {id} {label} {value} disabled hint={GRANT_HINT} />
+{/snippet}
+
+<Drawer dirty={drawerEdits.dirty} bind:open title={editing ? `Edit ${editing.name}` : 'New datasource'}>
+	<form {@attach drawerEdits.form} {@attach unsaved.form}
+		method="POST"
+		action={editing ? '?/update' : '?/create'}
+		id="datasource-form"
+		use:enhance={submit.enhance}
+		class="flex flex-col gap-4"
+	>
+		<FormErrors message={saveFailure?.error} />
+		{#if saveFailure?.refused && enableLink}
+			<InlineUpgradeLink link={enableLink} standalone />
+		{/if}
+		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
+		<Input
+			id="ds-name"
+			name="name"
+			label="Name"
+			hint="Nodes use this name to refer to the datasource. Use lower case letters, digits, dashes and underscores, starting with a letter."
+			error={saveFailure?.nameError || undefined}
+			value={editing?.name ?? ''}
+			required
+		/>
+		<Select
+			id="ds-kind"
+			name="kind"
+			label="Kind"
+			options={KIND_OPTIONS}
+			value={kind}
+			disabled={!!editing}
+			onvaluechange={onKindChange}
+		/>
+		{#if editing}<input type="hidden" name="kind" value={kind} />{/if}
+
+		{#if isSql}
+			{#if targetFixed}
+				{@render fixedTarget('ds-host', 'host', 'Host', host)}
+				{@render fixedTarget('ds-port', 'port', 'Port', port)}
+			{:else}
+				<Input id="ds-host" name="host" label="Host" bind:value={host} required />
+				<Input id="ds-port" name="port" label="Port" inputmode="numeric" bind:value={port} />
+			{/if}
+			<Input id="ds-database" name="database" label="Database" bind:value={database} required />
+			<Input id="ds-user" name="user" label="User" bind:value={user} />
+			<PasswordInput
+				id="ds-password"
+				name="password"
+				label="Password"
+				hint={editing?.has_secret ? 'Stored and never shown. Leave blank to keep it.' : 'Encrypted at rest.'}
+			/>
+			<RadioGroup
+				name="ssl"
+				label="TLS"
+				hint="How the connection is encrypted."
+				options={sslChoices}
+				value={ssl ?? ''}
+				onchange={(v) => (ssl = v)}
+			/>
+		{:else if kind === 'http'}
+			{#if targetFixed}
+				{@render fixedTarget('ds-base-url', 'base_url', 'Base URL', baseUrl)}
+			{:else}
+				<Input id="ds-base-url" name="base_url" label="Base URL" placeholder="https://api.example.com" bind:value={baseUrl} required />
+			{/if}
+			<Input
+				id="ds-chat-id"
+				name="chat_id"
+				label="Chat id (optional)"
+				placeholder="@channel or a numeric id"
+				hint="For a Telegram bot API base. A chat.notify node posts to this chat unless the node sets its own."
+				bind:value={chatId}
+			/>
+			{#if editing?.has_secret}
+				<!-- The plugin stores the token, password, client secret and
+				     secret headers as one sealed value and replaces it whole. A
+				     plain header turned secret carries its value into that half,
+				     so the switch replaces them as typing does. -->
+				<p class="text-xs text-muted" data-testid="secret-rule">
+					Stored secrets, including secret headers, are never shown. Leave every secret field empty to keep
+					them all. If you type a secret or turn on Secret for a header, all stored secrets are replaced, so enter every secret this
+					datasource needs.
+				</p>
+			{/if}
+			<div class="flex flex-col gap-3 rounded-md border border-line p-3" data-testid="auth-section">
+				<SectionHeading level={3} variant="eyebrow">Authentication</SectionHeading>
+				{#if authFixed}<input type="hidden" name="auth_type" value={auth.type} />{/if}
+				<RadioGroup
+					name={authFixed ? undefined : 'auth_type'}
+					label="Type"
+					hint={authFixed
+						? `Sent with every request of an http.request node. ${GRANT_HINT}`
+						: 'Sent with every request of an http.request node. An explicit Authorization header on the node wins.'}
+					options={authChoices}
+					value={auth.type}
+					disabled={authFixed}
+					onchange={(v) => {
+						if (isAuthType(v)) auth = { ...auth, type: v };
+					}}
+				/>
+				{#if auth.type === 'bearer'}
+					<PasswordInput id="ds-auth-token" name="auth_token" label="Token" hint={secretHint} required={!keepSecret} autocomplete="off" />
+				{:else if auth.type === 'basic'}
+					<Input id="ds-auth-user" name="auth_user" label="User" bind:value={auth.user} required />
+					<PasswordInput id="ds-auth-password" name="auth_password" label="Password" hint={secretHint} required={!keepSecret} autocomplete="off" />
+				{:else if auth.type === 'oauth2_client_credentials'}
+					{#if authFixed}
+						{@render fixedTarget('ds-auth-token-url', 'auth_token_url', 'Token URL', auth.token_url)}
+					{:else}
+						<Input id="ds-auth-token-url" name="auth_token_url" label="Token URL" placeholder="https://auth.example.com/oauth/token" bind:value={auth.token_url} required />
+					{/if}
+					<Input id="ds-auth-client-id" name="auth_client_id" label="Client id" bind:value={auth.client_id} required />
+					<PasswordInput id="ds-auth-client-secret" name="auth_client_secret" label="Client secret" hint={secretHint} required={!keepSecret} autocomplete="off" />
+					<Input id="ds-auth-scopes" name="auth_scopes" label="Scopes" placeholder="read write" hint="Space separated." bind:value={auth.scopes} />
+					<Input id="ds-auth-audience" name="auth_audience" label="Audience" hint="Optional. Sent as audience in the token request." bind:value={auth.audience} />
+				{:else}
+					<p class="text-xs text-muted">No credential beyond the headers below.</p>
+				{/if}
+			</div>
+			<fieldset class="flex flex-col gap-2">
+				<legend class="text-xs font-semibold uppercase tracking-wide text-faint">Headers</legend>
+				{#each headers as h, i (h.id)}
+					<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
+						<Input id="ds-header-key-{h.id}" name="header_key" label="Header" bind:value={h.key} class="min-w-0 flex-1" />
+						{#if h.secret}
+							<PasswordInput id="ds-header-value-{h.id}" name="header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
+						{:else}
+							<Input id="ds-header-value-{h.id}" name="header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
+						{/if}
+						<input type="hidden" name="header_secret" value={h.secret ? 'true' : 'false'} />
+						<Toggle id="ds-header-secret-{h.id}" label="Secret" size="sm" bind:checked={h.secret} />
+						<Button variant="ghost" size="sm" aria-label="Remove header {h.key || i + 1}" onclick={() => (headers = headers.filter((row) => row.id !== h.id))}>
+							<Trash2 size={ICON.sm} />
+						</Button>
+					</div>
+				{/each}
+				<div>
+					<Button variant="secondary" size="sm" onclick={() => (headers = [...headers, headerRow()])}>
+						<Plus size={ICON.sm} />
+						Add header
+					</Button>
+				</div>
+			</fieldset>
+		{:else}
+			<Textarea
+				id="ds-sa"
+				name="service_account_json"
+				label="Service account JSON"
+				rows={8}
+				hint={editing?.has_secret ? 'Stored and never shown. Leave blank to keep it.' : 'The key file Google issued for the service account. Encrypted at rest.'}
+				mono
+			/>
+			{#if targetFixed}
+				{@render fixedTarget('ds-api-base', 'api_base', 'API base', apiBase)}
+			{:else}
+				<Input id="ds-api-base" name="api_base" label="API base (optional)" placeholder="https://sheets.googleapis.com" bind:value={apiBase} />
+			{/if}
+		{/if}
+
+		<div>
+			<input type="hidden" name="allow_writes" value={allowWrites ? 'true' : 'false'} />
+			<Toggle
+				id="ds-allow-writes"
+				label="Allow writes"
+				hint={superAdmin ? 'A db.query node may commit when this is on.' : `A db.query node may commit when this is on. ${GRANT_HINT}`}
+				disabled={!superAdmin}
+				bind:checked={allowWrites}
+			/>
+		</div>
+		<div>
+			<input type="hidden" name="allow_private" value={allowPrivate ? 'true' : 'false'} />
+			<Toggle
+				id="ds-allow-private"
+				label="Allow private addresses"
+				hint={superAdmin ? 'When on, hosts that resolve to a private address range are allowed.' : `When on, hosts that resolve to a private address range are allowed. ${GRANT_HINT}`}
+				disabled={!superAdmin}
+				bind:checked={allowPrivate}
+			/>
+		</div>
+	</form>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
+		<Button variant="primary" type="submit" form="datasource-form" loading={submit.pending}>{editing ? 'Save' : 'Create'}</Button>
+	{/snippet}
+</Drawer>

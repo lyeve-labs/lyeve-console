@@ -540,3 +540,21 @@ describe('decisions', () => {
 		expect(said()).toContain('Request declined.');
 	});
 });
+
+describe('a code being read on a reload that finds the plugin refusing', () => {
+	const refused = () => props({ gate: { state: 'absent' }, connections: [] });
+
+	it('keeps the drawer and the typed code', async () => {
+		const { rerender } = render(Page, { props: props({ openApprove: true }) });
+		for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+		const code = () => document.getElementById('connected-editors-code') as HTMLInputElement | null;
+		await fireEvent.input(code()!, { target: { value: 'K7F3' } });
+		await rerender(refused());
+		expect(code()?.value).toBe('K7F3');
+	});
+
+	it('draws no drawer on a page that opens refused', () => {
+		render(Page, { props: props({ openApprove: true, gate: { state: 'absent' }, connections: [] }) });
+		expect(document.getElementById('connected-editors-code')).toBeNull();
+	});
+});

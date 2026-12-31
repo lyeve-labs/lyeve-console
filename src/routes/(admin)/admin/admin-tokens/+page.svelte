@@ -26,7 +26,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
-	import { goto, refreshAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Ban from '@lucide/svelte/icons/ban';
 	import KeySquare from '@lucide/svelte/icons/key-square';
@@ -132,7 +132,7 @@
 					issued = result.data.issued as Issued;
 					failure = null;
 					close();
-					await refreshAll();
+					await reloadIfServed();
 					return;
 				}
 				if (result.type === 'failure') {
@@ -211,7 +211,7 @@
 				if (result.type === 'success') {
 					failure = null;
 					toast.success(`Revoked ${t.name}`);
-					await refreshAll();
+					await reloadIfServed();
 					return;
 				}
 				if (result.type === 'failure') {
