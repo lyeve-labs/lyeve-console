@@ -30,6 +30,7 @@ function refusalOf(body: unknown): string | null {
 
 const INSTANCE_KEYS = ['ai_transcript_retention', 'ai_transcripts_enabled'];
 const DEFAULTS: Record<string, string> = { ai_transcript_retention: '720h', ai_transcripts_enabled: 'true' };
+const SECONDS_PER_UNIT: Record<string, number> = { h: 3600, m: 60, s: 1 };
 
 /**
  * The switch itself comes from the layout. What this load adds is the
@@ -85,8 +86,16 @@ export const actions: Actions = {
 		const key = String(data.get('key') ?? '').trim();
 		if (!INSTANCE_KEYS.includes(key)) return fail(400, { scope: 'config', key, error: 'This form is missing its setting. Reload the page and try again.' });
 		const value = String(data.get('value') ?? '').trim();
-		if (key === 'ai_transcript_retention' && !/^\d+(?:\.\d+)?(?:h|m|s)$/.test(value)) {
-			return fail(400, { scope: 'config', key, error: 'Enter a duration in hours, minutes or seconds, such as 720h. The minimum is 1h.' });
+		if (key === 'ai_transcript_retention') {
+			const duration = /^(\d+(?:\.\d+)?)([hms])$/.exec(value);
+			if (!duration) {
+				return fail(400, { scope: 'config', key, error: 'Enter a duration in hours, minutes or seconds, such as 720h. The minimum is 1h.' });
+			}
+			// The engine stores what is typed, and the cleanup never keeps to less
+			// than an hour, so a saved 30m would be a window that is not in force.
+			if (Number(duration[1]) * SECONDS_PER_UNIT[duration[2]] < 3600) {
+				return fail(400, { scope: 'config', key, error: 'Enter at least 1h, such as 720h.' });
+			}
 		}
 		try {
 			const result = await authedClient(event).put<ConfigRefusal & { saved?: { value?: string }[] }>('/api/admin/config', {

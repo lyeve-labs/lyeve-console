@@ -134,7 +134,7 @@
 							{#if data.instanceReadable && retention && instanceTranscripts}
 								<DescriptionList
 									items={[
-										{ term: 'Retention', value: `${retention.value} (${retention.source})` },
+										{ term: 'Retention', value: `${settings.transcript_retention?.value ?? retention.value} (${retention.source})` },
 										{ term: 'Engine transcript switch', value: `${instanceTranscripts.value} (${instanceTranscripts.source})` },
 									]}
 								/>
