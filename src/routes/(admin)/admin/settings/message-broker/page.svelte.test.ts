@@ -94,11 +94,36 @@ describe('what the numbers mean', () => {
 		expect(text).toContain('Your license does not include the message broker, so events are dropped instead of published.');
 	});
 
-	// A counter reset by a restart is not a quiet week, and a reader comparing
+	// A counter that was reset is not a quiet week, and a reader comparing
 	// today's number to yesterday's needs to know which it is.
-	it('says the counters are per process', () => {
+	it('says that a restart or a change of broker starts the counters again', () => {
 		const { container } = render(BrokerPage, { props: props() });
-		expect(said(container)).toContain('since the engine last started');
+		expect(said(container)).toContain('Counted since the engine last started or last applied new broker settings.');
+	});
+
+	// The outbox figures come from a table, so a restart leaves them standing.
+	it('keeps the outbox figures out of what a reset clears', () => {
+		const outbox = 'Waiting and lost events are current outbox counts, which neither of these resets.';
+		const { container } = render(BrokerPage, {
+			props: props({ status: status({ published: 0, outbox: { enabled: true, available: true, pending: 0, dead: 2 } }) }),
+		});
+		expect(said(container)).toContain(outbox);
+		cleanup();
+		expect(said(render(BrokerPage, { props: props() }).container)).not.toContain(outbox);
+	});
+
+	it.each([true, false])('gives refused attempts no other window in the alert, outbox counts available: %s', (available) => {
+		const { container } = render(BrokerPage, {
+			props: props({
+				status: status({
+					failed: 4,
+					outbox: { enabled: true, available, pending: 2, dead: 0 },
+				}),
+			}),
+		});
+		const text = said(container);
+		expect(text).toContain('The broker refused 4 publish attempts. The outbox retries');
+		expect(text.match(/since the engine last started/g)).toHaveLength(1);
 	});
 });
 

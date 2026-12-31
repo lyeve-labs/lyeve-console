@@ -81,15 +81,15 @@
 				{plural(outbox.pending, 'event is', 'events are')} waiting in the outbox.
 				{#if data.status.failed > 0}
 					The broker refused {data.status.failed} publish
-					{plural(data.status.failed, 'attempt')} since the engine last started. The outbox
-					retries a refused event until the broker accepts it or it reaches its retry limit.
+					{plural(data.status.failed, 'attempt')}. The outbox retries a refused event until the
+					broker accepts it or it reaches its retry limit.
 				{/if}
 			</Alert>
 		{:else if outbox?.enabled && !outbox.available && data.status.failed > 0}
 			<Alert tone="warn">
 				The broker refused {data.status.failed} publish
-				{plural(data.status.failed, 'attempt')} since the engine last started. The outbox
-				retries them. Could not load the outbox counts.
+				{plural(data.status.failed, 'attempt')}. The outbox retries them. Could not load the
+				outbox counts.
 			</Alert>
 		{:else if data.status.failed > 0}
 			<Alert tone="danger">
@@ -135,7 +135,10 @@
 			{/if}
 		</div>
 		<p class="text-xs text-muted">
-			Counted since the engine last started. A restart resets them to zero.
+			Counted since the engine last started or last applied new broker settings.
+			{#if outbox?.enabled}
+				Waiting and lost events are current outbox counts, which neither of these resets.
+			{/if}
 			{#if !broker}
 				With no broker set, Published counts events that were discarded.
 			{:else if rate !== null}
