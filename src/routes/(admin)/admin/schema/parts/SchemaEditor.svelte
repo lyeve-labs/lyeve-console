@@ -805,8 +805,18 @@
 		{@render plannedField('id', 'uid', 'Generated UUID. Unique, indexed and not editable.', 'auto, system')}
 	{/if}
 
+	<!-- The drag zone gives the list and the rows their roles only when its
+	     options change, which a row drawn later does not do for a reader, so the
+	     markup carries them. Its Tab stops are for moving a row. -->
 	<div
-		use:dndzone={{ items: userFields, flipDurationMs: FLIP_MS, dragDisabled: !canWrite || !allRowsDrawn }}
+		role="list"
+		use:dndzone={{
+			items: userFields,
+			flipDurationMs: FLIP_MS,
+			dragDisabled: !canWrite || !allRowsDrawn,
+			zoneTabIndex: canWrite ? 0 : -1,
+			zoneItemTabIndex: canWrite ? 0 : -1,
+		}}
 		onconsider={handleDnd}
 		onfinalize={handleDnd}
 		class="space-y-2"
@@ -817,7 +827,7 @@
 		{@const plan = planRelation(schema, field, schemas)}
 		{@const keys = keyOptions(schema, field)}
 		{@const inert = inertFlags(field)}
-		<div class="rounded-lg border border-line bg-surface-2" data-field-row transition:motion.fade animate:motion.reorder>
+		<div role="listitem" class="rounded-lg border border-line bg-surface-2" data-field-row transition:motion.fade animate:motion.reorder>
 			<div class="flex items-center gap-3 p-3">
 				<GripVertical size={ICON.sm} class="shrink-0 cursor-grab text-faint" />
 				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-3" use:keysStayInRow>
