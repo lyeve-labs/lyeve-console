@@ -2,6 +2,180 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.37.0",
+      "date": "2027-01-06",
+      "summary": "Confirm who you are when you save a sign-in provider, read entries as a board or a calendar, group accounts into organizations, and manage who signs in to your sites.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A content type's entries open as a board, with a column for each option of a field that holds one of a set of options, or as a month calendar of a date field in your own time zone. Moving a card saves the new value, and a move the content type does not allow puts the card back and says why. The table stays the default.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "new",
+          "text": "With Builder Pro, an admin or a super admin groups a tenant's accounts into organizations on a new page under Access, so a permission rule can share an organization's entries with its accounts. It needs an engine later than 0.70.0.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "new",
+          "text": "A Site members page under Access shows who can sign in to each site you made in the builder. Invite a person by email, disable or enable a member, turn sign-up on or off and choose the content types members can use. It needs an engine later than 0.70.0."
+        },
+        {
+          "kind": "new",
+          "text": "A site's server can show the sign-in page and sign the site's members in with a new server key from the builder settings page. A key made before cannot, so the page asks for a new one beside it. It needs an engine later than 0.70.0.",
+          "docs": "/docs/console/builder-connections/"
+        },
+        {
+          "kind": "new",
+          "text": "A permission rule can limit a role to the entries a person owns, to those of their organization, or to entries whose parent they can read, and the Permissions page says in words which entries a limited rule covers. It needs an engine later than 0.70.0.",
+          "docs": "/docs/features/access-rules/"
+        },
+        {
+          "kind": "new",
+          "text": "The Schema builder can record the owner and the organization of each entry, which a rule for owned entries or for an organization's entries needs. Entries saved before you turn it on have no owner, and turning it off loses every entry's owner, so the save asks first. It needs an engine later than 0.70.0.",
+          "docs": "/docs/console/schema-builder/"
+        },
+        {
+          "kind": "new",
+          "text": "Sign in with a passkey on another device: the sign-in page shows a QR code, and the device that scans it shows which site and network the sign-in came from before it asks for the passkey. A console that asks for a tenant at sign-in does not offer it. It needs an engine later than 0.70.0.",
+          "docs": "/docs/console/start-and-account/"
+        },
+        {
+          "kind": "new",
+          "text": "On the Requests page, an editor, an admin or a super admin asks for time off, an expense, equipment or access. The requests are stored in the content types of the approvals preset. It needs an engine later than 0.70.0."
+        },
+        {
+          "kind": "new",
+          "text": "With engine 0.70.0, the assistant panel shows a reply as it is written. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "A line under the assistant's message box says that the assistant is AI, not a person, and asks you to check its answers before you rely on them.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "With Full-text Search, the Settings tab of Search says what visitors can find in each public content type. Choose the fields a search matches and the conditions an entry must meet, or let the search follow the permission rule for visitors.",
+          "docs": "/docs/console/search/"
+        },
+        {
+          "kind": "new",
+          "text": "A webhook can listen for a content type that is created, updated, renamed or deleted, for a removed field whose data waits to be dropped, and for a type change that was refused. It needs engine 0.68.0 or later.",
+          "docs": "/docs/console/webhooks/"
+        },
+        {
+          "kind": "new",
+          "text": "After you set an account's password or delete an account, the Users page says how many active API keys that account created are left and links to them, so you can revoke the ones that should stop working.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "Saving a permission rule or creating a role shows a confirmation, and keyboard focus returns to the button that opened the drawer. A custom role is offered only read on content types, because only editor, admin and super admin can create, update or delete entries.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "The Permissions page explains its marks above the table, says in words how much each role is allowed, and lists each row's actions on a phone.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "The entry editor shows its fields first and keeps Save in reach of the keyboard, with review and release details in a side column on a wide screen.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "improved",
+          "text": "Tables keep the column of row actions at the end while the rest scrolls, so a phone never loses the controls. The Users and Tenants lists put each row's actions in one menu with text labels."
+        },
+        {
+          "kind": "improved",
+          "text": "The flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole.",
+          "docs": "/docs/console/flows/"
+        },
+        {
+          "kind": "improved",
+          "text": "On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.",
+          "docs": "/docs/console/cache-and-requests/"
+        },
+        {
+          "kind": "improved",
+          "text": "The optional Organization field on the sign-in, password reset and email link pages is now called Tenant, because an organization is now a group of accounts inside a tenant.",
+          "docs": "/docs/console/start-and-account/"
+        },
+        {
+          "kind": "improved",
+          "text": "A value you may read and not change, such as a read-only field of an entry, stays in reach of the Tab key, and a screen reader announces it as read-only. Number fields, date fields, switches, option lists and lists of checkboxes are still skipped."
+        },
+        {
+          "kind": "fixed",
+          "text": "Save on an entry changes only the links you added or removed. Before, it removed any link another person added while the entry was open.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving an entry or moving a card on the board no longer overwrites a change someone else saved after you opened it. The console says that the entry changed and asks you to reload it. It needs an engine later than 0.70.0.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving a translation keeps the stored text of a field that is no longer marked as translated, and a translation you typed stays when you save another language. Before, both were lost.",
+          "docs": "/docs/features/localization/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A failed save, delete or import keeps your open form and what you typed when the engine is down. When the answer to a change is lost, the console asks you to check whether it was saved before you try again."
+        },
+        {
+          "kind": "fixed",
+          "text": "In the flow editor, what you type for a node stays with that node. Before, a setting you were still typing when you chose another node was saved into that other node.",
+          "docs": "/docs/console/flows/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Create server key on the builder settings page makes a key that can read the site's pages. Before, every page the site's server asked for was refused. The page marks such a key, so you can replace it.",
+          "docs": "/docs/console/builder-connections/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving a Google Cloud, Azure or local storage provider keeps its region, and the form has a Region field for it. Before, every save erased a region set through the API.",
+          "docs": "/docs/features/object-storage/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Privacy requests page tells apart the reasons an export is incomplete and says what to do about each. An export that covers no tenant no longer reads as complete.",
+          "docs": "/docs/console/privacy/"
+        },
+        {
+          "kind": "fixed",
+          "text": "An import says how many rows it skipped, and one that skipped every row no longer reads as Every row imported.",
+          "docs": "/docs/console/media-and-imports/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With SAML SSO, the hint for a provider's attribute mapping gives the order sign-in reads, field=claim. Before, it showed the reverse, and a mapping written that way was ignored.",
+          "docs": "/docs/features/saml-sso/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A console container started with another PORT, with HOST set to one address or with http_proxy set reports healthy once it serves. Before, its health check failed, so an orchestrator could restart a console that worked.",
+          "docs": "/docs/deploy/docker/"
+        },
+        {
+          "kind": "security",
+          "text": "Saving an OAuth or SAML sign-in provider asks you to confirm with the code from your authenticator app, or with your password when your account has no two-factor authentication. Engines later than 0.70.0 refuse the save without that answer, and older ones save as before.",
+          "docs": "/docs/features/oauth-sign-in/"
+        }
+      ],
+      "upgrade": [
+        "Upgrade the console to 0.37.0 before the engine goes past 0.70.0, or with it. An older console does not send the confirmation a later engine asks for when you save an OAuth or SAML provider, so the save is refused.",
+        "Pull ghcr.io/lyeve-labs/lyeve-console to keep updating. Releases are no longer published as ghcr.io/lyeve-labs/lyeve-admin, and the tags already published under that name stay.",
+        "Set LYEVE_CONSOLE_KEY on the console to the same value as LYEVE_CONSOLE_KEY on the engine before you upgrade. The console no longer reads ADMIN_CONSOLE_KEY, and a console with only the old name signs no engine requests, so the engine counts sign-in attempts against the console rather than each person.",
+        "With Device Fingerprint, trust your devices again after the upgrade, because a device you trusted before it is no longer recognized."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.36.0",
       "date": "2026-12-28",
       "summary": "File fields show the file you chose, a dropped file reaches its import, a masking rule's test keeps your sample, and the webhook history fits its panel.",
