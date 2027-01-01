@@ -67,14 +67,16 @@
 		form?.action === 'export' && form.ok ? (form.result as DsarExportResult) : null
 	);
 	/**
-	 * The engine also names the legal holds that stopped an erasure. The
-	 * client's type does not carry them yet, so the page reads them through
-	 * its own.
+	 * The engine also names the legal holds that stopped an erasure, and sets
+	 * awaits_hold when no part failed and only a hold on another account keeps
+	 * it from finishing. The client's type does not carry them yet, so the page
+	 * reads them through its own.
 	 */
 	interface HeldErasure extends DsarEraseResult {
 		holds?: { id: string; reason?: string }[];
 		complete?: boolean;
 		failed?: string[];
+		awaits_hold?: boolean;
 		warnings?: string[];
 	}
 
@@ -274,6 +276,22 @@
 				<ul class="mt-2 list-disc pl-5 text-xs">
 					{#each eraseHolds as hold (hold.id)}
 						<li>{hold.reason || hold.id}</li>
+					{/each}
+				</ul>
+			</Alert>
+		{:else if eraseResult?.awaits_hold}
+			<!-- Stays until dismissed: the reader has to come back once the hold has ended. -->
+			<Alert tone="warn" title="Erasure waiting for a legal hold" dismissible>
+				<p>
+					Erased <span class="font-medium">{eraseResult.total_rows}</span>
+					{plural(eraseResult.total_rows, 'row')} for
+					<span class="font-mono text-xs">{eraseResult.identifier}</span>. Some records were kept, because
+					a legal hold covers another account with the same address. This subject's account stays signed out and locked
+					until the erasure finishes. Run the erasure again once that hold has ended.
+				</p>
+				<ul class="mt-2 list-disc pl-5 text-xs">
+					{#each eraseFailures as reason, i (i)}
+						<li>{reason}</li>
 					{/each}
 				</ul>
 			</Alert>
