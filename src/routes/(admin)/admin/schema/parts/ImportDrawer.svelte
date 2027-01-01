@@ -155,7 +155,7 @@
 		{#if importPlan}
 			<div class="flex flex-col gap-3" data-testid="import-plan">
 				<SectionHeading level={3}>What importing does</SectionHeading>
-				{#if importChanges === 0}
+				{#if importChanges === 0 && importBlocked.length === 0}
 					<p class="text-sm text-muted">Every content type in the file already matches. Importing changes nothing.</p>
 				{/if}
 				{#if importBlocked.length > 0}

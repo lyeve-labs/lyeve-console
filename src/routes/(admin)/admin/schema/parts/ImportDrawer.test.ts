@@ -98,6 +98,13 @@ describe('ImportDrawer', () => {
 		expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
 	});
 
+	it('does not say that every content type matches while an unchanged one points at a missing one', async () => {
+		setup();
+		await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'unchanged', missing: ['authors'] }] } } });
+		expect(screen.getByText(/articles depends on a content type that is in neither the file nor this engine/)).toBeTruthy();
+		expect(screen.getByTestId('import-plan').textContent).not.toContain('already matches');
+	});
+
 	it('counts only the content types an import changed, and says when it changed none', async () => {
 		const success = vi.spyOn(toast, 'success');
 		const info = vi.spyOn(toast, 'info');
