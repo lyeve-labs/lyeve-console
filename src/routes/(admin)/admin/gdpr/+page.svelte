@@ -5,7 +5,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FileJson from '@lucide/svelte/icons/file-json';
-	import type { DsarExportResult, DsarEraseResult } from '@lyeve-labs/client-rest';
+	import type { DsarEraseResult } from '@lyeve-labs/client-rest';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
@@ -14,6 +14,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { plural, formatCount } from '#lib/format.ts';
+	import { exportGaps, type ExportAnswer } from '#lib/api/export-gaps.ts';
 	import type { StepUpFactor } from '#lib/api/export-step-up.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -64,8 +65,9 @@
 	);
 
 	const exportResult = $derived(
-		form?.action === 'export' && form.ok ? (form.result as DsarExportResult) : null
+		form?.action === 'export' && form.ok ? (form.result as ExportAnswer) : null
 	);
+	const gaps = $derived(exportResult ? exportGaps(exportResult) : null);
 	/**
 	 * The engine also names the legal holds that stopped an erasure, and sets
 	 * awaits_hold when no part failed and only a hold on another account keeps
@@ -167,13 +169,44 @@
 
 		{#if exportResult}
 			<div class="grid" transition:motion.collapse|global>
-				<div class="min-h-0 flex flex-col gap-4">
-					<!-- The exporters' own error text is the engine's, so it stays in the
-					     file and the page says what it means for the file. -->
-					{#if exportResult.errors.length > 0}
+				<div class="min-h-0 min-w-0 flex flex-col gap-4">
+					<!-- The engine's own error text stays in the file. The page says what
+					     each gap means for the file and what the reader can do about it. -->
+					{#if gaps}
 						<Alert tone="warn" title="This export is incomplete">
-							{exportResult.errors.length === 1 ? 'One plugin' : `${formatCount(exportResult.errors.length)} plugins`} could not export this subject's data, so the file is missing it.
-							Export again before you send the file.
+							<div class="flex flex-col gap-2">
+								{#if gaps.failed > 0}
+									<p>
+										{gaps.failed === 1 ? 'One plugin' : `${formatCount(gaps.failed)} plugins`} could not export this subject's data, so the file is missing it.
+										Export again before you send the file.
+									</p>
+								{/if}
+								{#if gaps.tenantsUnread}
+									<p>
+										{#if gaps.tenants.length > 0}
+											This subject also belongs to {gaps.tenants.length === 1 ? 'a tenant' : 'tenants'} this export does not cover: {gaps.tenants.join(', ')}.
+										{:else}
+											This export may not cover every tenant this subject belongs to.
+										{/if}
+										To cover every tenant, send the export from the <a href="/admin/api-reference" class="link-inline">API reference</a> with <code class="font-mono text-xs">"all_tenants": true</code> in the body.
+									</p>
+								{/if}
+								{#if gaps.shared}
+									<p>
+										Some records were left out, because they cannot be told apart from another account's data. Exporting again does not add them.
+										Look for records under this subject's address yourself before you send the file.
+									</p>
+								{/if}
+								{#if gaps.stopped.length > 0}
+									<p>
+										{gaps.stopped.length === 1 ? `The ${gaps.stopped[0]} plugin is not running` : `These plugins are not running: ${gaps.stopped.join(', ')}`}. Any data stored there about this subject is not in the file.
+										See why under <a href="/admin/plugins" class="link-inline">Plugins</a>, and export again once {gaps.stopped.length === 1 ? 'it runs' : 'they run'}.
+									</p>
+								{/if}
+								{#if gaps.other}
+									<p>Some data could not be exported. The errors list in the file says why.</p>
+								{/if}
+							</div>
 						</Alert>
 					{/if}
 					<Card pad="none">

@@ -213,7 +213,7 @@ describe('the export download under a finger', () => {
 });
 
 describe('an export some plugins could not finish', () => {
-	const partial = (errors: { index: number; error: string }[]) => ({
+	const partial = (errors: { index: number; error: string; section?: string }[]) => ({
 		data: { stepUp: null } as never,
 		form: {
 			action: 'export',
@@ -229,6 +229,54 @@ describe('an export some plugins could not finish', () => {
 		expect(warning.textContent).toContain('2 plugins could not export this subject');
 		const download = getByRole('link', { name: /Download JSON/ });
 		expect(warning.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	const notice = (errors: Parameters<typeof partial>[0]) => {
+		const { getByText } = render(GdprPage, { props: partial(errors) });
+		return getByText('This export is incomplete').closest('[role="alert"]') as HTMLElement;
+	};
+
+	it('names the tenants an export did not cover, and where to export every tenant', () => {
+		const shown = notice([
+			{ index: -1, error: 'the subject has an account in a tenant this export did not read: globex' },
+			{ index: -1, error: 'the subject is a member of a tenant this export did not read: initech' },
+		]);
+		expect(said(shown)).toContain('This subject also belongs to tenants this export does not cover: globex, initech.');
+		expect(shown.querySelector('a[href="/admin/api-reference"]')).not.toBeNull();
+		expect(said(shown)).toContain('"all_tenants": true');
+		expect(said(shown)).not.toMatch(/could not export|[Ee]xport again/);
+	});
+
+	it('asks for a look by hand when records are shared with another account', () => {
+		const shown = notice([{ index: -1, error: "some rows were left out because they cannot be told apart from another account's data" }]);
+		expect(said(shown)).toContain('Exporting again does not add them. Look for records under this subject\'s address yourself');
+		expect(said(shown)).not.toContain('could not export');
+	});
+
+	it('names a plugin that is not running and asks to export once it runs', () => {
+		const shown = notice([{ index: -1, section: 'forms', error: 'the forms plugin is not running, so the rows it kept were not read' }]);
+		expect(said(shown)).toContain('The forms plugin is not running. Any data stored there about this subject is not in the file. See why under Plugins, and export again once it runs.');
+		expect(said(shown)).not.toContain('could not export');
+	});
+
+	it('counts only the plugins that failed beside the other reasons', () => {
+		const shown = notice([
+			{ index: 1, error: 'export failed for plugin' },
+			{ index: -1, section: 'forms', error: 'the forms plugin is not running, so the rows it kept were not read' },
+			{ index: -1, section: 'events', error: 'the events plugin is not running, so the rows it kept were not read' },
+		]);
+		expect(said(shown)).toContain('One plugin could not export');
+		expect(said(shown)).toContain('These plugins are not running: forms, events.');
+	});
+
+	// A line of the file wider than a phone stretched the notice with it.
+	it('keeps the notice inside the screen beside a long line of the file', () => {
+		const cell = notice([{ index: 1, error: 'export failed for plugin' }]).closest('section > .grid > div');
+		expect(cell?.classList.contains('min-w-0')).toBe(true);
+	});
+
+	it('sends a reader to the file for a reason it does not know', () => {
+		expect(said(notice([{ index: -1, error: 'a reason a later engine adds' }]))).toContain('The errors list in the file says why.');
 	});
 
 	it('keeps the exporters raw error text out of the page, except in the file itself', () => {
