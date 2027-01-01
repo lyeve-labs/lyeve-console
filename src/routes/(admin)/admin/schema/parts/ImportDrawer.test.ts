@@ -120,6 +120,17 @@ describe('ImportDrawer', () => {
 		expect(info).toHaveBeenCalledExactlyOnceWith('Nothing was imported. Every content type in the file already matches.');
 	});
 
+	it.each([{ type: 'failure', data: { error: 'Could not import the definitions. Try again.', plan: null } }, { type: 'error' }])(
+		'throws the plan away when the next check ends in $type',
+		async (result) => {
+			setup();
+			await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'unchanged' }] } } });
+			await answer(result);
+			expect(screen.getByText('Could not import the definitions. Try again.')).toBeTruthy();
+			expect(screen.queryByTestId('import-plan')).toBeNull();
+		},
+	);
+
 	it('throws the plan away once the paste changes', async () => {
 		setup();
 		await answer({ type: 'success', data: plan });

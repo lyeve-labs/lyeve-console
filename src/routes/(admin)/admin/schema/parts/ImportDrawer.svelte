@@ -73,6 +73,9 @@
 		importError = '';
 		return async ({ result }) => {
 			importing = false;
+			// A check that failed says nothing about the file, and neither does
+			// the plan of the check before it.
+			if (!importApply && result.type !== 'success') importPlan = null;
 			if (result.type === 'success' && result.data && 'plan' in result.data) {
 				const d = result.data as {
 					applied: boolean;
