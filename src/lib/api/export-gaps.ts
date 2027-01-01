@@ -17,6 +17,8 @@ export interface ExportAnswer extends Omit<DsarExportResult, 'errors'> {
 export interface ExportGaps {
 	/** How many plugins failed while they exported. */
 	failed: number;
+	/** The export read no tenant, because the reader's session is in none. */
+	noTenant: boolean;
 	/** A tenant the person belongs to was not read, or may not have been. */
 	tenantsUnread: boolean;
 	/** The unread tenants the engine named. */
@@ -37,8 +39,8 @@ const SHARED_ROWS = "some rows were left out because they cannot be told apart f
 export function exportGaps({ errors, scope }: ExportAnswer): ExportGaps | null {
 	const gaps: ExportGaps = {
 		failed: 0,
-		// A super admin who acts in no tenant gets an export of none, with no
-		// error beside it.
+		// This gap has no error beside it.
+		noTenant: scope?.tenants_covered === 0,
 		tenantsUnread: scope !== undefined && scope.tenants_covered < scope.tenants_requested,
 		tenants: [],
 		shared: false,

@@ -213,13 +213,13 @@ describe('the export download under a finger', () => {
 });
 
 describe('an export some plugins could not finish', () => {
-	const partial = (errors: { index: number; error: string; section?: string }[]) => ({
+	const partial = (errors: { index: number; error: string; section?: string }[], scope?: { tenants_requested: number; tenants_covered: number }) => ({
 		data: { stepUp: null } as never,
 		form: {
 			action: 'export',
 			ok: true,
 			subject: 'jane@example.com',
-			result: { identifier: 'jane@example.com', plugins: {}, errors, summary: { total_records: 4, plugins_with_data: 1, plugins_queried: 3 } },
+			result: { identifier: 'jane@example.com', plugins: {}, errors, scope, summary: { total_records: 4, plugins_with_data: 1, plugins_queried: 3 } },
 		} as never,
 	});
 
@@ -231,8 +231,8 @@ describe('an export some plugins could not finish', () => {
 		expect(warning.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
-	const notice = (errors: Parameters<typeof partial>[0]) => {
-		const { getByText } = render(GdprPage, { props: partial(errors) });
+	const notice = (...answer: Parameters<typeof partial>) => {
+		const { getByText } = render(GdprPage, { props: partial(...answer) });
 		return getByText('This export is incomplete').closest('[role="alert"]') as HTMLElement;
 	};
 
@@ -242,14 +242,24 @@ describe('an export some plugins could not finish', () => {
 			{ index: -1, error: 'the subject is a member of a tenant this export did not read: initech' },
 		]);
 		expect(said(shown)).toContain('This subject also belongs to tenants this export does not cover: globex, initech.');
-		expect(shown.querySelector('a[href="/admin/api-reference"]')).not.toBeNull();
-		expect(said(shown)).toContain('"all_tenants": true');
+		expect(shown.querySelector('a[href="/admin/api-reference?api=admin"]')).not.toBeNull();
+		expect(said(shown)).toContain('copy the curl request for POST /api/admin/gdpr/export from the API reference and add "all_tenants": true to its body');
+		expect(said(shown)).toContain('check whose records they are before you send the file');
 		expect(said(shown)).not.toMatch(/could not export|[Ee]xport again/);
+	});
+
+	it('says that an export covered no tenant, whether or not it names one', () => {
+		const unnamed = said(notice([], { tenants_requested: 1, tenants_covered: 0 }));
+		expect(unnamed).toContain('This export covers no tenant, because you are not signed in to one. To cover every tenant,');
+		cleanup();
+		const named = said(notice([{ index: -1, error: 'the subject has an account in a tenant this export did not read: globex' }], { tenants_requested: 2, tenants_covered: 0 }));
+		expect(named).toContain('This export covers no tenant');
+		expect(named).not.toContain('also belongs to');
 	});
 
 	it('asks for a look by hand when records are shared with another account', () => {
 		const shown = notice([{ index: -1, error: "some rows were left out because they cannot be told apart from another account's data" }]);
-		expect(said(shown)).toContain('Exporting again does not add them. Look for records under this subject\'s address yourself');
+		expect(said(shown)).toContain('Exporting again does not add them. Look for records under this subject\'s address yourself, and check whose they are');
 		expect(said(shown)).not.toContain('could not export');
 	});
 
@@ -273,6 +283,11 @@ describe('an export some plugins could not finish', () => {
 	it('keeps the notice inside the screen beside a long line of the file', () => {
 		const cell = notice([{ index: 1, error: 'export failed for plugin' }]).closest('section > .grid > div');
 		expect(cell?.classList.contains('min-w-0')).toBe(true);
+	});
+
+	it('lets the keyboard scroll the exported data', () => {
+		const { getByRole } = render(GdprPage, { props: partial([]) });
+		expect(getByRole('group', { name: 'Exported data' }).tabIndex).toBe(0);
 	});
 
 	it('sends a reader to the file for a reason it does not know', () => {

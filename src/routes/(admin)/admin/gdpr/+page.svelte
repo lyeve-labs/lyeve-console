@@ -183,18 +183,21 @@
 								{/if}
 								{#if gaps.tenantsUnread}
 									<p>
-										{#if gaps.tenants.length > 0}
+										{#if gaps.noTenant}
+											This export covers no tenant, because you are not signed in to one.
+										{:else if gaps.tenants.length > 0}
 											This subject also belongs to {gaps.tenants.length === 1 ? 'a tenant' : 'tenants'} this export does not cover: {gaps.tenants.join(', ')}.
 										{:else}
 											This export may not cover every tenant this subject belongs to.
 										{/if}
-										To cover every tenant, send the export from the <a href="/admin/api-reference" class="link-inline">API reference</a> with <code class="font-mono text-xs">"all_tenants": true</code> in the body.
+										To cover every tenant, copy the curl request for <code class="font-mono text-xs">POST /api/admin/gdpr/export</code> from the <a href="/admin/api-reference?api=admin" class="link-inline">API reference</a> and add <code class="font-mono text-xs">"all_tenants": true</code> to its body.
+										The same address can belong to someone else in another tenant, so check whose records they are before you send the file.
 									</p>
 								{/if}
 								{#if gaps.shared}
 									<p>
 										Some records were left out, because they cannot be told apart from another account's data. Exporting again does not add them.
-										Look for records under this subject's address yourself before you send the file.
+										Look for records under this subject's address yourself, and check whose they are before you add them to the file.
 									</p>
 								{/if}
 								{#if gaps.stopped.length > 0}
@@ -231,7 +234,13 @@
 								</a>
 							</div>
 						{/snippet}
-						<pre class="max-h-96 overflow-auto p-4 text-xs text-fg">{exportJson}</pre>
+						<!-- The box scrolls and holds no control, so it takes focus itself. -->
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+						<pre
+							role="group"
+							aria-label="Exported data"
+							tabindex="0"
+							class="max-h-96 overflow-auto p-4 text-xs text-fg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">{exportJson}</pre>
 					</Card>
 				</div>
 			</div>

@@ -5,7 +5,7 @@ function answer(errors: ExportAnswer['errors'], scope?: ExportAnswer['scope']): 
 	return { identifier: 'jane@example.com', plugins: {}, errors, scope, summary: { total_records: 0, plugins_queried: 1, plugins_with_data: 0 } };
 }
 
-const none = { failed: 0, tenantsUnread: false, tenants: [], shared: false, stopped: [], other: false };
+const none = { failed: 0, noTenant: false, tenantsUnread: false, tenants: [], shared: false, stopped: [], other: false };
 
 describe('exportGaps', () => {
 	it('finds no gap in a complete export, with or without a scope', () => {
@@ -28,6 +28,10 @@ describe('exportGaps', () => {
 	});
 
 	it('reads an export that reached no tenant as one, though the engine lists no error', () => {
-		expect(exportGaps(answer([], { tenants_requested: 1, tenants_covered: 0 }))).toEqual({ ...none, tenantsUnread: true });
+		expect(exportGaps(answer([], { tenants_requested: 1, tenants_covered: 0 }))).toEqual({ ...none, noTenant: true, tenantsUnread: true });
+	});
+
+	it('tells an export short of one tenant from one that reached none', () => {
+		expect(exportGaps(answer([], { tenants_requested: 2, tenants_covered: 1 }))).toEqual({ ...none, tenantsUnread: true });
 	});
 });
