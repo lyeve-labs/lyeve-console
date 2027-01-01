@@ -118,6 +118,55 @@ describe('Privacy request erasure outcome', () => {
 		expect(text).not.toContain('Erasure kept some records');
 	});
 
+	// Nothing failed here, so the engine log holds no cause to fix. Only the end
+	// of a hold on another account lets a repeat finish.
+	const WAITS = {
+		complete: false,
+		failed: ['account'],
+		awaits_hold: true,
+	};
+
+	it('says what an erasure waits for when only a hold on another account is in its way', () => {
+		const { container } = render(GdprPage, {
+			props: erased(['not finished: account', 'some rows were kept'], { ...WAITS, total_rows: 3 }),
+		});
+		const text = said(container);
+		expect(text).toContain('Erasure waiting for a legal hold');
+		expect(text).toContain('Erased 3 rows for jane@example.com');
+		expect(text).toContain('a legal hold covers another account');
+		expect(text).toContain('stays signed out and locked');
+		expect(text).toContain('Run the erasure again once that hold has ended');
+		expect(text).not.toContain('Erasure incomplete');
+		expect(text).not.toContain('engine log');
+	});
+
+	// The repeat never reaches rows shared with another account of the tenant,
+	// so the reader has to hear of them while the erasure waits.
+	it('lists every reason while an erasure waits, the rows that stay for good included', () => {
+		const reasons = [
+			'not finished: account',
+			'the account was not erased: it is signed out and locked until every other part has erased',
+			"some rows were kept because a legal hold covers another account's data; repeat the request once that hold has ended to finish the erasure",
+			"not finished: some rows were kept because they cannot be told apart from another account's data",
+		];
+		const { container } = render(GdprPage, { props: erased(reasons, WAITS) });
+		expect(said(container)).toContain('Erasure waiting for a legal hold');
+		const items = [...container.querySelectorAll('li')].map((li) => li.textContent?.trim());
+		expect(items).toEqual(reasons);
+	});
+
+	it('sends the reader to the log when a part failed while a hold is in the way too', () => {
+		const { container } = render(GdprPage, {
+			props: erased(['not finished: mail, account', 'some rows were kept'], {
+				...WAITS,
+				failed: ['mail', 'account'],
+				awaits_hold: false,
+			}),
+		});
+		expect(said(container)).toContain('Check the engine log for the part that failed');
+		expect(said(container)).not.toContain('Erasure waiting for a legal hold');
+	});
+
 	it('calls an erasure with no failures complete', async () => {
 		const { container } = render(GdprPage, { props: erased([]) });
 		await vi.waitFor(() => expect(said(container)).toContain('Erasure complete'));
@@ -131,6 +180,7 @@ describe('Privacy request erasure outcome', () => {
 		['Erasure complete', {}, []],
 		['Erasure incomplete', { complete: false, failed: ['forms'] }, ['not finished: forms']],
 		['Erasure kept some records', { complete: false }, ['not finished: rows kept under a shared address']],
+		['Erasure waiting for a legal hold', WAITS, ['not finished: account']],
 		['Erasure held', { complete: false, holds: [{ id: 'h1' }] }, []],
 	])('keeps the records to check by hand on screen beside "%s"', async (outcome, extra, errors) => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -268,6 +318,10 @@ describe('what a person proves before exporting or erasing', () => {
 describe('Privacy request erasure outcome that stays', () => {
 	it.each([
 		['Erasure held', erased([], { total_rows: 0, holds: [{ id: 'h1' }] })],
+		[
+			'Erasure waiting for a legal hold',
+			erased(['not finished: account'], { complete: false, failed: ['account'], awaits_hold: true }),
+		],
 		['Erasure kept some records', erased(['not finished: rows kept under a shared address'], { total_rows: 3, complete: false })],
 		['Erasure incomplete', erased([ERASERS_FAILED])],
 	])('offers to dismiss %s', async (title, props) => {
