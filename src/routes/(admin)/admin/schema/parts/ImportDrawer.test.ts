@@ -131,6 +131,16 @@ describe('ImportDrawer', () => {
 		},
 	);
 
+	it('keeps the plan when an import fails, so it can be run again', async () => {
+		setup();
+		await fireEvent.input(screen.getByLabelText('Or paste the definitions'), { target: { value: 'schemas: []' } });
+		await answer({ type: 'success', data: plan });
+		await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+		await answer({ type: 'failure', data: { error: 'Check whether the content types were imported, then try again.', plan: null } });
+		expect(screen.getByTestId('import-plan')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
+	});
+
 	it('throws the plan away once the paste changes', async () => {
 		setup();
 		await answer({ type: 'success', data: plan });
