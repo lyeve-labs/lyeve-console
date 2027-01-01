@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are listed newest first.
 
+## [Unreleased]
+
+### Added
+
+- Restoring an archived tenant asks for your authenticator code, or your password when your account has no second factor, when the engine asks to confirm it. An engine that does not ask restores the tenant as before.
+
 ## [0.37.0] - 2027-01-04
 
 ### Added

@@ -8,6 +8,7 @@
 		Drawer,
 		EmptyState,
 		Input,
+		Modal,
 		MultiSelect,
 		PageShell,
 		Pagination,
@@ -31,6 +32,8 @@
 	import type { TenantMember } from '#lib/api/tenant-access.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import type { ConfirmFailure } from '#lib/api/step-up.ts';
 	import { confirmed, drawerFailure, fieldErrors, tracked } from '#lib/forms.svelte.ts';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import type { PageData, ActionData } from './$types';
@@ -42,7 +45,23 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const tenant = $derived(data.tenant);
+
+	/*
+	 * The engine may ask who is at the session before it restores a tenant.
+	 * The first post sends no answer, and a refusal that asks for one opens a
+	 * dialog that posts it. Closing the dialog sets that refusal aside.
+	 */
 	const restore = tracked(() => {});
+	let setAside = $state.raw<unknown>(null);
+	const restoreFailure = $derived(
+		form && 'action' in form && form.action === 'restore' ? (form as ConfirmFailure) : null,
+	);
+	const restoreAsk = $derived(restoreFailure?.step && form !== setAside ? restoreFailure : null);
+	const stateError = $derived(restoreFailure && !restoreFailure.step ? restoreFailure.error : form?.stateError);
+
+	function closeRestoreAsk() {
+		setAside = form;
+	}
 
 	// A membership names roles inside one tenant. super_admin is an instance
 	// role held on the account itself, so it is not offered here. A super
@@ -177,8 +196,8 @@
 		{/if}
 	{/snippet}
 
-	{#if form?.stateError}
-		<Alert tone="danger">{form.stateError}</Alert>
+	{#if stateError}
+		<Alert tone="danger">{stateError}</Alert>
 	{/if}
 
 	<DescriptionList items={facts} />
@@ -370,3 +389,22 @@
 		<Button variant="primary" type="submit" form="member-form" loading={savingMember}>{editingMember ? 'Save' : 'Create'}</Button>
 	{/snippet}
 </Drawer>
+
+{#if restoreAsk}
+	<Modal open title="Restore {tenant.name}?" onclose={closeRestoreAsk}>
+		<form method="post" action="?/restore" id="tenant-restore-form" use:enhance={restore.enhance} class="flex flex-col gap-4">
+			<p class="text-sm text-fg">People can change its content again once it is restored.</p>
+			<FormErrors message={restoreAsk.fields?.step_up ? undefined : restoreAsk.error} />
+			<StepUpField
+				id="tenant-restore-step"
+				mfa={restoreAsk.step === 'mfa_code'}
+				passwordName="current_password"
+				error={restoreAsk.fields?.step_up}
+			/>
+		</form>
+		{#snippet footer()}
+			<Button variant="secondary" onclick={closeRestoreAsk}>Cancel</Button>
+			<Button variant="primary" type="submit" form="tenant-restore-form" loading={restore.pending}>Restore</Button>
+		{/snippet}
+	</Modal>
+{/if}
