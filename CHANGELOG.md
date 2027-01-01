@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A notice that is on a page from the start no longer folds and opens again while the page loads, which moved everything below it.
 - The Privacy requests page tells the reasons an export is incomplete apart, each with what to do. Before, it called each one a plugin that failed and asked you to export again. A tenant the export did not cover, records shared with another account and a plugin that is not running are reported by engines later than 0.70.0. An export that covers no tenant, which engine 0.70.0 can return too, no longer reads as complete.
 - On a phone, the result of an export on the Privacy requests page no longer runs past the edge of the screen, and the keyboard can scroll it.
 - An import of content types whose answer cannot be read no longer says that every content type already matches. After a check you can try again, and after an import the page asks you to check whether the content types were imported. The sentence also stays away while a content type in the file points at a missing one, and when a later check fails.

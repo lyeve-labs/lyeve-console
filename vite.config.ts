@@ -30,6 +30,11 @@ const iconImports = [
 	),
 ];
 
+// Syntax Svelte 5.62 began to call deprecated. It works through all of Svelte
+// 5, and the console uses it in more than five hundred places, which would
+// bury a warning about a new mistake. The check script names the same codes.
+const DEPRECATED_SYNTAX = ['action_deprecated', 'class_directive_deprecated', 'const_tag_deprecated'];
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -41,6 +46,10 @@ export default defineConfig({
 			// snake_case, so a gate written as startsWith('a11y-') would match
 			// nothing and reject nothing while still reading as a working gate.
 			onwarn: (warning, handler) => {
+				if (DEPRECATED_SYNTAX.includes(warning.code)) return;
+				// The kit's Tooltip closes its hint on a click anywhere inside it. The
+				// control it wraps is the one the keyboard reaches.
+				if (warning.code === 'a11y_click_events_have_key_events' && warning.filename?.endsWith('/ui-kit/dist/components/Tooltip.svelte')) return;
 				if (/^a11y[-_]/.test(warning.code ?? '')) {
 					throw new Error(`a11y violation: ${warning.code}: ${warning.message}`);
 				}

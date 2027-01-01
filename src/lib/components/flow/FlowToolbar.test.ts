@@ -7,6 +7,7 @@ const goto = vi.fn();
 vi.mock('$app/navigation', () => ({ goto: (...args: unknown[]) => goto(...args) }));
 
 // jsdom lays nothing out, so the row reports the width each case names.
+// The report follows the call that asked for it, as it does in a browser.
 // Svelte keeps one observer per page, made at the first bound size, which
 // is why the width is read at each report rather than fixed at the stub.
 let rowWidth = 0;
@@ -17,7 +18,7 @@ beforeEach(() => {
 			constructor(private report: (entries: unknown[]) => void) {}
 			observe(target: Element) {
 				const rect = { width: rowWidth, height: 40, top: 0, left: 0, right: rowWidth, bottom: 40, x: 0, y: 0 };
-				this.report([{ target, contentRect: rect, borderBoxSize: [], contentBoxSize: [] }]);
+				queueMicrotask(() => this.report([{ target, contentRect: rect, borderBoxSize: [], contentBoxSize: [] }]));
 			}
 			unobserve() {}
 			disconnect() {}
