@@ -189,16 +189,16 @@ describe('content history settings', () => {
 		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
 	});
 
-	it('takes the height of the lock banner in one step, so the form under it holds still', () => {
+	it('draws the lock banner standing as the page loads, so the form under it holds still', async () => {
 		const stop = playMotion();
+		const motion = watchTransitions();
 		try {
-			const animate = vi.spyOn(Element.prototype, 'animate');
-			const { container } = render(Page, { props: props({ locked: ['history_mode'], env: { history: 'off', activity: 'console' } }) });
-			const banner = [...container.querySelectorAll('.border-b')].find((el) => said(el as HTMLElement).includes('CONTENT_HISTORY=off')) as Element;
-			const moved = animate.mock.contexts as Element[];
-			expect(moved).toContain(banner);
-			expect(moved.filter((el) => el !== banner && el.contains(banner))).toEqual([]);
+			const { container } = render(Page, { props: props({ locked: ['history_mode'], env: { history: 'off', activity: 'console' } }), intro: false });
+			expect(said(container)).toContain('CONTENT_HISTORY=off');
+			await new Promise((done) => setTimeout(done, 50));
+			expect(motion.entered).toEqual([]);
 		} finally {
+			motion.stop();
 			stop();
 		}
 	});

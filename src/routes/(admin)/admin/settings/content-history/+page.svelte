@@ -189,9 +189,7 @@
 		/>
 	{:else}
 		{#if lockText}
-			<!-- Its row takes no part in the entrance, which also plays as the page loads
-			     and would move the form. -->
-			<Banner tone="warn" collapse={false}>{lockText}</Banner>
+			<Banner tone="warn">{lockText}</Banner>
 		{/if}
 
 		<FormErrors message={errorOf('save')} {fields} refused={actionName === 'save' ? formRefusal(form) : null} />
