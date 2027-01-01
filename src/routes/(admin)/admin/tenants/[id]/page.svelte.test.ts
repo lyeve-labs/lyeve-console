@@ -223,3 +223,59 @@ describe('a tenant with no members', () => {
 		expect(screen.getAllByRole('button', { name: /new member/i }).length).toBe(2);
 	});
 });
+
+/*
+ * The engine may ask who is at the session before it lifts an archive. The
+ * page opens a dialog on that refusal, and any other failure stays on the page.
+ */
+describe('the confirmation a restore asks for', () => {
+	const archived = { tenant: { ...tenant, archived: true } };
+	const asked = (step: string) => ({ action: 'restore', error: 'Check the highlighted field.', fields: { step_up: 'Enter it again.' }, step });
+	const restoreForm = () => document.body.querySelector('form#tenant-restore-form');
+
+	it('opens on the refusal that asks and posts the answer the engine named', async () => {
+		const { rerender } = render(TenantPage, { props: props(archived) });
+		expect(restoreForm()).toBeNull();
+		await rerender(props(archived, asked('password')));
+		expect(screen.getByRole('dialog', { name: 'Restore Acme?' })).toBeTruthy();
+		expect(restoreForm()?.querySelector('input[name="current_password"]')).toBeTruthy();
+		expect(restoreForm()?.textContent).toContain('Enter it again.');
+		await rerender(props(archived, asked('mfa_code')));
+		expect(restoreForm()?.querySelector('input[name="mfa_code"]')).toBeTruthy();
+	});
+
+	it('opens without marking the field wrong before anyone has answered', () => {
+		render(TenantPage, { props: props(archived, { action: 'restore', step: 'password' }) });
+		const field = restoreForm()?.querySelector('input[name="current_password"]');
+		expect(field).toBeTruthy();
+		expect(field?.getAttribute('aria-invalid')).not.toBe('true');
+		expect(restoreForm()?.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('closes on Cancel and opens again when a new restore is asked to confirm', async () => {
+		const { rerender } = render(TenantPage, { props: props(archived, asked('password')) });
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		expect(restoreForm()).toBeNull();
+		await rerender(props(archived, asked('password')));
+		expect(restoreForm()).toBeTruthy();
+	});
+
+	it('forgets a typed password once the restore went through', async () => {
+		const { rerender } = render(TenantPage, { props: props(archived, asked('password')) });
+		const field = () => restoreForm()?.querySelector<HTMLInputElement>('input[name="current_password"]');
+		await fireEvent.input(field()!, { target: { value: 'typed once' } });
+		expect(field()?.value).toBe('typed once');
+		await rerender(props(archived, { restored: true }));
+		expect(restoreForm()).toBeNull();
+		await rerender(props(archived, asked('password')));
+		expect(field()?.value).toBe('');
+	});
+
+	it('shows any other failure on the page and opens no dialog', () => {
+		const { container } = render(TenantPage, {
+			props: props(archived, { action: 'restore', error: 'Could not restore the tenant. Try again.' }),
+		});
+		expect(container.textContent).toContain('Could not restore the tenant. Try again.');
+		expect(restoreForm()).toBeNull();
+	});
+});

@@ -21,6 +21,18 @@ export async function deleteTenantConfirmed(
 	await client.delete(`/api/admin/tenants/${encodeURIComponent(id)}`, { body: JSON.stringify(stepUp) });
 }
 
+/**
+ * Lifts a tenant's archive, so it takes writes again. `stepUp` is the person's
+ * confirmation, and it is empty until the engine asks for one.
+ */
+export async function restoreTenantConfirmed(
+	client: HttpClient,
+	id: string,
+	stepUp: Record<string, string>,
+): Promise<void> {
+	await client.post(`/api/admin/tenants/${encodeURIComponent(id)}/restore`, stepUp);
+}
+
 /** The tenant list's filters: a search over the slug, name and plan, and `enabled` or `disabled`. */
 export interface TenantFilter {
 	q?: string;

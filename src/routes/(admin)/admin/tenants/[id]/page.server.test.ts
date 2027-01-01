@@ -385,19 +385,44 @@ describe('admin/tenants/[id] revoke, archive and restore', () => {
 
 		const archive = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/archive': { ...TENANT, archived: true } }, archiveForm());
 		expect(await actions.archive(archive.event)).toEqual({ archived: true });
-		const restore = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': TENANT });
+		const restore = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': TENANT }, new FormData());
 		expect(await actions.restore(restore.event)).toEqual({ restored: true });
+		// An engine that does not ask is sent no answer.
+		expect(restore.calls.at(-1)).toMatchObject({ method: 'POST', body: {} });
 	});
 
 	it('relays a refused archive and restore, and hides an outage behind a sentence', async () => {
 		const refused = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/archive': json({ error: 'tenant is already archived', code: 'conflict' }, 409) }, archiveForm());
 		expect(await actions.archive(refused.event)).toEqual({ status: 400, data: { stateError: 'tenant is already archived' } });
-		const down = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'pq: timeout' }, 503) });
-		expect(await actions.restore(down.event)).toEqual({ status: 400, data: { stateError: 'Check whether your change was saved, then try again.' } });
+		const down = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'pq: timeout' }, 503) }, new FormData());
+		expect(await actions.restore(down.event)).toMatchObject({ status: 400, data: { action: 'restore', error: 'Check whether your change was saved, then try again.' } });
 		const downArchive = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/archive': json({ error: 'pq: timeout' }, 503) }, archiveForm());
 		expect(await actions.archive(downArchive.event)).toEqual({ status: 400, data: { stateError: 'Check whether your change was saved, then try again.' } });
-		const refusedRestore = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'tenant is not archived', code: 'conflict' }, 409) });
-		expect(await actions.restore(refusedRestore.event)).toEqual({ status: 400, data: { stateError: 'tenant is not archived' } });
+		const refusedRestore = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error: 'tenant is not archived', code: 'conflict' }, 409) }, new FormData());
+		expect(await actions.restore(refusedRestore.event)).toMatchObject({ status: 400, data: { action: 'restore', error: 'tenant is not archived' } });
+	});
+
+	it('asks for the confirmation a restore needs, and sends the answer', async () => {
+		const refusal = (error: string) => ({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': json({ error }, 403) });
+		const first = event(refusal('password is required to confirm this change.'), new FormData());
+		expect(await actions.restore(first.event)).toEqual({ status: 403, data: { action: 'restore', step: 'password' } });
+		const code = event(refusal('mfa_code is required: this account has MFA enrolled.'), new FormData());
+		expect(await actions.restore(code.event)).toEqual({ status: 403, data: { action: 'restore', step: 'mfa_code' } });
+
+		const form = new FormData();
+		form.set('step', 'password');
+		const empty = event({ 'GET /api/admin/auth/me': ME }, form);
+		expect(await actions.restore(empty.event)).toMatchObject({ status: 400, data: { step: 'password', fields: { step_up: 'Enter your current password.' } } });
+		expect(empty.calls.filter((c) => c.method !== 'GET')).toEqual([]);
+
+		form.set('current_password', 'wrong');
+		const wrong = event(refusal('The password is not valid.'), form);
+		expect(await actions.restore(wrong.event)).toMatchObject({ status: 403, data: { step: 'password', fields: { step_up: 'That password is not right.' } } });
+
+		form.set('current_password', 'right');
+		const answered = event({ 'GET /api/admin/auth/me': ME, 'POST /api/admin/tenants/t1/restore': TENANT }, form);
+		expect(await actions.restore(answered.event)).toEqual({ restored: true });
+		expect(answered.calls.at(-1)?.body).toEqual({ current_password: 'right' });
 	});
 
 	it.each(['revoke', 'archive', 'restore'] as const)('refuses %s to an admin', async (name) => {

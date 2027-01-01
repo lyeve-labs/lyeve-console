@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { archiveTenant, getEntitlements, getTenant, restoreTenant } from '@lyeve-labs/client-rest';
+import { archiveTenant, getEntitlements, getTenant } from '@lyeve-labs/client-rest';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
 import { actionError } from '#lib/server/action-error.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
@@ -30,6 +30,9 @@ import {
 } from '#lib/api/tenant-access.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { asked } from '#lib/server/asked.ts';
+import { restoreTenantConfirmed } from '#lib/api/tenants.ts';
+import { confirmWhenAsked } from '#lib/server/confirm-when-asked.ts';
+import type { ConfirmFailure } from '#lib/api/step-up.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const user = await loadUser(event);
@@ -191,11 +194,17 @@ export const actions: Actions = {
 
 	restore: async (event) => {
 		await requireRole(event, ['super_admin']);
-		try {
-			await restoreTenant(event.params.id ?? '', authedClient(event));
-			return { restored: true };
-		} catch (err) {
-			return fail(400, { stateError: actionError(err, 'Could not restore the tenant. Try again.') });
-		}
+		const data = await event.request.formData();
+		const failed = await confirmWhenAsked(
+			data,
+			'restore',
+			(answer) => restoreTenantConfirmed(authedClient(event), event.params.id ?? '', answer),
+			'Could not restore the tenant. Try again.',
+		);
+		if (!failed) return { restored: true };
+		// The dialog opens on this refusal, so its field is not marked wrong
+		// before anyone has typed in it.
+		const { step } = failed.data as ConfirmFailure;
+		return step && !data.has('step') ? fail(failed.status, { action: 'restore', step }) : failed;
 	},
 };
