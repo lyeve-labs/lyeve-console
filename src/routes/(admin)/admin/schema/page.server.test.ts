@@ -539,6 +539,18 @@ describe('admin/schema import', () => {
 		expect(await actions.import(dropped.event)).toMatchObject({ status: 502, data: { scope: 'import', error: unsure } });
 	});
 
+	it.each([
+		['a body that is not JSON', () => new Response('<html>gateway</html>', { status: 200 })],
+		['JSON that holds no object', () => json(null)],
+		['no plan', () => json({ applied: true })],
+		['a plan with no list', () => json({ applied: true, plan: { schemas: null } })],
+	])('claims nothing about the content types when a success holds %s', async (_, reply) => {
+		const check = formEvent({ '/api/admin/schemas/import': reply }, { text: 'x', source: 'lyeve' });
+		expect(await actions.import(check.event)).toMatchObject({ status: 502, data: { scope: 'import', error: 'Could not import the definitions. Try again.' } });
+		const run = formEvent({ '/api/admin/schemas/import': reply }, { text: 'x', source: 'lyeve', apply: 'true' });
+		expect(await actions.import(run.event)).toMatchObject({ status: 502, data: { scope: 'import', error: 'Check whether the content types were imported, then try again.' } });
+	});
+
 	it('refuses an empty form and an unknown source before calling the engine', async () => {
 		const empty = formEvent({}, { source: 'lyeve' });
 		expect(((await actions.import(empty.event)) as { status: number }).status).toBe(400);

@@ -396,7 +396,7 @@ export const actions: Actions = {
 		} catch {
 			return fail(502, { scope: 'import' as const, error: unanswered });
 		}
-		const reply = (await res.json().catch(() => ({}))) as {
+		const reply = ((await res.json().catch(() => null)) ?? {}) as {
 			error?: string;
 			code?: string;
 			applied?: boolean;
@@ -415,10 +415,13 @@ export const actions: Actions = {
 				plan: reply.plan ?? null,
 			});
 		}
+		// The engine sends a plan with every success, so a success without one
+		// was not read and says nothing about the content types.
+		if (!Array.isArray(reply.plan?.schemas)) return fail(502, { scope: 'import' as const, error: unanswered });
 		return {
 			scope: 'import' as const,
 			applied: reply.applied === true,
-			plan: reply.plan ?? { schemas: [] },
+			plan: reply.plan,
 			renamed: reply.renamed ?? {},
 			notes: reply.notes ?? [],
 		};

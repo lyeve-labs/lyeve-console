@@ -98,6 +98,13 @@ describe('ImportDrawer', () => {
 		expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
 	});
 
+	it('does not say that every content type matches while an unchanged one points at a missing one', async () => {
+		setup();
+		await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'unchanged', missing: ['authors'] }] } } });
+		expect(screen.getByText(/articles depends on a content type that is in neither the file nor this engine/)).toBeTruthy();
+		expect(screen.getByTestId('import-plan').textContent).not.toContain('already matches');
+	});
+
 	it('counts only the content types an import changed, and says when it changed none', async () => {
 		const success = vi.spyOn(toast, 'success');
 		const info = vi.spyOn(toast, 'info');
@@ -111,6 +118,27 @@ describe('ImportDrawer', () => {
 		await answer(ran('unchanged', 'unchanged'));
 		expect(success).toHaveBeenCalledTimes(1);
 		expect(info).toHaveBeenCalledExactlyOnceWith('Nothing was imported. Every content type in the file already matches.');
+	});
+
+	it.each([{ type: 'failure', data: { error: 'Could not import the definitions. Try again.', plan: null } }, { type: 'error' }])(
+		'throws the plan away when the next check ends in $type',
+		async (result) => {
+			setup();
+			await answer({ type: 'success', data: { ...plan, plan: { schemas: [{ name: 'articles', action: 'unchanged' }] } } });
+			await answer(result);
+			expect(screen.getByText('Could not import the definitions. Try again.')).toBeTruthy();
+			expect(screen.queryByTestId('import-plan')).toBeNull();
+		},
+	);
+
+	it('keeps the plan when an import fails, so it can be run again', async () => {
+		setup();
+		await fireEvent.input(screen.getByLabelText('Or paste the definitions'), { target: { value: 'schemas: []' } });
+		await answer({ type: 'success', data: plan });
+		await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+		await answer({ type: 'failure', data: { error: 'Check whether the content types were imported, then try again.', plan: null } });
+		expect(screen.getByTestId('import-plan')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
 	});
 
 	it('throws the plan away once the paste changes', async () => {
