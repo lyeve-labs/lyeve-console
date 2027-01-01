@@ -243,7 +243,7 @@ describe('an export some plugins could not finish', () => {
 		]);
 		expect(said(shown)).toContain('This subject also belongs to tenants this export does not cover: globex, initech.');
 		expect(shown.querySelector('a[href="/admin/api-reference?api=admin"]')).not.toBeNull();
-		expect(said(shown)).toContain('copy the curl request for POST /api/admin/gdpr/export from the API reference and add "all_tenants": true to its body');
+		expect(said(shown)).toContain('copy the curl request for POST /api/admin/gdpr/export from the API reference, put this subject in its body and add "all_tenants": true.');
 		expect(said(shown)).toContain('check whose records they are before you send the file');
 		expect(said(shown)).not.toMatch(/could not export|[Ee]xport again/);
 	});

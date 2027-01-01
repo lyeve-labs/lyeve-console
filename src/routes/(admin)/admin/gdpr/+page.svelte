@@ -190,7 +190,7 @@
 										{:else}
 											This export may not cover every tenant this subject belongs to.
 										{/if}
-										To cover every tenant, copy the curl request for <code class="font-mono text-xs">POST /api/admin/gdpr/export</code> from the <a href="/admin/api-reference?api=admin" class="link-inline">API reference</a> and add <code class="font-mono text-xs">"all_tenants": true</code> to its body.
+										To cover every tenant, copy the curl request for <code class="font-mono text-xs">POST /api/admin/gdpr/export</code> from the <a href="/admin/api-reference?api=admin" class="link-inline">API reference</a>, put this subject in its body and add <code class="font-mono text-xs">"all_tenants": true</code>.
 										The same address can belong to someone else in another tenant, so check whose records they are before you send the file.
 									</p>
 								{/if}
