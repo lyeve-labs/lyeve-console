@@ -1483,17 +1483,18 @@ describe('schema builder field catalog', () => {
 	});
 });
 
+/** Runs a form's submit handler with the answer of its action. */
+async function play(action: string, result: unknown) {
+	const after = await (forms.handlers.get(action) as SubmitFunction)({ cancel: vi.fn() } as never);
+	await (after as unknown as (o: unknown) => Promise<void>)({ result, update: async () => {} });
+	await tick();
+}
+
 describe('schema builder kept open while an account of another tenant signs in', () => {
 	const field = { id: 'f1', name: 'title', field_type: 'text', required: false, unique: false, indexed: false };
 	const post = (name: string) => ({ name: 'posts', display_name: name, fields: [field] });
 	const harbor = { tenant: 'harbor', isSuperAdmin: true, schemas: [post('Posts')] };
 	const lagoon = { tenant: 'lagoon', isSuperAdmin: true, schemas: [post('Lagoon posts')] };
-
-	async function play(action: string, result: unknown) {
-		const after = await (forms.handlers.get(action) as SubmitFunction)({ cancel: vi.fn() } as never);
-		await (after as unknown as (o: unknown) => Promise<void>)({ result, update: async () => {} });
-		await tick();
-	}
 
 	it('sends the tenant it was opened for with every form that writes', async () => {
 		const preset = { id: 'mine', name: 'Mine', description: '', source: 'saved', schemas: [{ name: 'mine' }] };
@@ -1540,5 +1541,102 @@ describe('schema builder kept open while an account of another tenant signs in',
 		await rerender({ data: data({ ...harbor, schemas: [post('Posts since')] }), form: null });
 		expect(screen.getByRole('button', { name: /Posts since/ })).toBeTruthy();
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('schema builder notice of a save the session stopped', () => {
+	const ended = { type: 'redirect', status: 303, location: '/login?ended=1' };
+	const LATER = 'Sign in again in another tab, then save again here.';
+	const failed = (status: number, more: Record<string, unknown>) => ({ type: 'failure', status, data: { scope: 'save', error: 'session invalidated', renamed: [], ...more } });
+	const notice = () => screen.queryByTestId('save-error')?.textContent?.trim() ?? '';
+	const link = () => screen.queryByRole('link', { name: 'Sign in again in a new tab' });
+
+	async function edited() {
+		await openPosts();
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'News' } });
+	}
+
+	/** Presses Save on an edit that drops a field, which asks for the preview first. */
+	async function askFirst() {
+		HTMLFormElement.prototype.requestSubmit = vi.fn();
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove field title' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	}
+
+	it('names what was renamed when the session ends between a rename and the save, and links to the sign-in page', async () => {
+		await edited();
+		await play('?/save', failed(401, { renamed: [{ from: 'title', to: 'headline' }], version: 'v2' }));
+		expect(notice()).toContain(`Your session ended. These fields were renamed: title to headline. ${LATER}`);
+		expect(notice()).not.toContain('session invalidated');
+		expect(link()).toBeTruthy();
+	});
+
+	it('goes on naming the renamed fields when Save is pressed again', async () => {
+		await edited();
+		await play('?/save', failed(401, { renamed: [{ from: 'title', to: 'headline' }], version: 'v2' }));
+		await play('?/save', ended);
+		expect(notice()).toContain(`Your session ended. These fields were renamed: title to headline. ${LATER}`);
+		await play('?/save', { type: 'failure', status: 409, data: { scope: 'save', error: OTHER_TENANT } });
+		expect(notice()).toContain('is signed in now. These fields were renamed: title to headline. Sign out');
+	});
+
+	it.each([
+		['no answer came back', { type: 'error', error: { message: 'Failed to fetch' } }],
+		['the engine failed', failed(503, { unanswered: true })],
+	])('does not say that nothing was saved after an earlier save when %s', async (_, lost) => {
+		await edited();
+		await play('?/save', lost);
+		await play('?/save', ended);
+		expect(notice()).toContain(`Your session ended. An earlier save may have gone through. ${LATER}`);
+	});
+
+	it('starts over once a save is stored', async () => {
+		await edited();
+		await play('?/save', { type: 'error', error: { message: 'Failed to fetch' } });
+		await play('?/save', { type: 'success', status: 200, data: { scope: 'save', saved: { name: 'posts', display_name: 'News', fields: [] } } });
+		await play('?/save', ended);
+		expect(notice()).toContain('Your session ended. Nothing was saved.');
+	});
+
+	it('offers the sign-in alone after a save that was refused for a newer version', async () => {
+		await edited();
+		await askFirst();
+		await play('?/save', failed(412, { stale: true }));
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+		await play('?/preview', ended);
+		expect(link()).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+	});
+
+	it('takes the notice away once a preview is answered', async () => {
+		await edited();
+		await askFirst();
+		await play('?/preview', ended);
+		expect(link()).toBeTruthy();
+		await play('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+		expect(screen.getByTestId('save-risk')).toBeTruthy();
+		expect(screen.queryByTestId('save-error')).toBeNull();
+		await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+		expect(screen.queryByTestId('save-error')).toBeNull();
+	});
+
+	it('takes the notice away when Preview DDL is answered', async () => {
+		await edited();
+		await play('?/save', ended);
+		await play('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+		expect(screen.queryByTestId('save-error')).toBeNull();
+	});
+
+	it('says that the account may not save, on a save that asks first too', async () => {
+		const forbidden = { type: 'error', error: { status: 403, message: 'Only an admin or a super admin can do this.' } };
+		const said = 'Only an admin or a super admin can do this. Nothing was saved.';
+		await edited();
+		await play('?/save', forbidden);
+		expect(notice()).toContain(said);
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+		await askFirst();
+		await play('?/preview', forbidden);
+		expect(notice()).toContain(said);
+		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 });

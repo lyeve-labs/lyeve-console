@@ -4,7 +4,7 @@ import { ApiError, type Schema, type HttpClient } from '@lyeve-labs/client';
 import { getSchemas } from '@lyeve-labs/client-rest';
 import { readSchemaStats } from '#lib/api/schema-stats.ts';
 import { authedClient, authedHeaders, loadUser, requireRole } from '#lib/server/authz.ts';
-import { actionError, readOnlyError } from '#lib/server/action-error.ts';
+import { actionError, readOnlyError, unconfirmedBy } from '#lib/server/action-error.ts';
 import { retryBusy } from '#lib/server/retry-busy.ts';
 import { tenantRefusal } from '#lib/server/page-tenant.ts';
 import { bundleContentType, readImportForm } from '#lib/server/flow-import.ts';
@@ -257,6 +257,7 @@ export const actions: Actions = {
 						renamed,
 						version,
 						stale,
+						unanswered: unconfirmedBy(err),
 					});
 				}
 			}
@@ -279,6 +280,7 @@ export const actions: Actions = {
 				renamed,
 				version,
 				stale,
+				unanswered: unconfirmedBy(err),
 				...whereRefused(err),
 			});
 		}

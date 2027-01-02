@@ -755,6 +755,15 @@ describe('admin/schema preset import', () => {
 	});
 });
 
+describe('admin/schema save that got no answer', () => {
+	it('tells the page whether the write may have landed', async () => {
+		const save = (answer: Route) => actions.save(formEvent({ '/api/admin/schemas': answer }, { schema: JSON.stringify(posts), original: 'posts' }).event);
+		expect(await save(() => json({ error: 'db down' }, 500))).toMatchObject({ data: { unanswered: true } });
+		expect(await save(() => { throw new Error('reset'); })).toMatchObject({ data: { unanswered: true } });
+		expect(await save(() => json({ error: 'no', code: 'SCHEMA_INVALID' }, 422))).toMatchObject({ status: 422, data: { unanswered: false } });
+	});
+});
+
 describe('admin/schema writes from a page opened for another tenant', () => {
 	const schema = JSON.stringify(posts);
 	/** Every action that changes something, with a form it would otherwise carry out. */
