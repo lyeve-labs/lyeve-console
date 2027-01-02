@@ -16,6 +16,7 @@ const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import ImportDrawer from './ImportDrawer.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(() => {
@@ -47,6 +48,11 @@ const plan = {
 	renamed: { blog_post: 'Blog Post -> blog_post', 'product.product_name': 'productName -> product_name' },
 	notes: [{ schema: 'articles', field: 'body', message: 'Rich text becomes text.' }],
 };
+
+const ENDED = [
+	['a redirect', { type: 'redirect', status: 303, location: '/login?ended=1' }],
+	['a 401', { type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } }],
+] as const;
 
 describe('ImportDrawer', () => {
 	it('opens on Check, off until there is a file or a paste', async () => {
@@ -168,6 +174,15 @@ describe('ImportDrawer', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 		await answer({ type: 'error' });
 		expect(screen.getByText('Check whether the content types were imported, then try again.')).toBeTruthy();
+	});
+
+	it.each(ENDED)('says the session ended and keeps what was pasted, told by %s', async (_, ended) => {
+		setup();
+		const paste = screen.getByLabelText('Or paste the definitions') as HTMLTextAreaElement;
+		await fireEvent.input(paste, { target: { value: 'schemas: []' } });
+		await answer(ended);
+		expect(screen.getByText(SIGN_IN_AGAIN)).toBeTruthy();
+		expect(paste.value).toBe('schemas: []');
 	});
 
 	it('closes and reloads once the import ran', async () => {

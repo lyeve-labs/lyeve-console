@@ -7,6 +7,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { ImportPlan } from '../+page.server';
 	import { IMPORT_SOURCES } from '../import-sources';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
 
@@ -99,6 +100,8 @@
 				const d = (result.data ?? {}) as { error?: string; plan?: ImportPlan | null };
 				importError = d.error ?? 'Could not import the definitions. Try again.';
 				if (d.plan) importPlan = d.plan;
+			} else if (signInPage(result)) {
+				importError = SIGN_IN_AGAIN;
 			} else if (result.type === 'error') {
 				importError = importApply
 					? 'Check whether the content types were imported, then try again.'

@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Save in the Schema builder says when your session ended, keeps your edits and links to the sign-in page in a new tab. Sign in there, then save again. Before, it showed no message or asked you to check whether the change was saved. Preview, rename, delete, import, history and the saved diagram layout say so as well, and so do the actions on pending and failed migrations.
 - A notice that is on a page from the start no longer folds and opens again while the page loads, which moved everything below it.
 - The Privacy requests page tells the reasons an export is incomplete apart, each with what to do. Before, it called each one a plugin that failed and asked you to export again. A tenant the export did not cover, records shared with another account and a plugin that is not running are reported by engine 0.71.0 and later. An export that covers no tenant, which older engines can return too, no longer reads as complete.
 - On a phone, the result of an export on the Privacy requests page no longer runs past the edge of the screen, and the keyboard can scroll it.

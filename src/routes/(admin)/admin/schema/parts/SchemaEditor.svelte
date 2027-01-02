@@ -11,6 +11,7 @@
 	import { page } from '$app/state';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -46,6 +47,7 @@
 		isNewSchema,
 		dirty,
 		saveError,
+		signInAt = null,
 		onreload,
 		reloading = false,
 		problems,
@@ -65,6 +67,8 @@
 		isNewSchema: boolean;
 		dirty: boolean;
 		saveError: string;
+		/** The sign-in page, when the session ended and `saveError` says so. */
+		signInAt?: string | null;
 		/** Set when the failed save can be fixed by opening the content type again. */
 		onreload?: () => void;
 		reloading?: boolean;
@@ -530,6 +534,13 @@
 			<div data-testid="save-error">
 				<Alert tone="danger">
 					<p>{saveError}</p>
+					{#if signInAt}
+						<div class="mt-3">
+							<Button href={signInAt} variant="secondary" size="sm" target="_blank" rel="noreferrer noopener" aria-label="Sign in again in a new tab">
+								Sign in again <ExternalLink size={ICON.sm} aria-hidden="true" />
+							</Button>
+						</div>
+					{/if}
 					{#if onreload}
 						<div class="mt-3">
 							<Button variant="secondary" size="sm" loading={reloading} onclick={onreload}>
