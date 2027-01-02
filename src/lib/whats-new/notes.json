@@ -105,7 +105,7 @@
         },
         {
           "kind": "improved",
-          "text": "A value you may read and not change, such as a read-only field of an entry, stays in reach of the Tab key, and a screen reader announces it as read-only. Number fields, date fields, switches, option lists and lists of checkboxes are still skipped."
+          "text": "A value you may read and not change, such as a read-only field of an entry, stays in reach of the Tab key, and a screen reader announces it as read-only. Number fields outside an entry, date fields, switches, option lists and lists of checkboxes are still skipped."
         },
         {
           "kind": "fixed",
