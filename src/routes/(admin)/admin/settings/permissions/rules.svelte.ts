@@ -1,7 +1,7 @@
 import type { Permission, Schema } from '@lyeve-labs/client';
 import type { FlowOption } from '#lib/flow/types.ts';
 import { MEMBER_ROLE, rolesInWords } from '#lib/roles.ts';
-import { BUILDER_TYPES } from '#lib/api/connected-editors.ts';
+import { BUILDER_TYPES, SIGN_IN_PAGE_TYPE } from '#lib/api/connected-editors.ts';
 import { ALL_FLOWS, flowResource, flowResourceLabel, isFlowResource } from '#lib/flow/permissions.ts';
 
 /*
@@ -222,6 +222,8 @@ export interface RuleSource {
 	flows?: FlowOption[];
 	/** Whether the tenant can have sites, whose members hold a role of their own. */
 	servesSites?: boolean;
+	/** Whether the engine has sign-in pages for sites. */
+	signInPages?: boolean;
 }
 
 export class RuleMatrix {
@@ -435,7 +437,8 @@ export class RuleMatrix {
 	 */
 	unruledSchemas(role: string): { value: string; label: string }[] {
 		const visitor = role === MEMBER_ROLE || role === ANONYMOUS_ROLE;
-		const builderTypes = this.#source().servesSites && !visitor ? BUILDER_TYPES : [];
+		const { servesSites, signInPages } = this.#source();
+		const builderTypes = servesSites && !visitor ? BUILDER_TYPES.filter((type) => signInPages || type !== SIGN_IN_PAGE_TYPE) : [];
 		return [...new Set([...(this.roleSchemas[role] ?? []), ...builderTypes])]
 			.sort((a, b) => a.localeCompare(b))
 			.filter((name) => !this.rule(role, name) && takesRule(role, name))

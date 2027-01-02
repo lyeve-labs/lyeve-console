@@ -506,7 +506,6 @@ describe('server keys', () => {
 	it.each([
 		['the pages', 'lyeve_builder_pages', refusal(403, 'forbidden'), true],
 		['one other type a page is built from', 'lyeve_builder_themes', refusal(403, 'forbidden'), true],
-		['the sign-in page alone', 'lyeve_builder_login', refusal(403, 'forbidden'), true],
 		['nothing, and one read failed', 'lyeve_builder_pages', json({ error: 'down' }, 503), false],
 	])('asks the engine with the new key alone whether it may read the pages: refused %s', async (_, type, answer, pagesRefused) => {
 		const types = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes', 'lyeve_builder_login'];
@@ -520,6 +519,20 @@ describe('server keys', () => {
 		const asked = fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/v1/')).map(([, init]) => init);
 		expect(asked.every((i) => i?.credentials === 'omit' && new Headers(i.headers).get('X-API-Key') === 'lyeve_secret')).toBe(true);
 		expect(asked.some((i) => new Headers(i?.headers).has('Authorization'))).toBe(false);
+	});
+
+	it.each([
+		['warns on an engine with sign-in pages', refusal(400, 'bad_headers'), true],
+		['says nothing on an engine without them', refusal(404, 'not_found'), false],
+		['says nothing when the engine does not tell', json({ error: 'down' }, 503), false],
+	])('refused the sign-in page alone, %s', async (_, login, pagesRefused) => {
+		const types = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'];
+		const reads = Object.fromEntries(types.map((t) => [`GET /api/v1/content/${t}`, json({ data: [] })]));
+		const { event } = act(
+			{ site: SITE, confirmed: 'yes', password: 'mine' },
+			{ ...sites, [BIND]: BOUND, ...reads, 'GET /api/v1/content/lyeve_builder_login': refusal(403, 'forbidden'), 'GET /api/v1/builder/sites/any/login': login },
+		);
+		expect(await actions.createServerKey(event)).toMatchObject({ serverKeyCreated: { raw_key: 'lyeve_secret', pagesRefused } });
 	});
 
 	it('gives the key no scope that writes content, because its role could', () => {
