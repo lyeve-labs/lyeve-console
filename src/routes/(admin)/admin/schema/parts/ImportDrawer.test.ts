@@ -36,7 +36,7 @@ async function answer(result: unknown) {
 }
 
 function setup() {
-	const { component } = render(ImportDrawer);
+	const { component } = render(ImportDrawer, { props: { tenant: 'harbor' } });
 	flushSync(() => component.show());
 }
 
@@ -194,7 +194,7 @@ describe('ImportDrawer', () => {
 	});
 
 	it('starts from no plan when opened again', async () => {
-		const { component } = render(ImportDrawer);
+		const { component } = render(ImportDrawer, { props: { tenant: 'harbor' } });
 		flushSync(() => component.show());
 		await answer({ type: 'failure', data: { error: 'The file is not YAML.' } });
 		flushSync(() => component.show());

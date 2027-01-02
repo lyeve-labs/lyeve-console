@@ -14,12 +14,12 @@
 	} from '@lyeve-labs/ui-kit';
 	import type { ActionData, PageData } from './$types';
 	import type { DryRunStatement } from './+page.server';
-	import { enhance } from '#lib/enhance.ts';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { invalidate, replaceState } from '$app/navigation';
 	import { guardUnsaved } from '#lib/unsaved.svelte.ts';
 	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { page } from '$app/state';
-	import type { SubmitFunction } from '$app/forms';
+	import type { ActionResult, SubmitFunction } from '$app/forms';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Schema } from '@lyeve-labs/client';
 	import Download from '@lucide/svelte/icons/download';
@@ -70,9 +70,20 @@
 	import { progressive } from '#lib/progressive.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
 	import { UNCONFIRMED } from '#lib/outage.ts';
-	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
+	import { OTHER_TENANT, SIGN_IN_AGAIN, otherTenant, signInHere, signInPage } from '#lib/session.ts';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data: loaded, form }: { data: PageData; form: ActionData } = $props();
+	// The tenant the page was opened for, which each form that writes sends. A
+	// reload while an account of another tenant is signed in brings that
+	// tenant's data, so the page keeps what it had.
+	// svelte-ignore state_referenced_locally
+	const tenant = loaded.tenant;
+	// svelte-ignore state_referenced_locally
+	let kept = loaded;
+	const data = $derived.by(() => {
+		if (loaded.tenant === tenant) kept = loaded;
+		return kept;
+	});
 	// The schema plugin says whether this install draws the canvas and saves
 	// a custom preset. Without either the list editor is the whole builder and
 	// the built-in presets stay.
@@ -193,6 +204,9 @@
 	let signInAt = $state<string | null>(null);
 	/** The last save was refused because the content type changed since it was opened. */
 	let stale = $state(false);
+	/** What earlier presses of Save did to the content type on screen: the fields renamed, and whether one got no answer. */
+	let renamedBefore: string[] = [];
+	let unansweredBefore = false;
 	/**
 	 * The control the engine's last save refusal names, beside the definition
 	 * it refused. It shows on that control until the definition changes.
@@ -256,9 +270,9 @@
 		if (s?.name !== saved?.name) editorTab = 'definition';
 		selected = s ? cloneSchema(s) : null;
 		saved = s && asSaved ? JSON.parse(JSON.stringify(selected)) : null;
-		saveError = '';
-		signInAt = null;
-		stale = false;
+		clearNotice();
+		renamedBefore = [];
+		unansweredBefore = false;
 		refusal = null;
 		renaming = null;
 		// Below lg the fold hides the list button just pressed, and focus would
@@ -407,27 +421,74 @@
 		previewForm?.requestSubmit();
 	}
 
-	/** Says a save was not made because the session ended. The page stays, and every edit with it. */
-	function saveEnded(signIn: string) {
-		saveError = 'Your session ended. Nothing was saved. Sign in again in another tab, then save again here.';
-		signInAt = signIn;
+	/** Takes the last write's notice away, with the sign-in link and the Reload button it may hold. */
+	function clearNotice() {
+		saveError = '';
+		signInAt = null;
+		stale = false;
+	}
+
+	/** What is stored of the edit when a save stops before it writes, the presses before it included. */
+	function storedSoFar(): string {
+		const said = [
+			renamedBefore.length ? `These fields were renamed: ${renamedBefore.join(', ')}.` : '',
+			unansweredBefore ? 'An earlier save may have gone through.' : '',
+		];
+		return said.filter(Boolean).join(' ') || 'Nothing was saved.';
+	}
+
+	/**
+	 * Says why a save stopped at the account that is signed in now, or returns
+	 * false for any other answer. The page stays, and every edit with it.
+	 */
+	function accountStopped(result: ActionResult): boolean {
+		// The engine can end the session between two writes of one save, and the
+		// action then answers with a failure.
+		const signIn = signInPage(result) ?? (result.type === 'failure' && result.status === 401 ? signInHere() : null);
+		if (signIn) {
+			saveError = `Your session ended. ${storedSoFar()} Sign in again in another tab, then save again here.`;
+			signInAt = signIn;
+			return true;
+		}
+		if (result.type === 'failure' && result.data?.error === OTHER_TENANT) {
+			saveError = otherTenant(storedSoFar());
+			return true;
+		}
+		if (result.type === 'error' && (result.status ?? result.error?.status) === 403) {
+			saveError = `${result.error.message} ${storedSoFar()}`;
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Takes the renames the engine ran before a save failed into the saved
+	 * side, or the next save would ask it to rename a column that has moved.
+	 * The version it stored is the one the next save names.
+	 */
+	function keepRenames(failed: { renamed?: { from: string; to: string }[]; version?: string } | undefined) {
+		if (!saved || !failed?.renamed?.length) return;
+		for (const r of failed.renamed) {
+			const f = saved.fields.find((x) => x.name === r.from);
+			if (f) f.name = r.to;
+			renamedBefore.push(`${r.from} to ${r.to}`);
+		}
+		if (failed.version) saved.version = failed.version;
 	}
 
 	const submitSave: SubmitFunction = () => {
 		saving = true;
-		saveError = '';
-		signInAt = null;
-		stale = false;
+		clearNotice();
 		refusal = null;
 		return async ({ result }) => {
 			saving = false;
 			// The confirmation belongs to the save that asked for it, whatever the
 			// answer. Left open it would read as a second, unrelated preview.
 			closeDDLPreview();
-			const signIn = signInPage(result);
-			if (signIn) {
-				saveEnded(signIn);
-			} else if (result.type === 'success' && result.data && 'saved' in result.data) {
+			if (result.type === 'failure') keepRenames(result.data);
+			if (mayHaveLanded(result)) unansweredBefore = true;
+			if (accountStopped(result)) return;
+			if (result.type === 'success' && result.data && 'saved' in result.data) {
 				const stored = keepIds(result.data.saved as Schema, selected);
 				const idx = schemas.findIndex((s) => s.name === stored.name);
 				if (idx >= 0) schemas[idx] = stored;
@@ -437,7 +498,7 @@
 				// A save that removes a field queues its drop, and the header counts the queue.
 				void invalidate(MIGRATIONS_DEPENDENCY);
 			} else if (result.type === 'failure') {
-				const d = (result.data ?? {}) as { error?: string; renamed?: { from: string; to: string }[]; version?: string; stale?: boolean } & Refused;
+				const d = (result.data ?? {}) as { error?: string; stale?: boolean } & Refused;
 				saveError = d.error ?? 'Could not save the content type. Try again.';
 				stale = d.stale === true;
 				// A refusal that names a field or an index lands on the control
@@ -447,16 +508,6 @@
 					refusal = { problem: refused, at: canonical(selected) };
 					await tick();
 					await focusProblem(refused.target);
-				}
-				// A rename the engine already ran is part of the saved side now, or
-				// the next save would ask it to rename a column that has moved. The
-				// version it stored is the one the next save names.
-				if (saved && d.renamed?.length) {
-					for (const r of d.renamed) {
-						const f = saved.fields.find((x) => x.name === r.from);
-						if (f) f.name = r.to;
-					}
-					if (d.version) saved.version = d.version;
 				}
 			} else if (result.type === 'error') {
 				saveError = UNCONFIRMED;
@@ -480,6 +531,10 @@
 		} finally {
 			reloading = false;
 		}
+		if (loaded.tenant !== tenant) {
+			saveError = OTHER_TENANT;
+			return;
+		}
 		const fresh = !served || data.loadGate ? undefined : (data.schemas ?? []).find((s) => s.name === name);
 		if (fresh) {
 			open(fresh);
@@ -495,14 +550,13 @@
 
 	const submitPreview: SubmitFunction = () => {
 		previewing = true;
+		if (previewIntent === 'save') clearNotice();
 		return async ({ result }) => {
 			previewing = false;
-			const signIn = signInPage(result);
 			// A save that asks first ends here, before its question.
-			if (signIn && previewIntent === 'save') {
-				saveEnded(signIn);
-				return;
-			}
+			if (previewIntent === 'save' && accountStopped(result)) return;
+			// An answer to a preview shows that somebody is signed in again.
+			if (result.type === 'success' && signInAt) clearNotice();
 			if (result.type === 'success' && result.data && 'statements' in result.data) {
 				ddlPreview = result.data.statements as DryRunStatement[];
 				ddlPreviewError = '';
@@ -511,7 +565,7 @@
 				ddlPreviewError =
 					result.type === 'failure' && result.data && 'error' in result.data
 						? String(result.data.error)
-						: signIn
+						: signInPage(result)
 							? SIGN_IN_AGAIN
 							: 'Could not preview the DDL. Try again.';
 			}
@@ -543,6 +597,7 @@
 	}
 
 	const submitDelete: SubmitFunction = () => {
+		clearNotice();
 		return async ({ result }) => {
 			if (result.type === 'success' && result.data && 'deleted' in result.data) {
 				const name = String(result.data.deleted);
@@ -553,7 +608,6 @@
 				void invalidate(MIGRATIONS_DEPENDENCY);
 			} else if (result.type === 'failure') {
 				saveError = String((result.data as { error?: string })?.error ?? 'Could not delete the content type. Try again.');
-				signInAt = null;
 			} else {
 				signInAt = signInPage(result);
 				if (signInAt) saveError = SIGN_IN_AGAIN;
@@ -690,6 +744,7 @@
 	<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
 		{#if selected}
 			<form method="POST" action="?/save" use:enhance={submitSave} bind:this={saveForm} class="hidden">
+				<input type="hidden" name="tenant" value={tenant} />
 				<input type="hidden" name="schema" value={schemaJSON} />
 				<input type="hidden" name="original" value={saved?.name ?? ''} />
 				<input type="hidden" name="version" value={saved?.version ?? ''} />
@@ -701,6 +756,7 @@
 				<input type="hidden" name="renames" value={renamesJSON} />
 			</form>
 			<form method="POST" action="?/delete" use:enhance={submitDelete} bind:this={deleteForm} class="hidden">
+				<input type="hidden" name="tenant" value={tenant} />
 				<input type="hidden" name="name" value={saved?.name ?? ''} />
 			</form>
 			{#if isSuperAdmin}
@@ -708,6 +764,7 @@
 					<input type="hidden" name="name" value={saved?.name ?? ''} />
 				</form>
 				<form method="POST" action="?/applyPending" use:enhance={ddl.submitApply} bind:this={ddl.applyForm} class="hidden">
+					<input type="hidden" name="tenant" value={tenant} />
 					<input type="hidden" name="name" value={saved?.name ?? ''} />
 				</form>
 			{/if}
@@ -1029,10 +1086,12 @@
 </PageShell>
 
 <form method="POST" action="?/saveLayout" use:enhance={layoutSubmit} bind:this={layoutForm} class="hidden">
+	<input type="hidden" name="tenant" value={tenant} />
 	<input type="hidden" name="positions" value={layoutJSON} />
 </form>
 
 <PresetsDrawer
+	{tenant}
 	bind:open={showPresets}
 	presets={data.presets}
 	presetsGate={data.presetsGate}
@@ -1042,7 +1101,7 @@
 	deleteFailure={presetDeleteError}
 />
 
-<ImportDrawer bind:this={importDrawer} />
+<ImportDrawer bind:this={importDrawer} {tenant} />
 
 <DdlPreview
 	statements={ddlPreview}
@@ -1056,4 +1115,4 @@
 	onsave={() => saveForm?.requestSubmit()}
 />
 
-<RenameModal bind:this={renameModal} name={saved?.name} onrenamed={renamed} />
+<RenameModal bind:this={renameModal} {tenant} name={saved?.name} onrenamed={renamed} />

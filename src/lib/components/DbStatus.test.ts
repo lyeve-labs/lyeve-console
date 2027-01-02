@@ -205,6 +205,18 @@ describe('DbStatus', () => {
 		expect(within(screen.getByRole('dialog')).getByText(SIGN_IN_AGAIN)).toBeTruthy();
 	});
 
+	// The apply answers a success with a redirect too, so the address tells them apart.
+	it('says the session ended when the apply is sent to the sign-in page, and reloads nothing', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin/schema' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit({ type: 'redirect', status: 303, location: '/login?ended=1&next=%2Fadmin%2Fschema' });
+
+		await waitFor(() => expect(within(screen.getByRole('dialog')).getByText(SIGN_IN_AGAIN)).toBeTruthy());
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+		expect(screen.getByTestId('db-status-live').textContent).toBe('');
+	});
+
 	it('claims no outcome when no answer came back', async () => {
 		render(DbStatus, { props: { pending: 1, redirectTo: '/admin' } });
 		await fireEvent.click(screen.getByTestId('db-status'));
