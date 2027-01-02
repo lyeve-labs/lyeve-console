@@ -8,6 +8,7 @@ import { listAllFlows } from '#lib/api/flows.ts';
 import type { FlowOption } from '#lib/flow/types.ts';
 import { isFlowResource } from '#lib/flow/permissions.ts';
 import { getRoleLimits, type RoleLimits } from '#lib/api/permissions.ts';
+import { hasSignInPages } from '#lib/api/connected-editors.ts';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { gateOf, section, type Gate } from '#lib/api/gate.ts';
 import type { RowCondition } from './rules.svelte';
@@ -35,12 +36,13 @@ export const load: PageServerLoad = async (event) => {
 		// flow plugin answers 404 for the list, which is an empty picker, not
 		// a failed read of the rules. Any other failure is said in the rule
 		// form, which then offers the schemas alone.
-		const [permissions, schemas, flowRead, tenantRead] = await Promise.all([
+		const [permissions, schemas, flowRead, tenantRead, signInPages] = await Promise.all([
 			listPermissions(client),
 			getSchemas(client),
 			section(listAllFlows(client), 'Could not load flows.'),
 			// Two are enough to know there is more than one.
 			section(listTenants(client, 2, 0), 'Could not load tenants.'),
+			hasSignInPages(client),
 		]);
 		// The rule form warns that a rule applies in every tenant. That stays
 		// true when the tenants cannot be read, so only an engine without the
@@ -48,7 +50,7 @@ export const load: PageServerLoad = async (event) => {
 		const manyTenants = tenantRead.ok ? (tenantRead.value?.items?.length ?? 0) > 1 : tenantRead.gate.state !== 'absent';
 		const flows: FlowOption[] = flowRead.ok ? flowRead.value : [];
 		const flowsFailed = !flowRead.ok && flowRead.gate.state !== 'absent';
-		return { permissions, schemas, flows, flowsFailed, manyTenants, roleCap, roleCount, loadGate: null as Gate | null };
+		return { permissions, schemas, flows, flowsFailed, manyTenants, signInPages, roleCap, roleCount, loadGate: null as Gate | null };
 	} catch (err) {
 		if (isRedirect(err) || isHttpError(err)) throw err;
 		// An empty list alone draws exactly the matrix an instance with no rules
@@ -62,6 +64,7 @@ export const load: PageServerLoad = async (event) => {
 			flows: [] as FlowOption[],
 			flowsFailed: false,
 			manyTenants: false,
+			signInPages: false,
 			roleCap,
 			roleCount,
 			loadGate: gateOf(err, LOAD_FAILED) as Gate | null,

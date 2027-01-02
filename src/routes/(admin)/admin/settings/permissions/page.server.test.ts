@@ -35,6 +35,9 @@ vi.mock('#lib/server/authz.ts', () => ({
 	loadUser: vi.fn(async () => session.user),
 }));
 
+const builder = vi.hoisted(() => ({ hasSignInPages: vi.fn(async () => false) }));
+vi.mock('#lib/api/connected-editors.ts', () => ({ hasSignInPages: builder.hasSignInPages }));
+
 import { load, actions } from './+page.server';
 import { listPermissions, getSchemas, listTenants, upsertPermission } from '@lyeve-labs/client-rest';
 import { ApiError } from '@lyeve-labs/client';
@@ -84,6 +87,14 @@ describe('reading the rules', () => {
 		expect(result.permissions).toEqual([permission]);
 		expect(result.schemas).toEqual([{ name: 'article' }]);
 		expect(result.loadGate).toBeNull();
+	});
+
+	it.each([true, false])('says whether the engine has sign-in pages: %s', async (has) => {
+		mockedListPermissions.mockResolvedValue([permission] as never);
+		mockedGetSchemas.mockResolvedValue([{ name: 'article' }] as never);
+		builder.hasSignInPages.mockResolvedValueOnce(has);
+
+		expect(await load(loadEvent())).toMatchObject({ signInPages: has });
 	});
 
 	it('reports a failed read rather than an empty matrix', async () => {
