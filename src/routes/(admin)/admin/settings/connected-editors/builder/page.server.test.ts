@@ -522,15 +522,16 @@ describe('server keys', () => {
 	});
 
 	it.each([
-		['warns on an engine with sign-in pages', refusal(400, 'bad_headers'), true],
-		['says nothing on an engine without them', refusal(404, 'not_found'), false],
+		['warns on an engine with sign-in pages', json({ allowed: true, page_bytes: 262144 }), true],
+		['says nothing on an engine without them', json({ allowed: true }), false],
+		['says nothing when the engine limits the question', refusal(429, 'rate_limited'), false],
 		['says nothing when the engine does not tell', json({ error: 'down' }, 503), false],
-	])('refused the sign-in page alone, %s', async (_, login, pagesRefused) => {
+	])('refused the sign-in page alone, %s', async (_, settings, pagesRefused) => {
 		const types = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'];
 		const reads = Object.fromEntries(types.map((t) => [`GET /api/v1/content/${t}`, json({ data: [] })]));
 		const { event } = act(
 			{ site: SITE, confirmed: 'yes', password: 'mine' },
-			{ ...sites, [BIND]: BOUND, ...reads, 'GET /api/v1/content/lyeve_builder_login': refusal(403, 'forbidden'), 'GET /api/v1/builder/sites/any/login': login },
+			{ ...sites, [BIND]: BOUND, ...reads, 'GET /api/v1/content/lyeve_builder_login': refusal(403, 'forbidden'), [`GET ${BASE}/settings`]: settings },
 		);
 		expect(await actions.createServerKey(event)).toMatchObject({ serverKeyCreated: { raw_key: 'lyeve_secret', pagesRefused } });
 	});
