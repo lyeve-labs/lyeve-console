@@ -115,6 +115,18 @@ describe('submitter after an outage', () => {
 		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['the engine is down', { ok: false, redirected: false }],
+		['the session ended', { ok: true, redirected: true }],
+	])('keeps a page drawn in the browser, whose own HEAD answers 200, when %s', async (_why, session) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => (url === '/admin/session-check' ? session : { ok: true, redirected: false })),
+		);
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+	});
+
 	it('leaves a page the reader opened in the meantime alone', async () => {
 		served(async () => {
 			vi.stubGlobal('location', { href: 'http://console.test/admin/flows' });
