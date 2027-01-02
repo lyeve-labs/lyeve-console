@@ -40,6 +40,7 @@
 	 */
 	let {
 		open = $bindable(false),
+		tenant,
 		presets,
 		presetsGate,
 		canWrite,
@@ -48,6 +49,8 @@
 		deleteFailure,
 	}: {
 		open?: boolean;
+		/** The tenant the page was opened for, sent with each form here. */
+		tenant: string;
 		presets: SchemaPreset[] | undefined;
 		presetsGate: Gate | null | undefined;
 		canWrite: boolean | undefined;
@@ -143,6 +146,7 @@
 		<p class="text-sm text-muted">A preset creates a set of content types with their fields and relations. After that, each one is an ordinary content type.</p>
 		{#if canWrite}
 			<form {@attach drawerEdits.form} method="POST" action="?/importPreset" enctype="multipart/form-data" use:enhance={presetImport} class="flex flex-col gap-3" data-testid="preset-import">
+				<input type="hidden" name="tenant" value={tenant} />
 				{#if imported}
 					<Alert tone="success" autoDismiss>Content types created.</Alert>
 				{/if}
@@ -171,6 +175,7 @@
 			{#if canSavePresets}
 				<Collapsible label="Save a preset from a URL or a file">
 					<form {@attach drawerEdits.form} method="POST" action="?/savePreset" enctype="multipart/form-data" use:enhance={presetSave} class="flex flex-col gap-4 pt-2">
+						<input type="hidden" name="tenant" value={tenant} />
 						<FormErrors message={presetSaveError || undefined} />
 						<p class="text-sm text-muted">A preset document is JSON or YAML with an id, a name, a description and its content types, each in the same shape as a new content type. Once saved, it appears here next to the built-in presets. Saving the same id again replaces it, so you can save the URL again to refresh it.</p>
 						<Input id="preset-url" name="url" type="url" label="URL" placeholder="https://example.com/presets/blog.json" hint="An http or https address. Private and loopback addresses are refused." />
@@ -228,6 +233,7 @@
 								action="?/preset"
 								use:enhance={presetSubmit(preset.id)}
 							>
+								<input type="hidden" name="tenant" value={tenant} />
 								<input type="hidden" name="id" value={preset.id} />
 								<Button
 									variant="primary"
@@ -245,6 +251,7 @@
 		{/if}
 	</div>
 	<form method="POST" action="?/deletePreset" use:enhance={presetDelete.enhance} bind:this={presetDeleteForm} class="hidden">
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="id" value={presetDeleteId} />
 	</form>
 	{#snippet footer()}

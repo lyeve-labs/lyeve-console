@@ -11,6 +11,14 @@ export const SESSION_ENDED = 'Your session ended. Sign in again.';
 export const SIGN_IN_AGAIN = 'Your session ended. Sign in again in another tab, then try again here.';
 
 /**
+ * What a page says when it was opened for one tenant and an account of another
+ * has signed in since. The sign-in page sends a signed-in reader on to the
+ * console, so the way back starts with a sign-out.
+ */
+export const OTHER_TENANT =
+	'An account of another tenant is signed in now. Nothing was changed. Sign out in another tab and sign in with the account you used here, then try again.';
+
+/**
  * The sign-in page for a post refused because its session ended, or null for
  * any other answer. The console answers such a post with a redirect there when
  * it could not renew the session, and with a 401 when the engine had ended it.

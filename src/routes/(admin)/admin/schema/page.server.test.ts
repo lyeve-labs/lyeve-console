@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load, ssr } from './+page.server';
+import { OTHER_TENANT } from '#lib/session.ts';
 import { signedIn } from '#lib/server/test-support/signed-in.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -52,6 +53,7 @@ function loadEvent(routes: Record<string, Route>, roles: string[] = ['super_admi
 function actionEvent(routes: Record<string, Route>, id: string) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	form.set('id', id);
 	return {
 		calls,
@@ -229,6 +231,7 @@ describe('admin/schema preset action', () => {
 			return json({ created: ['notes'] }, 201);
 		}) as unknown as typeof globalThis.fetch;
 		const form = new FormData();
+		form.set('tenant', '');
 		form.set('id', 'notes');
 		const event = {
 			fetch,
@@ -253,6 +256,7 @@ describe('admin/schema preset action', () => {
 function formEvent(routes: Record<string, Route>, fields: Record<string, string>) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	for (const [k, v] of Object.entries(fields)) form.set(k, v);
 	return {
 		calls,
@@ -646,6 +650,7 @@ describe('admin/schema saved presets', () => {
 function fileEvent(routes: Record<string, Route>, file?: File, text?: string) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	if (file) form.set('file', file);
 	if (text !== undefined) form.set('text', text);
 	return {
@@ -746,6 +751,69 @@ describe('admin/schema preset import', () => {
 			expect(parse.mock.calls.filter(([text]) => text === paste)).toEqual([]);
 		} finally {
 			parse.mockRestore();
+		}
+	});
+});
+
+describe('admin/schema writes from a page opened for another tenant', () => {
+	const schema = JSON.stringify(posts);
+	/** Every action that changes something, with a form it would otherwise carry out. */
+	const writes: [keyof typeof actions, Record<string, string>][] = [
+		['save', { schema, original: 'posts', version: 'v1' }],
+		['delete', { name: 'posts' }],
+		['rename', { from: 'posts', to: 'articles' }],
+		['applyPending', { name: 'posts' }],
+		['import', { source: 'lyeve', text: '{"schemas":[]}', apply: 'true' }],
+		['preset', { id: 'notes' }],
+		['savePreset', { document: 'id: notes' }],
+		['importPreset', { text: 'id: notes' }],
+		['deletePreset', { id: 'notes' }],
+		['saveLayout', { positions: '{}' }],
+	];
+
+	/** Posts to an action as the account that holds the session now, which acts in `tenant_id`. */
+	async function post(action: keyof typeof actions, fields: Record<string, string>, me: Record<string, unknown>) {
+		const asked: string[] = [];
+		const fetch = signedIn((async (url: string) => {
+			asked.push(String(url));
+			return json({ plan: { schemas: [] } });
+		}) as unknown as typeof globalThis.fetch, { id: 'u2', roles: ['super_admin'], ...me });
+		const form = new FormData();
+		for (const [k, v] of Object.entries(fields)) form.set(k, v);
+		const event = { fetch, cookies: mockCookies(), request: { formData: async () => form }, url: new URL('http://localhost/admin/schema'), params: {} } as never;
+		const answer = (await actions[action](event)) as { status?: number; data?: Record<string, unknown> };
+		const said = answer.data ?? {};
+		return { asked, status: answer.status, said: said.error ?? said.saveError ?? said.importError ?? said.layoutError };
+	}
+
+	it('covers every action but the two that only read', () => {
+		expect([...writes.map(([name]) => name), 'history', 'preview'].sort()).toEqual(Object.keys(actions).sort());
+	});
+
+	it.each(writes)('refuses %s before it asks the engine for anything', async (action, fields) => {
+		for (const [opened, now] of [['harbor', 'lagoon'], ['harbor', ''], ['', 'lagoon']])
+			expect(await post(action, { ...fields, tenant: opened }, { tenant_id: now }), `${opened} then ${now}`).toEqual({ asked: [], status: 409, said: OTHER_TENANT });
+	});
+
+	it.each(writes)('refuses %s from a form that names no tenant', async (action, fields) => {
+		const { asked, said } = await post(action, fields, { tenant_id: 'harbor' });
+		expect(asked).toEqual([]);
+		expect(said).toBe('This form is missing its tenant. Reload the page and try again.');
+	});
+
+	it.each(writes)('carries out %s for any account of the same tenant, or of none', async (action, fields) => {
+		for (const me of [{ tenant_id: 'harbor' }, { id: 'a-colleague', tenant_id: 'harbor' }, { tenant_id: '' }, {}]) {
+			const { asked, said } = await post(action, { ...fields, tenant: 'tenant_id' in me ? String(me.tenant_id) : '' }, me);
+			expect(asked.length).toBeGreaterThan(0);
+			expect(said).toBeUndefined();
+		}
+	});
+
+	it('hands the page the tenant the session acts in', async () => {
+		for (const [me, tenant] of [[{ tenant_id: 'harbor' }, 'harbor'], [{}, '']] as const) {
+			const { fetch } = fetchFor(schemaRoutes);
+			const out = await load({ fetch: signedIn(fetch, { roles: ['admin'], ...me }), cookies: mockCookies() } as never);
+			expect(out).toMatchObject({ tenant });
 		}
 	});
 });

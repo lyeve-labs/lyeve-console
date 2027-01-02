@@ -531,6 +531,7 @@ describe('a large request body', () => {
 	])('lets a signed-in preset import of %s over 1 MiB reach the action, which refuses it under the field', async (_, field, value, sentence) => {
 		const { actions } = await import('./routes/(admin)/admin/schema/+page.server');
 		const form = new FormData();
+		form.set('tenant', '');
 		form.set(field, value);
 		const sent = new Request('http://localhost/admin/schema?/importPreset', { method: 'POST', body: form });
 		const body = await sent.arrayBuffer();

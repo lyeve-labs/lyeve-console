@@ -70,9 +70,20 @@
 	import { progressive } from '#lib/progressive.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
 	import { UNCONFIRMED } from '#lib/outage.ts';
-	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
+	import { OTHER_TENANT, SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data: loaded, form }: { data: PageData; form: ActionData } = $props();
+	// The tenant the page was opened for, which each form that writes sends. A
+	// reload while an account of another tenant is signed in brings that
+	// tenant's data, so the page keeps what it had.
+	// svelte-ignore state_referenced_locally
+	const tenant = loaded.tenant;
+	// svelte-ignore state_referenced_locally
+	let kept = loaded;
+	const data = $derived.by(() => {
+		if (loaded.tenant === tenant) kept = loaded;
+		return kept;
+	});
 	// The schema plugin says whether this install draws the canvas and saves
 	// a custom preset. Without either the list editor is the whole builder and
 	// the built-in presets stay.
@@ -480,6 +491,10 @@
 		} finally {
 			reloading = false;
 		}
+		if (loaded.tenant !== tenant) {
+			saveError = OTHER_TENANT;
+			return;
+		}
 		const fresh = !served || data.loadGate ? undefined : (data.schemas ?? []).find((s) => s.name === name);
 		if (fresh) {
 			open(fresh);
@@ -690,6 +705,7 @@
 	<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
 		{#if selected}
 			<form method="POST" action="?/save" use:enhance={submitSave} bind:this={saveForm} class="hidden">
+				<input type="hidden" name="tenant" value={tenant} />
 				<input type="hidden" name="schema" value={schemaJSON} />
 				<input type="hidden" name="original" value={saved?.name ?? ''} />
 				<input type="hidden" name="version" value={saved?.version ?? ''} />
@@ -701,6 +717,7 @@
 				<input type="hidden" name="renames" value={renamesJSON} />
 			</form>
 			<form method="POST" action="?/delete" use:enhance={submitDelete} bind:this={deleteForm} class="hidden">
+				<input type="hidden" name="tenant" value={tenant} />
 				<input type="hidden" name="name" value={saved?.name ?? ''} />
 			</form>
 			{#if isSuperAdmin}
@@ -708,6 +725,7 @@
 					<input type="hidden" name="name" value={saved?.name ?? ''} />
 				</form>
 				<form method="POST" action="?/applyPending" use:enhance={ddl.submitApply} bind:this={ddl.applyForm} class="hidden">
+					<input type="hidden" name="tenant" value={tenant} />
 					<input type="hidden" name="name" value={saved?.name ?? ''} />
 				</form>
 			{/if}
@@ -1029,10 +1047,12 @@
 </PageShell>
 
 <form method="POST" action="?/saveLayout" use:enhance={layoutSubmit} bind:this={layoutForm} class="hidden">
+	<input type="hidden" name="tenant" value={tenant} />
 	<input type="hidden" name="positions" value={layoutJSON} />
 </form>
 
 <PresetsDrawer
+	{tenant}
 	bind:open={showPresets}
 	presets={data.presets}
 	presetsGate={data.presetsGate}
@@ -1042,7 +1062,7 @@
 	deleteFailure={presetDeleteError}
 />
 
-<ImportDrawer bind:this={importDrawer} />
+<ImportDrawer bind:this={importDrawer} {tenant} />
 
 <DdlPreview
 	statements={ddlPreview}
@@ -1056,4 +1076,4 @@
 	onsave={() => saveForm?.requestSubmit()}
 />
 
-<RenameModal bind:this={renameModal} name={saved?.name} onrenamed={renamed} />
+<RenameModal bind:this={renameModal} {tenant} name={saved?.name} onrenamed={renamed} />

@@ -39,7 +39,8 @@ vi.mock('#lib/canvas/schema.ts', () => ({
 
 import SchemaPage from './+page.svelte';
 import { toast } from '@lyeve-labs/ui-kit';
-import { SIGN_IN_AGAIN } from '#lib/session.ts';
+import { OTHER_TENANT, SIGN_IN_AGAIN } from '#lib/session.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 import type { SubmitFunction } from '$app/forms';
@@ -1479,5 +1480,65 @@ describe('schema builder field catalog', () => {
 		const fieldsOf = document.getElementById('index-fields-0')?.closest('[data-field]');
 		expect(fieldsOf?.contains(document.activeElement)).toBe(true);
 		expect(document.body.textContent).toContain('Index _cuidx_orders_title_code_9f86d081 over title, code takes up to 2048 bytes an entry, and this database keys at most 1700.');
+	});
+});
+
+describe('schema builder kept open while an account of another tenant signs in', () => {
+	const field = { id: 'f1', name: 'title', field_type: 'text', required: false, unique: false, indexed: false };
+	const post = (name: string) => ({ name: 'posts', display_name: name, fields: [field] });
+	const harbor = { tenant: 'harbor', isSuperAdmin: true, schemas: [post('Posts')] };
+	const lagoon = { tenant: 'lagoon', isSuperAdmin: true, schemas: [post('Lagoon posts')] };
+
+	async function play(action: string, result: unknown) {
+		const after = await (forms.handlers.get(action) as SubmitFunction)({ cancel: vi.fn() } as never);
+		await (after as unknown as (o: unknown) => Promise<void>)({ result, update: async () => {} });
+		await tick();
+	}
+
+	it('sends the tenant it was opened for with every form that writes', async () => {
+		const preset = { id: 'mine', name: 'Mine', description: '', source: 'saved', schemas: [{ name: 'mine' }] };
+		await openPosts({ ...harbor, presets: [preset], canSavePresets: true });
+		await fireEvent.click(screen.getByRole('button', { name: 'Presets' }));
+		await fireEvent.click(screen.getByRole('button', { name: /Save a preset from/ }));
+		const drawer = [...document.querySelectorAll('form')];
+		cleanup();
+		await openPosts(harbor);
+		await fireEvent.click(screen.getByRole('button', { name: 'Import and export' }));
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Import' }));
+		const importer = [...document.querySelectorAll('form')];
+		cleanup();
+		await openPosts(harbor);
+		await fireEvent.click(screen.getByRole('button', { name: /Rename/ }));
+		const sent = new Map([...drawer, ...importer, ...document.querySelectorAll('form')].map((f) => [f.getAttribute('action'), new FormData(f).get('tenant')]));
+		const reads = { '?/history': null, '?/preview': null };
+		const writes = ['save', 'delete', 'rename', 'applyPending', 'import', 'preset', 'savePreset', 'importPreset', 'deletePreset', 'saveLayout'];
+		expect(Object.fromEntries(sent)).toEqual({ ...reads, ...Object.fromEntries(writes.map((w) => [`?/${w}`, 'harbor'])) });
+	});
+
+	it('says so when a save is refused, and keeps the edit', async () => {
+		const { container } = await openPosts(harbor);
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Harbor news' } });
+		await play('?/save', { type: 'failure', status: 409, data: { scope: 'save', error: OTHER_TENANT } });
+		expect(screen.getByTestId('save-error').textContent).toContain('An account of another tenant is signed in now.');
+		expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Harbor news');
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+		expect((container.querySelector('form[action="?/save"] input[name="tenant"]') as HTMLInputElement).value).toBe('harbor');
+	});
+
+	it("keeps its own tenant and content types when a reload brings another tenant's", async () => {
+		pageServed(true);
+		const { container, rerender } = await openPosts(harbor);
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Harbor news' } });
+		await play('?/save', { type: 'failure', status: 412, data: { scope: 'save', error: 'Changed.', stale: true } });
+		await rerender({ data: data(lagoon), form: null });
+		await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+		await vi.waitFor(() => expect(screen.getByTestId('save-error').textContent).toContain(OTHER_TENANT));
+		expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Harbor news');
+		expect(screen.queryByText('Lagoon posts')).toBeNull();
+		expect((container.querySelector('form[action="?/save"] input[name="tenant"]') as HTMLInputElement).value).toBe('harbor');
+
+		await rerender({ data: data({ ...harbor, schemas: [post('Posts since')] }), form: null });
+		expect(screen.getByRole('button', { name: /Posts since/ })).toBeTruthy();
+		vi.unstubAllGlobals();
 	});
 });

@@ -35,7 +35,7 @@ async function answer(result: unknown) {
 
 function setup(name: string | undefined = 'posts') {
 	const onrenamed = vi.fn();
-	const { component } = render(RenameModal, { props: { name, onrenamed } });
+	const { component } = render(RenameModal, { props: { tenant: 'harbor', name, onrenamed } });
 	return { onrenamed, show: () => flushSync(() => component.show()) };
 }
 

@@ -6,6 +6,7 @@ import { readSchemaStats } from '#lib/api/schema-stats.ts';
 import { authedClient, authedHeaders, loadUser, requireRole } from '#lib/server/authz.ts';
 import { actionError, readOnlyError } from '#lib/server/action-error.ts';
 import { retryBusy } from '#lib/server/retry-busy.ts';
+import { tenantRefusal } from '#lib/server/page-tenant.ts';
 import { bundleContentType, readImportForm } from '#lib/server/flow-import.ts';
 import { IMPORT_SOURCES } from './import-sources';
 import { applySchemaPreset, deleteSchemaPreset, importSchemaPreset, readSchemaPresets, saveSchemaPreset, type SchemaPreset } from '#lib/api/schema-preset-catalog.ts';
@@ -68,6 +69,9 @@ async function countRows(schemas: Schema[], client: HttpClient): Promise<Record<
 export const load: PageServerLoad = async (event) => {
 	const user = await loadUser(event);
 	const client = authedClient(event);
+	// Every form that writes sends this back, so a write is refused once an
+	// account of another tenant signed in after the page opened.
+	const tenant = user.tenant_id ?? '';
 	const canWrite = (user?.roles ?? []).some((r: string) => WRITERS.includes(r));
 	const isSuperAdmin = (user?.roles ?? []).includes('super_admin');
 
@@ -86,6 +90,7 @@ export const load: PageServerLoad = async (event) => {
 			// The canvas draws the schemas, so it says the same failure rather
 			// than a license that leaves it out.
 			canvasGate: read.gate as Gate | null,
+			tenant,
 			canWrite,
 			isSuperAdmin,
 			loadGate: read.gate as Gate | null,
@@ -137,6 +142,7 @@ export const load: PageServerLoad = async (event) => {
 		canSavePresets,
 		canvas,
 		canvasGate,
+		tenant,
 		canWrite,
 		isSuperAdmin,
 		loadGate: null as Gate | null,
@@ -215,8 +221,10 @@ export const actions: Actions = {
 	 * as a create only, so it never replaces one that already has its name.
 	 */
 	save: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { scope: 'save' as const, error: elsewhere });
 		const schema = parseSchema(data.get('schema'));
 		if (!schema) return fail(400, { scope: 'save' as const, error: 'This form is missing its content type. Reload the page and try again.' });
 		const original = String(data.get('original') ?? '');
@@ -302,8 +310,11 @@ export const actions: Actions = {
 	},
 
 	delete: async (event) => {
-		await requireRole(event, WRITERS);
-		const name = String((await event.request.formData()).get('name') ?? '');
+		const user = await requireRole(event, WRITERS);
+		const data = await event.request.formData();
+		const name = String(data.get('name') ?? '');
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { scope: 'delete' as const, error: elsewhere });
 		if (!name) return fail(400, { scope: 'delete' as const, error: 'Choose a content type first.' });
 		try {
 			await retryBusy(() => authedClient(event).delete(`/api/admin/schemas/${path(name)}`));
@@ -315,8 +326,10 @@ export const actions: Actions = {
 
 	/** Moves the table and every row in it to a new machine name. */
 	rename: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { scope: 'rename' as const, error: elsewhere });
 		const from = String(data.get('from') ?? '');
 		const to = String(data.get('to') ?? '').trim();
 		if (!from || !to) return fail(400, { scope: 'rename' as const, error: 'Enter the new machine name.' });
@@ -352,8 +365,11 @@ export const actions: Actions = {
 
 	/** Runs the drops a save queued for this one table. */
 	applyPending: async (event) => {
-		await requireRole(event, ['super_admin']);
-		const name = String((await event.request.formData()).get('name') ?? '');
+		const user = await requireRole(event, ['super_admin']);
+		const data = await event.request.formData();
+		const name = String(data.get('name') ?? '');
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { scope: 'applyPending' as const, name, error: elsewhere });
 		if (!name) return fail(400, { scope: 'applyPending' as const, error: 'Choose a content type first.' });
 		try {
 			const r = await retryBusy(() =>
@@ -371,8 +387,10 @@ export const actions: Actions = {
 	 * runs. With it, the plan runs.
 	 */
 	import: async (event) => {
-		await requireRole(event, ['super_admin']);
+		const user = await requireRole(event, ['super_admin']);
 		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { scope: 'import' as const, error: elsewhere });
 		const body = await readImportForm(data);
 		if (!body) return fail(400, { scope: 'import' as const, error: 'Choose a file or paste the definitions.' });
 		const source = String(data.get('source') ?? 'lyeve');
@@ -428,10 +446,12 @@ export const actions: Actions = {
 	},
 
 	preset: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const client = authedClient(event);
 		const data = await event.request.formData();
 		const id = String(data.get('id') ?? '').trim();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { action: 'preset' as const, error: elsewhere, preset: id });
 		if (!id) return fail(400, { action: 'preset' as const, error: 'Choose a preset.', preset: '' });
 
 		try {
@@ -452,9 +472,11 @@ export const actions: Actions = {
 	},
 
 	savePreset: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const client = authedClient(event);
 		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { saveError: elsewhere });
 		const url = String(data.get('url') ?? '').trim();
 		const file = data.get('file');
 		let document = String(data.get('document') ?? '').trim();
@@ -485,12 +507,14 @@ export const actions: Actions = {
 	 * that landed, so that sentence claims nothing.
 	 */
 	importPreset: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const client = authedClient(event);
 		// Read here rather than through the flow forms' reader, which parses a
 		// paste to name its format. The engine sniffs a preset's format itself,
 		// so the paste is measured and forwarded without being parsed.
 		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { importError: elsewhere, importField: '' });
 		const file = data.get('file');
 		const chosen = file instanceof File && file.size > 0;
 		const field = chosen ? 'file' : 'text';
@@ -519,11 +543,14 @@ export const actions: Actions = {
 	// The canvas saves after every gesture that moves a node. The page sends
 	// the whole map, and the plugin replaces what it holds with it.
 	saveLayout: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const client = authedClient(event);
+		const data = await event.request.formData();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { layoutError: elsewhere });
 		let positions;
 		try {
-			positions = parsePositions(JSON.parse(String((await event.request.formData()).get('positions') ?? '{}')));
+			positions = parsePositions(JSON.parse(String(data.get('positions') ?? '{}')));
 		} catch {
 			return fail(400, { layoutError: 'Could not save the layout. Reload the page and try again.' });
 		}
@@ -538,9 +565,12 @@ export const actions: Actions = {
 	},
 
 	deletePreset: async (event) => {
-		await requireRole(event, WRITERS);
+		const user = await requireRole(event, WRITERS);
 		const client = authedClient(event);
-		const id = String((await event.request.formData()).get('id') ?? '').trim();
+		const data = await event.request.formData();
+		const id = String(data.get('id') ?? '').trim();
+		const elsewhere = tenantRefusal(user, data);
+		if (elsewhere) return fail(409, { action: 'deletePreset' as const, error: elsewhere, preset: id });
 		if (!id) return fail(400, { action: 'deletePreset' as const, error: 'Choose a preset.', preset: '' });
 		try {
 			await deleteSchemaPreset(client, id);
