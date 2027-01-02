@@ -8,15 +8,26 @@ import { CONFIRM_FIELD, CONFIRMED } from './confirmation';
  * says whether it did. A load that fails would replace the page, an open panel
  * and its typed text included, with the error page. A HEAD runs the page's
  * loads and answers with their status, so nothing is replaced while the engine
- * is down or after the session ended. `reload` reads less than the whole page.
+ * is down or after the session ended. The server runs no load for a page drawn
+ * in the browser alone, such as the Schema builder, and answers its HEAD with
+ * 200 either way, so the session is asked for beside it. `reload` reads less
+ * than the whole page.
  */
 export async function reloadIfServed(reload: () => Promise<void> = refreshAll): Promise<boolean> {
 	const { href } = location;
-	const page = await fetch(href, { method: 'HEAD' }).catch(() => null);
+	const [page, session] = await Promise.all([answers(href), answers('/admin/session-check')]);
 	// The reader may have opened another page since, which nothing asked for.
-	if (!page?.ok || page.redirected || location.href !== href) return false;
+	if (!page || !session || location.href !== href) return false;
 	await reload();
 	return true;
+}
+
+/** Whether the console answers a HEAD of `url` itself, without an error or a redirect to sign in. */
+function answers(url: string): Promise<boolean> {
+	return fetch(url, { method: 'HEAD' }).then(
+		(res) => res.ok && !res.redirected,
+		() => false,
+	);
 }
 
 /**
