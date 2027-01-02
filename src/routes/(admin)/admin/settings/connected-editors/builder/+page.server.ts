@@ -363,7 +363,7 @@ export const actions: Actions = {
 			}
 			// The key reads pages through the editor role's rules, which can be
 			// missing or narrowed, and only the key itself can ask.
-			const refused = await pagesRefused(keyClient(event, created.raw_key));
+			const refused = await pagesRefused(keyClient(event, created.raw_key), client);
 			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous, pagesRefused: refused } };
 		},
 		(form) => !!String(form.get('site') ?? '').trim(),

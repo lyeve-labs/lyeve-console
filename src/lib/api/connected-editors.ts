@@ -79,6 +79,8 @@ export interface Settings {
 	form_flows: string[];
 	/** The ids of the sites whose forms post without a signature, from static files with no server. */
 	form_static_sites?: string[];
+	/** The largest page a tenant saves, in bytes. Absent before engine 0.71.0. */
+	page_bytes?: number;
 	/** Set when a save shortened the lifetime. */
 	note?: string;
 }
@@ -224,26 +226,26 @@ export function bindServerKey(client: HttpClient, site: string, keyId: string): 
 
 /**
  * Whether the engine has sign-in pages for sites, which one before 0.71.0
- * does not. The route that answers a site's sign-in page takes only signed
- * calls, so an engine that has it refuses this one, and an engine without it
- * answers 404. A call that failed another way says nothing, which reads as no.
+ * does not. The release that added them also added the page size to the
+ * builder settings, so a settings answer that holds it tells the two apart.
+ * A read that failed says nothing, which reads as no.
  */
 export async function hasSignInPages(client: HttpClient): Promise<boolean> {
-	return client.get('/api/v1/builder/sites/any/login').then(
-		() => true,
-		(err: unknown) => err instanceof ApiError && err.status < 500 && err.status !== 404,
-	);
+	return getSettings(client)
+		.then((settings) => settings.page_bytes !== undefined)
+		.catch(() => false);
 }
 
 /**
  * Whether the engine refuses a server key a content type its site's pages are
  * built from, its sign-in page included. `asKey` calls the engine with that
- * key. The key holds each type's read scope, so a refusal means that its role
- * may not read the type. An engine without sign-in pages refuses their type
- * as well, so that refusal counts only where the engine has them.
+ * key, and `client` as the person who made it. The key holds each type's read
+ * scope, so a refusal means that its role may not read the type. An engine
+ * without sign-in pages refuses their type as well, so that refusal counts
+ * only where the engine has them.
  * A read that failed another way says nothing about the role.
  */
-export async function pagesRefused(asKey: HttpClient): Promise<boolean> {
+export async function pagesRefused(asKey: HttpClient, client: HttpClient): Promise<boolean> {
 	const refuses = (type: string) =>
 		asKey.get(`/api/v1/content/${type}?limit=1`).then(
 			() => false,
@@ -251,7 +253,7 @@ export async function pagesRefused(asKey: HttpClient): Promise<boolean> {
 		);
 	const refused = await Promise.all([...PAGE_TYPES, SIGN_IN_PAGE_TYPE].map(refuses));
 	const signInPageRefused = refused.pop() === true;
-	return refused.includes(true) || (signInPageRefused && (await hasSignInPages(asKey)));
+	return refused.includes(true) || (signInPageRefused && (await hasSignInPages(client)));
 }
 
 /** What the server key card says. */
