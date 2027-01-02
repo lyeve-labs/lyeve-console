@@ -15,6 +15,7 @@ const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import RenameModal from './RenameModal.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(() => {
@@ -37,6 +38,11 @@ function setup(name: string | undefined = 'posts') {
 	const { component } = render(RenameModal, { props: { name, onrenamed } });
 	return { onrenamed, show: () => flushSync(() => component.show()) };
 }
+
+const ENDED = [
+	['a redirect', { type: 'redirect', status: 303, location: '/login?ended=1' }],
+	['a 401', { type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } }],
+] as const;
 
 describe('RenameModal', () => {
 	it('opens on the current name, posts it as from, and waits for a new one', () => {
@@ -89,6 +95,17 @@ describe('RenameModal', () => {
 		await answer({ type: 'failure', data: { error: 'A schema named articles exists.' } });
 		expect(screen.getByText('A schema named articles exists.')).toBeTruthy();
 		expect(screen.getByRole('dialog')).toBeTruthy();
+		expect(onrenamed).not.toHaveBeenCalled();
+	});
+
+	it.each(ENDED)('says the session ended on the field and keeps the new name, told by %s', async (_, ended) => {
+		const { show, onrenamed } = setup();
+		show();
+		const field = screen.getByLabelText('New machine name') as HTMLInputElement;
+		await fireEvent.input(field, { target: { value: 'articles' } });
+		await answer(ended);
+		expect(screen.getByText(SIGN_IN_AGAIN)).toBeTruthy();
+		expect(field.value).toBe('articles');
 		expect(onrenamed).not.toHaveBeenCalled();
 	});
 });

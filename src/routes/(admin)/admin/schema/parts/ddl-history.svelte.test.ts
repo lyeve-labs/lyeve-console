@@ -9,6 +9,7 @@ const nav = vi.hoisted(() => ({ invalidate: vi.fn(async () => {}) }));
 vi.mock('$app/navigation', () => nav);
 
 import { DdlHistory } from './ddl-history.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { pageServed } from '#lib/served.test-support.ts';
 
 type Source = { table: string | undefined; isSuperAdmin: boolean; rowCounts: Record<string, number> };
@@ -44,6 +45,11 @@ async function answer(fn: DdlHistory['submit'], result: unknown) {
 	const after = (await fn({} as never)) as (a: unknown) => Promise<void>;
 	await after({ result });
 }
+
+const ENDED = [
+	['a redirect', { type: 'redirect', status: 303, location: '/login?ended=1' }],
+	['a 401', { type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } }],
+] as const;
 
 describe('DdlHistory', () => {
 	it('reads the history once when the section opens', () => {
@@ -114,6 +120,16 @@ describe('DdlHistory', () => {
 		expect(ddl.applying).toBe(false);
 		expect(submit).toHaveBeenCalledTimes(1);
 		expect(nav.invalidate).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(ENDED)('says the session ended for a read and for an apply, and reads nothing again, told by %s', async (_, ended) => {
+		const { ddl, submit } = setup();
+		await answer(ddl.submit, ended);
+		expect(ddl.error).toBe(SIGN_IN_AGAIN);
+		await answer(ddl.submitApply, ended);
+		expect(ddl.applyError).toBe(SIGN_IN_AGAIN);
+		expect(submit).not.toHaveBeenCalled();
+		expect(nav.invalidate).not.toHaveBeenCalled();
 	});
 
 	it('keeps a failed apply apart from the read that follows it', async () => {

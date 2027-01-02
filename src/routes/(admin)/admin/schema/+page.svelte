@@ -70,6 +70,7 @@
 	import { progressive } from '#lib/progressive.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
 	import { UNCONFIRMED } from '#lib/outage.ts';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	// The schema plugin says whether this install draws the canvas and saves
@@ -92,6 +93,7 @@
 	const layoutSubmit: SubmitFunction = () => {
 		return async ({ result }) => {
 			if (result.type === 'failure') toast.error(String((result.data as { layoutError?: string })?.layoutError ?? 'Could not save the layout. Try again.'));
+			else if (signInPage(result)) toast.error(SIGN_IN_AGAIN);
 		};
 	};
 
@@ -187,6 +189,8 @@
 	let listShown = $state(false);
 	const listFolded = $derived(selected !== null && !listShown);
 	let saveError = $state('');
+	/** The sign-in page, when the last write was refused because the session ended. */
+	let signInAt = $state<string | null>(null);
 	/** The last save was refused because the content type changed since it was opened. */
 	let stale = $state(false);
 	/**
@@ -253,6 +257,7 @@
 		selected = s ? cloneSchema(s) : null;
 		saved = s && asSaved ? JSON.parse(JSON.stringify(selected)) : null;
 		saveError = '';
+		signInAt = null;
 		stale = false;
 		refusal = null;
 		renaming = null;
@@ -402,9 +407,16 @@
 		previewForm?.requestSubmit();
 	}
 
+	/** Says a save was not made because the session ended. The page stays, and every edit with it. */
+	function saveEnded(signIn: string) {
+		saveError = 'Your session ended. Nothing was saved. Sign in again in another tab, then save again here.';
+		signInAt = signIn;
+	}
+
 	const submitSave: SubmitFunction = () => {
 		saving = true;
 		saveError = '';
+		signInAt = null;
 		stale = false;
 		refusal = null;
 		return async ({ result }) => {
@@ -412,7 +424,10 @@
 			// The confirmation belongs to the save that asked for it, whatever the
 			// answer. Left open it would read as a second, unrelated preview.
 			closeDDLPreview();
-			if (result.type === 'success' && result.data && 'saved' in result.data) {
+			const signIn = signInPage(result);
+			if (signIn) {
+				saveEnded(signIn);
+			} else if (result.type === 'success' && result.data && 'saved' in result.data) {
 				const stored = keepIds(result.data.saved as Schema, selected);
 				const idx = schemas.findIndex((s) => s.name === stored.name);
 				if (idx >= 0) schemas[idx] = stored;
@@ -482,6 +497,12 @@
 		previewing = true;
 		return async ({ result }) => {
 			previewing = false;
+			const signIn = signInPage(result);
+			// A save that asks first ends here, before its question.
+			if (signIn && previewIntent === 'save') {
+				saveEnded(signIn);
+				return;
+			}
 			if (result.type === 'success' && result.data && 'statements' in result.data) {
 				ddlPreview = result.data.statements as DryRunStatement[];
 				ddlPreviewError = '';
@@ -490,7 +511,9 @@
 				ddlPreviewError =
 					result.type === 'failure' && result.data && 'error' in result.data
 						? String(result.data.error)
-						: 'Could not preview the DDL. Try again.';
+						: signIn
+							? SIGN_IN_AGAIN
+							: 'Could not preview the DDL. Try again.';
 			}
 			if (previewIntent === 'save') riskOpen = true;
 		};
@@ -530,6 +553,10 @@
 				void invalidate(MIGRATIONS_DEPENDENCY);
 			} else if (result.type === 'failure') {
 				saveError = String((result.data as { error?: string })?.error ?? 'Could not delete the content type. Try again.');
+				signInAt = null;
+			} else {
+				signInAt = signInPage(result);
+				if (signInAt) saveError = SIGN_IN_AGAIN;
 			}
 		};
 	};
@@ -641,6 +668,7 @@
 			{isNewSchema}
 			{dirty}
 			{saveError}
+			{signInAt}
 			onreload={stale ? reloadSchema : undefined}
 			{reloading}
 			problems={editorProblems}

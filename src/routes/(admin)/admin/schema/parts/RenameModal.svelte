@@ -4,6 +4,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { enhance } from '#lib/enhance.ts';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const renameEdits = unsavedEdits();
@@ -48,6 +49,8 @@
 				await reloadIfServed();
 			} else if (result.type === 'failure') {
 				renameError = String((result.data as { error?: string })?.error ?? 'Could not rename the content type. Try again.');
+			} else if (signInPage(result)) {
+				renameError = SIGN_IN_AGAIN;
 			}
 		};
 	};
