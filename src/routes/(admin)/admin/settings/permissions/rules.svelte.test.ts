@@ -128,8 +128,8 @@ describe('rule matrix', () => {
 
 	describe("the builder's own content types", () => {
 		const PAGES = 'lyeve_builder_pages';
-		const on = (permissions: Permission[], servesSites = true) =>
-			new RuleMatrix(() => ({ permissions, schemas: [{ name: 'page' }] as Schema[], servesSites }));
+		const on = (permissions: Permission[], servesSites = true, signInPages = true) =>
+			new RuleMatrix(() => ({ permissions, schemas: [{ name: 'page' }] as Schema[], servesSites, signInPages }));
 		const offered = (m: RuleMatrix, role: string) => m.unruledSchemas(role).map((o) => o.value);
 
 		it('can be named in a new rule while the builder runs', () => {
@@ -144,6 +144,11 @@ describe('rule matrix', () => {
 				'lyeve_builder_themes',
 			]);
 			expect(offered(on([], false), 'editor')).not.toContain(PAGES);
+		});
+
+		it('leave out the sign-in page where the engine has none', () => {
+			expect(offered(on([], true, false), 'editor')).toContain(PAGES);
+			expect(offered(on([], true, false), 'editor')).not.toContain('lyeve_builder_login');
 		});
 
 		it('are not offered again where the role has a rule', () => {
