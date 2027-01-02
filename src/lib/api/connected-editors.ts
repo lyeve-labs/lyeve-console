@@ -150,8 +150,9 @@ export interface ServerKey {
 	lacksSignIn?: boolean;
 }
 
-/** Reads the template of a site's sign-in page. */
-const SIGN_IN_PAGE_SCOPE = 'content.lyeve_builder_login:read';
+/** The content type that holds the template of a site's sign-in page. */
+const SIGN_IN_PAGE_TYPE = 'lyeve_builder_login';
+const SIGN_IN_PAGE_SCOPE = `content.${SIGN_IN_PAGE_TYPE}:read`;
 /** Calls the routes that sign a site's members in. */
 const MEMBERS_SCOPE = 'sites.members:write';
 
@@ -159,7 +160,7 @@ const MEMBERS_SCOPE = 'sites.members:write';
 export const PAGE_TYPES = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'] as const;
 
 /** The content types a builder connection works on, which the engine leaves out of the list of content types. */
-export const BUILDER_TYPES = [...PAGE_TYPES, 'lyeve_builder_blocks', 'lyeve_builder_drafts', 'lyeve_builder_publishes'] as const;
+export const BUILDER_TYPES = [...PAGE_TYPES, 'lyeve_builder_blocks', 'lyeve_builder_drafts', 'lyeve_builder_publishes', SIGN_IN_PAGE_TYPE] as const;
 
 /**
  * The scopes of a site's server key: what a server that draws pages on
@@ -223,13 +224,14 @@ export function bindServerKey(client: HttpClient, site: string, keyId: string): 
 
 /**
  * Whether the engine refuses a server key a content type its site's pages are
- * built from. `asKey` calls the engine with that key. The key holds each
- * type's read scope, so a refusal means that its role may not read the type.
+ * built from, its sign-in page included. `asKey` calls the engine with that
+ * key. The key holds each type's read scope, so a refusal means that its role
+ * may not read the type.
  * A read that failed another way says nothing about the role.
  */
 export async function pagesRefused(asKey: HttpClient): Promise<boolean> {
 	const refused = await Promise.all(
-		PAGE_TYPES.map((type) =>
+		[...PAGE_TYPES, SIGN_IN_PAGE_TYPE].map((type) =>
 			asKey.get(`/api/v1/content/${type}?limit=1`).then(
 				() => false,
 				(err: unknown) => err instanceof ApiError && err.status === 403,
@@ -252,7 +254,7 @@ export const SERVER_KEY_SAID = {
 	first: "Set the new key on the site's server and deploy it.",
 	lacksSignIn: 'This server key does not support member sign-in. To let members sign in to this site, create a new server key below.',
 	lacksRole: "This server key has no role, so the site's server cannot read its pages with it. Create a new server key below, then deploy it.",
-	pagesRefused: "The editor role cannot read the builder's content types, so the site's server cannot read its pages with this key.",
+	pagesRefused: "The editor role cannot read all of the builder's content types, so the site's server cannot draw every page with this key.",
 	noRules: 'If that page shows no rules for these content types, turn the builder off and on again to add them.',
 	askForRule: 'Ask a super admin to give the editor role read access.',
 	needsRole: 'To create a server key, your account needs the editor role as well. Ask a super admin to give you the role or to create the key.',

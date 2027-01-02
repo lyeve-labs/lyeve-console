@@ -136,6 +136,7 @@ describe('rule matrix', () => {
 			expect(offered(on([]), 'editor').filter((name) => name.startsWith('lyeve_builder_'))).toEqual([
 				'lyeve_builder_blocks',
 				'lyeve_builder_drafts',
+				'lyeve_builder_login',
 				'lyeve_builder_pages',
 				'lyeve_builder_publishes',
 				'lyeve_builder_sections',
