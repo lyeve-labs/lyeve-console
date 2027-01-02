@@ -38,6 +38,7 @@
 	import DatabaseCheck from '@lucide/svelte/icons/database-check';
 	import { ICON } from '#lib/icon.ts';
 	import { enhance } from '#lib/enhance.ts';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 	import { invalidate, refreshAll } from '$app/navigation';
 	import type { SubmitFunction } from '$app/forms';
 	import { reloadIfServed } from '#lib/forms.svelte.ts';
@@ -114,7 +115,7 @@
 			}
 			if (result.type === 'error') {
 				// The apply may have run before the answer was lost.
-				await explain('Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.');
+				await explain(signInPage(result) ? SIGN_IN_AGAIN : 'Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.');
 				return;
 			}
 			syncing = false;
@@ -142,6 +143,10 @@
 			applied = '';
 			settled = '';
 			return async ({ result }) => {
+				if (signInPage(result)) {
+					await explain(SIGN_IN_AGAIN);
+					return;
+				}
 				if (result.type === 'error') {
 					await explain('Could not confirm whether your change was saved. Check your connection, then reload the page to see the list again.');
 					return;

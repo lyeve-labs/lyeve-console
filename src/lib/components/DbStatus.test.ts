@@ -21,6 +21,7 @@ vi.mock('$app/forms', () => ({
 }));
 
 import DbStatus from './DbStatus.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { pageServed } from '#lib/served.test-support.ts';
 
 /** Queued statements, in the shape the engine lists them. */
@@ -47,6 +48,11 @@ async function submit(result: ActionResult, form = 0): Promise<void> {
 	const done = (await forms.submits[form]({ cancel: vi.fn() } as never)) as (arg: { result: ActionResult }) => Promise<void>;
 	await done({ result });
 }
+
+const ENDED = [
+	['a redirect', { type: 'redirect', status: 303, location: '/login?ended=1' }],
+	['a 401', { type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } }],
+] as const;
 
 describe('DbStatus', () => {
 	// A read belongs in `load` and a write in a form action, so the script here
@@ -190,6 +196,13 @@ describe('DbStatus', () => {
 		await submit({ type: 'failure', status: 400, location: '/admin', data: {} });
 
 		await waitFor(() => expect(screen.getByText('Could not finish applying the migrations. A statement that failed is no longer in the queue. Look for it in the History tab of its content type.')).toBeTruthy());
+	});
+
+	it('says the session ended when the engine had ended it before the apply', async () => {
+		render(DbStatus, { props: { pending: 1, items: queue.slice(0, 1), redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+		await submit(ENDED[1][1]);
+		expect(within(screen.getByRole('dialog')).getByText(SIGN_IN_AGAIN)).toBeTruthy();
 	});
 
 	it('claims no outcome when no answer came back', async () => {
@@ -489,6 +502,18 @@ describe('DbStatus with a failed migration', () => {
 		await submit({ type: 'error', error: { status: 500, message: 'offline' } });
 
 		expect(screen.getByText('Could not confirm whether your change was saved. Check your connection, then reload the page to see the list again.')).toBeTruthy();
+		expect(nav.invalidate).not.toHaveBeenCalled();
+	});
+
+	it.each(ENDED)('says the session ended instead of an outcome, told by %s', async (_, ended) => {
+		pageServed(false);
+		render(DbStatus, { props: { pending: 0, failed, redirectTo: '/admin' } });
+		await fireEvent.click(screen.getByTestId('db-status'));
+
+		await submit(ended);
+
+		expect(within(screen.getByRole('dialog')).getByText(SIGN_IN_AGAIN)).toBeTruthy();
+		expect(screen.getByTestId('db-status-settled').textContent).toBe('');
 		expect(nav.invalidate).not.toHaveBeenCalled();
 	});
 

@@ -38,6 +38,8 @@ vi.mock('#lib/canvas/schema.ts', () => ({
 }));
 
 import SchemaPage from './+page.svelte';
+import { toast } from '@lyeve-labs/ui-kit';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 import type { SubmitFunction } from '$app/forms';
@@ -744,6 +746,23 @@ describe('schema builder saving', () => {
 		expect(screen.getByText('Unsaved changes')).toBeTruthy();
 	});
 
+	it('says a delete was not made when the session ended, and links to the sign-in page', async () => {
+		await openPosts();
+		await answer('?/delete', { type: 'redirect', status: 303, location: '/login' });
+		const said = screen.getByTestId('save-error');
+		expect(said.textContent).toContain(SIGN_IN_AGAIN);
+		expect(within(said).getByRole('link').getAttribute('href')).toBe('/login');
+		expect(screen.getByRole('button', { name: 'Delete content type posts' })).toBeTruthy();
+	});
+
+	it('says in a toast that the session ended before a diagram layout was saved', async () => {
+		const said = vi.spyOn(toast, 'error');
+		render(SchemaPage, { props: { data: data(), form: null } });
+		await answer('?/saveLayout', { type: 'redirect', status: 303, location: '/login' });
+		expect(said).toHaveBeenCalledWith(SIGN_IN_AGAIN);
+		said.mockRestore();
+	});
+
 	it('moves a saved table only through Rename', async () => {
 		await openPosts();
 		const name = screen.getByLabelText('Machine name') as HTMLInputElement;
@@ -1327,6 +1346,27 @@ describe('schema builder field catalog', () => {
 		await openOrders();
 		await answerSave({ type: 'error', error: { message: 'Failed to fetch' } });
 		expect(screen.getByText('Check whether your change was saved, then try again.')).toBeTruthy();
+	});
+
+	it('keeps the edits when the session ended before a save, and links to the sign-in page', async () => {
+		const { container } = await openOrders();
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Late orders' } });
+		const location = '/login?ended=1&next=%2Fadmin%2Fschema';
+		await answerSave({ type: 'redirect', status: 303, location });
+
+		const said = screen.getByTestId('save-error');
+		expect(said.textContent).toContain('Your session ended. Nothing was saved.');
+		const link = within(said).getByRole('link', { name: 'Sign in again in a new tab' });
+		expect(link.getAttribute('href')).toBe(location);
+		expect(link.getAttribute('target')).toBe('_blank');
+		expect(posted(container).display_name).toBe('Late orders');
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+		await answerSave({ type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } });
+		expect(screen.getByTestId('save-error').textContent).toContain('Your session ended. Nothing was saved.');
+
+		await answerSave({ type: 'failure', status: 422, data: { scope: 'save', error: 'The name is taken.' } });
+		expect(within(screen.getByTestId('save-error')).queryByRole('link')).toBeNull();
 	});
 
 	it('sends back what it loaded after every new control is opened, left and set back', async () => {
