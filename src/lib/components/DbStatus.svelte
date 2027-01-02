@@ -105,6 +105,10 @@
 		applied = '';
 		settled = '';
 		return async ({ result }) => {
+			if (signInPage(result)) {
+				await explain(SIGN_IN_AGAIN);
+				return;
+			}
 			if (result.type === 'failure') {
 				// The queue is read again whatever failed. Another save may have
 				// changed it, and an apply that stopped partway leaves it shorter.
@@ -115,7 +119,7 @@
 			}
 			if (result.type === 'error') {
 				// The apply may have run before the answer was lost.
-				await explain(signInPage(result) ? SIGN_IN_AGAIN : 'Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.');
+				await explain('Could not confirm whether the migrations ran. Check your connection, then reload the page to see what is still queued.');
 				return;
 			}
 			syncing = false;

@@ -40,7 +40,7 @@ const presets = [
 
 function setup(props: Record<string, unknown> = {}) {
 	return render(PresetsDrawer, {
-		props: { open: true, presets, presetsGate: null, canWrite: true, canSavePresets: true, applyFailure: null, deleteFailure: '', ...props } as never,
+		props: { open: true, tenant: 'harbor', presets, presetsGate: null, canWrite: true, canSavePresets: true, applyFailure: null, deleteFailure: '', ...props } as never,
 	});
 }
 

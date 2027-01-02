@@ -11,6 +11,9 @@
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
 
+	/** The tenant the page was opened for, sent with each import. */
+	let { tenant }: { tenant: string } = $props();
+
 	const drawerEdits = unsavedEdits();
 
 	type ImportNote = { schema: string; field?: string; message: string };
@@ -125,6 +128,7 @@
 		class="flex flex-col gap-4"
 	>
 		<FormErrors message={importError || undefined} />
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="apply" value={importApply ? 'true' : 'false'} />
 		<Select
 			id="import-source"

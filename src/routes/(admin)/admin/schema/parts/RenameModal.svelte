@@ -16,9 +16,12 @@
 	 * onrenamed before the dialog closes.
 	 */
 	let {
+		tenant,
 		name,
 		onrenamed,
 	}: {
+		/** The tenant the page was opened for, sent with the rename. */
+		tenant: string;
 		name: string | undefined;
 		onrenamed: (from: string, stored: Schema) => void;
 	} = $props();
@@ -59,6 +62,7 @@
 <!-- A one-field prompt: the new machine name. -->
 <Modal dirty={renameEdits.dirty} bind:open title="Rename {name ?? 'content type'}">
 	<form {@attach renameEdits.form} method="POST" action="?/rename" use:enhance={submitRename} id="schema-rename" class="flex flex-col gap-3">
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="from" value={name ?? ''} />
 		<Input
 			id="schema-rename-to"
