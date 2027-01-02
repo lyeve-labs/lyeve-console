@@ -506,9 +506,10 @@ describe('server keys', () => {
 	it.each([
 		['the pages', 'lyeve_builder_pages', refusal(403, 'forbidden'), true],
 		['one other type a page is built from', 'lyeve_builder_themes', refusal(403, 'forbidden'), true],
+		['the sign-in page alone', 'lyeve_builder_login', refusal(403, 'forbidden'), true],
 		['nothing, and one read failed', 'lyeve_builder_pages', json({ error: 'down' }, 503), false],
 	])('asks the engine with the new key alone whether it may read the pages: refused %s', async (_, type, answer, pagesRefused) => {
-		const types = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'];
+		const types = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes', 'lyeve_builder_login'];
 		const reads = Object.fromEntries(types.map((t) => [`GET /api/v1/content/${t}`, json({ data: [] })]));
 		const { event, calls, fetch } = act(
 			{ site: SITE, confirmed: 'yes', password: 'mine' },
