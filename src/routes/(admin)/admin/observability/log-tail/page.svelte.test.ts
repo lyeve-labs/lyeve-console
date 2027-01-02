@@ -9,6 +9,7 @@ vi.mock('$app/navigation', () => ({
 }));
 
 import LogTailPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 /**
  * The live tail opens an EventSource as soon as the page mounts and jsdom has
@@ -308,7 +309,16 @@ describe('Live log tail filters', () => {
 describe('the live log tail page', () => {
 	it('carries the observability tabs with Live log tail marked', () => {
 		const { getByRole } = render(LogTailPage, { props: props() });
-		expect(getByRole('tab', { name: 'Live log tail' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Live log tail' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(LogTailPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

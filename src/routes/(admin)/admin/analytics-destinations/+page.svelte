@@ -49,6 +49,7 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -78,7 +79,7 @@
 	let attempts = $state(1);
 	let backoff = $state(30);
 	let rotate = $state(false);
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const fields = $derived(isProviderType(type) ? CONFIG_FIELDS[type as ProviderType] : []);
 	// A retry policy is the plugin's paid setting. One already stored stays
@@ -171,14 +172,14 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Analytics destinations">
+				<Table actions label="Analytics destinations" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
 							<th scope="col">Type</th>
 							<th scope="col">Status</th>
 							<th scope="col">Retries</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -190,7 +191,7 @@
 									<Badge tone={p.enabled ? 'success' : 'neutral'} dot>{p.enabled ? 'On' : 'Off'}</Badge>
 								</td>
 								<td data-cell="nowrap" class="text-xs text-muted">{retryText(p.retry_policy)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-2">
 										<Button variant="ghost" size="sm" aria-label="Edit {p.name}" onclick={() => openEdit(p)}>
 											<Pencil size={ICON.sm} />
@@ -198,7 +199,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteDestination(p)}>
 											<input type="hidden" name="id" value={p.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {p.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -242,7 +243,7 @@
 					{#snippet iconSnippet()}<Inbox size={ICON.lg} />{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Deliveries owed">
+				<Table actions label="Deliveries owed" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Event</th>
@@ -267,7 +268,7 @@
 									{d.next_attempt_at ? formatDateTime(d.next_attempt_at) : NO_VALUE}
 								</td>
 								<td class="max-w-md truncate text-xs text-muted" title={d.last_error}>{d.last_error || NO_VALUE}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/replay" use:enhance={replaySubmit}>
 											<input type="hidden" name="id" value={d.id} />
@@ -308,7 +309,7 @@
 		<Input id="destination-name" name="name" label="Name" required value={editing?.name ?? ''} placeholder="Product analytics" />
 		{#if editing}
 			<input type="hidden" name="type" value={editing.type} />
-			<Input id="destination-type" label="Type" value={typeLabel(editing.type)} disabled />
+			<Input id="destination-type" label="Type" value={typeLabel(editing.type)} readonly />
 		{:else}
 			<Select id="destination-type" name="type" label="Type" options={TYPES} bind:value={type} />
 		{/if}

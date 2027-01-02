@@ -69,6 +69,7 @@ describe('refusalText', () => {
 	it('names a license as the way forward before removing one', () => {
 		const text = refusalText({ kind: 'cap', cap: 'example.items', limit: null, current: null, upgradeUrl: '' });
 		expect(text).toBe('You\'ve reached the limit for items. A license that allows more lifts the limit. Removing one also makes room.');
+		expect(refusalText({ kind: 'cap', cap: 'builder.members', limit: 7, current: 7, upgradeUrl: '' })).toMatch(/Disabling one also makes room\.$/);
 		expect(text.indexOf('license')).toBeLessThan(text.indexOf('Removing'));
 	});
 

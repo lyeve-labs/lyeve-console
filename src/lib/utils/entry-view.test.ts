@@ -157,3 +157,14 @@ describe('filter keys through relations', () => {
 		expect(readView(deep, posts, 100, defs).filters).toEqual([]);
 	});
 });
+
+describe('viewQuery', () => {
+	const schema = { name: 'posts', fields: [{ name: 'stage', field_type: 'text', options: ['draft'] }] } as unknown as Schema;
+
+	it('names the page size of a table and leaves it out of a board or a calendar', () => {
+		const view = readView(new URLSearchParams('limit=100'), schema, 100);
+		expect(new URLSearchParams(viewQuery(view, schema, { explicit: true }).slice(1)).get('limit')).toBe('100');
+		const board = { ...view, layout: { kind: 'board' as const, field: 'stage' } };
+		expect(viewQuery(board, schema, { explicit: true })).not.toContain('limit=');
+	});
+});

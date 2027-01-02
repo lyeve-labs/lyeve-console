@@ -367,7 +367,10 @@
 				/>
 			{/if}
 		{:else if widget === 'boolean'}
-			<Toggle {id} {label} {hint} checked={current === true} onchange={(on) => set(field.key, on)} />
+			<div class="flex flex-col gap-1">
+				<Toggle {id} {label} {hint} checked={current === true} onchange={(on) => set(field.key, on)} />
+				{#if error}<span class="text-xs text-danger">{error}</span>{/if}
+			</div>
 		{:else if widget === 'enum'}
 			<Select
 				{id}
@@ -581,7 +584,7 @@
 							aria-label="Remove {k}"
 							onclick={() => mapRemove(field.key, field.schema, i)}
 						>
-							<Trash2 size={ICON.sm} class="text-danger" />
+							<Trash2 size={ICON.sm} />
 						</Button>
 					</div>
 				{/each}

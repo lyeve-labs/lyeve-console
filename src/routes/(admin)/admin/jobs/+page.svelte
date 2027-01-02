@@ -43,12 +43,13 @@
 	import { actionWithQuery, filterHref, queryWithout, returnAddress } from '#lib/back.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const submit = submitter(closeDrawer);
+	const submit = submitter(closeDrawer, { reloadOnFailure: true });
 
 	/*
 	 * The list is one page of the collection and the endpoint states no total, so
@@ -103,10 +104,18 @@
 	}
 
 	// The address can name the drawer, and the dashboard's alerts link to it
-	// that way.
+	// that way. Each address opens it once and never over an open drawer, so a
+	// reload of the list never replaces what the reader typed.
+	let openedFor = '';
 	$effect(() => {
-		if (data.openJob) openEdit(data.openJob);
-		else if (data.openNew) openCreate();
+		const { openJob, openNew } = data;
+		const address = DRAWER_KEYS.map((key) => page.url.searchParams.get(key) ?? '').join(' ').trim();
+		if (!address) openedFor = '';
+		if (address === openedFor || (!openJob && !openNew)) return;
+		openedFor = address;
+		if (untrack(() => open)) return;
+		if (openJob) openEdit(openJob);
+		else openCreate();
 	});
 
 	// The keys that open the drawer. Closing takes them out of the address, or
@@ -219,7 +228,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-		<Table label="Scheduled jobs">
+		<Table actions label="Scheduled jobs" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>
@@ -227,7 +236,7 @@
 					<th scope="col">Endpoint</th>
 					<th scope="col">Status</th>
 					<th scope="col">Last run</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -282,7 +291,7 @@
 										type="submit"
 										aria-label="Delete {job.name}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>
@@ -385,7 +394,7 @@
 				Choose where to send an alert when a job starts failing and when it recovers. Leave every channel empty to send no alerts. Email alerts are always available.
 			</p>
 			<input type="hidden" name="alerts_stored" value={hasChannels(editing?.alerts) ? 'true' : 'false'} />
-			<AlertChannelFields prefix={ALERT_PREFIX} idPrefix="job-alert" value={editing?.alerts ?? null} />
+			<AlertChannelFields prefix={ALERT_PREFIX} idPrefix="job-alert" value={editing?.alerts ?? null} licensed={data.alertsLicensed} />
 			<NumberInput
 				id="job-alert-threshold"
 				label="Alert after this many failures in a row"

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { tick } from 'svelte';
-import { render, cleanup, fireEvent, within } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
+import { rowAction, rowActions } from '#lib/test-row-menu.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({
@@ -21,10 +22,11 @@ vi.mock('$app/state', () => appState);
 const kit = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 	const real = await importOriginal<Record<string, unknown>>();
-	return { ...real, toast: { ...(real.toast as object), success: kit.toastSuccess } };
+	return { ...real, confirm: async () => true, toast: { ...(real.toast as object), success: kit.toastSuccess } };
 });
 
 import UsersPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 
 afterEach(() => {
 	cleanup();
@@ -177,13 +179,47 @@ describe('Users create', () => {
 		held[0].roles = ['editor', 'translator'];
 		const { container, getByRole } = render(UsersPage, { props: props({ users: held }) });
 
-		await fireEvent.click(getByRole('button', { name: /edit roles for/i }));
+		await rowAction('user0@b.co', 'Edit roles');
 
 		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
 		const ticked = [...dialog.querySelectorAll<HTMLInputElement>('input[name="roles"]')]
 			.filter((el) => el.checked)
 			.map((el) => el.value);
 		expect(ticked).toEqual(['editor', 'translator']);
+	});
+
+	it('shows the email of an account read-only, and posts none', async () => {
+		const { container } = render(UsersPage, { props: props({ users: accounts(1) }) });
+		await rowAction('user0@b.co', 'Edit roles');
+		expectFixedValue(container.querySelector('#new-email'), 'user0@b.co');
+		expect(new FormData(container.querySelector('#user-form') as HTMLFormElement).has('email')).toBe(false);
+	});
+
+	it('names a site member in words, and never offers a role beside theirs', async () => {
+		const held = accounts(2);
+		held[0].roles = ['site_member'];
+		held[1].roles = ['editor', 'site_member'];
+		const { container, getByRole } = render(UsersPage, { props: props({ users: held, customRoles: ['site_member'] }) });
+		expect(getByRole('row', { name: /user0@b\.co/ }).textContent).toContain('Site member');
+
+		await rowAction('user1@b.co', 'Edit roles');
+		const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+		const boxes = [...dialog.querySelectorAll<HTMLInputElement>('input[name="roles"]')];
+		expect(boxes.map((el) => el.value)).toEqual(['viewer', 'editor', 'admin', 'super_admin']);
+		expect(boxes.filter((el) => el.checked).map((el) => el.value)).toEqual(['editor']);
+		expect(dialog.textContent).toContain('Saving a role here removes the site member role.');
+		expect(dialog.querySelector('a[href="/admin/site-members"]')).toBeNull();
+	});
+
+	it('leaves enabling a site member to the page that counts them', async () => {
+		const held = accounts(2);
+		held.forEach((user) => (user.disabled = true));
+		held[0].roles = ['site_member'];
+		render(UsersPage, { props: props({ users: held }) });
+		expect(await rowActions('user0@b.co')).not.toContain('Approve');
+		expect(await rowActions('user1@b.co')).toContain('Approve');
+		await rowAction('user0@b.co', 'Edit roles');
+		expect(screen.getByRole('link', { name: 'Site members page' }).getAttribute('href')).toBe('/admin/site-members');
 	});
 
 	it('says when the custom roles could not be loaded', async () => {
@@ -327,15 +363,17 @@ describe('Users set password', () => {
 		const rendered = render(UsersPage, {
 			props: { data: data({ users: accounts(1) }) as never, form: null as never },
 		});
-		await fireEvent.click(rendered.getByRole('button', { name: /set password for user0@b\.co/i }));
+		await rowAction('user0@b.co', 'Set password');
 		await rendered.rerender({ data: data({ users: accounts(1) }) as never, form: form as never });
 		return rendered;
 	}
 
-	it('offers the action on every row', () => {
-		const { getAllByRole } = render(UsersPage, { props: props({ users: accounts(3) }) });
+	it('offers the action on every row', async () => {
+		render(UsersPage, { props: props({ users: accounts(3) }) });
 
-		expect(getAllByRole('button', { name: /^set password for /i })).toHaveLength(3);
+		for (const email of ['user0@b.co', 'user1@b.co', 'user2@b.co']) {
+			expect(await rowActions(email)).toContain('Set password');
+		}
 	});
 
 	it('opens a drawer that names the account and posts to setPassword', async () => {
@@ -409,7 +447,7 @@ describe('Users failures stay with their own action', () => {
 		const { getByRole, container } = render(UsersPage, {
 			props: { data: data({ users: accounts(1) }) as never, form: failed as never },
 		});
-		await fireEvent.click(getByRole('button', { name: /edit roles for user0@b\.co/i }));
+		await rowAction('user0@b.co', 'Edit roles');
 		const dialog = container.ownerDocument.querySelector('[role="dialog"]');
 		expect(dialog?.textContent).not.toContain('Could not set the password. Try again.');
 	});
@@ -480,7 +518,7 @@ describe('Users role filter', () => {
 		const { getByRole } = render(UsersPage, { props: props({ q: 'ada' }) });
 		appState.page.url = new URL('http://localhost/');
 
-		expect(getByRole('link', { name: 'super_admin' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100&role=super_admin');
+		expect(getByRole('link', { name: 'Super admin' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100&role=super_admin');
 		expect(getByRole('link', { name: 'All' }).getAttribute('href')).toBe('/admin/users?q=ada&limit=100');
 	});
 
@@ -569,21 +607,21 @@ describe('accounts waiting for approval', () => {
 		expect(within(third).queryByText('Disabled')).toBeNull();
 	});
 
-	it('offers to approve a listed account and a disabled one with roles, and no other', () => {
+	it('offers to approve a listed account and a disabled one with roles, and no other', async () => {
 		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
-		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).not.toBeNull();
-		expect(queryByRole('button', { name: 'Approve lee@acme.example' })).not.toBeNull();
-		expect(queryByRole('button', { name: 'Approve user2@b.co' })).toBeNull();
-		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+		expect(await rowActions('pat@acme.example')).toContain('Approve');
+		expect(await rowActions('lee@acme.example')).toContain('Approve');
+		expect(await rowActions('user2@b.co')).not.toContain('Approve');
+		expect(await rowActions('erased-u3@localhost')).not.toContain('Approve');
 	});
 
-	it('marks nothing and offers no approval to a roleless account when nothing is listed', () => {
+	it('marks nothing and offers no approval to a roleless account when nothing is listed', async () => {
 		const { queryByRole, queryByText } = render(UsersPage, { props: props({ users: rows, waiting: [] }) });
 
 		expect(queryByText('Waiting for approval')).toBeNull();
-		expect(queryByRole('button', { name: 'Approve pat@acme.example' })).toBeNull();
-		expect(queryByRole('button', { name: 'Approve erased-u3@localhost' })).toBeNull();
+		expect(await rowActions('pat@acme.example')).not.toContain('Approve');
+		expect(await rowActions('erased-u3@localhost')).not.toContain('Approve');
 	});
 
 	it('says when the list of waiting accounts could not be read', () => {
@@ -595,7 +633,7 @@ describe('accounts waiting for approval', () => {
 	it('puts a missing role on the Roles group as well as the top of the drawer', async () => {
 		const failed = { action: 'approve', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: failed as never });
 
 		expect(dialog().textContent).toContain('Check the highlighted field.');
@@ -604,17 +642,17 @@ describe('accounts waiting for approval', () => {
 		expect(described.join(' ')).toContain('Choose at least one role.');
 	});
 
-	it('hides Edit roles on a waiting account and keeps it on a disabled one', () => {
+	it('hides Edit roles on a waiting account and keeps it on a disabled one', async () => {
 		const { queryByRole } = render(UsersPage, { props: props(listed) });
 
-		expect(queryByRole('button', { name: 'Edit roles for pat@acme.example' })).toBeNull();
-		expect(queryByRole('button', { name: 'Edit roles for lee@acme.example' })).not.toBeNull();
+		expect(await rowActions('pat@acme.example')).not.toContain('Edit roles');
+		expect(await rowActions('lee@acme.example')).toContain('Edit roles');
 	});
 
 	it('opens the approval of a waiting account with no role chosen', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
 
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await tick();
 
 		expect(dialog().textContent).toContain('Approve pat@acme.example');
@@ -626,7 +664,7 @@ describe('accounts waiting for approval', () => {
 	it('only enables a disabled account that holds roles', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
 
-		await fireEvent.click(getByRole('button', { name: 'Approve lee@acme.example' }));
+		await rowAction('lee@acme.example', 'Approve');
 		await tick();
 
 		expect(userForm().getAttribute('action')).toBe('?/enable');
@@ -636,7 +674,7 @@ describe('accounts waiting for approval', () => {
 	it('sends only the enable again after a failed enable saved the roles', async () => {
 		const failed = { action: 'approve', error: 'Could not enable the account. Its roles were saved. Try again.', rolesSaved: true };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: failed as never });
 
 		expect(dialog().textContent).toContain('Could not enable the account. Its roles were saved. Try again.');
@@ -647,7 +685,7 @@ describe('accounts waiting for approval', () => {
 	it('draws a seat refusal inside the approval drawer', async () => {
 		const refused = { kind: 'cap', cap: 'admin.seats', limit: 3, current: 3, upgradeUrl: 'https://shop.example.com/pricing?plan=basic&utm_source=admin&utm_medium=product&utm_campaign=admin.seats' };
 		const { getByRole, rerender } = render(UsersPage, { props: { data: data(listed) as never, form: null as never } });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await rerender({ data: data(listed) as never, form: { action: 'approve', error: 'Every admin seat is taken.', refused } as never });
 
 		expect(within(dialog()).getByText(/You're using 3 of 3,/)).toBeTruthy();
@@ -656,7 +694,7 @@ describe('accounts waiting for approval', () => {
 
 	it('confirms an approval in a toast that names the account', async () => {
 		const { getByRole } = render(UsersPage, { props: props(listed) });
-		await fireEvent.click(getByRole('button', { name: 'Approve pat@acme.example' }));
+		await rowAction('pat@acme.example', 'Approve');
 		await tick();
 
 		type After = (opts: { result: { type: string }; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
@@ -670,5 +708,162 @@ describe('accounts waiting for approval', () => {
 		await after({ result: { type: 'success' }, update: vi.fn(async () => {}), formElement: userForm() });
 
 		expect(kit.toastSuccess).toHaveBeenCalledWith('Approved pat@acme.example. They can sign in now.');
+	});
+});
+
+// The list printed the stored id ("super_admin") in the danger tone, so a
+// page of super admins read as a page of errors.
+describe('Users roles', () => {
+	it('names each role in words', () => {
+		const users = [{ ...accounts(1)[0], roles: ['super_admin', 'reviewer'] }];
+		const { getAllByText, queryByText } = render(UsersPage, { props: props({ users }) });
+		expect(getAllByText('Super admin').some((el) => el.closest('tbody'))).toBe(true);
+		expect(getAllByText('reviewer').some((el) => el.closest('tbody'))).toBe(true);
+		expect(queryByText('super_admin')).toBeNull();
+	});
+});
+
+// Four bare icons with Delete red on every row read as a page of errors and
+// named nothing until hovered. A row's actions sit in one menu, in words.
+describe('Users row actions', () => {
+	it('offers each row its actions in a menu, in words', async () => {
+		render(UsersPage, { props: props({ users: accounts(1) }) });
+		expect(await rowActions('user0@b.co')).toEqual(['Edit roles', 'Set password', 'Delete']);
+		expect(screen.queryByRole('button', { name: 'Delete user0@b.co' })).toBeNull();
+	});
+
+	// The submit runs the row's own delete form, whose submit function asks
+	// first (see the delete confirmation tests).
+	it('submits the delete form of the row it was opened from', async () => {
+		const submitted = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		render(UsersPage, { props: props({ users: accounts(2) }) });
+		await rowAction('user1@b.co', 'Delete');
+		expect(submitted).toHaveBeenCalledTimes(1);
+		const form = submitted.mock.contexts[0] as HTMLFormElement;
+		expect(form.getAttribute('action')).toBe('?/delete');
+		expect(new FormData(form).get('id')).toBe('u1');
+		submitted.mockRestore();
+	});
+});
+
+// A key goes on working after a set password ends its creator's sessions, so
+// the page says which are left until the reader dismisses it.
+describe('API keys left after a set password or a delete', () => {
+	type After = (opts: { result: unknown; update: () => Promise<void>; formElement: HTMLFormElement }) => Promise<void>;
+	const twoTenants = [{ slug: 't1', name: 'One' }, { slug: 'acme', name: 'Acme' }];
+
+	async function setPassword(keysLeft: unknown, over: Record<string, unknown> = {}) {
+		const rendered = render(UsersPage, { props: props({ users: accounts(1), ...over }) });
+		await rowAction('user0@b.co', 'Set password');
+		await tick();
+		const node = document.body.querySelector<HTMLFormElement>('#password-form')!;
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = (await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node })) as After;
+		await after({ result: { type: 'success', data: { ok: true, passkeysRemoved: 0, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+		return rendered;
+	}
+
+	it('counts them, links to them and goes when dismissed', async () => {
+		const { container, getByRole } = await setPassword({ state: 'found', count: 2, otherTenant: '' });
+		expect(container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
+		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
+		await fireEvent.click(getByRole('button', { name: 'Close' }));
+		expect(container.textContent).not.toContain('not revoked');
+	});
+
+	it('names the tenant when the keys are not in this one', async () => {
+		const { container, queryByRole } = await setPassword({ state: 'found', count: 1, otherTenant: 'acme' });
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
+		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
+	});
+
+	it('says when the keys could not be checked, and nothing when there are none', async () => {
+		const failed = await setPassword({ state: 'failed', otherTenant: '' });
+		expect(failed.container.textContent).toContain('Could not check the API keys of user0@b.co');
+		expect(failed.queryByRole('link', { name: 'Review the keys' })).not.toBeNull();
+		cleanup();
+		forms.submits.length = 0;
+		const none = await setPassword(null);
+		expect(none.container.textContent).not.toContain('API key');
+	});
+
+	it('links to no list when the keys it could not check are in another tenant', async () => {
+		const { container, queryByRole } = await setPassword({ state: 'failed', otherTenant: 'acme' });
+		expect(container.textContent).toContain('Sign in to the tenant acme to review them');
+		expect(queryByRole('link', { name: 'Review the keys' })).toBeNull();
+	});
+
+	it('says the other tenants were not checked on an install with several', async () => {
+		const none = await setPassword(null, { tenants: twoTenants });
+		expect(none.container.textContent).toContain('user0@b.co may have API keys left');
+		expect(none.container.textContent).toMatch(/names it as the creator\. Older keys name no creator, and the\s+other tenants were not checked/);
+		cleanup();
+		forms.submits.length = 0;
+		const found = await setPassword({ state: 'found', count: 1, otherTenant: '' }, { tenants: twoTenants });
+		expect(found.container.textContent).toContain("Only the account's own tenant was checked");
+		cleanup();
+		forms.submits.length = 0;
+		const failed = await setPassword({ state: 'failed', otherTenant: '' }, { tenants: twoTenants });
+		expect(failed.container.textContent).toContain('any other tenant the account worked in too');
+		expect(failed.container.textContent).not.toContain('was checked');
+	});
+
+	it('mentions no other tenant on an install with one', async () => {
+		const { container } = await setPassword(null, { tenants: [twoTenants[0]] });
+		expect(container.textContent).not.toContain('API key');
+	});
+
+	it('keeps the notice on screen while a reload streams the tenants again', async () => {
+		const { container, rerender } = await setPassword(null, { tenants: twoTenants });
+		await rerender(props({ users: accounts(1), tenants: new Promise(() => {}) }));
+		expect(container.textContent).toContain('user0@b.co may have API keys left');
+	});
+
+	it('shows a count while the tenants still load, and adds the note when they cannot be read', async () => {
+		const pending = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: new Promise(() => {}) });
+		expect(pending.container.textContent).toContain('2 active API keys user0@b.co created are not revoked');
+		cleanup();
+		forms.submits.length = 0;
+		const lost = Promise.reject(new Error('connection lost'));
+		lost.catch(() => {});
+		const failed = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants: lost });
+		await vi.waitFor(() => expect(failed.container.textContent).toContain("Only the account's own tenant was checked"));
+	});
+
+	it('shows one notice for an account written twice before the tenants arrive', async () => {
+		let arrive = (_: unknown) => {};
+		const tenants = new Promise((resolve) => (arrive = resolve));
+		const { container } = await setPassword({ state: 'found', count: 2, otherTenant: '' }, { tenants });
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		arrive({ ok: true, value: twoTenants });
+		await vi.waitFor(() => expect(container.textContent).toContain("Only the account's own tenant was checked"));
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).not.toContain('2 active API keys');
+	});
+
+	async function remove(container: HTMLElement, row: number, keysLeft: unknown) {
+		const node = container.querySelectorAll<HTMLFormElement>('form[action="?/delete"]')[row];
+		expect(new FormData(node).get('tenant_id')).toBe('t1');
+		const { submit } = forms.submits.find((f) => f.node === node)!;
+		const after = await (submit as (input: unknown) => Promise<After>)({ cancel: vi.fn(), formData: new FormData(node), formElement: node });
+		await after({ result: { type: 'success', data: { ok: true, keysLeft } }, update: vi.fn(async () => {}), formElement: node });
+		await tick();
+	}
+
+	it('keeps the notice of one account when the next is deleted', async () => {
+		const { container } = render(UsersPage, { props: props({ users: accounts(2) }) });
+		await remove(container, 0, { state: 'found', count: 3, otherTenant: '' });
+		await remove(container, 1, null);
+		expect(container.textContent).toContain('3 active API keys user0@b.co created are not revoked');
+	});
+
+	it('names the keys a deleted account leaves', async () => {
+		const { container, getByRole } = render(UsersPage, { props: props({ users: accounts(1) }) });
+		await remove(container, 0, { state: 'found', count: 1, otherTenant: '' });
+		expect(container.textContent).toContain('1 active API key user0@b.co created is not revoked');
+		expect(container.textContent).toContain('Deleting an account does not revoke API keys');
+		expect(getByRole('link', { name: 'Review the keys' }).getAttribute('href')).toBe('/admin/api-keys?created_by=u0&status=active');
 	});
 });

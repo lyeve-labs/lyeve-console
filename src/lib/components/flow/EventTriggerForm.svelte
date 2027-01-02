@@ -6,11 +6,12 @@
 	import type { JsonSchema, SchemaOption, SystemEvent } from '#lib/flow/types.ts';
 	import type { ValidationError } from '#lib/api/flows.ts';
 	import { eventKindOf, kindSchema, switchKind, type EventKind } from '#lib/flow/events.ts';
+	import { swapOn } from '#lib/flow/swap.svelte.ts';
 
 	/**
 	 * The event trigger: a choice between a content event, which names a
 	 * schema and a change, and a system event, which names the hook a plugin
-	 * publishes and an optional filter. The kind is a segmented row rather
+	 * publishes. Either takes an optional filter. The kind is a segmented row rather
 	 * than a select because there are two of them and the choice redraws the
 	 * form below it.
 	 */
@@ -25,7 +26,7 @@
 		onchange: (value: Record<string, unknown>) => void;
 	}
 
-	let { schema, value, path = '/trigger/config', errors = [], idPrefix = 'trigger', schemas = [], events = [], onchange }: Props = $props();
+	let { schema, value, path = '/config', errors = [], idPrefix = 'trigger', schemas = [], events = [], onchange }: Props = $props();
 
 	const KINDS: { value: EventKind; label: string; icon: typeof Database }[] = [
 		{ value: 'content', label: 'Content', icon: Database },
@@ -41,6 +42,8 @@
 	const kind = $derived(eventKindOf(value));
 	const shown = $derived(kindSchema(schema, kind));
 
+	swapOn(() => kind);
+
 	function pickKind(next: EventKind) {
 		if (next !== kind) onchange(switchKind(schema, value, next));
 	}
@@ -48,5 +51,7 @@
 
 <div class="flex flex-col gap-3" data-testid="event-trigger-form">
 	<SegmentedControl label="Kind" options={KINDS} value={kind} size="sm" onchange={pickKind} hint={KIND_HINTS[kind]} />
-	<NodeConfigForm schema={shown} {value} {path} {errors} {idPrefix} {schemas} {events} {onchange} />
+	{#key kind}
+		<NodeConfigForm schema={shown} {value} {path} {errors} {idPrefix} {schemas} {events} {onchange} />
+	{/key}
 </div>

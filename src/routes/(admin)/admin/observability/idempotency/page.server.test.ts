@@ -97,7 +97,7 @@ describe('a release the engine does not carry out', () => {
 	it('keeps outage detail off the page', async () => {
 		engine.delete.mockRejectedValue(new ApiError(503, 'dial tcp 10.0.0.9:6379: connection refused'));
 		const out = (await actions.release(actionEvent({ key: 'order-17' }))) as Failure;
-		expect(out.data.error).toBe('Could not release the key. Try again.');
+		expect(out.data.error).toBe('Check whether the key was released, then try again.');
 	});
 });
 

@@ -59,7 +59,7 @@
 		fields = {},
 	}: Props = $props();
 
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const ESCALATE = [
 		{ value: 'none', label: 'Nobody' },
@@ -284,7 +284,8 @@
 										<SegmentedControl
 											label="Escalate to"
 											options={ESCALATE}
-											disabled={stagesLocked || stage.sla_hours === 0}
+											readonly={stagesLocked}
+											disabled={stage.sla_hours === 0}
 											bind:value={stage.escalate_kind}
 										/>
 										<!-- One row for the escalation target, so a change between a user and a
@@ -300,7 +301,7 @@
 															placeholder="Choose a user"
 															options={escalateOptions(stage.escalate_to)}
 															searchable
-															disabled={stagesLocked}
+															readonly={stagesLocked}
 															bind:value={stage.escalate_to}
 														/>
 													{:else}
@@ -310,7 +311,7 @@
 															hint={stage.escalate_kind === 'user'
 																? 'The user becomes the assignee when the SLA passes.'
 																: 'Anyone with this role can act on the stage once the SLA passes.'}
-															disabled={stagesLocked}
+															readonly={stagesLocked}
 															bind:value={stage.escalate_to}
 															mono
 														/>
@@ -323,7 +324,7 @@
 												id="stage-condition-field-{stage.key}"
 												label="Condition field"
 												hint="Leave empty to run the stage for every entry."
-												disabled={stagesLocked}
+												readonly={stagesLocked}
 												bind:value={stage.condition_field}
 												placeholder="category"
 												mono
@@ -332,7 +333,7 @@
 												<SegmentedControl
 													label="Compares"
 													options={OPS}
-													disabled={stagesLocked}
+													readonly={stagesLocked}
 													bind:value={stage.condition_op}
 												/>
 											{/if}
@@ -344,7 +345,7 @@
 														id="stage-condition-value-{stage.key}"
 														label={stage.condition_op === 'in' ? 'Values' : 'Value'}
 														hint={stage.condition_op === 'in' ? 'One per comma, up to 100.' : 'A text, a number, or true or false.'}
-														disabled={stagesLocked}
+														readonly={stagesLocked}
 														bind:value={stage.condition_value}
 													/>
 											</div>

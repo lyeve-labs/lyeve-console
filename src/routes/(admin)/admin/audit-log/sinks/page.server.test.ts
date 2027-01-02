@@ -87,7 +87,7 @@ describe('editing a destination', () => {
 	it('gives its own sentence for an outage', async () => {
 		engine.put.mockRejectedValue(new ApiError(503, 'connection refused', {}));
 		const out = (await actions.update(event(EDIT))) as Failure;
-		expect(String(out.data.error)).toContain('Could not save the destination. Try again.');
+		expect(String(out.data.error)).toContain('Check whether your change was saved, then try again.');
 		expect(String(out.data.error)).not.toContain('connection refused');
 	});
 
@@ -117,7 +117,7 @@ describe('deleting a destination', () => {
 	it('gives its own sentence for an outage', async () => {
 		engine.delete.mockRejectedValue(new ApiError(503, 'connection refused', {}));
 		const out = (await actions.delete(event({ id: 's1' }))) as Failure;
-		expect(String(out.data.error)).toContain('Could not delete the destination. Try again.');
+		expect(String(out.data.error)).toContain('Check whether your change was saved, then try again.');
 	});
 
 	it('is for an admin', async () => {
@@ -125,5 +125,20 @@ describe('deleting a destination', () => {
 		await expect(actions.delete(event({ id: 's1' }))).rejects.toThrow('forbidden');
 		expect(vi.mocked(requireRole).mock.calls[0][1]).toEqual(['admin', 'super_admin']);
 		expect(engine.delete).not.toHaveBeenCalled();
+	});
+});
+
+describe('a destination whose create got no answer', () => {
+	const said = async (secret: Record<string, string>) => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		return ((await actions.create(event({ kind: 'https', name: 'S', url: 'https://s.example.com', ...secret }))) as Failure).data.error;
+	};
+
+	it('says how to replace the generated secret nobody saw', async () => {
+		expect(await said({})).toContain('edit it and enter a signing secret of your own');
+	});
+
+	it('says nothing of a secret the reader chose', async () => {
+		expect(await said({ secret: 'my-own' })).toBe('Check whether your change was saved, then try again.');
 	});
 });

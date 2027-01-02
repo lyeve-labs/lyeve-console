@@ -132,6 +132,6 @@ describe('replaying events', () => {
 	it('keeps outage detail off the page', async () => {
 		engine.post.mockRejectedValue(new ApiError(503, 'dial tcp 10.0.0.4:5432: connection refused'));
 		const out = (await actions.replay(replayEvent({ since: '2026-10-01T09:30', since_offset: '0' }))) as Failure;
-		expect(out.data.error).toBe('Could not start the replay. Try again.');
+		expect(out.data.error).toBe('Check whether the replay started, then try again.');
 	});
 });

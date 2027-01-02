@@ -1,7 +1,7 @@
 /**
- * What the search plugin is set to do for this tenant: which schemas anyone
- * may search, how fields weigh against each other, which terms stand for
- * others, and what people have been searching for.
+ * What the search plugin is set to do for this tenant: how fields weigh
+ * against each other, which terms stand for others, and what people have
+ * been searching for.
  */
 import type { HttpClient } from '@lyeve-labs/client';
 import { rowsOf } from './list';
@@ -20,14 +20,6 @@ export interface RankingWeights {
 	title_weight: number;
 	body_weight: number;
 	tag_weight: number;
-}
-
-export function getPublicSchemas(client: HttpClient): Promise<string[]> {
-	return client.get<{ schemas: string[] }>('/api/admin/search/public-schemas').then((r) => r.schemas ?? []);
-}
-
-export function setPublicSchemas(client: HttpClient, schemas: string[]): Promise<string[]> {
-	return client.put<{ schemas: string[] }>('/api/admin/search/public-schemas', { schemas }).then((r) => r.schemas ?? []);
 }
 
 export function getSearchAnalytics(client: HttpClient): Promise<SearchAnalytics> {
@@ -56,10 +48,10 @@ export interface SearchPage {
 /**
  * One page of a search. The plugin answers 20 rows unless asked for more,
  * and its total counts every match, which the page states instead of the
- * rows it holds.
+ * rows it holds. It sends the snippets around each match only when asked.
  */
 export async function searchPage(client: HttpClient, q: string, limit: number, offset: number): Promise<SearchPage> {
-	const query = new URLSearchParams({ q, limit: String(limit), offset: String(offset) });
+	const query = new URLSearchParams({ q, limit: String(limit), offset: String(offset), highlight: 'true' });
 	const res = await client.get<{ results?: SearchResult[] | null; total?: number }>(`/api/admin/search?${query}`);
 	const results = res.results ?? [];
 	return { results, total: typeof res.total === 'number' ? Math.max(res.total, results.length) : results.length };

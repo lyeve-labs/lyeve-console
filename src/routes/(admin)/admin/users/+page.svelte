@@ -6,6 +6,7 @@
 		Checkbox,
 		CheckboxGroup,
 		Drawer,
+		Dropdown,
 		ListToolbar,
 		Select,
 		EmptyState,
@@ -19,9 +20,10 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
+	import type { KeysLeft } from './+page.server';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -31,10 +33,10 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
-	import { confirmed, fieldErrors, tracked } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, accountRoleOptions, roleTone } from '#lib/roles.ts';
-	import { accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
-	import { formatDate } from '#lib/format.ts';
+	import { confirmed, fieldErrors, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
+	import { MEMBER_ROLE, ROLE_OPTIONS, accountRoleOptions, roleName } from '#lib/roles.ts';
+	import { DELETE_DETAIL, accountCreatedText, passkeysRemovedText } from '#lib/api/users.ts';
+	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
@@ -42,6 +44,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const userEdits = unsavedEdits();
 	const passwordEdits = unsavedEdits();
@@ -105,6 +108,10 @@
 	// already is one keeps the role without it.
 	const grantsSuperAdmin = $derived(roles.includes('super_admin') && !editing?.roles.includes('super_admin'));
 
+	// An account that holds any other role is no site member, so the drawer
+	// never offers the member role beside one and says what a role takes away.
+	const isMember = (user: User | null) => user?.roles.includes(MEMBER_ROLE) === true;
+
 	function openCreate() {
 		accountOpenedOver = form;
 		editing = null;
@@ -123,7 +130,7 @@
 		approving = false;
 		email = user.email;
 		password = '';
-		roles = [...user.roles];
+		roles = user.roles.filter((role) => role !== MEMBER_ROLE);
 		secret = '';
 		open = true;
 	}
@@ -137,17 +144,38 @@
 	// one whose roles were saved by an approval that then failed to enable it.
 	const enableOnly = $derived(approving && ((editing?.roles.length ?? 0) > 0 || accountFailure?.rolesSaved === true));
 
+	// Each row's delete form, which the row menu submits.
+	const deleteForms: Record<string, HTMLFormElement | undefined> = $state({});
+
+	/**
+	 * A row's actions in words, least destructive first. Saving roles alone
+	 * would keep a waiting account disabled and drop its badge, so a waiting
+	 * account is approved instead of edited.
+	 */
+	function rowActions(user: User) {
+		return [
+			...(offersApproval(user) ? [{ label: 'Approve', icon: UserCheck, onclick: () => openApprove(user) }] : []),
+			...(awaitsApproval(user) ? [] : [{ label: 'Edit roles', icon: Pencil, onclick: () => openEdit(user) }]),
+			{ label: 'Set password', icon: KeyRound, onclick: () => openSetPassword(user) },
+			{ label: 'Delete', icon: Trash2, variant: 'danger' as const, onclick: () => deleteForms[user.id]?.requestSubmit() },
+		];
+	}
+
 	/**
 	 * Deleting an account cannot be undone, so the row asks first and names the
 	 * account it is about to destroy. enhance awaits this before it sends
 	 * anything, so canceling here means the request is never made.
 	 */
-	function deleteAccount(email: string): SubmitFunction {
-		return confirmed(
-			`Delete user ${email}?`,
-			'Their sessions end immediately and their audit trail is kept. This cannot be undone.',
-			{ confirmLabel: 'Delete', success: `${email} deleted.` },
-		);
+	function deleteAccount(user: User): SubmitFunction {
+		const ask = confirmed(`Delete user ${user.email}?`, DELETE_DETAIL, { confirmLabel: 'Delete', success: `${user.email} deleted.` });
+		return async (input) => {
+			const after = await ask(input);
+			if (!after) return;
+			return async (answer) => {
+				await after(answer);
+				if (answer.result.type === 'success') noteKeysLeft(user, 'Deleting an account', answer.result.data);
+			};
+		};
 	}
 
 	// The password drawer is its own, not a third mode of the one above: it
@@ -158,6 +186,40 @@
 	let newPassword = $state('');
 	// Each opening starts from the recommended choice, not the last account's.
 	let removePasskeys = $state(true);
+	// The API keys that outlive the sessions a set password and a delete both
+	// end, one notice for each account until it is dismissed. Only the account's
+	// own tenant is counted, and an account can create keys in every tenant it
+	// works in, so with several the page says what was not checked.
+	type Notice = { id: string; email: string; after: string; keys: KeysLeft; severalTenants: boolean; order: number };
+	let notices = $state<Notice[]>([]);
+	let noticed = 0;
+
+	const dismiss = (id: string) => (notices = notices.filter((n) => n.id !== id));
+
+	function noteKeysLeft(user: User, after: string, result: Record<string, unknown> | undefined) {
+		dismiss(user.id);
+		const keys = (result?.keysLeft ?? null) as KeysLeft;
+		const order = ++noticed;
+		notices.push({ id: user.id, email: user.email, after, keys, severalTenants: false, order });
+		void addTenantNote(order);
+	}
+
+	/**
+	 * Marks the notice once the tenants arrive, so a count never waits for them.
+	 * They are read once, because every reload of the page streams them again.
+	 * A list that cannot be read counts as several.
+	 */
+	async function addTenantNote(order: number) {
+		let several = true;
+		try {
+			const tenants = await data.tenants;
+			several = tenants.ok ? tenants.value.length > 1 : tenants.gate.state !== 'absent';
+		} catch {
+			// The note says what was not checked, which holds here too.
+		}
+		const notice = notices.find((n) => n.order === order);
+		if (notice) notice.severalTenants = several;
+	}
 
 	function openSetPassword(user: User) {
 		passwordOpenedOver = form;
@@ -174,14 +236,17 @@
 	 * to find out they were signed out everywhere.
 	 */
 	const savePassword: SubmitFunction = () => {
-		const subject = passwordFor?.email ?? '';
+		const user = passwordFor;
+		const subject = user?.email ?? '';
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				passwordOpen = false;
 				newPassword = '';
-				await refreshAll();
-				const removed = passkeysRemovedText((result.data as { passkeysRemoved?: number } | undefined)?.passkeysRemoved);
+				await reloadIfServed();
+				const saved = result.data as { passkeysRemoved?: number } | undefined;
+				const removed = passkeysRemovedText(saved?.passkeysRemoved);
 				toast.success(`Password set for ${subject}. Their sessions have ended.${removed ? ` ${removed}` : ''}`);
+				if (user) noteKeysLeft(user, 'Setting a password', result.data);
 			} else {
 				await update({ reset: false });
 			}
@@ -197,7 +262,7 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				open = false;
-				await refreshAll();
+				await reloadIfServed();
 				toast.success(
 					created
 						? accountCreatedText(subject, page.url.origin, chosenTenant)
@@ -229,7 +294,9 @@
 	const awaitsApproval = (user: User) => user.disabled === true && waiting.has(user.id);
 	// A disabled account that holds roles is let in by enabling it. One with no
 	// role that nobody holds for approval, such as an erased account, is not.
-	const offersApproval = (user: User) => awaitsApproval(user) || (user.disabled === true && user.roles.length > 0);
+	// A site's member is enabled on the Site members page, where the engine
+	// checks that the tenant has room for one more.
+	const offersApproval = (user: User) => awaitsApproval(user) || (user.disabled === true && user.roles.some((role) => role !== MEMBER_ROLE));
 
 	/*
 	 * Links, not goto(). A click that lands before the page hydrates reaches no
@@ -247,7 +314,7 @@
 
 <PageShell
 	title="Users"
-	description="Manage the accounts that sign in to this engine."
+	description="Manage the accounts that sign in to the console."
 	width="wide"
 >
 	{#snippet actions()}
@@ -259,6 +326,35 @@
 	{/snippet}
 
 	<FormErrors message={pageFailure?.error} />
+	{#each notices as { id, email: creator, after, keys, severalTenants } (id)}
+		{#if keys}
+			<Alert
+				tone="warn"
+				title={keys.state === 'failed'
+					? `Could not check the API keys of ${creator}`
+					: `${formatCount(keys.count)} active API ${plural(keys.count, 'key', 'keys')} ${creator} created ${plural(keys.count, 'is', 'are')} not revoked`}
+				dismissible
+				ondismiss={() => dismiss(id)}
+			>
+				{after} does not revoke API keys.
+				{#if keys.otherTenant}
+					Sign in to the tenant {keys.otherTenant} to review them, and revoke any that should stop working.
+				{:else}
+					<a href="/admin/api-keys?created_by={id}&status=active" class="link-inline">Review the keys</a> and revoke any that should stop working.
+				{/if}
+				{#if severalTenants}
+					{keys.state === 'failed'
+						? 'Review the keys of any other tenant the account worked in too.'
+						: "Only the account's own tenant was checked, so review the keys of any other tenant it worked in."}
+				{/if}
+			</Alert>
+		{:else if severalTenants}
+			<Alert tone="info" title="{creator} may have API keys left" dismissible ondismiss={() => dismiss(id)}>
+				{after} does not revoke API keys. No active key in the account's own tenant names it as the creator. Older keys name no creator, and the
+				other tenants were not checked.
+			</Alert>
+		{/if}
+	{/each}
 	{#if data.waitingFailed}
 		<Alert tone="warn">Could not load which accounts wait for approval. Reload the page to try again.</Alert>
 	{/if}
@@ -300,7 +396,7 @@
 		{:else if rows.length === 0}
 		<EmptyState
 			title="No users yet"
-			description="Create an account to give someone access to this engine."
+			description="Create an account to give someone access to the console."
 		>
 			{#snippet iconSnippet()}
 				<Users size={ICON.lg} />
@@ -312,13 +408,13 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table label="Users">
+			<Table actions label="Users" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Email</th>
 						<th scope="col">Roles</th>
 						<th scope="col">Created</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -337,7 +433,7 @@
 							<td data-cell="nowrap">
 								<div class="flex flex-wrap gap-1">
 									{#each user.roles as held (held)}
-										<Badge tone={roleTone(held)}>{held}</Badge>
+										<Badge>{roleName(held)}</Badge>
 									{/each}
 									{#if awaitsApproval(user)}
 										<Badge tone="warn">Waiting for approval</Badge>
@@ -351,52 +447,27 @@
 							</td>
 							<td data-cell="nowrap" class="text-xs text-faint">{formatDate(user.created_at, 'Unknown')}</td>
 							<td>
-								<div class="flex items-center justify-end gap-2">
-									{#if offersApproval(user)}
-										<Button
-											variant="ghost"
-											size="sm"
-											aria-label="Approve {user.email}"
-											onclick={() => openApprove(user)}
-										>
-											<UserCheck size={ICON.sm} />
-										</Button>
-									{/if}
-									<!-- Saving roles alone would keep a waiting account disabled
-									     and drop its badge, so it is approved instead. -->
-									{#if !awaitsApproval(user)}
-										<Button
-											variant="ghost"
-											size="sm"
-											aria-label="Edit roles for {user.email}"
-											onclick={() => openEdit(user)}
-										>
-											<Pencil size={ICON.sm} />
-										</Button>
-									{/if}
-									<Button
-										variant="ghost"
-										size="sm"
-										aria-label="Set password for {user.email}"
-										onclick={() => openSetPassword(user)}
-									>
-										<KeyRound size={ICON.sm} />
-									</Button>
+								<!-- One menu of actions in words. Four bare icons, Delete red on
+								     every row, read as a list of errors and named nothing until
+								     hovered. The delete form stays in the row, so its confirmation
+								     and its result are the row's own. -->
+								<div class="flex items-center justify-end">
+									<Dropdown items={rowActions(user)}>
+										{#snippet trigger({ toggle, attrs })}
+											<Button variant="ghost" size="sm" aria-label="Actions for {user.email}" {...attrs} onclick={toggle}>
+												<Ellipsis size={ICON.sm} />
+											</Button>
+										{/snippet}
+									</Dropdown>
 									<form
 										method="POST"
 										action="?/delete"
-										class="inline-flex"
-										use:enhance={deleteAccount(user.email)}
+										class="hidden"
+										bind:this={deleteForms[user.id]}
+										use:enhance={deleteAccount(user)}
 									>
 										<input type="hidden" name="id" value={user.id} />
-										<Button
-											variant="ghost"
-											size="sm"
-											type="submit"
-											aria-label="Delete {user.email}"
-										>
-											<Trash2 size={ICON.sm} class="text-danger" />
-										</Button>
+										<input type="hidden" name="tenant_id" value={user.tenant_id} />
 									</form>
 								</div>
 							</td>
@@ -440,7 +511,7 @@
 
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />
-			<Input id="new-email" label="Email" value={email} disabled />
+			<Input id="new-email" label="Email" value={email} readonly />
 		{:else}
 			<Input
 				id="new-email"
@@ -493,6 +564,14 @@
 		{/if}
 
 		{#if !enableOnly}
+			{#if isMember(editing)}
+				<Alert tone="warn" title="This account is a site member">
+					Saving a role here removes the site member role. The person can then no longer sign in on the site, and can sign in to the console.
+					{#if editing?.disabled}
+						To let them sign in on the site again, enable them on the <a href="/admin/site-members" class="link-inline">Site members page</a>.
+					{/if}
+				</Alert>
+			{/if}
 			<CheckboxGroup
 				name="roles"
 				label="Roles"

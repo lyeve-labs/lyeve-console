@@ -29,6 +29,7 @@
 	import { ROLE_CHOICES, editablePage, type Block, type BlockType, type CustomPage } from '#lib/api/customization.ts';
 	import type { PageData, ActionData } from './$types';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import { UNCONFIRMED } from '#lib/outage.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -40,11 +41,21 @@
 	 * reordered and edited in place, and a partial save would leave a page the
 	 * engine never validated as a whole. The copy is filled out so every
 	 * field a control binds exists, whatever the engine left out.
+	 *
+	 * Only a save that worked and a move to another page replace the copy. Any
+	 * other rerun of the load would drop what the reader has not saved.
 	 */
 	// svelte-ignore state_referenced_locally
 	let page = $state<CustomPage>(editablePage(data.customPage));
+	// A save that got no answer, or none the action wrote.
+	let unanswered = $state(false);
+	// svelte-ignore state_referenced_locally
+	let opened = data.customPage.slug;
 	$effect.pre(() => {
+		if (data.customPage.slug === opened) return;
+		opened = data.customPage.slug;
 		page = editablePage(data.customPage);
+		unanswered = false;
 	});
 	let saving = $state(false);
 
@@ -131,17 +142,24 @@
 
 	const save: SubmitFunction = () => {
 		saving = true;
-		return async ({ update }) => {
+		return async ({ result, update }) => {
 			saving = false;
-			await update({ reset: false, refreshAll: true });
+			unanswered = result.type === 'error';
+			// Applying an error swaps the editor for the error page, and the
+			// unsaved page would go with it.
+			if (unanswered) return;
+			await update({ reset: false });
+			if (result.type === 'success') page = editablePage(data.customPage);
 		};
 	};
 
 	// Built at submit time, so the question carries the title as edited.
-	const confirmDelete: SubmitFunction = (input) =>
-		confirmed(`Delete ${page.title}?`, 'Its menu entry is removed too, and the dashboard stops showing it.', {
+	const confirmDelete: SubmitFunction = (input) => {
+		unanswered = false;
+		return confirmed(`Delete ${page.title}?`, 'Its menu entry is removed too, and the dashboard stops showing it.', {
 			confirmLabel: 'Delete',
 		})(input);
+	};
 </script>
 
 <PageShell
@@ -151,8 +169,10 @@
 	width="wide"
 	back={{ href: '/admin/settings/customization/pages', label: 'Customization' }}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
+	{/snippet}
+	{#snippet actions()}
 		<Button variant="secondary" size="sm" href="/admin/pages/{data.customPage.slug}">
 			<ExternalLink size={ICON.sm} /> View page
 		</Button>
@@ -160,7 +180,9 @@
 
 	<form {@attach unsaved.form} method="POST" action="?/save" class="flex flex-col gap-6" use:enhance={save}>
 		<input type="hidden" name="page" value={JSON.stringify(page)} />
-		{#if form?.error}
+		{#if unanswered}
+			<Alert tone="danger">{UNCONFIRMED}</Alert>
+		{:else if form?.error}
 			<Alert tone="danger">{form.error}</Alert>
 		{:else if form && 'saved' in form}
 			<Alert tone="success" autoDismiss>Page saved.</Alert>
@@ -202,7 +224,7 @@
 									<ArrowDown size={ICON.sm} />
 								</Button>
 								<Button variant="ghost" size="sm" type="button" aria-label="Remove block {i + 1}" onclick={() => remove(i)}>
-									<Trash2 size={ICON.sm} class="text-danger" />
+									<Trash2 size={ICON.sm} />
 								</Button>
 							</div>
 						</div>
@@ -242,7 +264,7 @@
 										<Input id="block-{i}-link-{j}-url" label="Address" mono bind:value={link.url} />
 										<div class="flex h-control items-center">
 											<Button variant="ghost" size="sm" type="button" aria-label="Remove link {j + 1}" onclick={() => removeLink(block, blockKeys[i], linkKeys, j)}>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</div>
 									</div>

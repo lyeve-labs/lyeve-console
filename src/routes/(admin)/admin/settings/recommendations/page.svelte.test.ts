@@ -227,6 +227,14 @@ describe('section order', () => {
 		]);
 	});
 
+	// An API key has an id of its own, so its calls count for the key.
+	it("asks for the reader's own token, and says an API key counts for no reader", () => {
+		const { container } = render(RecommendationsPage, { props: props() });
+		expect(said(container)).toContain("Send the reader's own token with every call.");
+		expect(said(container)).toContain('A call with an API key is not counted for any reader.');
+		expect(said(container)).not.toContain('token or an API key');
+	});
+
 	it('points at the split above it', () => {
 		const { container } = render(RecommendationsPage, { props: props() });
 		expect(said(container)).toContain('so the split above shows whether');

@@ -297,8 +297,8 @@ describe('Login page after a session ended', () => {
 		const field = container.querySelector('#tenant') as HTMLInputElement;
 		expect(field.name).toBe('tenant');
 		expect(field.required).toBe(false);
-		expect(container.textContent).toContain('Organization (optional)');
-		expect(container.textContent).toContain("Leave this empty unless your organization's identity provider created your account.");
+		expect(container.textContent).toContain('Tenant (optional)');
+		expect(container.textContent).toContain("Leave this empty unless your tenant's identity provider created your account.");
 	});
 
 	it('asks for no organization when the console is not set to', () => {
@@ -307,7 +307,7 @@ describe('Login page after a session ended', () => {
 		});
 
 		expect(container.querySelector('[name="tenant"]')).toBeNull();
-		expect(container.textContent).not.toContain('Organization (optional)');
+		expect(container.textContent).not.toContain('Tenant (optional)');
 		expect(container.querySelector('a[href="/forgot-password"]')).not.toBeNull();
 	});
 
@@ -327,7 +327,7 @@ describe('Login page after a session ended', () => {
 		expect(field.value).toBe('acme');
 		expect(container.querySelectorAll('[name="tenant"]')).toHaveLength(1);
 		expect(container.querySelector('input[type="hidden"][name="tenant"]')).toBeNull();
-		expect(container.textContent).toContain('The link you followed filled this in. Change or clear it if it is not your organization.');
+		expect(container.textContent).toContain('The link you followed filled this in. Change or clear it if it is not your tenant.');
 		expect(container.querySelector('a[href="/forgot-password?tenant=acme"]')).not.toBeNull();
 		expect(container.querySelector('a[href="/login/magic-link?tenant=acme"]')).not.toBeNull();
 	});
@@ -357,5 +357,22 @@ describe('the sign-in links under a finger', () => {
 	it('gives Forgot password a touch hit area', () => {
 		const { getByRole } = render(LoginPage, props());
 		expect(hasHitArea(getByRole('link', { name: 'Forgot password?' }))).toBe(true);
+	});
+
+	it('offers a passkey on another device only where the engine and the console allow it', () => {
+		const NAME = 'Sign in with a passkey on another device';
+		expect(render(LoginPage, { props: props() }).queryByRole('button', { name: NAME })).toBeNull();
+		cleanup();
+		const data = { oauthProviders: [], samlProviders: [], passwordReset: true, magicLink: true, organization: false, carried: '' };
+		const { getByRole } = render(LoginPage, { props: props({ data: { ...data, crossDeviceOffered: true } }) });
+		const field = getByRole('button', { name: NAME }).closest('form')!.querySelector('input[name="cross_device"]');
+		expect((field as HTMLInputElement).value).toBe('start');
+	});
+
+	it('shows the wait for another device in place of the password form', () => {
+		const data = { oauthProviders: [], samlProviders: [], crossDevice: { state: 'expired' } };
+		const { container, getByRole } = render(LoginPage, { props: props({ data }) });
+		expect(getByRole('heading', { level: 1 }).textContent).toBe('Sign in with another device');
+		expect(container.querySelector('#password')).toBeNull();
 	});
 });

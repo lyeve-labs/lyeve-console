@@ -30,6 +30,7 @@ function refusalOf(body: unknown): string | null {
 
 const INSTANCE_KEYS = ['ai_transcript_retention', 'ai_transcripts_enabled'];
 const DEFAULTS: Record<string, string> = { ai_transcript_retention: '720h', ai_transcripts_enabled: 'true' };
+const SECONDS_PER_UNIT: Record<string, number> = { h: 3600, m: 60, s: 1 };
 
 /**
  * The switch itself comes from the layout. What this load adds is the
@@ -85,23 +86,34 @@ export const actions: Actions = {
 		const key = String(data.get('key') ?? '').trim();
 		if (!INSTANCE_KEYS.includes(key)) return fail(400, { scope: 'config', key, error: 'This form is missing its setting. Reload the page and try again.' });
 		const value = String(data.get('value') ?? '').trim();
-		if (key === 'ai_transcript_retention' && !/^\d+(?:\.\d+)?(?:h|m|s)$/.test(value)) {
-			return fail(400, { scope: 'config', key, error: 'Enter a duration in hours, minutes or seconds, such as 720h. The minimum is 1h.' });
+		if (key === 'ai_transcript_retention') {
+			const duration = /^(\d+(?:\.\d+)?)([hms])$/.exec(value);
+			if (!duration) {
+				return fail(400, { scope: 'config', key, error: 'Enter a duration in hours, minutes or seconds, such as 720h. The minimum is 1h.' });
+			}
+			// The engine stores what is typed, and the cleanup never keeps to less
+			// than an hour, so a saved 30m would be a window that is not in force.
+			if (Number(duration[1]) * SECONDS_PER_UNIT[duration[2]] < 3600) {
+				return fail(400, { scope: 'config', key, error: 'Enter at least 1h, such as 720h.' });
+			}
 		}
 		try {
-			const result = await authedClient(event).put<ConfigRefusal>('/api/admin/config', {
+			const result = await authedClient(event).put<ConfigRefusal & { saved?: { value?: string }[] }>('/api/admin/config', {
 				values: { [key]: value },
 			});
 			const refusal = refusalOf(result);
 			if (refusal) return fail(409, { scope: 'config', key, error: refusal });
-			return { scope: 'config', key, success: true };
+			return { scope: 'config', key, success: true, value: result.saved?.[0]?.value ?? '' };
 		} catch (err) {
 			// The engine answers a save it refuses whole with 409 and the same
 			// refused list, with no error field to relay.
 			const whole = err instanceof ApiError && err.status === 409 ? refusalOf(err.body) : null;
 			if (whole) return fail(409, { scope: 'config', key, error: whole });
-			if (err instanceof ApiError) return fail(err.status, { scope: 'config', key, error: aiActionError(err, 'Could not save the setting. Try again.', 'super_admin') });
-			return fail(500, { scope: 'config', key, error: 'Could not save the setting. Try again.' });
+			return fail(err instanceof ApiError ? err.status : 500, {
+				scope: 'config',
+				key,
+				error: aiActionError(err, 'Could not save the setting. Try again.', 'super_admin'),
+			});
 		}
 	},
 };

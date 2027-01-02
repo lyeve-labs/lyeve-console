@@ -283,7 +283,7 @@ describe('deleting a file', () => {
 
 	it('keeps outage detail out of the message', async () => {
 		const { event } = actionEvent({ id: 'm1' }, () => json({ error: 'pq: down' }, 503));
-		expect(((await actions.delete(event)) as Failure).data).toEqual({ deleteError: 'Could not delete the file. Try again.', deleteId: 'm1' });
+		expect(((await actions.delete(event)) as Failure).data).toEqual({ deleteError: 'Check whether your change was saved, then try again.', deleteId: 'm1' });
 	});
 
 	it('names no file at the top of the page when none was sent', async () => {
@@ -313,7 +313,7 @@ describe('importing a file from an address', () => {
 
 	it('keeps outage detail out of the message', async () => {
 		const { event } = actionEvent({ url: 'https://example.com/a.png' }, () => json({ error: 'pq: down' }, 503));
-		expect(((await actions.importUrl(event)) as Failure).data.importError).toBe('Could not import the file. Try again.');
+		expect(((await actions.importUrl(event)) as Failure).data.importError).toBe('Check whether your change was saved, then try again.');
 	});
 });
 

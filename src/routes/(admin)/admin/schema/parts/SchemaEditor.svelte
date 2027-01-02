@@ -11,6 +11,7 @@
 	import { page } from '$app/state';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -46,6 +47,7 @@
 		isNewSchema,
 		dirty,
 		saveError,
+		signInAt = null,
 		onreload,
 		reloading = false,
 		problems,
@@ -65,6 +67,8 @@
 		isNewSchema: boolean;
 		dirty: boolean;
 		saveError: string;
+		/** The sign-in page, when the session ended and `saveError` says so. */
+		signInAt?: string | null;
 		/** Set when the failed save can be fixed by opening the content type again. */
 		onreload?: () => void;
 		reloading?: boolean;
@@ -333,6 +337,14 @@
 		schema[field] = checked;
 	}
 
+	/** Why the owner setting cannot change as the definition stands, or undefined when it can. */
+	const ownerHint = $derived.by(() => {
+		if (schema.with_owner) {
+			return schema.with_organization ? 'Stop recording the organization of each entry before you turn this off.' : undefined;
+		}
+		return schema.public_delivery ? 'Not available while this content type is on public delivery, where anyone can read its published entries.' : undefined;
+	});
+
 	// Derived field groupings, updated whenever the schema changes.
 	/**
 	 * What a system field's row says about it, from its own flags. The id is
@@ -522,6 +534,13 @@
 			<div data-testid="save-error">
 				<Alert tone="danger">
 					<p>{saveError}</p>
+					{#if signInAt}
+						<div class="mt-3">
+							<Button href={signInAt} variant="secondary" size="sm" target="_blank" rel="noreferrer noopener" aria-label="Sign in again in a new tab">
+								Sign in again <ExternalLink size={ICON.sm} aria-hidden="true" />
+							</Button>
+						</div>
+					{/if}
 					{#if onreload}
 						<div class="mt-3">
 							<Button variant="secondary" size="sm" loading={reloading} onclick={onreload}>
@@ -543,13 +562,14 @@
 	{#if activeTab === 'definition'}
 	<!-- The kit's tabs carry no ids, so each panel names itself. -->
 	<div class="flex min-w-0 flex-col gap-4" role={tabbed ? 'tabpanel' : undefined} aria-label={tabbed ? 'Definition' : undefined}>
-	<fieldset disabled={!canWrite} class="flex min-w-0 flex-col gap-4">
+	<fieldset class="flex min-w-0 flex-col gap-4">
 	<legend class="sr-only">Definition of {schema.display_name || schema.name || 'the new content type'}</legend>
 	<div class="grid min-w-0 gap-3 @xl:grid-cols-2">
 		<Input
 			id="schema-display-name"
 			label="Display name"
 			placeholder="Content type display name"
+			readonly={!canWrite}
 			bind:value={schema.display_name}
 		/>
 		{#if saved}
@@ -581,6 +601,7 @@
 				id="schema-name"
 				label="Machine name"
 				placeholder="schema_name"
+				readonly={!canWrite}
 				hint="The table name and the API path. Letters, digits and underscores."
 				bind:value={schema.name}
 				error={schemaNameProblem}
@@ -604,18 +625,21 @@
 					size="sm"
 					label="created_at"
 					checked={schema.with_created_at ?? false}
+					readonly={!canWrite}
 					onchange={(checked) => toggleSystemColumn('with_created_at', checked)}
 				/>
 				<Checkbox
 					size="sm"
 					label="updated_at"
 					checked={schema.with_updated_at ?? false}
+					readonly={!canWrite}
 					onchange={(checked) => toggleSystemColumn('with_updated_at', checked)}
 				/>
 				<Checkbox
 					size="sm"
 					label="soft_delete"
 					checked={schema.with_soft_delete ?? false}
+					readonly={!canWrite}
 					onchange={(checked) => toggleSystemColumn('with_soft_delete', checked)}
 				/>
 				<!-- Turned on for a saved type, the engine adds the status column
@@ -627,7 +651,7 @@
 						size="sm"
 						label="Draft and publish"
 						checked={true}
-						disabled
+						readonly
 						hint="Turning this off would serve every draft."
 					/>
 				{:else}
@@ -635,6 +659,7 @@
 						size="sm"
 						label="Draft and publish"
 						checked={schema.with_draft_publish ?? false}
+						readonly={!canWrite}
 						onchange={(checked) => toggleSystemColumn('with_draft_publish', checked)}
 						hint={saved
 							? 'Entries can be saved as drafts. Only published entries are served. Entries already saved stay published.'
@@ -650,7 +675,7 @@
 						size="sm"
 						label="localization"
 						checked={true}
-						disabled
+						readonly
 						hint="Not used. Translations are stored per entry and locale."
 					/>
 				{/if}
@@ -674,6 +699,7 @@
 								class="max-w-full overflow-x-auto"
 								options={TRANSPORT_MODE_OPTIONS}
 								value={transportMode(schema, t.key)}
+								readonly={!canWrite}
 								onchange={(v) => setTransport(t.key, v)}
 								hint={t.hint}
 							/>
@@ -682,12 +708,40 @@
 				</div>
 			</div>
 			<div class="flex flex-col gap-3 border-t border-line pt-4">
+				<SectionHeading level={3}>Ownership</SectionHeading>
+				<!-- The engine refuses an owner beside public delivery, and an
+				     organization without an owner, so neither can be set here. -->
+				<Checkbox
+					id="schema-with-owner"
+					label="Record the owner of each entry"
+					description="A person owns the entries they create. A permission rule can then limit people to their own entries.{saved && !saved.with_owner ? ' Entries saved before you turn this on have no owner, so such a rule does not cover them.' : ''}"
+					hint={ownerHint}
+					checked={schema.with_owner === true}
+					disabled={ownerHint !== undefined && (canWrite || !schema.with_owner)}
+					readonly={!canWrite}
+					onchange={(checked) => (schema.with_owner = checked || undefined)}
+				/>
+				<Checkbox
+					id="schema-with-organization"
+					label="Record the organization of each entry"
+					description="A permission rule can then open an organization's entries to its accounts. An entry belongs to the organization its owner was in when it was created.{saved && !saved.with_organization ? ' Entries saved before you turn this on belong to no organization.' : ''}"
+					hint={schema.with_owner ? undefined : 'Record the owner of each entry first.'}
+					checked={schema.with_organization === true}
+					disabled={!schema.with_owner && !schema.with_organization}
+					readonly={!canWrite}
+					onchange={(checked) => (schema.with_organization = checked || undefined)}
+				/>
+			</div>
+			<div class="flex flex-col gap-3 border-t border-line pt-4">
 				<SectionHeading level={3}>Public delivery</SectionHeading>
 				<Checkbox
 					id="schema-public-delivery"
 					label="Serve on public delivery"
 					description="Anyone can read the published entries of this content type without a token, and a CDN can cache them. Fields you mark Private are left out."
+					hint={schema.with_owner ? 'Not available here, because each entry of this content type belongs to its owner.' : undefined}
 					checked={schema.public_delivery === true}
+					disabled={schema.with_owner && !schema.public_delivery}
+					readonly={!canWrite}
 					onchange={(checked) => (schema.public_delivery = checked || undefined)}
 				/>
 				{#if schema.public_delivery && !schema.with_draft_publish}
@@ -762,8 +816,18 @@
 		{@render plannedField('id', 'uid', 'Generated UUID. Unique, indexed and not editable.', 'auto, system')}
 	{/if}
 
+	<!-- The drag zone gives the list and the rows their roles only when its
+	     options change, which a row drawn later does not do for a reader, so the
+	     markup carries them. Its Tab stops are for moving a row. -->
 	<div
-		use:dndzone={{ items: userFields, flipDurationMs: FLIP_MS, dragDisabled: !canWrite || !allRowsDrawn }}
+		role="list"
+		use:dndzone={{
+			items: userFields,
+			flipDurationMs: FLIP_MS,
+			dragDisabled: !canWrite || !allRowsDrawn,
+			zoneTabIndex: canWrite ? 0 : -1,
+			zoneItemTabIndex: canWrite ? 0 : -1,
+		}}
 		onconsider={handleDnd}
 		onfinalize={handleDnd}
 		class="space-y-2"
@@ -774,7 +838,7 @@
 		{@const plan = planRelation(schema, field, schemas)}
 		{@const keys = keyOptions(schema, field)}
 		{@const inert = inertFlags(field)}
-		<div class="rounded-lg border border-line bg-surface-2" data-field-row transition:motion.fade animate:motion.reorder>
+		<div role="listitem" class="rounded-lg border border-line bg-surface-2" data-field-row transition:motion.fade animate:motion.reorder>
 			<div class="flex items-center gap-3 p-3">
 				<GripVertical size={ICON.sm} class="shrink-0 cursor-grab text-faint" />
 				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-3" use:keysStayInRow>
@@ -785,6 +849,7 @@
 						autocomplete="off"
 						placeholder="field_name"
 						bind:value={field.name}
+						readonly={!canWrite}
 						onfocus={() => (renaming = startRename(schema, field))}
 						onblur={() => {
 							commitRename(schema, renaming);
@@ -802,6 +867,7 @@
 						searchable
 						options={FIELD_TYPE_OPTIONS}
 						value={field.field_type}
+						readonly={!canWrite}
 						onvaluechange={(v) => setFieldType(field, v, rowId)}
 						error={problemAt(`field-type-${rowId}`)}
 						class="w-36 shrink-0"
@@ -815,6 +881,7 @@
 							labelHidden
 							checked={field.required}
 							disabled={inert.required !== null}
+							readonly={!canWrite}
 							onchange={(checked) => (field.required = checked)}
 						/>
 					</div>
@@ -826,6 +893,7 @@
 							labelHidden
 							checked={field.indexed}
 							disabled={inert.indexed !== null}
+							readonly={!canWrite}
 							onchange={(checked) => (field.indexed = checked)}
 						/>
 					</div>
@@ -846,6 +914,7 @@
 							labelHidden
 							checked={field.localized === true}
 							disabled={localizableProblem(field) !== null}
+							readonly={!canWrite}
 							onchange={(checked) => (field.localized = checked)}
 						/>
 					</div>
@@ -858,6 +927,7 @@
 							label="Private, {fieldLabel(field)}"
 							labelHidden
 							checked={field.private === true}
+							readonly={!canWrite}
 							onchange={(checked) => (field.private = checked || undefined)}
 						/>
 					</div>
@@ -869,6 +939,7 @@
 							label="No AI, {fieldLabel(field)}"
 							labelHidden
 							checked={field.no_ai === true}
+							readonly={!canWrite}
 							onchange={(checked) => (field.no_ai = checked || undefined)}
 						/>
 					</div>
@@ -890,6 +961,7 @@
 							labelHidden
 							checked={field.read_only === true}
 							disabled={field.field_type === 'relation' && field.read_only !== true}
+							readonly={!canWrite}
 							onchange={(checked) => (field.read_only = checked || undefined)}
 							error={problemAt(`read-only-${rowId}`)}
 						/>
@@ -945,6 +1017,7 @@
 								maxlength={HELP_TEXT_MAX}
 								autocomplete="off"
 								value={field.help_text ?? ''}
+								readonly={!canWrite}
 								oninput={(e: Event & { currentTarget: HTMLInputElement }) => (field.help_text = e.currentTarget.value || undefined)}
 							/>
 							{#if field.field_type === 'text'}
@@ -955,6 +1028,7 @@
 										hint="The values this field accepts, one a line. Leave empty to accept any text."
 										rows={3}
 										value={optionsText(field)}
+										readonly={!canWrite}
 										oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) => setOptions(field, e.currentTarget.value)}
 										error={problemAt(`options-${rowId}`)}
 									/>
@@ -1001,6 +1075,7 @@
 									class="max-w-full overflow-x-auto"
 									options={RELATION_OPTIONS}
 									value={field.relation_type ?? 'belongs_to'}
+									readonly={!canWrite}
 									onchange={(v) => {
 										field.relation_type = v;
 										dropInertFlags(field);
@@ -1017,6 +1092,7 @@
 									placeholder="Choose a content type"
 									options={targetOptions(schema, field)}
 									value={field.relation_to ?? ''}
+									readonly={!canWrite}
 									onvaluechange={(v) => {
 										field.relation_to = v;
 									}}
@@ -1029,6 +1105,7 @@
 										placeholder="Choose a field"
 										options={keys}
 										value={field.relation_fk_name ?? ''}
+										readonly={!canWrite}
 										onvaluechange={(v) => {
 											field.relation_fk_name = v || undefined;
 										}}
@@ -1107,6 +1184,7 @@
 								hint="The most digits a value can have, from {DECIMAL_PRECISION_MIN} to {DECIMAL_PRECISION_MAX}."
 								min={DECIMAL_PRECISION_MIN}
 								max={DECIMAL_PRECISION_MAX}
+								disabled={!canWrite}
 								bind:value={() => field.precision ?? DECIMAL_PRECISION_DEFAULT, (next: number) => setPrecision(field, next, `decimal-precision-${rowId}`)}
 								error={problemAt(`decimal-precision-${rowId}`)}
 							/>
@@ -1116,6 +1194,7 @@
 								hint="How many of those digits come after the decimal point, from 0 to {maxScale(field)}."
 								min={0}
 								max={maxScale(field)}
+								disabled={!canWrite}
 								bind:value={() => decimalScale(field), (next: number) => setScale(field, next, `decimal-scale-${rowId}`)}
 								error={problemAt(`decimal-scale-${rowId}`)}
 							/>
@@ -1135,6 +1214,7 @@
 								searchable
 								options={sourceOptions(field)}
 								value={field.source ?? ''}
+								readonly={!canWrite}
 								onvaluechange={(v) => {
 									if (v) field.source = v;
 									else delete field.source;
@@ -1217,6 +1297,7 @@
 					label="Unique, index {i + 1}"
 					labelHidden
 					checked={ix.unique === true}
+					readonly={!canWrite}
 					onchange={(checked) => (ix.unique = checked || undefined)}
 				/>
 				{#if canWrite}
@@ -1230,7 +1311,7 @@
 					</button>
 				{/if}
 			</div>
-			{#if ix.fields.length > 0}
+			{#if ix.fields.length > 0 && canWrite}
 				<SortableList
 					label="Fields of index {i + 1}"
 					items={ix.fields.map((n) => ({ id: n, label: n }))}
@@ -1239,21 +1320,25 @@
 					{#snippet row(item)}
 						<span class="flex min-w-0 flex-1 items-center gap-2">
 							<span class="min-w-0 flex-1 truncate font-mono text-sm text-fg" data-index-member>{item.label}</span>
-							{#if canWrite}
-								<button
-									type="button"
-									onclick={() => (ix.fields = ix.fields.filter((n) => n !== item.id))}
-									aria-label="Remove {item.label} from index {i + 1}"
-									class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-danger"
-								>
-									<Trash2 size={ICON.sm} />
-								</button>
-							{/if}
+							<button
+								type="button"
+								onclick={() => (ix.fields = ix.fields.filter((n) => n !== item.id))}
+								aria-label="Remove {item.label} from index {i + 1}"
+								class="relative hit-area flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-danger"
+							>
+								<Trash2 size={ICON.sm} />
+							</button>
 						</span>
 					{/snippet}
 				</SortableList>
+			{:else if ix.fields.length > 0}
+				<ol aria-label="Fields of index {i + 1}" class="flex flex-col gap-2">
+					{#each ix.fields as name (name)}
+						<li class="truncate font-mono text-sm text-fg" data-index-member>{name}</li>
+					{/each}
+				</ol>
 			{/if}
-			{#if addable.length > 0 || problemAt(`index-fields-${i}`)}
+			{#if canWrite && (addable.length > 0 || problemAt(`index-fields-${i}`))}
 				<!-- Drawn again after each pick, so the picker shows its
 				     placeholder rather than the field it just added. -->
 				{#key ix.fields.length}

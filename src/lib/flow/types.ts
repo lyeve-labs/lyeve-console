@@ -132,6 +132,16 @@ export function isLocked(spec: NodeSpec | undefined): boolean {
 	return spec?.enabled === false;
 }
 
+/**
+ * The first sentence of a type's description, for the inspector and the
+ * palette. The rest of a long description belongs in the guide, and a lock
+ * says in its own words when the license does not include the type.
+ */
+export function leadSentence(text: string): string {
+	const match = /^.+?[.!?](?=\s+[A-Z]|$)/s.exec(text.trim());
+	return match ? match[0] : text.trim();
+}
+
 /** The subset of JSON Schema the inspector renders. */
 export interface JsonSchema {
 	type?: string | string[];

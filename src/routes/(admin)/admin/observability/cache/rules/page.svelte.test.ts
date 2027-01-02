@@ -2,10 +2,26 @@
 import { render, cleanup, screen, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+// enhance keeps each form's submit handler, so a case can run the one a purge
+// would run and read the question it asks.
+const forms = vi.hoisted(() => ({
+	submits: new Map<HTMLFormElement, (input: unknown) => unknown>(),
+	confirm: vi.fn(async () => false),
+}));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+vi.mock('@lyeve-labs/ui-kit', async (original) => ({
+	...(await original<typeof import('@lyeve-labs/ui-kit')>()),
+	confirm: forms.confirm,
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import RulesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -108,6 +124,80 @@ describe('response cache rules', () => {
 	});
 });
 
+/*
+ * A tag no rule carries purges nothing, so the tag is chosen from the ones
+ * the rules use rather than typed, and Purge all stays its own action.
+ */
+describe('purge by tag', () => {
+	const tagged = (tags: string[][]) =>
+		props({
+			rules: {
+				gate: { state: 'ok' },
+				rows: tags.map((t, i) => ({ ...rule, id: `r${i}`, pattern: `/api/v1/content/s${i}/**`, tags: t })),
+				licensed: false,
+				limit: { limit: 10, current: tags.length },
+			},
+		});
+
+	it('offers the tags the rules use, once each and sorted', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice'], ['posts'], []]) });
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		expect(screen.getAllByRole('option').map((o) => o.textContent?.trim())).toEqual(['kiosk_notice', 'posts']);
+	});
+
+	it('waits on Purge tag until a tag is chosen, then posts that tag by name', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice']]) });
+		const button = screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement;
+		const posted = () => (button.form?.querySelector('input[name="tag"]') as HTMLInputElement).value;
+		expect(button.disabled).toBe(true);
+		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('Choose a tag');
+		expect(posted()).toBe('');
+
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		await fireEvent.click(screen.getByRole('option', { name: 'kiosk_notice' }));
+		expect(button.disabled).toBe(false);
+		expect(posted()).toBe('kiosk_notice');
+		expect(button.form?.getAttribute('action')).toBe('?/purge');
+	});
+
+	it('names the chosen tag in the question, and the next one after a change', async () => {
+		render(RulesPage, { props: tagged([['posts', 'kiosk_notice']]) });
+		const form = (screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement).form as HTMLFormElement;
+		for (const tag of ['kiosk_notice', 'posts']) {
+			await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+			await fireEvent.click(screen.getByRole('option', { name: tag }));
+			await forms.submits.get(form)?.({ cancel: vi.fn(), formData: new FormData() });
+			expect(forms.confirm).toHaveBeenLastCalledWith(
+				`Purge the responses tagged ${tag}?`,
+				expect.any(String),
+				expect.objectContaining({ confirmLabel: 'Purge' }),
+			);
+		}
+	});
+
+	it('draws no tag field when no rule has a tag', () => {
+		render(RulesPage, { props: tagged([[], []]) });
+		expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Purge tag' })).toBeNull();
+		expect(screen.getByRole('button', { name: /Purge all/ })).toBeTruthy();
+	});
+
+	it('keeps Purge all a form of its own that posts no tag', () => {
+		render(RulesPage, { props: tagged([['posts']]) });
+		const all = screen.getByRole('button', { name: /Purge all/ }) as HTMLButtonElement;
+		expect(all.disabled).toBe(false);
+		expect(all.form?.getAttribute('action')).toBe('?/purge');
+		expect(all.form?.querySelector('[name="tag"]')).toBeNull();
+		expect(all.form).not.toBe((screen.getByRole('button', { name: 'Purge tag' }) as HTMLButtonElement).form);
+	});
+
+	it('makes the tag list searchable past ten tags', async () => {
+		render(RulesPage, { props: tagged([Array.from({ length: 11 }, (_, i) => `tag${i}`)]) });
+		await fireEvent.click(screen.getByRole('combobox', { name: 'Tag' }));
+		expect(screen.getByPlaceholderText('Search')).toBeTruthy();
+	});
+});
+
 describe('a failed rule save', () => {
 	// The message went to the page behind the drawer, so the open panel said
 	// nothing about why the save did not happen.
@@ -134,5 +224,14 @@ describe('the gate', () => {
 		const { container } = render(RulesPage, { props: props({ gate: { state: 'absent' }, rules: { gate: { state: 'absent' }, rows: [], licensed: null } }) });
 		expect(said(container)).toContain('The cache is not included in this build.');
 		expect(said(container)).not.toContain('No response cache rules yet');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(RulesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

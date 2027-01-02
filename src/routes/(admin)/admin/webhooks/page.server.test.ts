@@ -357,7 +357,7 @@ describe('rotating a webhook signing secret', () => {
 		const down = postEvent({ id: 'w1' }, () => json({ error: 'pq: timeout' }, 503), ['super_admin']);
 		expect(await actions['rotate-secret'](down.event)).toEqual({
 			status: 400,
-			data: { action: 'rotate-secret', error: 'Could not rotate the signing secret. Try again.' },
+			data: { action: 'rotate-secret', error: 'The signing secret may have changed. Rotate it again to get one you can copy.' },
 		});
 	});
 });
@@ -369,15 +369,15 @@ describe('rotating a webhook signing secret', () => {
  */
 describe('the delivery and dead-letter actions each report their own outcome', () => {
 	const cases = {
-		test: { fields: { id: 'w1' }, ok: { success: true, status_code: 200, message: 'OK' }, fallback: 'Could not test the webhook. Try again.' },
+		test: { fields: { id: 'w1' }, ok: { success: true, status_code: 200, message: 'OK' }, unconfirmed: 'Check whether the test arrived, then try again.' },
 		'retry-delivery': {
 			fields: { id: 'w1', delivery_id: 'd1' },
 			ok: { delivery_id: 'd1', success: true, message: 'Delivered' },
-			fallback: 'Could not retry the delivery. Try again.',
+			unconfirmed: 'Check whether the delivery was sent again, then try again.',
 		},
-		'dead-letter-replay': { fields: { id: 'dl1' }, ok: { id: 'dl1', status: 'replayed', http_status: 200 }, fallback: 'Could not replay the dead letter. Try again.' },
-		'dead-letter-dismiss': { fields: { id: 'dl1' }, ok: { id: 'dl1', status: 'dismissed' }, fallback: 'Could not dismiss the dead letter. Try again.' },
-		'dead-letter-delete': { fields: { id: 'dl1' }, ok: null, fallback: 'Could not delete the dead letter. Try again.' },
+		'dead-letter-replay': { fields: { id: 'dl1' }, ok: { id: 'dl1', status: 'replayed', http_status: 200 }, unconfirmed: 'Check whether the dead letter was replayed, then try again.' },
+		'dead-letter-dismiss': { fields: { id: 'dl1' }, ok: { id: 'dl1', status: 'dismissed' }, unconfirmed: 'Check whether your change was saved, then try again.' },
+		'dead-letter-delete': { fields: { id: 'dl1' }, ok: null, unconfirmed: 'Check whether your change was saved, then try again.' },
 	} as const;
 	const names = Object.keys(cases) as (keyof typeof cases)[];
 
@@ -398,7 +398,7 @@ describe('the delivery and dead-letter actions each report their own outcome', (
 
 	it.each(names)('%s keeps driver text out of an outage', async (name) => {
 		const { event } = postEvent(cases[name].fields, () => json({ error: 'pq: connection refused' }, 503));
-		expect(await actions[name](event)).toMatchObject({ data: { action: name, error: cases[name].fallback } });
+		expect(await actions[name](event)).toMatchObject({ data: { action: name, error: cases[name].unconfirmed } });
 	});
 
 	it('passes the replay result through, the receiver code included', async () => {

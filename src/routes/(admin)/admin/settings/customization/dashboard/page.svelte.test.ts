@@ -51,7 +51,7 @@ function mount(widgets: unknown[] = [], custom = false, running: string[] = ['co
 describe('dashboard editor page', () => {
 	it('is marked beta and says the stock dashboard is showing', () => {
 		mount();
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByTestId('layout-state').textContent).toMatch(/stock dashboard/);
 	});
 
@@ -240,7 +240,7 @@ describe('the page above the dashboard', () => {
 		const { container } = render(EditorPage, { props: tab({}, { pagesError: 'Could not save the dashboard page. Try again.' }) });
 		const alert = screen.getByText('Could not save the dashboard page. Try again.');
 		const following = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-		expect(following(screen.getByRole('tablist'), alert)).toBe(true);
+		expect(following(screen.getByRole('navigation', { name: 'Customization' }), alert)).toBe(true);
 		expect(following(alert, container.querySelector('#home-page')!)).toBe(true);
 	});
 

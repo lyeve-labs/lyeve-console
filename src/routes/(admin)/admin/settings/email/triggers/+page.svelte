@@ -13,6 +13,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -107,7 +108,7 @@
 		return confirmed(`Delete trigger ${t.name}?`, 'Mail stops going out for this event.', { confirmLabel: 'Delete' });
 	}
 
-	const save = submitter(() => (open = false));
+	const save = submitter(() => (open = false), { reloadOnFailure: true });
 
 	function recipients(t: EmailTrigger): string {
 		const parts = [...t.to_static];
@@ -162,7 +163,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<Table label="Email triggers">
+		<Table actions label="Email triggers" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>
@@ -198,7 +199,7 @@
 								<form method="POST" action="?/delete" use:enhance={confirmDelete(t)}>
 									<input type="hidden" name="id" value={t.id} />
 									<Button variant="ghost" size="sm" type="submit" aria-label="Delete {t.name}">
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>

@@ -40,7 +40,7 @@ describe('privacy request failures', () => {
 		rest.eraseSubject.mockRejectedValue(new ApiError(503, 'dial tcp 10.0.0.4:5432: connection refused'));
 		const out = (await actions.erase(formEvent({ subject: 'jane@example.com', confirm: 'jane@example.com' }))) as Failure;
 		expect(out.data.error).not.toContain('10.0.0.4');
-		expect(out.data.error).toBe('Could not start the erasure. Nothing was erased. Try again.');
+		expect(out.data.error).toBe('Check whether the erasure started, then try again.');
 	});
 
 	it('relays a refusal written for the operator', async () => {
@@ -198,6 +198,12 @@ describe('the export step-up save', () => {
 		const out = (await actions.stepUp(factorsEvent(['code']))) as Failure;
 		expect(out.status).toBe(503);
 		expect(out.data.error).not.toContain('10.0.0.4');
+	});
+
+	it('names the export and the erasure when a save fails', async () => {
+		engine.put.mockRejectedValue(new ApiError(500, 'boom'));
+		const out = (await actions.stepUp(factorsEvent(['code']))) as Failure;
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('carries a license refusal with its status and its way forward', async () => {

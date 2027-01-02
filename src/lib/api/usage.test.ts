@@ -95,12 +95,12 @@ describe('usage against a limit', () => {
 
 	it('spells out an unchecked limit rather than printing zero', () => {
 		expect(limitLabel(0)).toBe('Unchecked');
-		expect(limitLabel(1000)).toBe('1,000');
-		expect(limitLabel(2048, true)).toBe('2.0 KB');
+		expect(limitLabel(1000)).toBe('Limit 1,000');
+		expect(limitLabel(2048, true)).toBe('Limit 2.0 KB');
 	});
 
 	it('steps a byte limit up to TB', () => {
-		expect(limitLabel(2 * 1024 ** 4, true)).toBe('2.0 TB');
+		expect(limitLabel(2 * 1024 ** 4, true)).toBe('Limit 2.0 TB');
 	});
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { tick } from 'svelte';
-import { render, cleanup, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ invalidate: vi.fn(async () => {}), goto: vi.fn(async () => {}) }));
@@ -79,7 +79,7 @@ describe('Imports', () => {
 
 	it('opens on the History tab', () => {
 		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
-		expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'History' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('puts its sections one level under the page title', () => {
@@ -110,6 +110,15 @@ describe('Imports', () => {
 		const link = partial.container.querySelector('[aria-label^="Download the rows rejected"]');
 		expect(link?.getAttribute('href')).toBe('/api/admin/imports/j1/rejected');
 		expect(said(partial.container)).toContain('Finished with rows rejected');
+	});
+
+	it('says an import that skipped every row imported nothing, and counts it among no rejections', () => {
+		const { container } = render(ImportsPage, {
+			props: props({ jobs: [job({ inserted_rows: 0, skipped_rows: 10 })] }),
+		});
+		expect(said(container)).toContain('Finished with nothing imported, 10 rows skipped');
+		expect(said(container)).not.toContain('Every row imported');
+		expect(said(container)).toMatch(/Finished with rows rejected\s*0/);
 	});
 
 	it('states the rejected share against the rows it was read from', () => {
@@ -237,5 +246,23 @@ describe('heading outline', () => {
 		const { container } = render(ImportsPage, { props: props({ gate: { state: 'locked', upgradeUrl: '' } }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
 		expect(outlineSkips(container)).toEqual([]);
+	});
+});
+
+// The explainer filled the first screen at 1280x720 and pushed the history
+// below it. It is open while there is nothing to show, and folded once there is.
+describe('the explainer', () => {
+	const toggle = () => screen.getByRole('button', { name: 'How an import works' });
+
+	it('is open before anything has run', () => {
+		render(ImportsPage, { props: props({ jobs: [], total: 0 }) });
+		expect(toggle().getAttribute('aria-expanded')).toBe('true');
+	});
+
+	it('is folded once the history has an import, and opens on request', async () => {
+		render(ImportsPage, { props: props() });
+		expect(toggle().getAttribute('aria-expanded')).toBe('false');
+		await fireEvent.click(toggle());
+		expect(toggle().getAttribute('aria-expanded')).toBe('true');
 	});
 });

@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient, requireUser } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { flowLoadOutcome } from '#lib/server/flow-load.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { GATE_OK, gateOf, type Gate } from '#lib/api/gate.ts';
@@ -20,6 +20,7 @@ import {
 	type DatasourceKind,
 } from '#lib/api/flows.ts';
 import { SSL_MODES, authFromForm } from '#lib/flow/datasources.ts';
+import { maskedValueOf, maskedValueText } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 const KINDS: DatasourceKind[] = ['postgres', 'mysql', 'mssql', 'http', 'google_sheets'];
@@ -69,6 +70,8 @@ const NAME_RULE = 'Start the name with a lower case letter, and use up to 40 low
  */
 function invalidFailure(err: unknown) {
 	if (!(err instanceof ApiError) || err.status !== 422) return null;
+	const masked = maskedValueOf(err);
+	if (masked) return fail(422, { action: 'save', error: maskedValueText(masked), nameError: '' });
 	const errors = validationErrors(err.message);
 	const nameError = errors.some((e) => e.path === '/name') ? NAME_RULE : '';
 	const rest = errors.filter((e) => e.path !== '/name').map((e) => e.message);
@@ -207,7 +210,7 @@ export const actions: Actions = {
 			return { testResult: { id, ...result } };
 		} catch (err) {
 			if (isRefused(err)) return fail(402, { ...REFUSED, action: 'test' });
-			return tagged('test', actionFailure(err, 'Could not test the datasource. Try again.'));
+			return tagged('test', readOnlyFailure(err, 'Could not test the datasource. Try again.'));
 		}
 	},
 };

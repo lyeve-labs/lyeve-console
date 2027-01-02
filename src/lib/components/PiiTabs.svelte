@@ -7,7 +7,6 @@
 	 * log pages without reading the rules, and a page of reads stays a link.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which page is on screen. */
@@ -16,15 +15,10 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		rules: '/admin/settings/pii',
-		reads: '/admin/settings/pii/reads',
-	};
-
 	const items = [
-		{ id: 'rules', label: 'Rules' },
-		{ id: 'reads', label: 'Unmasked reads' },
+		{ id: 'rules', label: 'Rules', href: '/admin/settings/pii' },
+		{ id: 'reads', label: 'Unmasked reads', href: '/admin/settings/pii/reads' },
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="PII masking" />

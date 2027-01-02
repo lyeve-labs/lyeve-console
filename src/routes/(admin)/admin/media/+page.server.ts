@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { authedClient, requireUser } from '#lib/server/authz.ts';
-import { actionError } from '#lib/server/action-error.ts';
+import { actionError, readOnlyError } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
 import { refusalOf, refusalText } from '#lib/api/refusal.ts';
 import { pageOf, pageWindow, pastEndOffset, withOffset, type ListEnvelope } from '#lib/api/list.ts';
@@ -30,7 +30,7 @@ function describeFailure(err: unknown): string {
 	}
 	const refused = refusalOf(err);
 	if (refused) return refusalText(refused);
-	return actionError(err, 'Could not suggest alt text. Try again.');
+	return readOnlyError(err, 'Could not suggest alt text. Try again.');
 }
 
 /** The engine's own page size when a request names none. */
@@ -200,7 +200,7 @@ export const actions: Actions = {
 		} catch (err) {
 			const refused = refusalOf(err);
 			if (refused) return fail(402, { transformError: refusalText(refused), transformRefused: refused, transformId: id });
-			return fail(400, { transformError: actionError(err, 'Could not build the URL. Try again.'), transformId: id });
+			return fail(400, { transformError: readOnlyError(err, 'Could not build the URL. Try again.'), transformId: id });
 		}
 	},
 

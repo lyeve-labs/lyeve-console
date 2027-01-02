@@ -141,7 +141,7 @@ describe('permissions page', () => {
 		await tick();
 		// A destructive confirmation has to say which object it means.
 		const [title, message, options] = kit.confirm.mock.calls[0] as unknown as [string, string, { confirmLabel: string }];
-		expect(title).toBe('Delete the rule for editor on article?');
+		expect(title).toBe('Delete the rule for Editor on article?');
 		// No parent rule grants anything once this one goes, so the title says it all.
 		expect(message).toBe('');
 		expect(options.confirmLabel).toBe('Delete');
@@ -348,7 +348,8 @@ function roleRow(container: HTMLElement, role: string): HTMLElement {
 
 function childRow(container: HTMLElement, role: string, schema: string): HTMLElement {
 	const rows = [...container.querySelectorAll(`#rules-${role} tr`)];
-	const row = rows.find((r) => r.querySelector('td')?.textContent?.includes(schema));
+	// The name, not the phone line under it, which names other rules too.
+	const row = rows.find((r) => r.querySelector('td > span')?.textContent?.includes(schema));
 	expect(row, `no row for ${schema} under ${role}`).toBeTruthy();
 	return row as HTMLElement;
 }
@@ -411,7 +412,15 @@ describe('permissions page role disclosure', () => {
 		const first = container.querySelector('#rules-editor tr') as HTMLElement;
 		expect(first.textContent).toContain('Every content type');
 		// The icon draws the asterisk, so the cell names the row once.
-		expect(first.querySelector('td')?.textContent?.trim()).toBe('Every content type');
+		expect(first.querySelector('td > span')?.textContent?.trim()).toBe('Every content type');
+	});
+
+	// The row's note uses the verb of the key and the marks: allowed or denied.
+	it('says a rule with no actions allows nothing', () => {
+		const { container } = setupWith([rule('editor', 'article', [])], ['article']);
+		const row = childRow(container, 'editor', 'article');
+		expect(row.textContent).toContain('rule allows nothing');
+		expect(row.textContent).not.toContain('grants');
 	});
 });
 
@@ -421,11 +430,11 @@ describe('permissions page collapsed summary', () => {
 		// action on any content type created later and on every flow, and the bar
 		// is drawn full.
 		const { container } = setupWith([], []);
-		const cells = [...roleRow(container, 'admin').querySelectorAll('td')].filter((td) => td.querySelector('svg[data-summary]'));
+		const cells = [...roleRow(container, 'admin').querySelectorAll('td.text-center')].filter((td) => td.querySelector('[data-summary]'));
 		expect(cells).toHaveLength(5);
 		for (const [i, action] of ['create', 'read', 'update', 'delete', 'activate'].entries()) {
-			expect(cells[i].querySelector('svg')?.getAttribute('data-summary')).toBe('all');
-			const said = cells[i].textContent?.replace(/\s+/g, ' ').trim();
+			expect(cells[i].querySelector('[data-summary]')?.getAttribute('data-summary')).toBe('all');
+			const said = cells[i].querySelector('.sr-only')?.textContent?.replace(/\s+/g, ' ').trim();
 			expect(said).toBe(
 				action === 'activate'
 					? 'admin is allowed activate on every flow.'
@@ -459,9 +468,9 @@ describe('permissions page collapsed summary', () => {
 		await fireEvent.click(row.querySelector('button[aria-controls="rules-admin"]') as HTMLElement);
 		const body = container.querySelector('#rules-admin') as HTMLElement;
 		expect(body.textContent).toContain(
-			'admin can use every content type and flow by default. Once you save a rule for admin on a content type or on Every content type, that rule decides.',
+			'Admin can use every content type and flow by default. Once you save a rule for Admin on a content type or on Every content type, that rule decides.',
 		);
-		expect(childRow(container, 'admin', 'Every content type').querySelectorAll('[data-mark="default"]')).toHaveLength(4);
+		expect(childRow(container, 'admin', 'Every content type').querySelectorAll('td.text-center [data-mark="default"]')).toHaveLength(4);
 	});
 
 	it('shows the rule, not the default, once a rule names admin on a content type', async () => {
@@ -514,7 +523,7 @@ describe('permissions page inherited grants', () => {
 			['article'],
 		);
 		const row = childRow(container, 'editor', 'article');
-		expect(row.textContent).toContain('editor is granted create on article by this rule.');
+		expect(row.textContent).toContain('editor is allowed create on article by this rule.');
 		expect(row.textContent).toContain(
 			'editor is denied read on article. This rule replaces the wildcard rule, which grants it.',
 		);
@@ -526,7 +535,7 @@ describe('permissions page inherited grants', () => {
 		await fireEvent.click(container.querySelector('#show-unruled') as HTMLElement);
 		const row = childRow(container, 'editor', 'article');
 		expect(row.textContent).toContain(
-			'editor is granted read on article by the wildcard rule, because article has no rule of its own.',
+			'editor is allowed read on article by the wildcard rule, because article has no rule of its own.',
 		);
 	});
 
@@ -605,7 +614,7 @@ describe('permissions page inherited grants', () => {
 
 		await tick();
 		const [, message] = kit.confirm.mock.calls[0] as unknown as [string, string];
-		expect(message).toContain('The wildcard rule for editor then applies to this content type and grants read.');
+		expect(message).toContain('The wildcard rule for Editor then applies to this content type and grants read.');
 		expect(message).not.toContain('does not revoke');
 	});
 });
@@ -720,10 +729,10 @@ describe('permissions page flow resources', () => {
 		expect(flowRow.textContent).toContain(
 			'publisher is denied activate on flow send-receipt. This rule replaces the All flows rule, which grants it.',
 		);
-		expect(flowRow.textContent).toContain('publisher is granted update on flow send-receipt by this rule.');
+		expect(flowRow.textContent).toContain('publisher is allowed update on flow send-receipt by this rule.');
 		const all = childRow(container, 'publisher', 'flows');
 		expect(all.textContent).toContain('Every flow');
-		expect(all.textContent).toContain('publisher is granted activate on All flows by this rule.');
+		expect(all.textContent).toContain('publisher is allowed activate on All flows by this rule.');
 	});
 
 	it('keeps the wildcard rule away from flows in the summary', () => {
@@ -856,7 +865,7 @@ describe('permissions page marks without color', () => {
 		expect(new Set(Object.values(shapes)).size).toBe(4);
 	});
 
-	it('fills a summary bar empty for none, half for some and full for all', () => {
+	it('writes a role-wide state as None, Some or All, never as a bar that reads as loading', () => {
 		const { container } = setupWith(
 			[
 				rule('editor', 'article', ['read']),
@@ -866,18 +875,11 @@ describe('permissions page marks without color', () => {
 			],
 			['article', 'page'],
 		);
-		const fill = (role: string, state: string) => {
-			const bar = roleRow(container, role).querySelector(`svg[data-summary="${state}"]`);
-			// The outline and the fill are both drawn in currentColor, so the bar
-			// keeps its shape under forced colors.
-			expect(bar?.querySelector('rect:not([data-fill])')?.getAttribute('stroke')).toBe('currentColor');
-			const rect = bar?.querySelector('rect[data-fill]');
-			expect(rect?.getAttribute('fill')).toBe('currentColor');
-			return rect?.getAttribute('width');
-		};
-		expect(fill('viewer', 'none')).toBe('0');
-		expect(fill('editor', 'some')).toBe('16');
-		expect(fill('reviewer', 'all')).toBe('32');
+		const word = (role: string, state: string) => roleRow(container, role).querySelector(`[data-summary="${state}"]`)?.textContent?.trim();
+		expect(word('viewer', 'none')).toBe('None');
+		expect(word('editor', 'some')).toBe('Some');
+		expect(word('reviewer', 'all')).toBe('All');
+		expect(container.querySelector('rect[data-fill]')).toBeNull();
 		expect(roleRow(container, 'super_admin').querySelector('[data-mark="exempt"]')).toBeTruthy();
 	});
 });
@@ -895,6 +897,126 @@ describe('after a rule is removed', () => {
 	});
 });
 
+describe('after a rule is saved', () => {
+	const open = async (view: ReturnType<typeof setup>, name: string) => {
+		const trigger = view.getByRole('button', { name }) as HTMLButtonElement;
+		trigger.focus();
+		await fireEvent.click(trigger);
+		return trigger;
+	};
+	// SvelteKit moves the focus to the body when it applies a success.
+	const save = async (type: EnhanceResult['type'], applied: () => Promise<void> = async () => {}) => {
+		const callback = (await forms.byAction.get('?/upsert')!({})) as EnhanceCallback;
+		await callback({
+			result: { type },
+			update: async () => {
+				await applied();
+				(document.activeElement as HTMLElement | null)?.blur();
+			},
+		});
+	};
+
+	it('says so in a message that clears itself', async () => {
+		const view = setup();
+		const props = { data: { permissions: [permission], schemas: [{ name: 'article' }], entitlements } };
+		expect(view.queryByText('Rule saved.')).toBeNull();
+		await view.rerender({ ...props, form: { success: true, saved: 'rule' } } as never);
+		const note = await view.findByText('Rule saved.');
+		expect(note.closest('[aria-live="polite"]')).toBeTruthy();
+		await view.rerender({ ...props, form: { success: true, saved: 'role' } } as never);
+		await vi.waitFor(() => expect(view.queryByText('Rule saved.')).toBeNull());
+	});
+
+	it('returns the focus to the button that opened the drawer', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Edit rule for editor on article');
+		await save('success');
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it('moves the focus to the filter when that button is disabled by the save', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Add a content type rule for editor');
+		await save('success', async () => {
+			trigger.disabled = true;
+		});
+		expect(document.activeElement).toBe(document.getElementById('schema-filter'));
+	});
+
+	it('leaves the focus in the drawer when the save is refused', async () => {
+		const view = setup();
+		const trigger = await open(view, 'Edit rule for editor on article');
+		await save('failure');
+		expect(document.activeElement).not.toBe(trigger);
+	});
+});
+
+describe('after a role is created', () => {
+	const open = async (view: ReturnType<typeof setup>) => {
+		const trigger = view.getByRole('button', { name: 'New role' }) as HTMLButtonElement;
+		trigger.focus();
+		await fireEvent.click(trigger);
+		(document.getElementById('new-role') as HTMLElement).focus();
+		return trigger;
+	};
+	// The rule drawer posts to the same action, so the form is the last one
+	// drawn. SvelteKit moves the focus to the body when it applies a success.
+	const save = async (type: EnhanceResult['type'], applied: () => void = () => {}) => {
+		const callback = (await forms.submits.at(-1)!({})) as EnhanceCallback;
+		await callback({
+			result: { type },
+			update: async () => {
+				applied();
+				// The drawer hands the focus back as it closes, and the success
+				// is applied after that.
+				await vi.waitFor(() => expect(document.getElementById('new-role') === null || type === 'failure').toBe(true));
+				(document.activeElement as HTMLElement | null)?.blur();
+			},
+		});
+	};
+	const props = { data: { permissions: [permission], schemas: [{ name: 'article' }], entitlements } };
+	const created = () => ({ ...props, form: { success: true, saved: 'role' } }) as never;
+
+	it('says so in a message that clears itself', async () => {
+		const view = setup();
+		expect(view.queryByText('Role created.')).toBeNull();
+		await view.rerender(created());
+		const note = await view.findByText('Role created.');
+		expect(note.closest('[aria-live="polite"]')).toBeTruthy();
+		expect(view.queryByText('Rule saved.')).toBeNull();
+	});
+
+	it('says so again for a second role after the first message was closed', async () => {
+		const view = setup();
+		await view.rerender(created());
+		await view.findByText('Role created.');
+		await fireEvent.click(view.getByRole('button', { name: 'Close' }));
+		await vi.waitFor(() => expect(view.queryByText('Role created.')).toBeNull());
+		await view.rerender(created());
+		expect(await view.findByText('Role created.')).toBeTruthy();
+	});
+
+	it('returns the focus to New role', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('success');
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it('moves the focus to the filter when the new role reaches the ceiling and New role goes away', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('success', () => trigger.remove());
+		expect(document.activeElement).toBe(document.getElementById('schema-filter'));
+	});
+
+	it('leaves the focus in the drawer when the role is refused', async () => {
+		const view = setup();
+		const trigger = await open(view);
+		await save('failure');
+		expect(document.activeElement).not.toBe(trigger);
+	});
+});
 
 describe('a refusal shown on the page', () => {
 	const link = 'https://shop.example.com/pricing?plan=basic';
@@ -919,5 +1041,102 @@ describe('a refusal shown on the page', () => {
 		const { queryByRole, getByRole } = render_({ roleCap: 1, roleCount: 1 });
 		expect(queryByRole('button', { name: 'New role' })).toBeNull();
 		expect(getByRole('link', { name: 'View the plan' }).classList.contains('bg-brand')).toBe(true);
+	});
+});
+
+describe('permissions page key and phone layout', () => {
+	it('puts a key of every mark above the matrix, each mark with its words', () => {
+		const { container } = setupWith([rule('editor', 'article', ['read'])], ['article']);
+		const key = container.querySelector('[data-testid="mark-key"]') as HTMLElement;
+		const table = container.querySelector('table') as HTMLElement;
+		expect(key.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const items = [...key.querySelectorAll('li')].map((li) => [li.querySelector('[data-mark]')?.getAttribute('data-mark'), li.textContent?.trim()]);
+		expect(items).toEqual([
+			['stored', 'Allowed by its own rule'],
+			['inherited', 'Allowed by an inherited rule'],
+			['default', 'Allowed by default'],
+			['none', 'Denied'],
+			['no-effect', 'No effect for this role'],
+			['exempt', 'Exempt'],
+		]);
+	});
+
+	const said = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+	it('folds the action columns into one line of marks per row below the small breakpoint', () => {
+		const { container } = setupWith([rule('editor', '*', ['read']), rule('editor', 'article', ['create', 'read'])], ['article', 'page']);
+		for (const th of [...container.querySelectorAll('thead th')].slice(1, 7)) expect(th.classList).toContain('max-sm:hidden');
+		const line = childRow(container, 'editor', 'article').querySelector('[data-testid="phone-actions"]') as HTMLElement;
+		expect(line.classList).toContain('sm:hidden');
+		// Each action carries the mark the key explains, so a stored grant, an
+		// inherited one and a denial read apart on a phone too.
+		const marks = [...line.querySelectorAll('[data-action]')].map((a) => [a.getAttribute('data-action'), a.querySelector('[data-mark]')?.getAttribute('data-mark')]);
+		expect(marks).toEqual([
+			['create', 'stored'],
+			['read', 'stored'],
+			['update', 'none'],
+			['delete', 'none'],
+		]);
+		expect(said(line)).toContain('editor is allowed create on article by this rule.');
+	});
+
+	it('tells an inherited grant from a stored one on a phone', async () => {
+		const { container } = setupWith([rule('editor', '*', ['read']), rule('editor', 'article', ['create'])], ['article', 'page']);
+		await fireEvent.click(container.querySelector('#show-unruled') as HTMLElement);
+		const line = childRow(container, 'editor', 'page').querySelector('[data-testid="phone-actions"]') as HTMLElement;
+		expect(line.querySelector('[data-action="read"] [data-mark]')?.getAttribute('data-mark')).toBe('inherited');
+	});
+
+	it('names the field mask in the phone line when one applies', () => {
+		const { container } = setupWith([rule('editor', '*', ['read'], ['secret']), rule('editor', 'article', ['read'], ['notes'])], ['article']);
+		const line = childRow(container, 'editor', 'article').querySelector('[data-testid="phone-actions"]');
+		expect(said(line)).toContain('Field mask: notes plus secret from the wildcard rule');
+		const plain = setupWith([rule('viewer', 'article', ['read'])], ['article']).container;
+		expect(said(childRow(plain, 'viewer', 'article').querySelector('[data-testid="phone-actions"]'))).not.toContain('Field mask');
+	});
+
+	it('gives a collapsed role a phone line with None, Some or All for each action and its sentence', () => {
+		const { container } = setupWith([rule('editor', 'article', ['read'])], ['article', 'page']);
+		const line = roleRow(container, 'editor').querySelector('[data-testid="phone-summary"]') as HTMLElement;
+		expect(line.classList).toContain('sm:hidden');
+		const words = [...line.querySelectorAll('[data-summary]')].map((w) => w.textContent?.trim());
+		expect(words).toEqual(['None', 'Some', 'None', 'None', 'None']);
+		expect(said(line)).toContain('editor is allowed read on some content types.');
+	});
+});
+
+describe('what the matrix says of a limit and of the site member role', () => {
+	const rule = (role: string, schema_name: string, row_condition: Record<string, string[]> | null = null) =>
+		({ ...permission, id: `${role}-${schema_name}`, role, schema_name, actions: ['read'], row_condition }) as never;
+	const said = (c: HTMLElement) => (c.textContent ?? '').replace(/\s+/g, ' ');
+	const draw = (permissions: unknown[], schemas: unknown[], running = ['builder']) =>
+		render(PermissionsPage, {
+			props: { data: { permissions, schemas, entitlements, loadError: null, plugins: { state: 'named', running, withheld: [] } }, form: null } as never,
+		});
+
+	it('names the entries a limited rule covers and says nothing of a rule without a limit', () => {
+		const { container } = draw(
+			[rule('site_member', 'ticket', { _owner: ['@me'], _org: ['@org'] }), rule('editor', 'ticket')],
+			[{ name: 'ticket', with_owner: true, with_organization: true }],
+		);
+		expect(said(container).match(/Only entries where [^.]*?this person's/g)).toEqual([
+			"Only entries where the owner is this person, or the organization is this person's",
+		]);
+	});
+
+	it('says whom the member role governs, and draws no control for a rule on every content type', () => {
+		const { container, getByRole, queryByRole } = draw([rule('site_member', 'ticket')], [{ name: 'ticket', with_owner: true }]);
+		expect(said(container)).toContain('Applies only to accounts with no other role.');
+		expect(queryByRole('button', { name: 'Add rule for site_member on every content type' })).toBeNull();
+		expect((getByRole('button', { name: 'Edit rule for site_member on ticket' }) as HTMLButtonElement).disabled).toBe(false);
+	});
+
+	it('lists the member role before a rule or an owner needs it, and only where sites are served', () => {
+		const served = draw([rule('editor', 'ticket')], [{ name: 'ticket' }]);
+		expect(served.getByRole('button', { name: 'Add a content type rule for site_member' })).toBeTruthy();
+		cleanup();
+		const { container } = draw([rule('editor', 'ticket')], [{ name: 'ticket' }], []);
+		expect(said(container)).not.toContain('site_member');
+		expect(said(container)).not.toContain('Applies only to accounts with no other role.');
 	});
 });

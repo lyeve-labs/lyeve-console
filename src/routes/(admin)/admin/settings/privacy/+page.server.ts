@@ -53,7 +53,7 @@ export const load: PageServerLoad = async (event) => {
 		read<{ roles: string[] }>(
 			PLUGIN.productAnalytics,
 			() => readExportRoles(client),
-			couldNotLoad('who may export their own data'),
+			couldNotLoad('who may export or erase their own data'),
 		),
 	]);
 	// Every setting here is a tenant's. A session that names none is told so
@@ -114,7 +114,7 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		const scope = String(form.get('scope') ?? '');
 		if (scope !== 'every' && scope !== 'chosen') {
-			return fail(400, { action: 'roles' as const, error: 'Choose who may export.' });
+			return fail(400, { action: 'roles' as const, error: 'Choose who may export or erase.' });
 		}
 		let roles: string[] = [];
 		if (scope === 'chosen') {
@@ -133,7 +133,7 @@ export const actions: Actions = {
 			await saveExportRoles(authedClient(event), roles);
 			return { action: 'roles' as const, saved: true };
 		} catch (err) {
-			return saveFailed('roles', err, 'Could not save who may export. Try again.');
+			return saveFailed('roles', err, 'Could not save who may export or erase. Try again.');
 		}
 	},
 };

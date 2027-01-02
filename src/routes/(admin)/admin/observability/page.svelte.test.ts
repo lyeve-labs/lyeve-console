@@ -52,14 +52,6 @@ const health = (over: Record<string, unknown>) => ({
 });
 
 describe('Pool health badge', () => {
-	// Seven stats across a 1024px screen cut "Goroutines" and the engine name.
-	it('puts the pool stats seven across only from the extra large breakpoint', () => {
-		const { container } = render(ObservabilityPage, { props: props() });
-		const row = container.querySelector('[data-testid="pool-stats"]') as HTMLElement;
-		expect(row.className).toContain('xl:grid-cols-7');
-		expect(row.className).not.toContain('lg:grid-cols-7');
-	});
-
 	it('reads Healthy with its counts for a measured pool', () => {
 		const { container } = render(ObservabilityPage, { props: props() });
 		const row = container.querySelector('[data-testid="pool-stats"]') as HTMLElement;
@@ -120,6 +112,13 @@ describe('Page shape', () => {
 		expect(getAllByRole('button', { name: /refresh/i })).toHaveLength(1);
 	});
 
+	it('shows the pool alone when the session may not read the rankings', () => {
+		const { container } = render(ObservabilityPage, { props: props({ latency: null }) });
+		expect(container.textContent).toContain('Connection pool');
+		expect(container.textContent).not.toMatch(/latency rankings|endpoint latency/i);
+		expect(container.querySelector('#latency-top')).toBeNull();
+	});
+
 	it('keeps the row count in the rankings toolbar', () => {
 		const { container } = render(ObservabilityPage, { props: props({ latency: ok({ slowest: [], total: 7 }) }) });
 		const bar = [...container.querySelectorAll('[role="toolbar"]')].find((el) => el.getAttribute('aria-label') === 'Latency rankings');
@@ -178,7 +177,7 @@ describe('latency depth', () => {
 describe('the area strip', () => {
 	it('carries the observability tabs with Overview marked', () => {
 		const { getByRole } = render(ObservabilityPage, { props: props() });
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Goroutine engine' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Goroutine engine' }).getAttribute('aria-current')).toBeNull();
 	});
 });

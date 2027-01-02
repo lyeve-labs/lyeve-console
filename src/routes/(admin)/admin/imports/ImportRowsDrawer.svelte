@@ -2,7 +2,7 @@
 	import { Button, DescriptionList, Drawer, SectionHeading, Table } from '@lyeve-labs/ui-kit';
 	import Download from '@lucide/svelte/icons/download';
 	import GateNotice from '#lib/components/GateNotice.svelte';
-	import { OUTCOME_LABELS, ROWS_SWEPT_TEXT, outcome, rejectedHref, rowsSwept } from '#lib/api/bulk-import.ts';
+	import { ROWS_SWEPT_TEXT, outcomeLabel, rejectedHref, rowsSwept } from '#lib/api/bulk-import.ts';
 	import { formatCount } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { PageData } from './$types';
@@ -55,7 +55,7 @@
 <Drawer
 	bind:open
 	title={detail ? `Import of ${detail.job.source_name}` : 'Import'}
-	description={detail ? OUTCOME_LABELS[outcome(detail.job)] : ''}
+	description={detail ? outcomeLabel(detail.job) : ''}
 	{onclose}
 >
 	{#if read && !read.ok}

@@ -16,7 +16,7 @@ afterEach(() => {
 const settings = [
 	{ key: 'jwt_expiry_secs', source: 'admin', value: '900', editable: true, description: 'How long a session token lives.', default: '3600' },
 	{ key: 'database_url', source: 'env', value: 'postgres://db', editable: false },
-	{ key: 'smtp_password', source: 'file', origin: '/etc/lyeve/lyeve.yaml', editable: false, secret: true },
+	{ key: 'smtp_password', source: 'file', origin: '/etc/lyeve/lyeve.yaml', editable: false, secret: true, pinned_by: 'file' },
 ];
 
 function props(over: Record<string, unknown> = {}, form: unknown = null) {
@@ -56,6 +56,24 @@ describe('the configuration page', () => {
 		const secret = row('smtp_password');
 		expect(secret.textContent).toContain('Set in /etc/lyeve/lyeve.yaml. Tag the value !overridable there to edit it here.');
 		expect(secret.textContent).toContain('Stored, not shown.');
+	});
+
+	it('says where to set one that no tag or saved value can change', () => {
+		const fixed = [
+			{ key: 'kms_region', source: 'file', value: 'eu-west-1', origin: '/etc/lyeve/lyeve.yaml', editable: false, pinned_by: 'operator' },
+			{ key: 'jwt_alg', source: 'default', editable: false, pinned_by: 'env_only' },
+			{ key: 'lyeve_license_key', source: 'default', editable: false, secret: true, pinned_by: 'boot' },
+		];
+		render(ConfigurationPage, { props: props({ provenance: { ok: true, value: { settings: fixed, counts: {}, suppressed: [] } } }) });
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('Set in /etc/lyeve/lyeve.yaml. Change it there, then restart the engine.');
+		expect(text).toContain('This cannot be changed here. Set it in the environment or the configuration file, then restart the engine.');
+		expect(text).toContain('This cannot be changed here. Set its environment variable, then restart the engine.');
+		expect(text).not.toContain('Tag the value');
+		expect(text).toContain('kms_region: <value>');
+		expect(text, 'the engine does not read this one from the file').not.toContain('jwt_alg: <value>');
+		expect(text, 'the only secret has no value').not.toContain('Stored, not shown.');
+		expect(text).toContain('Not set.');
 	});
 
 	it('saves a setting the engine reads at start and says it applies at the next restart', async () => {

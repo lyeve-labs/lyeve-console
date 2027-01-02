@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
@@ -118,7 +118,7 @@ export const actions: Actions = {
 			);
 			return { test: result };
 		} catch (err) {
-			return tagged('test', actionFailure(err, 'Could not run the pattern. Try again.', 422));
+			return tagged('test', readOnlyFailure(err, 'Could not run the pattern. Try again.', 422));
 		}
 	},
 };

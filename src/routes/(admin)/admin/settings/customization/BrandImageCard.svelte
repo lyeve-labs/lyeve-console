@@ -64,8 +64,15 @@
 	} as const;
 	const copy = $derived(COPY[kind]);
 
-	let address = $state('');
+	// Seeded again only when the stored address changes, so a refused save
+	// keeps what was typed.
+	// svelte-ignore state_referenced_locally
+	let address = $state(current);
+	// svelte-ignore state_referenced_locally
+	let seeded = current;
 	$effect.pre(() => {
+		if (current === seeded) return;
+		seeded = current;
 		address = current;
 	});
 

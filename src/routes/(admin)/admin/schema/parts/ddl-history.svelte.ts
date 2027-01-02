@@ -2,7 +2,9 @@ import { confirm, toast } from '@lyeve-labs/ui-kit';
 import type { SubmitFunction } from '$app/forms';
 import { invalidate } from '$app/navigation';
 import { MIGRATIONS_DEPENDENCY } from '#lib/api/migrate.ts';
+import { reloadIfServed } from '#lib/forms.svelte.ts';
 import { appliedMessage } from '#lib/schema/editor.ts';
+import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 import type { HistoryEntry } from '../+page.server';
 
 export type HistoryView = { name: string; entries: HistoryEntry[]; pending: number; limit: number };
@@ -70,6 +72,8 @@ export class DdlHistory {
 				this.view = { name: d.name, entries: d.entries, pending: d.pending, limit: d.limit };
 			} else if (result.type === 'failure') {
 				this.error = String((result.data as { error?: string })?.error ?? 'Try again in a moment.');
+			} else if (signInPage(result)) {
+				this.error = SIGN_IN_AGAIN;
 			} else if (result.type === 'error') {
 				this.error = 'Try again in a moment.';
 			}
@@ -100,10 +104,16 @@ export class DdlHistory {
 			} else if (result.type === 'failure') {
 				this.applyError = String((result.data as { error?: string })?.error ?? 'Could not apply the queued changes. Try again.');
 				this.load();
+			} else if (signInPage(result)) {
+				this.applyError = SIGN_IN_AGAIN;
+				return;
+			} else if (result.type === 'error') {
+				this.applyError = 'Check whether the queued changes were applied, then try again.';
+				this.load();
 			}
 			// A failed apply can still have run the statements before the one that
 			// failed, so the header's count is read again either way.
-			if (result.type === 'success' || result.type === 'failure') await invalidate(MIGRATIONS_DEPENDENCY);
+			await reloadIfServed(() => invalidate(MIGRATIONS_DEPENDENCY));
 		};
 	};
 }

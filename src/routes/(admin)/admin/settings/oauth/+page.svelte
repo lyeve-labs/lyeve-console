@@ -27,9 +27,12 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import type { ConfirmFailure } from '#lib/api/step-up.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -41,7 +44,7 @@
 	const shownRoles = (p: OAuthProvider) => (p.default_roles_apply ? p.default_roles.join(', ') : '');
 
 	// The drawer shows a failed save, and a failed delete shows above the list.
-	type Failure = { error?: string; action?: string } | null;
+	type Failure = Partial<ConfirmFailure> | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
 
 	// One drawer for both writes: a null target is a new provider.
@@ -83,6 +86,7 @@
 	let rolesClaim = $state('');
 	let defaultRoles = $state('');
 	let enabled = $state(false);
+	let secret = $state('');
 
 	function openCreate() {
 		editing = null;
@@ -94,6 +98,7 @@
 		rolesClaim = 'roles';
 		defaultRoles = '';
 		enabled = false;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -108,6 +113,7 @@
 		rolesClaim = p.roles_claim;
 		defaultRoles = shownRoles(p);
 		enabled = p.enabled;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -127,7 +133,7 @@
 		const subject = providerLabel(name);
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
@@ -153,8 +159,8 @@
 
 	{#if data.providers.ok}
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={formatCount(providers.length)} />
-			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
+			<Stat size="sm" label="Providers" value={formatCount(providers.length)} />
+			<Stat size="sm" label="Enabled" value={formatCount(enabledCount)} />
 		</div>
 	{/if}
 
@@ -190,7 +196,7 @@
 					description="The search covers each provider's name, issuer and client ID."
 				/>
 			{:else}
-				<Table label="Providers">
+				<Table actions label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
@@ -220,7 +226,7 @@
 									<span class="font-mono">{provider.roles_claim}</span>{#if shownRoles(provider)}, default
 										{shownRoles(provider)}{/if}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<Button
 											variant="ghost"
@@ -233,7 +239,7 @@
 										<form method="POST" action="?/delete" use:enhance={deleteProvider(provider.name)}>
 											<input type="hidden" name="id" value={provider.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {provider.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -311,6 +317,15 @@
 			<input type="hidden" name="enabled" value={enabled ? 'true' : 'false'} />
 			<Toggle id="provider-enabled" bind:checked={enabled} label="Enabled" />
 		</div>
+		{#if failure.drawer?.step}
+			<StepUpField
+				id="provider-step"
+				mfa={failure.drawer.step === 'mfa_code'}
+				passwordName="current_password"
+				bind:value={secret}
+				error={failure.drawer.fields?.step_up}
+			/>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>

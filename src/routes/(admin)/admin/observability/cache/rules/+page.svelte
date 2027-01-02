@@ -7,7 +7,7 @@
 		EmptyState,
 		Input,
 		PageShell,
-		SectionHeading,
+		Select,
 		Table,
 		Toggle,
 		toast,
@@ -30,6 +30,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -52,7 +53,8 @@
 	let ttl = $state('300');
 	let ruleTagText = $state('');
 	let ruleEnabled = $state(true);
-	let purgeTag = $state('');
+	let purgeTag = $state<string | null>(null);
+	const tagOptions = $derived(ruleTags.map((tag) => ({ value: tag, label: tag })));
 
 	function openCreate() {
 		editing = null;
@@ -76,7 +78,7 @@
 		const verb = editing ? 'saved' : 'created';
 		const subject = pattern;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') ruleOpen = false;
+			if (result.type !== 'failure' && result.type !== 'error') ruleOpen = false;
 			await update();
 			if (result.type === 'success') toast.success(`Rule for ${subject} ${verb}.`);
 		};
@@ -145,12 +147,11 @@
 		<FormErrors message={fromDrawer ? undefined : formError} refused={fromDrawer ? null : refusal} />
 
 		<section class="flex flex-col gap-4" aria-label="Response cache rules">
-			<div class="flex flex-wrap items-center gap-2">
-				<SectionHeading level={2}>Response cache rules</SectionHeading>
-				{#if rules.gate.state === 'ok'}
+			{#if rules.gate.state === 'ok'}
+				<div class="flex flex-wrap items-center gap-2">
 					<Badge tone={rulesFull ? 'warn' : 'neutral'}>{ruleCount(rules.limit, rules.rows.length)}</Badge>
-				{/if}
-			</div>
+				</div>
+			{/if}
 			<p class="text-sm text-muted">
 				A rule serves one of this tenant's public read routes from the cache for its time to live. When
 				content changes, responses from rules tagged with its content type are purged. A rule with no tags
@@ -158,6 +159,7 @@
 			</p>
 			{#if rules.gate.state !== 'ok'}
 				<GateNotice
+					level={2}
 					gate={rules.gate}
 					title="Response cache rules"
 					absent="Response cache rules need a newer version of the cache plugin."
@@ -172,28 +174,39 @@
 					</div>
 				{/if}
 
-				<div class="flex flex-wrap items-end gap-2">
+				<!-- Two actions, set apart so they never read as one control: a tag
+				     chosen from the ones the rules use, and everything. A tag no rule
+				     carries purges nothing, so there is no field to type one into. -->
+				<div class="flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:gap-4">
 					<form method="POST" action="?/purge" use:enhance={purge('every cached response of this tenant')}>
-						<Button variant="secondary" size="sm" type="submit">
+						<Button variant="secondary" type="submit">
 							<Eraser size={ICON.sm} /> Purge all
 						</Button>
 					</form>
-					<form
-						method="POST"
-						action="?/purge"
-						class="flex items-end gap-2"
-						use:enhance={purge(`the responses tagged ${purgeTag || 'with this tag'}`)}
-					>
-						<Input id="purge-tag" name="tag" label="Purge by tag" placeholder="posts" bind:value={purgeTag} />
-						<Button variant="secondary" size="sm" type="submit" disabled={!purgeTag.trim()}>Purge tag</Button>
-					</form>
 					{#if ruleTags.length > 0}
-						<p class="text-xs text-faint">Tags in use: {ruleTags.join(', ')}</p>
+						<form
+							method="POST"
+							action="?/purge"
+							class="flex w-full items-end gap-2 sm:w-auto sm:border-s sm:border-line sm:ps-4"
+							use:enhance={purge(`the responses tagged ${purgeTag || 'with this tag'}`)}
+						>
+							<Select
+								id="purge-tag"
+								name="tag"
+								label="Tag"
+								placeholder="Choose a tag"
+								options={tagOptions}
+								searchable={ruleTags.length > 10}
+								bind:value={purgeTag}
+								class="min-w-0 flex-1 sm:w-48 sm:flex-none"
+							/>
+							<Button variant="secondary" type="submit" disabled={!purgeTag}>Purge tag</Button>
+						</form>
 					{/if}
 				</div>
 
 				{#if rules.rows.length === 0}
-					<EmptyState
+					<EmptyState level={2}
 						title="No response cache rules yet"
 						description="Create a rule to serve a public read route from the cache. Until then, every public read is computed on each request."
 					>
@@ -207,7 +220,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Response cache rules">
+					<Table actions label="Response cache rules" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Route</th>
@@ -226,7 +239,7 @@
 									<td data-cell="nowrap">
 										<Badge tone={r.enabled ? 'success' : 'neutral'} dot>{r.enabled ? 'Serving' : 'Off'}</Badge>
 									</td>
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											<form method="POST" action="?/purge" use:enhance={purge(`what ${r.pattern} cached`)}>
 												<input type="hidden" name="rule" value={r.id} />
@@ -240,7 +253,7 @@
 											<form method="POST" action="?/deleteRule" use:enhance={removeRule(r)}>
 												<input type="hidden" name="id" value={r.id} />
 												<Button variant="ghost" size="sm" type="submit" aria-label="Delete {r.pattern}">
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>

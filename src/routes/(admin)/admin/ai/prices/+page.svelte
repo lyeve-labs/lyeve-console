@@ -15,6 +15,7 @@
 	import { formatDateTime, formatUsd } from '#lib/format.ts';
 	import { overlayClosed } from '#lib/overlay.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const drawerEdits = unsavedEdits();
@@ -117,18 +118,20 @@
 	});
 </script>
 
+{#snippet headerActions()}
+	<Button variant="primary" size="sm" onclick={openCreate}>
+		<Plus size={ICON.sm} aria-hidden="true" /> New price
+	</Button>
+{/snippet}
+
 <PageShell
 	title="AI prices"
 	description="Set what tokens cost for each provider kind and model. Transcript cost estimates use these prices, which apply to the whole engine."
 	width="wide"
+	actions={canWrite ? headerActions : undefined}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if canWrite}
-			<Button variant="primary" size="sm" onclick={openCreate}>
-				<Plus size={ICON.sm} aria-hidden="true" /> New price
-			</Button>
-		{/if}
 	{/snippet}
 
 	<!-- The row's "Saved." arrives with a new row, and a screen reader announces
@@ -158,7 +161,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Prices">
+			<Table actions={data.isSuperAdmin} label="Prices" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Kind</th>
@@ -167,7 +170,7 @@
 						<th scope="col">Output per 1K</th>
 						<th scope="col">Image per call</th>
 						<th scope="col">Updated</th>
-						{#if data.isSuperAdmin}<th scope="col" class="text-right">Actions</th>{/if}
+						{#if data.isSuperAdmin}<th scope="col">Actions</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -186,13 +189,13 @@
 								{/if}
 							</td>
 							{#if data.isSuperAdmin}
-								<td class="text-right">
+								<td>
 									<span class="inline-flex items-center gap-1">
 										<Button variant="ghost" size="sm" onclick={() => openEdit(p)} aria-label="Edit price for {p.model}">
 											<Pencil size={ICON.sm} aria-hidden="true" />
 										</Button>
 										<Button variant="ghost" size="sm" onclick={() => askDelete(p)} loading={remove.pending && deleteTarget?.kind === p.kind && deleteTarget?.model === p.model} aria-label="Delete price for {p.model}">
-											<Trash2 size={ICON.sm} aria-hidden="true" class="text-danger" />
+											<Trash2 size={ICON.sm} aria-hidden="true" />
 										</Button>
 									</span>
 								</td>
@@ -211,8 +214,8 @@
 		{#if editing}
 			<input type="hidden" name="kind" value={editing.kind} />
 			<input type="hidden" name="model" value={editing.model} />
-			<Input id="price-kind" label="Kind" value={providerKindLabel(editing.kind)} disabled />
-			<Input id="price-model" label="Model" value={editing.model} disabled />
+			<Input id="price-kind" label="Kind" value={providerKindLabel(editing.kind)} readonly />
+			<Input id="price-model" label="Model" value={editing.model} readonly />
 		{:else}
 			<RadioGroup name="kind" label="Kind" options={kindOptions} bind:value={kind} />
 			<Input id="price-model" name="model" label="Model" required placeholder="gpt-4o-mini" bind:value={model} />

@@ -6,6 +6,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => {}), refreshAll: vi.
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import MemoryPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 const MEMORY = {
 	snapshots: [{ timestamp: '2026-09-21T10:00:00Z', heap_alloc: 3 * 1024 * 1024, heap_objects: 10, total_alloc: 4096, num_gc: 2, num_goroutine: 30 }],
@@ -38,7 +39,7 @@ describe('the profiler memory page', () => {
 
 	it('carries the profiler tabs with Memory marked', () => {
 		const { getByRole } = render(MemoryPage, props(ok(MEMORY)));
-		expect(getByRole('tab', { name: 'Memory' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Memory' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('resets through its own action, with the refresh beside it', () => {
@@ -50,5 +51,20 @@ describe('the profiler memory page', () => {
 	it('reports a reset on this tab', async () => {
 		const { container } = render(MemoryPage, props(ok(MEMORY), { form: 'reset', reset: true }));
 		await vi.waitFor(() => expect(container.textContent).toContain('Profiler reset.'));
+	});
+
+	// A later reset that got no answer takes the failure's message away and leaves the rest.
+	it('claims no reset once a failure lost its message', () => {
+		const { container } = render(MemoryPage, props(ok(MEMORY), { form: 'reset' }));
+		expect(container.textContent).not.toContain('Profiler reset.');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(MemoryPage, props(ok(MEMORY)));
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

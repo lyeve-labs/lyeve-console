@@ -1,15 +1,19 @@
 <script lang="ts">
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import Contrast from '@lucide/svelte/icons/contrast';
+	import Minus from '@lucide/svelte/icons/minus';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { ICON } from '#lib/icon.ts';
-	import { EXEMPT_ROLE, SUMMARY_FILL, type Action, type RuleMatrix } from './rules.svelte';
+	import { EXEMPT_ROLE, type Action, type RuleMatrix, type TriState } from './rules.svelte';
 
 	/**
-	 * A collapsed role's grant of one action, as a bar that is empty, half
-	 * full or full. The outline and the fill are both drawn in currentColor,
-	 * so the bar keeps its shape under forced colors, and the sentence beside
-	 * it says the same to a screen reader.
+	 * A collapsed role's grant of one action, as an icon and a word: None,
+	 * Some or All. The word carries the state, so it never depends on color,
+	 * and the sentence beside it says the whole of it to a screen reader.
 	 */
 	let { rules, role, action }: { rules: RuleMatrix; role: string; action: Action } = $props();
+
+	const WORD: Record<TriState, string> = { none: 'None', some: 'Some', all: 'All' };
 </script>
 
 {#if role === EXEMPT_ROLE}
@@ -19,16 +23,19 @@
 	</span>
 {:else}
 	{@const state = rules.summaryState(role, action)}
-	<svg
-		width="32"
-		height="8"
-		viewBox="0 0 32 8"
-		class="inline-block align-middle text-brand"
+	<span
+		class="inline-flex items-center gap-1 text-xs {state === 'none' ? 'text-muted' : 'text-fg'}"
 		aria-hidden="true"
 		data-summary={state}
 	>
-		<rect x="0.5" y="0.5" width="31" height="7" rx="3.5" fill="none" stroke="currentColor" />
-		<rect width={SUMMARY_FILL[state]} height="8" rx="4" fill="currentColor" data-fill />
-	</svg>
+		{#if state === 'all'}
+			<CircleCheck size={ICON.xs} class="shrink-0 text-brand" />
+		{:else if state === 'some'}
+			<Contrast size={ICON.xs} class="shrink-0 text-brand" />
+		{:else}
+			<Minus size={ICON.xs} class="shrink-0" />
+		{/if}
+		{WORD[state]}
+	</span>
 	<span class="sr-only">{rules.summaryText(role, action)}</span>
 {/if}

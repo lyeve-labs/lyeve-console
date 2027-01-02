@@ -64,28 +64,28 @@
 	const locked = $derived(new Set<SettingField>(read?.locked ?? []));
 	const isLocked = (field: SettingField) => locked.has(field);
 
-	// The controls start from what is stored and follow a save.
-	let mode = $state<HistoryMode>('off');
-	let schemas = $state<string[]>([]);
-	let daysLimit = $state<Limit>('none');
-	let keepDays = $state(30);
-	let versionsLimit = $state<Limit>('none');
-	let keepVersions = $state(50);
-	let activity = $state<'on' | 'off'>('on');
-	let activityLimit = $state<Limit>('none');
-	let activityDays = $state(90);
+	// The controls start from what is stored and follow a save. The server draws
+	// them from it too, so no box opens once the page has loaded. A box opens
+	// and shuts on a local transition, because a global one also plays as the
+	// page loads.
+	const stored = $derived(read?.settings);
+	let mode = $derived<HistoryMode>(stored?.history_mode ?? 'off');
+	let schemas = $derived<string[]>([...(stored?.schemas ?? [])]);
+	let daysLimit = $derived<Limit>(stored?.keep_days ? 'set' : 'none');
+	let versionsLimit = $derived<Limit>(stored?.keep_versions ? 'set' : 'none');
+	let activity = $derived<'on' | 'off'>(!stored || stored.activity_enabled ? 'on' : 'off');
+	let activityLimit = $derived<Limit>(stored?.activity_keep_days ? 'set' : 'none');
+	// A number outlives a save or a reload that stores no limit, so choosing the
+	// limit again offers it.
+	// svelte-ignore state_referenced_locally
+	const first = stored;
+	let keepDays = $state(first?.keep_days || 30);
+	let keepVersions = $state(first?.keep_versions || 50);
+	let activityDays = $state(first?.activity_keep_days || 90);
 	$effect(() => {
-		const s = read?.settings;
-		if (!s) return;
-		mode = s.history_mode;
-		schemas = [...s.schemas];
-		daysLimit = s.keep_days > 0 ? 'set' : 'none';
-		if (s.keep_days > 0) keepDays = s.keep_days;
-		versionsLimit = s.keep_versions > 0 ? 'set' : 'none';
-		if (s.keep_versions > 0) keepVersions = s.keep_versions;
-		activity = s.activity_enabled ? 'on' : 'off';
-		activityLimit = s.activity_keep_days > 0 ? 'set' : 'none';
-		if (s.activity_keep_days > 0) activityDays = s.activity_keep_days;
+		if (stored?.keep_days) keepDays = stored.keep_days;
+		if (stored?.keep_versions) keepVersions = stored.keep_versions;
+		if (stored?.activity_keep_days) activityDays = stored.activity_keep_days;
 	});
 
 	const typeOptions = $derived.by(() => {
@@ -166,9 +166,12 @@
 	const deleteLabel = $derived(typeOptions.find((t) => t.value === deleteSchema)?.label ?? deleteSchema);
 
 	const usage = $derived(data.usage.ok ? data.usage.value : null);
-	const saved = $derived(
-		usage && usage.logical_bytes > 0 ? Math.max(0, 1 - usage.stored_bytes / usage.logical_bytes) : null,
-	);
+	// Short versions can take more space than full copies, and the line then says so.
+	const againstCopies = $derived.by(() => {
+		if (!usage || usage.logical_bytes <= 0) return undefined;
+		const saved = 1 - usage.stored_bytes / usage.logical_bytes;
+		return `${formatPercent(Math.abs(saved))} ${saved < 0 ? 'more' : 'less'} than full copies`;
+	});
 </script>
 
 <PageShell
@@ -201,13 +204,13 @@
 							label="Keep versions for"
 							hint="A version is stored when an entry changes. A save that changes nothing stores none."
 							options={MODE_OPTIONS}
-							disabled={isLocked('history_mode')}
+							readonly={isLocked('history_mode')}
 							error={fields.history_mode}
 							bind:value={mode}
 						/>
 
 						{#if mode === 'selected'}
-							<div class="grid" transition:motion.collapse|global>
+							<div class="grid" transition:motion.collapse>
 								<div class="min-h-0">
 									{#if !data.schemas.ok}
 										<GateNotice
@@ -237,11 +240,11 @@
 									id="keep-days-limit"
 									label="Keep each version for"
 									options={DAYS_OPTIONS}
-									disabled={isLocked('keep_days')}
+									readonly={isLocked('keep_days')}
 									bind:value={daysLimit}
 								/>
 								{#if daysLimit === 'set'}
-									<div class="grid" transition:motion.collapse|global>
+									<div class="grid" transition:motion.collapse>
 										<div class="min-h-0">
 											<NumberInput
 												id="keep-days"
@@ -262,11 +265,11 @@
 									id="keep-versions-limit"
 									label="Keep at most, per entry"
 									options={VERSIONS_OPTIONS}
-									disabled={isLocked('keep_versions')}
+									readonly={isLocked('keep_versions')}
 									bind:value={versionsLimit}
 								/>
 								{#if versionsLimit === 'set'}
-									<div class="grid" transition:motion.collapse|global>
+									<div class="grid" transition:motion.collapse>
 										<div class="min-h-0">
 											<NumberInput
 												id="keep-versions"
@@ -306,7 +309,7 @@
 							label="Record who changed which entry"
 							hint="Activity is separate from history and can stay on while history is off."
 							options={ACTIVITY_OPTIONS}
-							disabled={isLocked('activity_enabled')}
+							readonly={isLocked('activity_enabled')}
 							error={fields.activity_enabled}
 							bind:value={activity}
 						/>
@@ -315,11 +318,11 @@
 								id="activity-keep-limit"
 								label="Keep activity for"
 								options={DAYS_OPTIONS}
-								disabled={isLocked('activity_keep_days')}
+								readonly={isLocked('activity_keep_days')}
 								bind:value={activityLimit}
 							/>
 							{#if activityLimit === 'set'}
-								<div class="grid" transition:motion.collapse|global>
+								<div class="grid" transition:motion.collapse>
 									<div class="min-h-0">
 										<NumberInput
 											id="activity-keep-days"
@@ -366,7 +369,7 @@
 					<Stat
 						label="Stored"
 						value={formatBytes(usage.stored_bytes)}
-						sub={saved === null ? undefined : `${formatPercent(saved)} less than full copies`}
+						sub={againstCopies}
 					/>
 					<Stat label="As full copies" value={formatBytes(usage.logical_bytes)} sub="Size if every version were stored in full" />
 					<Stat

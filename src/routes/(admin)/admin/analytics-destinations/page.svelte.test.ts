@@ -6,6 +6,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/analytics-destinations') } }));
 
 import DestinationsPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 
 afterEach(cleanup);
 
@@ -87,6 +88,14 @@ describe('analytics destinations', () => {
 		setup();
 		await fireEvent.click(screen.getByRole('button', { name: 'Edit Product' }));
 		expect(screen.getByText(/such as a timeout set through the API, to its default/)).toBeTruthy();
+	});
+
+	it('shows the type of a saved destination read-only, and posts it as it is', async () => {
+		setup();
+		await fireEvent.click(screen.getByRole('button', { name: 'Edit Product' }));
+		expectFixedValue(document.querySelector('#destination-type'), 'Google Analytics 4');
+		const form = document.querySelector('#destination-form') as HTMLFormElement;
+		expect(new FormData(form).getAll('type')).toEqual(['ga4']);
 	});
 
 	it('keeps a stored retry policy editable after a lapse, so it can go back to one attempt', async () => {

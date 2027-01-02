@@ -14,6 +14,10 @@ declare module '@lyeve-labs/client' {
 	interface Schema {
 		/** The published entries are served without a credential, on routes a CDN may cache. */
 		public_delivery?: boolean;
+		/** Each entry records the account that owns it. */
+		with_owner?: boolean;
+		/** Each entry records the organization its owner was in. The engine refuses it without `with_owner`. */
+		with_organization?: boolean;
 	}
 	interface SchemaField {
 		/** Never served on the public delivery routes. A system field cannot carry it. */
@@ -30,6 +34,8 @@ declare module '@lyeve-labs/client' {
 		fields?: SchemaField[];
 		/** The json field holds a list of those objects rather than one. */
 		repeatable?: boolean;
+		/** The rules a value is held to, such as the moves between a field's options. */
+		validation?: { rule: string; params?: Record<string, unknown>; message?: string }[];
 	}
 	interface Schema {
 		/** Indexes over two or more fields of the content type. */
@@ -220,7 +226,8 @@ function nestedProblems(f: SchemaField, fieldId: string, at: string, named: stri
 /**
  * The problems of the indexes over several fields. Each names two to
  * MAX_INDEX_FIELDS fields of the content type that keep a column an index
- * can key, and no two name the same fields in the same order.
+ * can key, and no two name the same fields in the same order. An index that
+ * is not unique may also name a timestamp the content type keeps.
  */
 function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 	const seen = new Set<string>();
@@ -229,6 +236,11 @@ function indexProblems(s: Schema, out: Problem[], renaming: Renaming | null) {
 		if (ix.fields.length < 2) return push('Choose at least two fields.');
 		if (ix.fields.length > MAX_INDEX_FIELDS) return push(`Choose at most ${MAX_INDEX_FIELDS} fields.`);
 		for (const name of ix.fields) {
+			if (name === 'created_at' || name === 'updated_at') {
+				if (!s[`with_${name}`]) return push(`This content type does not keep ${name}. Turn it on in Table settings, or remove it from the index.`);
+				if (ix.unique) return push(`A unique index cannot include ${name}, which the engine sets on every entry. Remove it, or clear Unique.`);
+				continue;
+			}
 			const f = named(s, name, renaming);
 			if (!f) return push(`${name} is not a field of this content type. Remove it from the index.`);
 			if (f.field_type === 'json' || f.field_type === 'rich_text') {
@@ -695,10 +707,15 @@ export interface Change {
 	systemDrops: string[];
 }
 
+/** The column that holds each entry's owner. */
+export const OWNER_COLUMN = '_owner';
+
 const SYSTEM_FLAGS: [keyof Schema, string][] = [
 	['with_created_at', 'created_at'],
 	['with_updated_at', 'updated_at'],
 	['with_soft_delete', 'deleted_at'],
+	['with_owner', OWNER_COLUMN],
+	['with_organization', '_org'],
 ];
 
 /**

@@ -56,6 +56,12 @@ function loadEvent(body: unknown, search = '', roles = ['super_admin']) {
 
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, void>;
 
+/** The reads of one job a load made, beside its reads of the list. */
+function jobReads(event: unknown): string[] {
+	const { calls } = (event as { asked: ReturnType<typeof vi.fn> }).asked.mock;
+	return calls.map(([url]) => String(url)).filter((url) => url.includes('/api/admin/jobs/'));
+}
+
 /*
  * The list asks for a bounded window. Neither shape this endpoint answers with
  * carries a row count, so there is no total to state and a numbered pager
@@ -69,6 +75,13 @@ describe('admin/jobs/+page.server.ts load', () => {
 
 		expect(seen[0]).toContain('limit=');
 		expect(seen[0]).toContain('offset=0');
+	});
+
+	it('passes on whether paid alert channels are licensed, and null when the plugin does not say', async () => {
+		const licensed = async (body: unknown) => ((await load(loadEvent(body).event)) as Loaded).alertsLicensed;
+		expect(await licensed({ jobs: [], alerts_licensed: false })).toBe(false);
+		expect(await licensed({ jobs: [], alerts_licensed: true })).toBe(true);
+		expect(await licensed([])).toBeNull();
 	});
 
 	it('sends the search and the status to the engine and back to the page', async () => {
@@ -202,7 +215,7 @@ describe('admin/jobs/+page.server.ts load when the list cannot be read', () => {
 		const event = failing(() => json({ error: 'down' }, 503), '?edit=j9');
 		const editing = (await load(event)) as Loaded;
 		expect(editing.openJob).toBeNull();
-		expect((event as { asked: ReturnType<typeof vi.fn> }).asked).toHaveBeenCalledTimes(1);
+		expect(jobReads(event)).toEqual([]);
 	});
 
 	it('keeps the window the request named', async () => {
@@ -247,7 +260,7 @@ describe('admin/jobs/+page.server.ts load opens the drawer from the address', ()
 		const event = routed('?edit=j1', null);
 		const result = (await load(event)) as Loaded;
 		expect(result.openJob?.id).toBe('j1');
-		expect((event as { asked: ReturnType<typeof vi.fn> }).asked).toHaveBeenCalledTimes(1);
+		expect(jobReads(event)).toEqual([]);
 	});
 
 	it('reads a job off the page on its own', async () => {

@@ -12,6 +12,25 @@ export function streamOf(...frames: string[]): ReadableStream<Uint8Array> {
 	});
 }
 
+/** An answer whose events arrive one send at a time, as the engine writes them. */
+export function liveAnswer() {
+	let controller!: ReadableStreamDefaultController<Uint8Array>;
+	const stream = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+	/** Waits until the session has read what was sent. */
+	const read = () => new Promise((resolve) => setTimeout(resolve));
+	return {
+		answer: () => new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+		send: (...frames: string[]) => {
+			controller.enqueue(new TextEncoder().encode(frames.join('')));
+			return read();
+		},
+		end: () => controller.close(),
+		/** Ends the body the way a lost connection or an abort does. */
+		fail: () => controller.error(new DOMException('aborted', 'AbortError')),
+		read,
+	};
+}
+
 export interface Sent {
 	url: string;
 	body: Record<string, unknown>;

@@ -7,6 +7,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import GraphqlLab from './+page.svelte';
 import type { LabResult } from '#lib/api/labs.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -57,5 +58,14 @@ describe('GraphQL', () => {
 	it('keeps the no-sandbox warning', () => {
 		const { container } = render(GraphqlLab, { props: props() });
 		expect(said(container)).toContain('a write changes data and a delete removes it');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(GraphqlLab, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

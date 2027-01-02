@@ -26,6 +26,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 
 import Page from './+page.svelte';
 import { SAID, type Connection, type ConnectionRequest } from '#lib/api/connected-editors.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -147,14 +148,14 @@ describe('the list', () => {
 describe('the strip', () => {
 	it('carries the strip with Connections marked for an owner, and no settings', () => {
 		render(Page, { props: props() });
-		const tab = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Connections');
-		expect(tab?.getAttribute('aria-selected')).toBe('true');
+		const tab = [...document.querySelectorAll('a[data-tab]')].find((t) => t.textContent?.trim() === 'Connections');
+		expect(tab?.getAttribute('aria-current')).toBe('page');
 		expect(said()).not.toContain('Writes a minute for each connection');
 	});
 
 	it('draws no strip for a person below owner, who has this page alone', () => {
 		render(Page, { props: props({ owner: false }) });
-		expect(document.querySelector('[role="tablist"]')).toBeNull();
+		expect(document.querySelector('a[data-tab]')).toBeNull();
 	});
 });
 
@@ -431,7 +432,11 @@ describe('the approve drawer', () => {
 		expect(password.value).toBe('');
 	});
 
-	it('reloads the list when someone else decided the request first', async () => {
+	it.each([
+		['reloads the list', true, 1],
+		['keeps the drawer, while the page is not served,', false, 0],
+	])('%s when someone else decided the request first', async (_what, served, reloads) => {
+		pageServed(served);
 		const { refreshAll } = await import('$app/navigation');
 		vi.mocked(refreshAll).mockClear();
 		render(Page, { props: props({}, { drawer: { code: 'K7F3-A2M9', request: REQUEST } }) });
@@ -440,7 +445,8 @@ describe('the approve drawer', () => {
 			o: unknown,
 		) => Promise<void>;
 		await done({ result: { type: 'failure', status: 409, data: { drawer: { code: 'K7F3-A2M9', decided: true } } }, update: async () => {} });
-		expect(refreshAll).toHaveBeenCalledTimes(1);
+		expect(refreshAll).toHaveBeenCalledTimes(reloads);
+		vi.unstubAllGlobals();
 	});
 
 	it('does not draw an answer over a code it did not answer', async () => {
@@ -532,5 +538,35 @@ describe('decisions', () => {
 		render(Page, { props: props({}, { declined: true }) });
 		await frames();
 		expect(said()).toContain('Request declined.');
+	});
+});
+
+describe('a code being read on a reload that finds the plugin refusing', () => {
+	const refused = () => props({ gate: { state: 'absent' }, connections: [] });
+
+	it('keeps the drawer and the typed code', async () => {
+		const { rerender } = render(Page, { props: props({ openApprove: true }) });
+		for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+		const code = () => document.getElementById('connected-editors-code') as HTMLInputElement | null;
+		await fireEvent.input(code()!, { target: { value: 'K7F3' } });
+		await rerender(refused());
+		expect(code()?.value).toBe('K7F3');
+		await fireEvent.input(code()!, { target: { value: '' } });
+		expect(code(), 'clearing the field closes nothing').not.toBeNull();
+	});
+
+	it('keeps the drawer on a page that opened refused and was served since', async () => {
+		const { rerender, getByRole } = render(Page, { props: refused() });
+		await rerender(props());
+		await fireEvent.click(getByRole('link', { name: 'Approve connection' }));
+		const code = () => document.getElementById('connected-editors-code') as HTMLInputElement | null;
+		await fireEvent.input(code()!, { target: { value: 'K7F3' } });
+		await rerender(refused());
+		expect(code()?.value).toBe('K7F3');
+	});
+
+	it('draws no drawer on a page that opens refused', () => {
+		render(Page, { props: props({ openApprove: true, gate: { state: 'absent' }, connections: [] }) });
+		expect(document.getElementById('connected-editors-code')).toBeNull();
 	});
 });

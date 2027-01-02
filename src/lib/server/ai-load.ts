@@ -88,7 +88,7 @@ const ROLE_TEXT: Record<AiWriteRole, string> = {
  * the engine's own sentence only where `actionError` would relay it. `lowest`
  * is the lowest role the route admits, which a role refusal names.
  */
-export function aiActionError(err: unknown, fallback: string, lowest: AiWriteRole = 'admin'): string {
+export function aiActionError(err: unknown, fallback: string, lowest: AiWriteRole = 'admin', unconfirmed?: string): string {
 	if (err instanceof ApiError) {
 		if (aiBudgetSpent(err)) return AI_BUDGET_TEXT;
 		const refused = refusalOf(err);
@@ -105,5 +105,5 @@ export function aiActionError(err: unknown, fallback: string, lowest: AiWriteRol
 		if (noProvider(err)) return 'No AI provider is enabled. A super admin can add or enable one under AI providers.';
 		if (err.status === 409) return 'No configured provider supports this operation.';
 	}
-	return actionError(err, fallback);
+	return actionError(err, fallback, unconfirmed);
 }

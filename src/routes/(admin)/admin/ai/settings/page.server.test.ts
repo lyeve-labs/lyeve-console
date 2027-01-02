@@ -98,7 +98,7 @@ describe('admin/ai/settings actions', () => {
 		expect(out).toMatchObject({ status: 400, data: { scope: 'switch' } });
 		expect(JSON.stringify(out)).not.toContain('pq:');
 		const gone = actionEvent({ '/api/admin/ai/settings': () => Promise.reject(new TypeError('fetch failed')) }, formOf({ enabled: 'false' }), { path });
-		expect(await actions.save(gone.event)).toMatchObject({ status: 400, data: { error: 'Could not save the setting. Try again.' } });
+		expect(await actions.save(gone.event)).toMatchObject({ status: 400, data: { error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('names no raw text when the retention save meets an outage', async () => {
@@ -107,7 +107,7 @@ describe('admin/ai/settings actions', () => {
 		expect(out).toMatchObject({ status: 503, data: { scope: 'config' } });
 		expect(JSON.stringify(out)).not.toContain('pq:');
 		const gone = actionEvent({ '/api/admin/config': () => Promise.reject(new TypeError('fetch failed')) }, formOf({ key: 'ai_transcript_retention', value: '48h' }), { path });
-		expect(await actions.config(gone.event)).toMatchObject({ status: 500, data: { error: 'Could not save the setting. Try again.' } });
+		expect(await actions.config(gone.event)).toMatchObject({ status: 500, data: { error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('reads a save the engine refuses whole, which answers 409 with no error field', async () => {
@@ -123,12 +123,22 @@ describe('admin/ai/settings actions', () => {
 	});
 
 	it('writes the retention window through the configuration route and refuses a bad duration', async () => {
-		const ok = actionEvent({ '/api/admin/config': () => json({ saved: [] }) }, formOf({ key: 'ai_transcript_retention', value: '168h' }), { path });
-		expect(await actions.config(ok.event)).toEqual({ scope: 'config', key: 'ai_transcript_retention', success: true });
+		const ok = actionEvent({ '/api/admin/config': () => json({ saved: [{ key: 'AI_TRANSCRIPT_RETENTION', value: '168h' }] }) }, formOf({ key: 'ai_transcript_retention', value: '168h' }), { path });
+		expect(await actions.config(ok.event)).toEqual({ scope: 'config', key: 'ai_transcript_retention', success: true, value: '168h' });
 		expect(sentBody(ok.calls, '/api/admin/config')).toEqual({ values: { ai_transcript_retention: '168h' } });
 
 		const bad = actionEvent({}, formOf({ key: 'ai_transcript_retention', value: 'a week' }), { path });
 		expect(await actions.config(bad.event)).toMatchObject({ status: 400, data: { error: expect.stringContaining('720h') } });
+
+		for (const value of ['0h', '30m', '59.9m', '3599s', '0.5h']) {
+			const short = actionEvent({}, formOf({ key: 'ai_transcript_retention', value }), { path });
+			expect(await actions.config(short.event), value).toMatchObject({ status: 400, data: { error: 'Enter at least 1h, such as 720h.' } });
+			expect(short.calls.map((c) => c.url), value).not.toContain('/api/admin/config');
+		}
+		for (const value of ['1h', '60m', '3600s']) {
+			const least = actionEvent({ '/api/admin/config': () => json({ saved: [{ key: 'AI_TRANSCRIPT_RETENTION', value }] }) }, formOf({ key: 'ai_transcript_retention', value }), { path });
+			expect(await actions.config(least.event), value).toMatchObject({ success: true, value });
+		}
 
 		const other = actionEvent({}, formOf({ key: 'jwt_secret', value: 'x' }), { path });
 		expect(await actions.config(other.event)).toMatchObject({ status: 400 });

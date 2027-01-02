@@ -56,7 +56,6 @@
 		<div class="grid gap-4 sm:grid-cols-3">
 			<Stat
 				size="sm"
-				mono
 				label="Callers at their limit"
 				value={data.status.ok ? formatCount(spent.length) : '?'}
 				tone={spent.length > 0 ? 'warn' : 'neutral'}

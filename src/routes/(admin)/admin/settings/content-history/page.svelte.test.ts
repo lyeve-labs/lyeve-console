@@ -6,6 +6,8 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/settings/content-history') } }));
 
 import Page from './+page.svelte';
+import { expectReadOnlyChoice } from '#lib/read-only.test-support.ts';
+import { playMotion, watchTransitions } from '#lib/transitions.test-support.ts';
 
 afterEach(cleanup);
 
@@ -37,6 +39,7 @@ function props({
 	env = { history: 'console', activity: 'console' },
 	readsOlder = false,
 	gate = null as unknown,
+	storedBytes = 16384,
 	form = null as unknown,
 } = {}) {
 	return {
@@ -49,7 +52,7 @@ function props({
 				value: {
 					commits: 120,
 					objects: 300,
-					stored_bytes: 16384,
+					stored_bytes: storedBytes,
 					logical_bytes: 65536,
 					legacy_rows: 40,
 					legacy_bytes: 2048,
@@ -103,6 +106,36 @@ describe('content history settings', () => {
 		expect(hidden(container, 'activity_keep_days')).toEqual([]);
 	});
 
+	it.each([
+		['keep-days', 'A number of days', 'keep_days'],
+		['keep-versions', 'A number of versions', 'keep_versions'],
+		['activity-keep', 'A number of days', 'activity_keep_days'],
+	])('offers the number of %s again after a reload that stores no limit', async (id, limit, name) => {
+		const none = { ...SETTINGS, keep_days: 0, keep_versions: 0, activity_keep_days: 0 };
+		const { container, rerender } = render(Page, { props: props({ settings: { ...none, [name]: 45 } }) });
+		await rerender(props({ settings: { ...none } }));
+		await fireEvent.click(within(segment(container, `${id}-limit`)).getByRole('radio', { name: limit }));
+		expect(hidden(container, name)).toEqual(['45']);
+	});
+
+	it('offers a typed number again after a reload', async () => {
+		const { container, rerender } = render(Page, { props: props() });
+		const choose = () => fireEvent.click(within(segment(container, 'keep-days-limit')).getByRole('radio', { name: 'A number of days' }));
+		await choose();
+		await fireEvent.input(container.querySelector('#keep-days') as HTMLInputElement, { target: { value: '45' } });
+		await fireEvent.change(container.querySelector('#keep-days') as HTMLInputElement, { target: { value: '45' } });
+		await rerender(props({ settings: { ...SETTINGS } }));
+		await choose();
+		expect(hidden(container, 'keep_days')).toEqual(['45']);
+	});
+
+	it('takes the number a save stored', async () => {
+		const { container, rerender } = render(Page, { props: props({ settings: { ...SETTINGS, keep_days: 14 } }) });
+		await rerender(props({ settings: { ...SETTINGS, keep_days: 60 } }));
+		expect((container.querySelector('#keep-days') as HTMLInputElement).value).toBe('60');
+		expect(hidden(container, 'keep_days')).toEqual([]);
+	});
+
 	it('sends the stored types along when the reader switches to Selected types', async () => {
 		const { container } = render(Page, { props: props({ settings: { ...SETTINGS, history_mode: 'all' } }) });
 		expect(screen.queryByLabelText('Articles')).toBeNull();
@@ -146,6 +179,43 @@ describe('content history settings', () => {
 		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
 	});
 
+	it('keeps every locked choice readable by keyboard and posts none of them', async () => {
+		const { container } = render(Page, {
+			props: props({ locked: ['history_mode', 'schemas', 'keep_days', 'keep_versions', 'activity_enabled', 'activity_keep_days'] }),
+		});
+		for (const id of ['history-mode', 'keep-days-limit', 'keep-versions-limit', 'activity-enabled', 'activity-keep-limit']) {
+			await expectReadOnlyChoice(segment(container, id));
+		}
+		for (const name of FIELDS) expect(hidden(container, name), name).toEqual([]);
+	});
+
+	it('draws the lock banner standing as the page loads, so the form under it holds still', async () => {
+		const stop = playMotion();
+		const motion = watchTransitions();
+		try {
+			const { container } = render(Page, { props: props({ locked: ['history_mode'], env: { history: 'off', activity: 'console' } }), intro: false });
+			expect(said(container)).toContain('CONTENT_HISTORY=off');
+			await new Promise((done) => setTimeout(done, 50));
+			expect(motion.entered).toEqual([]);
+		} finally {
+			motion.stop();
+			stop();
+		}
+	});
+
+	it('draws the box of a stored limit open at once, and eases one open that the reader asks for', async () => {
+		const motion = watchTransitions();
+		try {
+			const { container } = render(Page, { props: props({ settings: { ...SETTINGS, activity_keep_days: 60 }, readsOlder: true }) });
+			for (const label of ['Content types that keep history', 'Versions', 'Days']) expect(said(container)).toContain(label);
+			expect(motion.entered).toEqual([]);
+			await fireEvent.click(within(segment(container, 'keep-days-limit')).getByRole('radio', { name: 'A number of days' }));
+			expect(motion.entered.filter((el) => el.querySelector('#keep-days'))).toHaveLength(1);
+		} finally {
+			motion.stop();
+		}
+	});
+
 	it('shows no lock banner when the tenant decides everything', () => {
 		const { container } = render(Page, { props: props() });
 		expect(said(container)).not.toContain("Environment variables set these");
@@ -166,6 +236,13 @@ describe('content history settings', () => {
 		expect(said(usage)).toContain('64.0 KB');
 		expect(said(usage)).toContain('75.0% less than full copies');
 		expect(said(usage)).toContain('120');
+	});
+
+	it('says how much more space versions take when they are larger than full copies', () => {
+		const { container } = render(Page, { props: props({ storedBytes: 98304 }) });
+		const usage = container.querySelector('[data-testid="history-usage"]') as HTMLElement;
+		expect(said(usage)).toContain('50.0% more than full copies');
+		expect(said(usage)).not.toContain('less than full copies');
 	});
 
 	it('says an older engine does not keep the settings, instead of failing', () => {

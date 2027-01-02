@@ -72,7 +72,7 @@ beforeEach(() => {
 	});
 	api.readStats.mockResolvedValue({ hits: 1, misses: 1, sets: 0, deletes: 0, flushes: 0, evictions: 0, entries: 1, max_size: 0 });
 	api.listProviders.mockResolvedValue({
-		data: [{ name: 'memory-0', kind: 'memory', priority: 0, enabled: true }],
+		data: [{ name: 'memory-0', kind: 'memory', priority: 0, active: true }],
 		total_count: 1,
 		licensed: false,
 		inactive: [{ name: 'redis-1', kind: 'redis', priority: 1, reason: 'provider_limit' }],
@@ -147,6 +147,6 @@ describe('cache circuit reset', () => {
 		api.resetCircuit.mockRejectedValue(new TypeError('fetch failed'));
 		const out = (await actions.resetCircuit(formEvent({ name: 'redis-1' }))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not reset the circuit. Try again.');
+		expect(out.data.error).toBe('Check whether the circuit was reset, then try again.');
 	});
 });

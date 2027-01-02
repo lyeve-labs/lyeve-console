@@ -1,18 +1,20 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { actionError, actionFailure, readOnlyFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import {
 	createProvider,
 	deleteProvider,
 	providerBodyFrom,
+	readHealth,
 	updateProvider,
 	listProviders,
 	testMessage,
 	testPassed,
 	testProvider,
+	type ProviderHealth,
 	type StorageProvider,
 } from '#lib/api/storage.ts';
 import { type Gate, GATE_OK, gateOf } from '#lib/api/gate.ts';
@@ -27,17 +29,26 @@ export const load: PageServerLoad = async (event) => {
 
 	const client = authedClient(event);
 	let providers: StorageProvider[] = [];
+	let health: ProviderHealth[] | null = null;
+	let region = '';
+	let tenant: string | null = null;
 	// The shell says why the page is unavailable while its plugin does not run.
 	let gate: Gate = notRunning(plugins, PLUGIN.storage) ? { state: 'absent' } : GATE_OK;
 	if (gate.state === 'ok') {
 		try {
-			providers = rowsOf(await listProviders(client));
+			// The list still shows without the health report, and the page says
+			// the report is missing.
+			const [list, report] = await Promise.all([listProviders(client), readHealth(client).catch(() => null)]);
+			providers = rowsOf(list);
+			health = report?.providers ?? null;
+			region = report?.region ?? '';
+			tenant = report?.tenant ?? null;
 		} catch (err) {
 			gate = gateOf(err, 'Could not load storage providers.');
 		}
 	}
 
-	return { providers, gate, canConfigure };
+	return { providers, health, region, tenant, gate, canConfigure };
 };
 
 export const actions: Actions = {
@@ -56,7 +67,7 @@ export const actions: Actions = {
 			}
 			return { tested: id };
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not test the provider. Try again.');
+			const failed = readOnlyFailure(err, 'Could not test the provider. Try again.');
 			return fail(failed.status, failed.data);
 		}
 	},

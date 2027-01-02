@@ -72,6 +72,7 @@ beforeEach(() => {
 		return { id: 'u1', roles: authz.roles };
 	});
 	api.listEntries.mockResolvedValue({ data: [], total_count: 0 });
+	api.listRules.mockResolvedValue({ data: [] });
 });
 
 describe('cache stored load', () => {
@@ -87,6 +88,27 @@ describe('cache stored load', () => {
 		const event = loadEvent(['super_admin']) as unknown as { url: URL };
 		event.url = new URL('http://admin/admin/observability/cache/stored?offset=100');
 		await expect(load(event as never)).rejects.toMatchObject({ status: 307 });
+	});
+
+	it("offers a tenant admin the tags of the tenant's own rules, once each", async () => {
+		api.listRules.mockResolvedValue({ data: [{ tags: ['posts', 'authors'] }, { tags: ['posts'] }, { tags: null }] });
+		const result = (await load(loadEvent(['admin']))) as Loaded;
+		expect(result.tags).toEqual(['authors', 'posts']);
+		expect(result.tagsGate).toBeNull();
+	});
+
+	it('says the tags could not be read rather than that there are none', async () => {
+		api.listRules.mockRejectedValue(new ApiError(503, 'down', {}));
+		const result = (await load(loadEvent(['admin']))) as Loaded;
+		expect(result.tags).toEqual([]);
+		expect(result.tagsGate).toEqual({ state: 'unavailable' });
+	});
+
+	it('offers a super admin the tags of the listed entries', async () => {
+		api.listEntries.mockResolvedValue({ data: [{ key: 'k', tags: ['rc:all:tenant:acme'] }], total_count: 1 });
+		const result = (await load(loadEvent(['super_admin']))) as Loaded;
+		expect(result.tags).toEqual(['rc:all:tenant:acme']);
+		expect(api.listRules).not.toHaveBeenCalled();
 	});
 
 	// The stored keys describe every tenant, so a tenant admin's page never
@@ -143,23 +165,30 @@ describe('cache flush', () => {
 		expect(api.flushAll).toHaveBeenCalled();
 	});
 
-	it('flushes one tag for a super admin', async () => {
-		authz.roles = ['super_admin'];
-		api.flushTag.mockResolvedValue(undefined);
+	it.each(['admin', 'super_admin'])("flushes a rule's tag for %s through the purge", async (role) => {
+		authz.roles = [role];
+		api.purgeResponses.mockResolvedValue(3);
 		expect(await actions.flush(formEvent({ tag: 'posts' }))).toEqual({ flushed: 'posts' });
-		expect(api.flushTag).toHaveBeenCalledWith(expect.anything(), 'posts');
+		expect(api.purgeResponses).toHaveBeenCalledWith(expect.anything(), 'posts');
+		expect(api.flushTag).not.toHaveBeenCalled();
 	});
 
-	// A tag other than a tenant tag is flushed from every tenant's entries.
-	it('refuses a tag flush from a tenant admin', async () => {
-		await expect(actions.flush(formEvent({ tag: 'posts' }))).rejects.toThrow('403');
-		expect(api.flushTag).not.toHaveBeenCalled();
+	it('flushes a stored tag as it is filed', async () => {
+		authz.roles = ['super_admin'];
+		const tag = 'rc:tag:posts:tenant:acme';
+		api.flushTag.mockResolvedValue(undefined);
+		expect(await actions.flush(formEvent({ tag }))).toEqual({ flushed: tag });
+		expect(api.flushTag).toHaveBeenCalledWith(expect.anything(), tag);
+		expect(api.purgeResponses).not.toHaveBeenCalled();
 	});
 
 	it('refuses a role the plugin does not admit', async () => {
 		authz.roles = ['editor'];
 		await expect(actions.flush(formEvent({}))).rejects.toThrow('403');
+		await expect(actions.flush(formEvent({ tag: 'posts' }))).rejects.toThrow('403');
 		expect(api.flushAll).not.toHaveBeenCalled();
+		expect(api.flushTag).not.toHaveBeenCalled();
+		expect(api.purgeResponses).not.toHaveBeenCalled();
 	});
 
 	it("relays the plugin's refusal", async () => {
@@ -174,6 +203,6 @@ describe('cache flush', () => {
 		api.flushAll.mockRejectedValue(new ApiError(503, 'down', {}));
 		const out = (await actions.flush(formEvent({}))) as { status: number; data: { error: string } };
 		expect(out.status).toBe(400);
-		expect(out.data.error).toBe('Could not flush the cache. Try again.');
+		expect(out.data.error).toBe('Check whether the cache was flushed, then try again.');
 	});
 });

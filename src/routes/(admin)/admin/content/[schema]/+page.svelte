@@ -6,6 +6,7 @@
 		Badge,
 		Breadcrumb,
 		Button,
+		Calendar,
 		Checkbox,
 		DatePicker,
 		DateTimePicker,
@@ -20,6 +21,7 @@
 		SegmentedControl,
 		Select,
 		Table,
+		calendarRange,
 		confirm,
 		motion,
 		toast,
@@ -32,10 +34,12 @@
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import { confirmed } from '#lib/forms.svelte.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import { pageNumber, pageOffset } from '#lib/api/list.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import EntryBoard from '#lib/components/content/EntryBoard.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -47,11 +51,13 @@
 	import X from '@lucide/svelte/icons/x';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import FieldCell from '#lib/components/FieldCell.svelte';
-	import { ENTRY_ID, ENTRY_ID_REFUSED, entryTitle, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
+	import { ENTRY_ID, ENTRY_ID_REFUSED, entryTitle, fieldPhrase, humanizeFieldName, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { SEARCH_DELAY, liveFilter } from '#lib/live-filter.svelte.ts';
 	import { hides, may } from '#lib/utils/content-access.ts';
+	import { datetimeInput, dayOf } from '#lib/utils/content-form.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import {
 		FAMILY_OPS,
 		columnChoices,
@@ -60,6 +66,7 @@
 		forgetView,
 		hasViewParam,
 		isListOp,
+		layoutFields,
 		listPath,
 		rememberView,
 		sortKeys,
@@ -71,6 +78,7 @@
 		type Condition,
 		type FilterKey,
 		type FilterOp,
+		type Layout,
 		type Match,
 		type View,
 	} from '#lib/utils/entry-view.ts';
@@ -108,7 +116,7 @@
 	 * labeled once.
 	 */
 	let schemaOptions = $derived(
-		(data.schemas.ok ? data.schemas.value : []).map((s: Schema) => ({
+		(data.schemas.ok ? data.schemas.value : []).filter((s: Schema) => s.name !== data.activeSchema).map((s: Schema) => ({
 			value: s.name,
 			label: s.display_name && s.display_name !== s.name ? `${s.display_name} (${s.name})` : s.name,
 		})),
@@ -344,9 +352,114 @@
 	 * never swaps the remembered view in for it: a person who clears the
 	 * filters gets the list without them, not the saved ones back.
 	 */
-	function viewHref(next: View, { q = data.q, offset = 0 }: { q?: string; offset?: number } = {}): string {
-		return `${path}${viewQuery(next, data.schemaDef, { explicit: true, q, offset })}`;
+	function viewHref(
+		next: View,
+		{ q = data.q, offset = 0, month = data.month }: { q?: string; offset?: number; month?: string | null } = {},
+	): string {
+		return `${path}${viewQuery(next, data.schemaDef, { explicit: true, q, offset, month })}`;
 	}
+
+	// The layouts besides the table, each offered with the first field it can
+	// arrange the entries by. A type with no such field does not offer it.
+	const boardFields = $derived(layoutFields(data.schemaDef, 'board'));
+	const dateFields = $derived(layoutFields(data.schemaDef, 'calendar'));
+	const layout = $derived(view.layout);
+	const layoutField = $derived(userFields.find((f) => f.name === layout?.field));
+	const layoutOptions = $derived([
+		{ value: 'table', label: 'Table', href: viewHref({ ...view, layout: undefined }) },
+		...(boardFields.length > 0 ? [layoutOption('board', 'Board', boardFields)] : []),
+		...(dateFields.length > 0 ? [layoutOption('calendar', 'Calendar', dateFields)] : []),
+	]);
+	const fieldChoices = $derived(layout ? (layout.kind === 'board' ? boardFields : dateFields) : []);
+
+	function layoutOption(kind: Layout['kind'], label: string, fields: SchemaField[]) {
+		return { value: kind, label, href: viewHref({ ...view, layout: { kind, field: fields[0].name } }) };
+	}
+
+	/** Arranges the entries by another field of the content type. */
+	function arrangeBy(field: string) {
+		if (layout) void goto(viewHref({ ...view, layout: { ...layout, field } }), { reset: false });
+	}
+
+	// The calendar draws the month whose entries are loaded, so a month never
+	// looks empty while its entries are on their way or after they failed.
+	let turnFailed = $state(false);
+	let calendarBox = $state<HTMLElement>();
+	// A navigation that fails never clears `navigating`.
+	const turning = $derived(
+		layout?.kind === 'calendar' && !turnFailed && !!navigating.to && navigating.to.route.id === navigating.from?.route.id,
+	);
+
+	async function openMonth(month: string, replace = false) {
+		const inGrid = () => !!document.activeElement?.closest('[role="grid"]');
+		const byKey = inGrid();
+		turnFailed = false;
+		try {
+			await goto(viewHref(view, { month }), { ...(replace ? { replace } : {}), reset: false });
+		} catch {
+			turnFailed = true;
+			return;
+		}
+		// The arrow keys asked for a day of a month that was not drawn yet. The
+		// calendar keeps that day as its one tab stop.
+		await tick();
+		// A link inside the day it left is gone, and the focus with it.
+		if (byKey && (inGrid() || document.activeElement === document.body)) calendarBox?.querySelector<HTMLElement>('[data-day][tabindex="0"]')?.focus();
+	}
+
+	// A datetime falls on a day of the reader's zone, which only the browser
+	// knows, so those entries are placed once the page is in it. The grid keeps
+	// its size, and a date has no zone and is placed from the start.
+	let inBrowser = $state(false);
+	$effect(() => {
+		inBrowser = true;
+	});
+	const placed = $derived(inBrowser || layoutField?.field_type !== 'datetime');
+
+	const entryHref = $derived((id: string) => `${path}/${id}${rowQuery}`);
+	const boardEntries = $derived(
+		entries.map((e) => ({
+			id: e.id,
+			label: nameOf(e),
+			value: e.data[layout?.field ?? ''],
+			href: entryHref(e.id),
+			status: data.schemaDef.with_draft_publish ? String(e.data._status ?? 'published') : undefined,
+		})),
+	);
+	const calendarItems = $derived.by(() => {
+		if (!placed || !layoutField || !data.month) return [];
+		const days = calendarRange(data.month);
+		return entries
+			.map((e) => ({ id: e.id, label: nameOf(e), date: dayOf(layoutField, e.data[layoutField.name]), href: entryHref(e.id) }))
+			.filter((item) => item.date >= days.start && item.date <= days.end);
+	});
+
+	// A month with no entries was read once more without its days, so a
+	// content type with no entries and a view that matches none are told apart
+	// from a quiet month.
+	const filtered = $derived(view.filters.length > 0 || !!data.q || !!view.status);
+	const matchesNone = $derived(layout?.kind === 'calendar' && data.anyMatch === false);
+	const monthName = $derived(
+		data.month
+			? new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${data.month}-01T00:00:00Z`))
+			: '',
+	);
+
+	/** How much of the content type a board or a calendar shows, or nothing for a board that shows all of it. */
+	const layoutNote = $derived.by(() => {
+		const more = data.total > entries.length;
+		if (layout?.kind === 'board') {
+			return more
+				? `Showing ${formatCount(entries.length)} of ${formatCount(data.total)} entries. Add a filter to see the others.`
+				: '';
+		}
+		if (layout?.kind !== 'calendar' || matchesNone) return '';
+		// The grid also draws days of the months beside this one, which the count leaves out.
+		const n = calendarItems.filter((item) => item.date.startsWith(data.month ?? '')).length;
+		if (n === 0 && !more) return 'No entries this month.';
+		const others = more ? ' There may be more. Add a filter to see the others.' : '';
+		return `Showing ${formatCount(n)} ${plural(n, 'entry', 'entries')} whose ${fieldPhrase(layout.field)} falls in ${monthName}.${others}`;
+	});
 
 	// An offset need not sit on a page boundary: it arrives in the URL and a
 	// delete can leave a hand-edited one behind. pageNumber floors it onto the
@@ -355,7 +468,7 @@
 	// A row link carries the view and page it was opened from, so the entry's
 	// back link can return to them. The first page of the default view stays a
 	// clean path.
-	let rowQuery = $derived(viewQuery(view, data.schemaDef, { q: data.q, offset: data.offset }));
+	let rowQuery = $derived(viewQuery(view, data.schemaDef, { q: data.q, offset: data.offset, month: data.month }));
 
 	// Page links rather than a callback, so a page turn works before the page
 	// hydrates. The whole view rides along, or a page turn would drop it.
@@ -484,6 +597,8 @@
 		const target = key.field?.relation_to ?? '';
 		const read = choicesOf(key);
 		if (read === undefined) return undefined;
+		const refused = relationChoices?.[target]?.refused;
+		if (refused) return `Your role cannot view entries of ${refused}. Enter an ID by hand.`;
 		if (read === null) return `Could not load the entries in ${target}. Enter an ID by hand, or reload the page to try again.`;
 		if (read.total === 0) return `${target} has no entries yet. Enter an ID by hand.`;
 		if (read.total > read.items.length) {
@@ -744,6 +859,8 @@
 		await tick();
 		if (!data.items.ok) {
 			announcement = 'Could not load entries.';
+		} else if (layout?.kind === 'calendar' && layoutNote) {
+			announcement = layoutNote;
 		} else if (data.total === 0) {
 			// The same words the empty state on screen uses.
 			announcement =
@@ -771,8 +888,12 @@
 			bulkFailure = null;
 		}
 		if (from?.url.pathname === to.url.pathname) void announce();
+		turnFailed = false;
+		const today = datetimeInput(new Date().toISOString()).slice(0, 7);
+		if (data.month && data.month !== today && !to.url.searchParams.has('month')) void openMonth(today, true);
 		if (!hasViewParam(to.url.searchParams) || !data.items.ok) return;
-		rememberView(data.activeSchema, viewQuery(data.view, data.schemaDef, { explicit: true }));
+		// A plain address opens the table, so the layout is not remembered.
+		rememberView(data.activeSchema, viewQuery({ ...data.view, layout: undefined }, data.schemaDef, { explicit: true }));
 	});
 
 	async function resetView() {
@@ -926,14 +1047,15 @@
 	{#if data.schemas.ok && data.schemas.value.length > 1}
 		<!-- A GET form, so submitting opens the collection without JavaScript.
 		     A search scales to any number of schemas, where a tab strip in one
-		     horizontal scroller stops being usable at a few dozen. -->
+		     horizontal scroller stops being usable at a few dozen. The title
+		     names the open content type, so the picker starts empty and offers
+		     only the others. -->
 		<form method="GET" action="/admin/content" class="max-w-sm">
 			<Autocomplete
 				id="collection-picker"
 				name="schema"
-				label="Content type"
+				label="Open another content type"
 				placeholder="Search content types"
-				value={data.activeSchema}
 				options={schemaOptions}
 				allowClear={false}
 				onchange={openCollection}
@@ -1003,8 +1125,22 @@
 						{#each hiddenFields as [name, value], i (i)}
 							<input type="hidden" {name} {value} />
 						{/each}
+						{#if data.month}<input type="hidden" name="month" value={data.month} />{/if}
 					{/snippet}
 					{#snippet filters()}
+						{#if layoutOptions.length > 1}
+							<SegmentedControl label="Layout" labelHidden value={layout?.kind ?? 'table'} options={layoutOptions} />
+						{/if}
+						{#if fieldChoices.length > 1}
+							<label for="layout-field" class="sr-only">{layout?.kind === 'board' ? 'Group by' : 'Date'}</label>
+							<Select
+								id="layout-field"
+								value={layout?.field}
+								options={fieldChoices.map((f) => ({ value: f.name, label: `By ${fieldPhrase(f.name)}` }))}
+								onvaluechange={arrangeBy}
+								class="w-44"
+							/>
+						{/if}
 						{#if data.schemaDef.with_draft_publish}
 							<SegmentedControl
 								label="Status"
@@ -1190,19 +1326,37 @@
 					</div>
 				{/if}
 
-				<MultiSelect
-					label="Columns"
-					value={columns}
-					options={columnOptions}
-					searchable={columnOptions.length > 10}
-					placeholder="Choose columns"
-					class="w-full lg:max-w-3xl"
-					onchange={(v) => {
-						columns = v;
-						changed(true);
-					}}
-				/>
+				{#if !layout}
+					<MultiSelect
+						label="Columns"
+						value={columns}
+						options={columnOptions}
+						searchable={columnOptions.length > 10}
+						placeholder="Choose columns"
+						class="w-full lg:max-w-3xl"
+						onchange={(v) => {
+							columns = v;
+							changed(true);
+						}}
+					/>
+				{/if}
 			</form>
+		{/if}
+
+		<!-- A month on its way keeps the sentence's place, and the window's
+		     progress bar is the one message that it is loading. -->
+		{#if data.items.ok && matchesNone && filtered}
+			<div class="flex flex-wrap items-center gap-3 text-sm text-muted {turning ? 'invisible' : ''}">
+				{#if view.filters.length > 0 || data.q}
+					<p>No entries match these filters.</p>
+					<Button href={clearEverythingHref} variant="secondary" size="sm" onclick={() => (rows = [])}>Clear filters</Button>
+				{:else if view.status}
+					<p>No {STATUS_LABELS[view.status].toLowerCase()} entries.</p>
+					<Button href={statusHref('all')} variant="secondary" size="sm">Show every entry</Button>
+				{/if}
+			</div>
+		{:else if data.items.ok && layoutNote}
+			<p class="text-sm text-muted {turning || !placed ? 'invisible' : ''}">{layoutNote}</p>
 		{/if}
 
 		{#if !data.items.ok}
@@ -1211,6 +1365,22 @@
 				title="Entries of {typeLabel}"
 				absent="Content entries are not included in this build."
 			/>
+		{:else if layout?.kind === 'calendar' && !(matchesNone && !filtered)}
+			<!-- A month with no entries is drawn too, or the reader could not
+			     leave it. A link loads its entry when pressed, as a row does. -->
+			{#if turnFailed}
+				<Alert tone="danger" dismissible ondismiss={() => (turnFailed = false)}>Could not load that month. Try again.</Alert>
+			{/if}
+			<div data-sveltekit-preload-data="tap" aria-busy={turning} bind:this={calendarBox}>
+				<!-- The calendar would keep a month of its own without the pair, and
+				     show it before its entries are here. -->
+				<Calendar
+					label="Entries of {typeLabel}"
+					items={calendarItems}
+					bind:month={() => data.month ?? undefined, (month) => month && void openMonth(month)}
+					level={3}
+				/>
+			</div>
 		{:else if entries.length === 0 && (view.filters.length > 0 || data.q)}
 			<EmptyState title="No entries match these filters">
 				{#snippet iconSnippet()}
@@ -1251,19 +1421,30 @@
 					{/snippet}
 				</EmptyState>
 			{/if}
+		{:else if layout && layoutField}
+			<div data-sveltekit-preload-data="tap">
+				<EntryBoard
+					field={layoutField}
+					entries={boardEntries}
+					label="Entries of {typeLabel}"
+					canMove={may(data.access, 'update')}
+				/>
+			</div>
 		{:else}
+			<!-- The bulk actions post through these by their ids. Hidden, they
+			     take no place in the section's gap. -->
 			{#if selectable}
-				<form id="bulk-publish" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
+				<form id="bulk-publish" class="hidden" method="POST" action="?/publishEntries" use:enhance={actOn('publish')}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
-				<form id="bulk-unpublish" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
+				<form id="bulk-unpublish" class="hidden" method="POST" action="?/unpublishEntries" use:enhance={actOn('unpublish')}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
-				<form id="bulk-delete" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
+				<form id="bulk-delete" class="hidden" method="POST" action="?/deleteEntries" use:enhance={deleteChosen}>
 					{#each chosen as e (e.id)}<input type="hidden" name="id" value={e.id} />{/each}
 				</form>
 			{/if}
-			<Table label="Entries">
+			<Table actions={canDelete} label="Entries" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						{#if selectable}
@@ -1306,7 +1487,7 @@
 							{@render sortHeader('updated_at', 'Updated')}
 						{/if}
 						{#if canDelete}
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						{/if}
 					</tr>
 				</thead>
@@ -1379,7 +1560,7 @@
 								<td class="text-xs whitespace-nowrap text-faint">{formatDate(item.updated_at)}</td>
 							{/if}
 							{#if canDelete}
-							<td class="text-right">
+							<td>
 								<form
 									method="POST"
 									action="?/delete"
@@ -1398,7 +1579,7 @@
 										type="submit"
 										aria-label="Delete {title.label || shortId(item.id)}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</td>

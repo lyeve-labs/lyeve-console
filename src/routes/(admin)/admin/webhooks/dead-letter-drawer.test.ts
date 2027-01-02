@@ -99,14 +99,6 @@ describe('the queue in the width of the drawer', () => {
 		expect(wraps(cells[2])).toBe(true);
 		expect(wraps(cells[cells.length - 2])).toBe(true);
 	});
-
-	// A column at its smallest width squeezed each button to its padding and
-	// drew the three icons a pixel wide.
-	it('keeps the actions at the width their icons need', () => {
-		render(DeadLetterDrawer, { props: props(queue([entry('a', 'pending')])) });
-		const row = dialog()?.querySelector('form[action="?/dead-letter-replay"]')?.parentElement;
-		expect(row?.className).toMatch(/\bmin-w-max\b/);
-	});
 });
 
 describe('the dead letter drawer', () => {

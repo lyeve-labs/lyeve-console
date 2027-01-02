@@ -5,9 +5,9 @@
  * tree without rendering the layout, and the grouping is a decision a test can
  * pin.
  *
- * Seven destinations stay at depth 0 because they carry the daily work and
+ * Eight destinations stay at depth 0 because they carry the daily work and
  * must never sit behind a disclosure: Dashboard, Content, Schema builder,
- * Flows, Reviews, Media Library and Search. Content, the Schema builder and
+ * Flows, Reviews, Requests, Media Library and Search. Content, the Schema builder and
  * Flows lead, in a row and in the order a reader builds them: a schema, the
  * content in it, the flows that act on it. Flows sits here rather than under Delivery because
  * the tree files a page by how often it is opened, not by what it does, and
@@ -64,14 +64,17 @@ import BookOpen from '@lucide/svelte/icons/book-open';
 import Bot from '@lucide/svelte/icons/bot';
 import Braces from '@lucide/svelte/icons/braces';
 import Cable from '@lucide/svelte/icons/cable';
+import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 import Bug from '@lucide/svelte/icons/bug';
 import Building2 from '@lucide/svelte/icons/building-2';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 import Coins from '@lucide/svelte/icons/coins';
+import ContactRound from '@lucide/svelte/icons/contact-round';
 import Database from '@lucide/svelte/icons/database';
 import Download from '@lucide/svelte/icons/download';
 import EyeOff from '@lucide/svelte/icons/eye-off';
+import FilePlus from '@lucide/svelte/icons/file-plus';
 import FileText from '@lucide/svelte/icons/file-text';
 import Fingerprint from '@lucide/svelte/icons/fingerprint';
 import Flame from '@lucide/svelte/icons/flame';
@@ -147,6 +150,8 @@ function group(node: Omit<NavNode, 'children'>, children: NavNode[]): NavNode[] 
 const PAGE_PLUGIN: Readonly<Record<string, PluginName>> = {
 	content: PLUGIN.content,
 	reviews: PLUGIN.review,
+	// A request is an entry of a content type the schema plugin installs.
+	requests: PLUGIN.schema,
 	schema: PLUGIN.schema,
 	media: PLUGIN.media,
 	flows: PLUGIN.flow,
@@ -163,6 +168,8 @@ const PAGE_PLUGIN: Readonly<Record<string, PluginName>> = {
 	ai: PLUGIN.ai,
 	mcp: PLUGIN.mcp,
 	tenants: PLUGIN.multitenant,
+	organizations: PLUGIN.multitenant,
+	'site-members': PLUGIN.builder,
 	'tenant-costs': PLUGIN.multitenant,
 	'audit-log': PLUGIN.audit,
 	logs: PLUGIN.logging,
@@ -259,6 +266,8 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 	// route, so a role the engine refuses there is never offered it.
 	const operatorOnly = (...nodes: NavNode[]): NavNode[] => (operator ? nodes : []);
 	const superAdminOnly = (...nodes: NavNode[]): NavNode[] => (superAdmin ? nodes : []);
+	// The content API takes a write from these three roles and no other.
+	const writerOnly = (...nodes: NavNode[]): NavNode[] => (operator || roles.includes('editor') ? nodes : []);
 
 	const dailyWork: NavNode[] = [
 		{ id: 'dashboard', label: 'Dashboard', href: '/admin', icon: Home, match: 'exact' },
@@ -283,6 +292,8 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		// A reviewer of any role reads their own assignments. The definitions
 		// are an admin's, and the page reads them only for an admin.
 		{ id: 'reviews', label: 'Reviews', href: '/admin/reviews', icon: ClipboardCheck, match: 'prefix' },
+		// What an employee asks for. Reviews is where an approver decides it.
+		...writerOnly({ id: 'requests', label: 'Requests', href: '/admin/requests', icon: FilePlus }),
 		...operatorOnly(
 			{ id: 'media', label: 'Media library', href: '/admin/media', icon: Images, match: 'prefix' },
 			{ id: 'search', label: 'Search', href: '/admin/search', icon: Search, match: 'prefix' },
@@ -354,9 +365,28 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 		href: '/admin/admin-tokens',
 		icon: KeySquare,
 	};
+	// Which accounts belong to which organization of the tenant. The engine answers
+	// the tenant's admin and a super admin. 'prefix', so an organization's own
+	// page marks this row.
+	const organizations: NavNode = {
+		id: 'organizations',
+		label: 'Organizations',
+		href: '/admin/organizations',
+		icon: BriefcaseBusiness,
+		match: 'prefix',
+	};
+	// Who signs in to the tenant's sites, which never opens the console.
+	const siteMembers: NavNode = {
+		id: 'site-members',
+		label: 'Site members',
+		href: '/admin/site-members',
+		icon: ContactRound,
+	};
 	const access: NavNode[] = superAdmin
 		? [
 				{ id: 'users', label: 'Users', href: '/admin/users', icon: Users, match: 'prefix' },
+				organizations,
+				siteMembers,
 				{ id: 'api-keys', label: 'API keys', href: '/admin/api-keys', icon: Key },
 				adminTokens,
 				{
@@ -374,7 +404,7 @@ export function adminNav(roles: readonly string[], inputs: NavInputs = {}): NavT
 				{ id: 'scim', label: 'SCIM provisioning', href: '/admin/settings/scim', icon: UserCog },
 			]
 		: operator
-			? [adminTokens]
+			? [organizations, siteMembers, adminTokens]
 			: [];
 
 	const operations: NavNode[] = [
@@ -769,10 +799,13 @@ export function adminTrail(pathname: string, items: NavTree): string[] {
 	return best ? best.trail.slice(-2) : [];
 }
 
-/** The header's text for the current page: its trail, or the admin's name off the map. */
-export function adminSection(pathname: string, items: NavTree, name = PRODUCT_NAME): string {
+/**
+ * The header's trail for the current page, or the admin's name off the map. The
+ * shell joins it from sm and shows the last name alone on a phone.
+ */
+export function adminSection(pathname: string, items: NavTree, name = PRODUCT_NAME): string[] {
 	const trail = adminTrail(pathname, items);
-	return trail.length > 0 ? trail.join(' / ') : name;
+	return trail.length > 0 ? trail : [name];
 }
 
 // Every entry, whoever reads: which plugin draws a page is a fact about the
@@ -902,11 +935,14 @@ const PAGE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
 	schema: ['content types', 'collections', 'models', 'fields'],
 	flows: ['workflows', 'automations'],
 	reviews: ['approvals'],
+	requests: ['time off', 'leave', 'vacation', 'expenses', 'equipment', 'access'],
 	media: ['assets', 'files', 'images', 'uploads'],
 	webhooks: ['callbacks'],
 	experiments: ['A/B tests', 'split tests'],
 	releases: ['scheduled publishing'],
 	users: ['people', 'accounts', 'members'],
+	organizations: ['companies', 'accounts'],
+	'site-members': ['invitations', 'sign-up', 'clients'],
 	'api-keys': ['tokens', 'credentials'],
 	permissions: ['roles', 'access control'],
 	jobs: ['cron', 'schedules'],

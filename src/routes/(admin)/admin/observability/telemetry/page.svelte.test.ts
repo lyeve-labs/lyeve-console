@@ -95,7 +95,7 @@ describe('the role split', () => {
 			TelemetryPage,
 			props({ superAdmin: false, families: [REQUESTS], pluginStatus: statusSaying('beta') }),
 		);
-		expect(container.textContent).toContain('Beta');
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		expect(container.textContent).toContain('One exporter set');
 		expect(container.textContent).toContain('tenant slug');
 	});
@@ -175,7 +175,7 @@ describe('the metrics view', () => {
 describe('the metrics page', () => {
 	it('carries the telemetry tabs with Metrics marked', () => {
 		const { getByRole } = render(TelemetryPage, props({ superAdmin: false, families: [REQUESTS] }));
-		expect(getByRole('tab', { name: 'Metrics' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Export' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Metrics' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Export' }).getAttribute('aria-current')).toBeNull();
 	});
 });

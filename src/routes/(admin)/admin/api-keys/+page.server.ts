@@ -16,6 +16,7 @@ import {
 } from '#lib/api/api-keys.ts';
 import { cleanScopes, fetchKeyScopeCatalog } from '#lib/api/key-access.ts';
 import { listSchemaNames } from '#lib/api/search-settings.ts';
+import { isUserId } from '#lib/api/recommendations.ts';
 import { chipOf, pageWindow, pastEndOffset, rowsOf, searchOf, statedTotal, totalOf, withOffset } from '#lib/api/list.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import { rolesInWords } from '#lib/roles.ts';
@@ -30,8 +31,8 @@ import { mfaEnrolled, stepUpAnswer, stepUpFailure } from '#lib/api/step-up.ts';
  * A failed write tagged with the action that made it. Every action answers
  * into one `form`, and the page shows each failure only where it belongs.
  */
-function failed(action: 'create' | 'limit' | 'revoke' | 'delete', err: unknown, fallback: string) {
-	const f = actionFailure(err, fallback);
+function failed(action: 'create' | 'limit' | 'revoke' | 'delete', err: unknown, fallback: string, unconfirmed?: string) {
+	const f = actionFailure(err, fallback, 400, unconfirmed);
 	return fail(f.status, { ...f.data, action });
 }
 
@@ -54,8 +55,12 @@ export const load: PageServerLoad = async (event) => {
 	const { limit, offset } = pageWindow(url, 50, 500);
 	const q = searchOf(url);
 	const status = chipOf(url, 'status', ['active', 'revoked']);
+	// The Users page links here with the account whose keys to review. The
+	// engine refuses an id that is not a UUID.
+	const creator = url.searchParams.get('created_by') ?? '';
+	const createdBy = isUserId(creator) ? creator : '';
 	const read = await section(
-		listKeys(client, limit, offset, { q, status }),
+		listKeys(client, limit, offset, { q, status, created_by: createdBy }),
 		couldNotLoad('the API keys')
 	);
 	const rows = read.ok ? rowsOf(read.value) : [];
@@ -125,6 +130,7 @@ export const load: PageServerLoad = async (event) => {
 		offset,
 		q,
 		status,
+		createdBy,
 		catalog,
 		catalogFailed: !catalogRead.ok && catalogRead.gate.state !== 'absent',
 		schemaNames,
@@ -234,7 +240,12 @@ export const actions: Actions = {
 					needsMfa: refused.needsMfa,
 				});
 			}
-			return failed('create', err, 'Could not create the API key. Try again.');
+			return failed(
+				'create',
+				err,
+				'Could not create the API key. Try again.',
+				'Check whether the key is in the list. If it is, revoke it and create another, because its value is shown only once.',
+			);
 		}
 	},
 

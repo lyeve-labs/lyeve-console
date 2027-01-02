@@ -38,6 +38,9 @@ vi.mock('#lib/canvas/schema.ts', () => ({
 }));
 
 import SchemaPage from './+page.svelte';
+import { toast } from '@lyeve-labs/ui-kit';
+import { OTHER_TENANT, SIGN_IN_AGAIN } from '#lib/session.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 import { outlineSkips } from '#lib/test-outline.ts';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
 import type { SubmitFunction } from '$app/forms';
@@ -693,6 +696,74 @@ describe('schema builder saving', () => {
 		expect(watch.left.filter((el) => el.matches('[data-field-row]'))).toEqual([]);
 	});
 
+	const owned = { name: 'posts', display_name: 'Posts', with_owner: true, fields: [{ id: 'f-title', name: 'title', field_type: 'text', required: true, unique: false, indexed: false }] };
+
+	/** Answers the form at `action` through the page's own submit handler. */
+	async function answer(action: string, result: unknown) {
+		const submit = forms.handlers.get(action) as SubmitFunction;
+		const input = { action: new URL(`http://localhost/admin/schema${action}`), formData: new FormData(), formElement: document.createElement('form') };
+		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
+		await (after as (o: unknown) => Promise<void>)({ ...input, update: vi.fn(async () => {}), result });
+		await tick();
+	}
+
+	it('asks before a save that loses every owner, and saves at once when it starts recording them', async () => {
+		const submitted: (string | null)[] = [];
+		const sent = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement) {
+			submitted.push(this.getAttribute('action'));
+		});
+		try {
+			await openPosts({ schemas: [owned] });
+			await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+			await fireEvent.click(screen.getByRole('checkbox', { name: 'Record the owner of each entry' }));
+			await fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+			expect(submitted).toEqual(['?/preview']);
+			await answer('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+			expect(screen.getByTestId('save-risk').textContent).toContain("every entry's owner is lost for good");
+			await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+			expect(submitted).toEqual(['?/preview', '?/save']);
+
+			cleanup();
+			submitted.length = 0;
+			await openPosts();
+			await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+			await fireEvent.click(screen.getByRole('checkbox', { name: 'Record the owner of each entry' }));
+			await fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+			expect(submitted).toEqual(['?/save']);
+		} finally {
+			sent.mockRestore();
+		}
+	});
+
+	it('shows why a save with an owner was refused and keeps the edit', async () => {
+		await openPosts();
+		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
+		const box = screen.getByRole('checkbox', { name: 'Record the owner of each entry' }) as HTMLInputElement;
+		await fireEvent.click(box);
+		const error = 'A content type that keeps an owner on each entry cannot be open to public delivery, which cannot tell whose entries a visitor may see. Turn off with_owner or public_delivery.';
+		await answer('?/save', { type: 'failure', status: 422, data: { scope: 'save', error } });
+		expect(screen.getByTestId('save-error').textContent).toContain(error);
+		expect(box.checked).toBe(true);
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+	});
+
+	it('says a delete was not made when the session ended, and links to the sign-in page', async () => {
+		await openPosts();
+		await answer('?/delete', { type: 'redirect', status: 303, location: '/login' });
+		const said = screen.getByTestId('save-error');
+		expect(said.textContent).toContain(SIGN_IN_AGAIN);
+		expect(within(said).getByRole('link').getAttribute('href')).toBe('/login');
+		expect(screen.getByRole('button', { name: 'Delete content type posts' })).toBeTruthy();
+	});
+
+	it('says in a toast that the session ended before a diagram layout was saved', async () => {
+		const said = vi.spyOn(toast, 'error');
+		render(SchemaPage, { props: { data: data(), form: null } });
+		await answer('?/saveLayout', { type: 'redirect', status: 303, location: '/login' });
+		expect(said).toHaveBeenCalledWith(SIGN_IN_AGAIN);
+		said.mockRestore();
+	});
+
 	it('moves a saved table only through Rename', async () => {
 		await openPosts();
 		const name = screen.getByLabelText('Machine name') as HTMLInputElement;
@@ -708,7 +779,7 @@ describe('schema builder for a role that cannot write', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 		expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
-		expect((screen.getByRole('textbox', { name: 'Field name' }) as HTMLInputElement).closest('fieldset')?.disabled).toBe(true);
+		expect((screen.getByRole('textbox', { name: 'Field name' }) as HTMLInputElement).readOnly).toBe(true);
 		expect(screen.getByText('Only an admin or a super admin can change content types.')).toBeTruthy();
 	});
 });
@@ -739,7 +810,8 @@ describe('schema builder localization flag', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Table settings/ }));
 		const box = screen.getByRole('checkbox', { name: /localization/ }) as HTMLInputElement;
 		expect(box.checked).toBe(true);
-		expect(box.disabled).toBe(true);
+		expect(box.disabled).toBe(false);
+		expect(box.getAttribute('aria-readonly')).toBe('true');
 		expect(view.container.textContent).toContain('Not used. Translations are stored per entry and locale.');
 		// The planned column stays listed with a note that nothing reads it, so
 		// nobody takes the row for a column in use.
@@ -838,6 +910,13 @@ describe('the content type list beside the editor', () => {
 		expect(classes).toContain('lg:border-b-0');
 		expect(classes).toContain('lg:w-(--panel-w)');
 		expect(classes.some((c) => /^(md|lg|xl):w-\d+$/.test(c))).toBe(false);
+	});
+
+	it('gives a phone the whole height for the list until a content type is open', async () => {
+		render(SchemaPage, { props: { data: data(), form: null } });
+		const empty = screen.getByText('No content type selected').closest('[data-testid="schema-editor"]') as HTMLElement;
+		expect(empty.classList).toContain('max-lg:hidden');
+		expect(screen.getByTestId('schema-list').classList).toContain('flex-1');
 	});
 
 	it('drags, locks and collapses like the flow editor\'s panels', () => {
@@ -1250,17 +1329,46 @@ describe('schema builder field catalog', () => {
 	});
 
 	/** Hands the page the engine's answer to a save, as the form's submit handler receives it. */
-	async function refuse(error: string) {
+	const refuse = (error: string) => answerSave({ type: 'failure', status: 422, data: { scope: 'save', error } });
+
+	async function answerSave(result: unknown) {
 		const submit = forms.handlers.get('?/save') as SubmitFunction;
 		const input = { action: new URL('http://localhost/admin/schema?/save'), formData: new FormData(), formElement: document.createElement('form') };
 		const after = await submit({ ...input, controller: new AbortController(), submitter: null, cancel: vi.fn() });
 		await (after as (o: unknown) => Promise<void>)({
 			...input,
 			update: vi.fn(async () => {}),
-			result: { type: 'failure', status: 422, data: { scope: 'save', error } },
+			result,
 		});
 		await tick();
 	}
+
+	it('claims nothing about a save whose answer was lost', async () => {
+		await openOrders();
+		await answerSave({ type: 'error', error: { message: 'Failed to fetch' } });
+		expect(screen.getByText('Check whether your change was saved, then try again.')).toBeTruthy();
+	});
+
+	it('keeps the edits when the session ended before a save, and links to the sign-in page', async () => {
+		const { container } = await openOrders();
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Late orders' } });
+		const location = '/login?ended=1&next=%2Fadmin%2Fschema';
+		await answerSave({ type: 'redirect', status: 303, location });
+
+		const said = screen.getByTestId('save-error');
+		expect(said.textContent).toContain('Your session ended. Nothing was saved.');
+		const link = within(said).getByRole('link', { name: 'Sign in again in a new tab' });
+		expect(link.getAttribute('href')).toBe(location);
+		expect(link.getAttribute('target')).toBe('_blank');
+		expect(posted(container).display_name).toBe('Late orders');
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+		await answerSave({ type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } });
+		expect(screen.getByTestId('save-error').textContent).toContain('Your session ended. Nothing was saved.');
+
+		await answerSave({ type: 'failure', status: 422, data: { scope: 'save', error: 'The name is taken.' } });
+		expect(within(screen.getByTestId('save-error')).queryByRole('link')).toBeNull();
+	});
 
 	it('sends back what it loaded after every new control is opened, left and set back', async () => {
 		const { container } = await openOrders();
@@ -1372,5 +1480,163 @@ describe('schema builder field catalog', () => {
 		const fieldsOf = document.getElementById('index-fields-0')?.closest('[data-field]');
 		expect(fieldsOf?.contains(document.activeElement)).toBe(true);
 		expect(document.body.textContent).toContain('Index _cuidx_orders_title_code_9f86d081 over title, code takes up to 2048 bytes an entry, and this database keys at most 1700.');
+	});
+});
+
+/** Runs a form's submit handler with the answer of its action. */
+async function play(action: string, result: unknown) {
+	const after = await (forms.handlers.get(action) as SubmitFunction)({ cancel: vi.fn() } as never);
+	await (after as unknown as (o: unknown) => Promise<void>)({ result, update: async () => {} });
+	await tick();
+}
+
+describe('schema builder kept open while an account of another tenant signs in', () => {
+	const field = { id: 'f1', name: 'title', field_type: 'text', required: false, unique: false, indexed: false };
+	const post = (name: string) => ({ name: 'posts', display_name: name, fields: [field] });
+	const harbor = { tenant: 'harbor', isSuperAdmin: true, schemas: [post('Posts')] };
+	const lagoon = { tenant: 'lagoon', isSuperAdmin: true, schemas: [post('Lagoon posts')] };
+
+	it('sends the tenant it was opened for with every form that writes', async () => {
+		const preset = { id: 'mine', name: 'Mine', description: '', source: 'saved', schemas: [{ name: 'mine' }] };
+		await openPosts({ ...harbor, presets: [preset], canSavePresets: true });
+		await fireEvent.click(screen.getByRole('button', { name: 'Presets' }));
+		await fireEvent.click(screen.getByRole('button', { name: /Save a preset from/ }));
+		const drawer = [...document.querySelectorAll('form')];
+		cleanup();
+		await openPosts(harbor);
+		await fireEvent.click(screen.getByRole('button', { name: 'Import and export' }));
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Import' }));
+		const importer = [...document.querySelectorAll('form')];
+		cleanup();
+		await openPosts(harbor);
+		await fireEvent.click(screen.getByRole('button', { name: /Rename/ }));
+		const sent = new Map([...drawer, ...importer, ...document.querySelectorAll('form')].map((f) => [f.getAttribute('action'), new FormData(f).get('tenant')]));
+		const reads = { '?/history': null, '?/preview': null };
+		const writes = ['save', 'delete', 'rename', 'applyPending', 'import', 'preset', 'savePreset', 'importPreset', 'deletePreset', 'saveLayout'];
+		expect(Object.fromEntries(sent)).toEqual({ ...reads, ...Object.fromEntries(writes.map((w) => [`?/${w}`, 'harbor'])) });
+	});
+
+	it('says so when a save is refused, and keeps the edit', async () => {
+		const { container } = await openPosts(harbor);
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Harbor news' } });
+		await play('?/save', { type: 'failure', status: 409, data: { scope: 'save', error: OTHER_TENANT } });
+		expect(screen.getByTestId('save-error').textContent).toContain('An account of another tenant is signed in now.');
+		expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Harbor news');
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+		expect((container.querySelector('form[action="?/save"] input[name="tenant"]') as HTMLInputElement).value).toBe('harbor');
+	});
+
+	it("keeps its own tenant and content types when a reload brings another tenant's", async () => {
+		pageServed(true);
+		const { container, rerender } = await openPosts(harbor);
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'Harbor news' } });
+		await play('?/save', { type: 'failure', status: 412, data: { scope: 'save', error: 'Changed.', stale: true } });
+		await rerender({ data: data(lagoon), form: null });
+		await fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+		await vi.waitFor(() => expect(screen.getByTestId('save-error').textContent).toContain(OTHER_TENANT));
+		expect((screen.getByLabelText('Display name') as HTMLInputElement).value).toBe('Harbor news');
+		expect(screen.queryByText('Lagoon posts')).toBeNull();
+		expect((container.querySelector('form[action="?/save"] input[name="tenant"]') as HTMLInputElement).value).toBe('harbor');
+
+		await rerender({ data: data({ ...harbor, schemas: [post('Posts since')] }), form: null });
+		expect(screen.getByRole('button', { name: /Posts since/ })).toBeTruthy();
+		vi.unstubAllGlobals();
+	});
+});
+
+describe('schema builder notice of a save the session stopped', () => {
+	const ended = { type: 'redirect', status: 303, location: '/login?ended=1' };
+	const LATER = 'Sign in again in another tab, then save again here.';
+	const failed = (status: number, more: Record<string, unknown>) => ({ type: 'failure', status, data: { scope: 'save', error: 'session invalidated', renamed: [], ...more } });
+	const notice = () => screen.queryByTestId('save-error')?.textContent?.trim() ?? '';
+	const link = () => screen.queryByRole('link', { name: 'Sign in again in a new tab' });
+
+	async function edited() {
+		await openPosts();
+		await fireEvent.input(screen.getByLabelText('Display name'), { target: { value: 'News' } });
+	}
+
+	/** Presses Save on an edit that drops a field, which asks for the preview first. */
+	async function askFirst() {
+		HTMLFormElement.prototype.requestSubmit = vi.fn();
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove field title' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+	}
+
+	it('names what was renamed when the session ends between a rename and the save, and links to the sign-in page', async () => {
+		await edited();
+		await play('?/save', failed(401, { renamed: [{ from: 'title', to: 'headline' }], version: 'v2' }));
+		expect(notice()).toContain(`Your session ended. These fields were renamed: title to headline. ${LATER}`);
+		expect(notice()).not.toContain('session invalidated');
+		expect(link()).toBeTruthy();
+	});
+
+	it('goes on naming the renamed fields when Save is pressed again', async () => {
+		await edited();
+		await play('?/save', failed(401, { renamed: [{ from: 'title', to: 'headline' }], version: 'v2' }));
+		await play('?/save', ended);
+		expect(notice()).toContain(`Your session ended. These fields were renamed: title to headline. ${LATER}`);
+		await play('?/save', { type: 'failure', status: 409, data: { scope: 'save', error: OTHER_TENANT } });
+		expect(notice()).toContain('is signed in now. These fields were renamed: title to headline. Sign out');
+	});
+
+	it.each([
+		['no answer came back', { type: 'error', error: { message: 'Failed to fetch' } }],
+		['the engine failed', failed(503, { unanswered: true })],
+	])('does not say that nothing was saved after an earlier save when %s', async (_, lost) => {
+		await edited();
+		await play('?/save', lost);
+		await play('?/save', ended);
+		expect(notice()).toContain(`Your session ended. An earlier save may have gone through. ${LATER}`);
+	});
+
+	it('starts over once a save is stored', async () => {
+		await edited();
+		await play('?/save', { type: 'error', error: { message: 'Failed to fetch' } });
+		await play('?/save', { type: 'success', status: 200, data: { scope: 'save', saved: { name: 'posts', display_name: 'News', fields: [] } } });
+		await play('?/save', ended);
+		expect(notice()).toContain('Your session ended. Nothing was saved.');
+	});
+
+	it('offers the sign-in alone after a save that was refused for a newer version', async () => {
+		await edited();
+		await askFirst();
+		await play('?/save', failed(412, { stale: true }));
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+		await play('?/preview', ended);
+		expect(link()).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+	});
+
+	it('takes the notice away once a preview is answered', async () => {
+		await edited();
+		await askFirst();
+		await play('?/preview', ended);
+		expect(link()).toBeTruthy();
+		await play('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+		expect(screen.getByTestId('save-risk')).toBeTruthy();
+		expect(screen.queryByTestId('save-error')).toBeNull();
+		await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+		expect(screen.queryByTestId('save-error')).toBeNull();
+	});
+
+	it('takes the notice away when Preview DDL is answered', async () => {
+		await edited();
+		await play('?/save', ended);
+		await play('?/preview', { type: 'success', status: 200, data: { scope: 'preview', statements: [] } });
+		expect(screen.queryByTestId('save-error')).toBeNull();
+	});
+
+	it('says that the account may not save, on a save that asks first too', async () => {
+		const forbidden = { type: 'error', error: { status: 403, message: 'Only an admin or a super admin can do this.' } };
+		const said = 'Only an admin or a super admin can do this. Nothing was saved.';
+		await edited();
+		await play('?/save', forbidden);
+		expect(notice()).toContain(said);
+		expect(screen.getByText('Unsaved changes')).toBeTruthy();
+		await askFirst();
+		await play('?/preview', forbidden);
+		expect(notice()).toContain(said);
+		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 });

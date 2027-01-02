@@ -47,6 +47,7 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const assignEdits = unsavedEdits();
 
@@ -158,16 +159,14 @@
 			     each is ten, and a count of events says the opposite. -->
 			<Stat
 				size="sm"
-				mono
 				label="Unacknowledged failures"
 				value={formatCount(open.length)}
 				sub={pageNote}
 				tone={open.length > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
+			<Stat size="sm" label="New in the last day" value={formatCount(fresh.length)} sub={pageNote} />
 			<Stat
 				size="sm"
-				mono
 				label="Distinct failures tracked"
 				value={formatCount(data.total ?? data.alerts.length)}
 				sub={data.total === null ? pageNote : undefined}
@@ -198,7 +197,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Failures">
+				<Table actions label="Failures" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Failure</th>
@@ -248,7 +247,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(a.last_seen)}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !a.acknowledged}
 											<form method="POST" action="?/acknowledge" use:enhance={ack()}>

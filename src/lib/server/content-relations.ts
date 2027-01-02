@@ -3,27 +3,42 @@ import { ApiError, type HttpClient, type Schema, type SchemaField } from '@lyeve
 import { getSchema } from '@lyeve-labs/client-rest';
 import type { InverseEntries } from '#lib/components/content/inverse-entries.ts';
 import { inverseKey, isInverse } from '#lib/relations.ts';
-import { totalOf, type ListEnvelope } from '#lib/api/list.ts';
+import { statedTotal, totalOf, type ListEnvelope } from '#lib/api/list.ts';
 import { entryLabel } from '#lib/utils/entry-identity.ts';
 import { DEFAULT_LIMIT, apiQuery, listPath, readView, viewQuery } from '#lib/utils/entry-view.ts';
 import { authedHeaders } from '#lib/server/authz.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { plural } from '#lib/format.ts';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
+
+/** The most links the engine returns in one read. */
+const LINK_PAGE = 500;
+
+type LinkRow = { id: string; target_id: string };
 
 /**
- * The most links of one field a read takes. The editor's read and the save's
- * read ask for the same rows, so a link past them is neither shown nor removed.
+ * Every link of one field. The editor's read and the save's read both take
+ * all of them, so a link is shown, removed or left alone wherever it sits.
+ * The engine leaves out the links the reader may not see, and takes them off
+ * the total of that page alone, so what remains is counted per page.
  */
-const LINK_LIMIT = 500;
-
-function linksPath(entryID: string, fieldName: string): string {
-	return `/api/admin/content/${encodeURIComponent(entryID)}/relationships?field=${encodeURIComponent(fieldName)}&limit=${LINK_LIMIT}&offset=0`;
+async function readLinks(read: (path: string) => Promise<unknown>, entryID: string, fieldName: string): Promise<LinkRow[]> {
+	const links: LinkRow[] = [];
+	for (let offset = 0; ; offset += LINK_PAGE) {
+		const body = (await read(
+			`/api/admin/content/${encodeURIComponent(entryID)}/relationships?field=${encodeURIComponent(fieldName)}&limit=${LINK_PAGE}&offset=${offset}`,
+		)) as ListEnvelope<LinkRow> | LinkRow[] | null;
+		const rows = Array.isArray(body) ? body : body?.data;
+		if (!Array.isArray(rows)) throw new Error('the answer holds no list of links');
+		links.push(...rows);
+		if ((statedTotal(body) ?? 0) - offset - rows.length <= 0) return links;
+	}
 }
 
 /**
  * The target ids of each many_to_many field of an entry, read from the rows a
- * save reconciles. The body holds no link, so a picker seeded from the body
- * alone opens empty, and the save that follows deletes every link. A field
+ * save changes. The body holds no link, so a picker seeded from the body
+ * alone opens empty and shows none of them. A field
  * whose rows could not be read is listed in `failed`, and the editor leaves it
  * out of the save so its links stay as they are.
  */
@@ -38,11 +53,8 @@ export async function readEntryLinks(
 	const read = await Promise.all(
 		linked.map(async (f) => {
 			try {
-				const body = await client.get<unknown>(linksPath(entryID, f.name));
-				const rows = Array.isArray(body) ? body : (body as { data?: unknown } | null)?.data;
-				if (!Array.isArray(rows)) return { name: f.name, ids: null };
-				const ids = rows.map((row) => String((row as { target_id?: unknown }).target_id ?? '')).filter(Boolean);
-				return { name: f.name, ids };
+				const rows = await readLinks((path) => client.get<unknown>(path), entryID, f.name);
+				return { name: f.name, ids: [...new Set(rows.map((row) => row.target_id).filter(Boolean))] };
 			} catch {
 				return { name: f.name, ids: null };
 			}
@@ -72,6 +84,11 @@ export class RelationWriteError extends Error {
 	}
 }
 
+/** What a link write that got no answer says. Saving again changes only what is still missing. */
+function linksUnconfirmed(field: string): string {
+	return `Check whether the links in ${field} were saved, then try again.`;
+}
+
 /**
  * The many_to_many side of a content entry, written through the admin store.
  *
@@ -81,21 +98,18 @@ export class RelationWriteError extends Error {
  * would hand the v1 store an id it has never seen.
  */
 /**
- * Reconcile one many_to_many field to the given set of target ids.
+ * Make the changes a form sent to one many_to_many field.
  *
- * There is no endpoint that replaces a field's set. `/relationships/{id}`
- * updates a single relationship named by its own id, so it cannot take a
- * field's whole set.
- *
- * The set is reconciled instead: rows whose target is no longer selected are
- * deleted, newly selected targets are created, and rows that are already right
- * are left alone so their sort order survives.
+ * `/relationships/{id}` deletes a single relationship named by its own id, so
+ * the rows are read first to find the ones to remove. Every other row is left
+ * alone: its sort order survives, and so does a link somebody else added after
+ * the form was filled, which the entry's ETag does not catch.
  */
 export async function setRelations(
 	event: RequestEvent,
 	entryID: string,
 	fieldName: string,
-	ids: string[],
+	{ add, remove }: LinkChanges,
 ) {
 	// Through authedHeaders, not a bag built here: the DELETE and POST below are
 	// writes, and event.fetch forwards the session cookie, so the engine applies
@@ -104,17 +118,19 @@ export async function setRelations(
 	const fetch = event.fetch;
 	const base = `/api/admin/content/${encodeURIComponent(entryID)}/relationships`;
 
-	const res = await fetch(linksPath(entryID, fieldName), { headers });
-	if (!res.ok) {
+	// Read whole before the first write, so a page that fails changes nothing.
+	const current = await readLinks(
+		async (path) => {
+			const res = await fetch(path, { headers });
+			if (!res.ok) throw new Error(`the links answered ${res.status}`);
+			return res.json();
+		},
+		entryID,
+		fieldName,
+	).catch(() => {
 		throw new RelationWriteError(fieldName, couldNotLoad(`the links in ${fieldName}`, { reload: true }));
-	}
-	const body = await res.json();
-	const current = (Array.isArray(body) ? body : (body?.data ?? [])) as {
-		id: string;
-		target_id: string;
-	}[];
+	});
 
-	const wanted = new Set(ids);
 	const held = new Set(current.map((r) => r.target_id));
 
 	// Every response is read. The plugin refuses a link for a role, a missing
@@ -122,14 +138,14 @@ export async function setRelations(
 	// while the field still holds what it held.
 	const removed = await Promise.all(
 		current
-			.filter((r) => !wanted.has(r.target_id))
+			.filter((r) => remove.includes(r.target_id))
 			.map((r) =>
 				fetch(`${base}/${encodeURIComponent(r.id)}`, { method: 'DELETE', headers }),
 			),
 	);
 
 	const added = await Promise.all(
-		ids
+		add
 			.filter((id) => !held.has(id))
 			.map((id, i) =>
 				fetch(base, {
@@ -145,26 +161,32 @@ export async function setRelations(
 			),
 	);
 
-	const notRemoved = removed.filter((r) => !r.ok).length;
-	const notAdded = added.filter((r) => !r.ok).length;
+	const refused = (r: Response) => !r.ok && r.status < 500;
+	// A 404 says somebody else removed the link after the read above.
+	const notRemoved = removed.filter((r) => refused(r) && r.status !== 404).length;
+	const notAdded = added.filter(refused).length;
+	const lost = [...removed, ...added].some((r) => r.status >= 500);
+	const said: string[] = [];
 	if (notRemoved + notAdded > 0) {
 		const parts = [
 			notAdded > 0 ? `add ${notAdded} ${plural(notAdded, 'link')}` : '',
 			notRemoved > 0 ? `remove ${notRemoved} ${plural(notRemoved, 'link')}` : '',
 		].filter(Boolean);
-		throw new RelationWriteError(fieldName, `Could not ${parts.join(' or ')} in ${fieldName}.`);
+		said.push(`Could not ${parts.join(' or ')} in ${fieldName}.`);
 	}
+	if (lost) said.push(linksUnconfirmed(fieldName));
+	if (said.length > 0) throw new RelationWriteError(fieldName, said.join(' '));
 }
 
 /**
- * Reconcile every many_to_many field a form sent, one field at a time so a
- * refusal in one does not stop the rest. Answers null when every link landed,
+ * Change every many_to_many field a form sent, each on its own so a refusal
+ * in one does not stop the rest. Answers null when every link landed,
  * and otherwise one sentence per field that did not.
  */
 export async function setEntryRelations(
 	event: RequestEvent,
 	entryID: string,
-	byField: Record<string, string[]>,
+	byField: Record<string, LinkChanges>,
 ): Promise<string | null> {
 	const fields = Object.keys(byField);
 	const settled = await Promise.allSettled(
@@ -174,13 +196,18 @@ export async function setEntryRelations(
 		if (result.status === 'fulfilled') return [];
 		return result.reason instanceof RelationWriteError
 			? [result.reason.message]
-			: [`Could not save the links in ${fields[i]}. Try again.`];
+			: [linksUnconfirmed(fields[i])];
 	});
 	return failures.length > 0 ? failures.join(' ') : null;
 }
 
 /** The most entries a has_many panel lists before it links to the rest. */
 export const INVERSE_PAGE = 20;
+
+/** Why the entries of the content type named `type` were not read: the reader's role, or a failure. */
+function unread(err: unknown, type: string): InverseEntries {
+	return err instanceof ApiError && err.status === 403 ? { state: 'forbidden', type } : { state: 'failed' };
+}
 
 type ListedRow = { id: string; title?: string; body?: Record<string, unknown> };
 
@@ -199,13 +226,13 @@ export async function readInverseEntries(
 ): Promise<Record<string, InverseEntries>> {
 	const inverse = fields.filter((f) => !f.system && isInverse(f));
 	const targets = [...new Set(inverse.map((f) => f.relation_to).filter((t): t is string => !!t))];
-	// null when the content type is not there, undefined when it could not be read.
-	const defs = new Map<string, Schema | null | undefined>(
+	// null when the content type is not there.
+	const defs = new Map<string, Schema | null | InverseEntries>(
 		await Promise.all(
 			targets.map(async (name) => {
 				const def = await getSchema(name, client).then(
-					(d): Schema | null | undefined => d,
-					(err: unknown) => (err instanceof ApiError && err.status === 404 ? null : undefined),
+					(d): Schema | null | InverseEntries => d,
+					(err: unknown) => (err instanceof ApiError && err.status === 404 ? null : unread(err, name)),
 				);
 				return [name, def] as const;
 			}),
@@ -214,7 +241,7 @@ export async function readInverseEntries(
 	const read = await Promise.all(
 		inverse.map(async (f): Promise<[string, InverseEntries]> => {
 			const def = f.relation_to ? defs.get(f.relation_to) : null;
-			if (def === undefined) return [f.name, { state: 'failed' }];
+			if (def && 'state' in def) return [f.name, def];
 			const key = inverseKey(source, f, def ?? undefined);
 			if (!key.ok || !def) return [f.name, { state: 'unresolved' }];
 			const filter = new URLSearchParams({ [`filters[${key.field.name}][eq]`]: entryID });
@@ -241,8 +268,8 @@ export async function readInverseEntries(
 				const listHref =
 					total > items.length ? `${listPath(def.name)}${viewQuery({ ...view, limit: DEFAULT_LIMIT }, def)}` : null;
 				return [f.name, { state: 'read', items, total, listHref }];
-			} catch {
-				return [f.name, { state: 'failed' }];
+			} catch (err) {
+				return [f.name, unread(err, def.display_name || def.name)];
 			}
 		}),
 	);

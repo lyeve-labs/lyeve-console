@@ -7,7 +7,6 @@
 		FilterChips,
 		ListToolbar,
 		PageShell,
-		SectionHeading,
 		Pagination,
 		Table,
 		type StatusTone,
@@ -101,14 +100,13 @@
 	description="See where each entry under review stands."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
 	<ReviewTabs active="assignments" operator={data.operator} />
 
 	<section class="flex flex-col gap-4" aria-label="Assignments">
-		<SectionHeading level={2}>Assignments</SectionHeading>
 		<ListToolbar label="Filter assignments">
 			{#snippet filters()}
 				<FilterChips label="Status" value={data.status} options={statusOptions} />
@@ -121,17 +119,18 @@
 			</Alert>
 		{:else if !data.assignments.ok}
 			<GateNotice
+				level={2}
 				gate={data.assignments.gate}
 				title="Review assignments"
 				absent="Review assignments are not included in this build."
 			/>
 		{:else if assignmentRows.length === 0 && data.status}
-			<EmptyState title="No assignments match these filters" description="Choose another status to see the rest.">
+			<EmptyState level={2} title="No assignments match these filters" description="Choose another status to see the rest.">
 				{#snippet iconSnippet()}<ClipboardCheck size={ICON.lg} />{/snippet}
 				{#snippet action()}<Button variant="secondary" href="/admin/reviews">Clear filters</Button>{/snippet}
 			</EmptyState>
 		{:else if assignmentRows.length === 0}
-			<EmptyState title="Nothing under review" description="Entries appear here when you start a review from the entry editor.">
+			<EmptyState level={2} title="Nothing under review" description="Entries appear here when you start a review from the entry editor.">
 				{#snippet iconSnippet()}<ClipboardCheck size={ICON.lg} />{/snippet}
 			</EmptyState>
 		{:else}

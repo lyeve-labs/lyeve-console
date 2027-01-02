@@ -81,15 +81,15 @@
 				{plural(outbox.pending, 'event is', 'events are')} waiting in the outbox.
 				{#if data.status.failed > 0}
 					The broker refused {data.status.failed} publish
-					{plural(data.status.failed, 'attempt')} since the engine last started. The outbox
-					retries a refused event until the broker accepts it or it reaches its retry limit.
+					{plural(data.status.failed, 'attempt')}. The outbox retries a refused event until the
+					broker accepts it or it reaches its retry limit.
 				{/if}
 			</Alert>
 		{:else if outbox?.enabled && !outbox.available && data.status.failed > 0}
 			<Alert tone="warn">
 				The broker refused {data.status.failed} publish
-				{plural(data.status.failed, 'attempt')} since the engine last started. The outbox
-				retries them. Could not load the outbox counts.
+				{plural(data.status.failed, 'attempt')}. The outbox retries them. Could not load the
+				outbox counts.
 			</Alert>
 		{:else if data.status.failed > 0}
 			<Alert tone="danger">
@@ -97,7 +97,7 @@
 				{plural(data.status.failed, 'event')}. Refused events are not retried, but the content
 				changes behind them were all saved.
 			</Alert>
-		{:else if data.status.dropped > 0 && !data.status.connected}
+		{:else if broker && data.status.dropped > 0 && !data.status.connected}
 			<Alert tone="warn">
 				{data.status.dropped}
 				{plural(data.status.dropped, 'event')} were dropped because no broker connection was open.
@@ -106,32 +106,28 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Published" value={data.status.published} />
-			<Stat
+			<Stat class="tabular-nums" size="sm" label="Published" value={data.status.published} />
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label={outbox?.enabled ? 'Attempts refused by the broker' : 'Refused by the broker'}
 				value={data.status.failed}
 				tone={data.status.failed > 0 ? (outbox?.enabled ? 'warn' : 'danger') : 'neutral'}
 			/>
-			<Stat
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label="Nowhere to send"
 				value={data.status.dropped}
 				tone={data.status.dropped > 0 ? 'warn' : 'neutral'}
 			/>
 			{#if outbox?.enabled}
-				<Stat
+				<Stat class="tabular-nums"
 					size="sm"
-					mono
 					label="Waiting in the outbox"
 					value={outbox.available ? outbox.pending : NO_VALUE}
 					tone={outbox.available && outbox.pending > 0 ? 'warn' : 'neutral'}
 				/>
-				<Stat
+				<Stat class="tabular-nums"
 					size="sm"
-					mono
 					label="Lost after every attempt"
 					value={outbox.available ? outbox.dead : NO_VALUE}
 					tone={outbox.available && outbox.dead > 0 ? 'danger' : 'neutral'}
@@ -139,7 +135,10 @@
 			{/if}
 		</div>
 		<p class="text-xs text-muted">
-			Counted since the engine last started. A restart resets them to zero.
+			Counted since the engine last started or last applied new broker settings.
+			{#if outbox?.enabled}
+				Waiting and lost events are current outbox counts, which neither of these resets.
+			{/if}
 			{#if !broker}
 				With no broker set, Published counts events that were discarded.
 			{:else if rate !== null}
@@ -205,9 +204,13 @@
 					<tr>
 						<th scope="row">Last publish</th>
 						<td class="text-xs text-faint">
-							{broker && data.status.last_publish_at
-								? formatDateTime(data.status.last_publish_at)
-								: HEALTH_LABELS.idle}
+							{#if !data.status.last_publish_at}
+								{HEALTH_LABELS.idle}
+							{:else if broker}
+								{formatDateTime(data.status.last_publish_at)}
+							{:else}
+								Last event {formatDateTime(data.status.last_publish_at)}
+							{/if}
 						</td>
 					</tr>
 				</tbody>

@@ -36,12 +36,14 @@
 	import { filterHref } from '#lib/back.ts';
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const formError = $derived((form as { error?: string } | null)?.error ?? '');
 	const orphans = $derived(abandoned(data.keys));
 	const replays = $derived(replaysServed(data.keys));
+	const releasable = $derived(data.keys.some((k) => !k.completed));
 
 	// The plugin searches and filters every key, so a match past the first
 	// page shows on the first. Both live in the URL, so the pager, a reload
@@ -90,11 +92,10 @@
 
 		{#if data.statsRead && data.stats}
 			<div class="grid gap-4 sm:grid-cols-3">
-				<Stat size="sm" mono label="Keys held" value={formatCount(data.stats.total)} />
-				<Stat size="sm" mono label="With a stored response" value={data.stats.completed} />
+				<Stat size="sm" label="Keys held" value={formatCount(data.stats.total)} />
+				<Stat size="sm" label="With a stored response" value={data.stats.completed} />
 				<Stat
 					size="sm"
-					mono
 					label="In flight"
 					value={data.stats.in_flight}
 					tone={data.stats.in_flight > 0 ? 'warn' : 'neutral'}
@@ -165,7 +166,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Keys">
+				<Table actions={releasable} label="Keys" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Key</th>
@@ -173,7 +174,9 @@
 							<th scope="col">State</th>
 							<th scope="col">Replays</th>
 							<th scope="col">Age</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if releasable}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -191,24 +194,26 @@
 								<td data-cell="nowrap" class="text-xs text-faint" title={formatDateTime(k.created_at)}>
 									{ageLabel(ageSeconds(k))}
 								</td>
-								<td data-cell="nowrap">
-									<div class="flex justify-end">
-										{#if !k.completed}
-											<form method="POST" action="?/release" use:enhance={release(k)}>
-												<input type="hidden" name="key" value={k.key} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													aria-label="Release the key {k.key}"
-													title="Let the next request with this key run again"
-												>
-													<Unlock size={ICON.sm} />
-												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+								{#if releasable}
+									<td>
+										<div class="flex justify-end">
+											{#if !k.completed}
+												<form method="POST" action="?/release" use:enhance={release(k)}>
+													<input type="hidden" name="key" value={k.key} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														aria-label="Release the key {k.key}"
+														title="Let the next request with this key run again"
+													>
+														<Unlock size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

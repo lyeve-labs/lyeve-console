@@ -1,5 +1,6 @@
 import type { HttpClient } from '@lyeve-labs/client';
 import { listTenantMembers } from '#lib/api/tenant-access.ts';
+import { DEFAULT_TENANT } from '#lib/api/users.ts';
 
 /**
  * An account as a column names it and a picker offers it. The tenant is empty
@@ -54,10 +55,9 @@ export async function listTenantPeople(client: HttpClient, tenant: string): Prom
 }
 
 /**
- * The accounts whose home is `tenant`, the only ones a comment can mention, a
- * review can be handed to or a stage can escalate to. The engine mails a
- * mention, and the review plugin assigns or escalates a stage, only to an
- * account of the request's tenant, and refuses anyone else. A caller who may
+ * The accounts whose home is `tenant`, the only ones a comment can mention.
+ * The engine mails a mention only to an account of the request's tenant, and
+ * refuses anyone else. A caller who may
  * not list accounts gets none. The directory is one page of every tenant's
  * accounts, so while the tenancy plugin runs the tenant is read from it
  * instead. Without the plugin the engine has one tenant, and the directory
@@ -72,4 +72,20 @@ export async function tenantAccounts(
 	const [all, own] = await Promise.all([people, tenant]);
 	if (!tenancy) return all.filter((p) => p.tenant_id === own);
 	return own ? listTenantPeople(client, own) : [];
+}
+
+/**
+ * The accounts a review can be handed to or a stage can escalate to: `own`,
+ * and in the default tenant the accounts that belong to no tenant, such as
+ * the one made at setup. The review plugin counts those as the default
+ * tenant's, and a mention does not, so the two lists differ.
+ */
+export async function reviewAccounts(
+	people: Promise<Person[]>,
+	tenant: Promise<string>,
+	own: Promise<Person[]>,
+): Promise<Person[]> {
+	const [all, name, accounts] = await Promise.all([people, tenant, own]);
+	if (name !== DEFAULT_TENANT) return accounts;
+	return [...all.filter((p) => p.tenant_id === ''), ...accounts.filter((p) => p.tenant_id !== '')];
 }

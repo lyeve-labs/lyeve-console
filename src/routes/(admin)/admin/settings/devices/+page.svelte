@@ -27,16 +27,13 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const formError = $derived((form as { error?: string } | null)?.error ?? '');
 	let label = $state('');
 	const suggestedName = $derived(deviceName(data.userAgent ?? ''));
-
-	const thisOne = $derived(
-		data.devices.find((d) => looksLikeThisDevice(d, data.userAgent)) ?? null,
-	);
 
 	// The plugin searches every device by its name and the browser it was
 	// trusted from, so a match past the first page shows on the first.
@@ -45,7 +42,7 @@
 	const trustThis: SubmitFunction = () => {
 		const subject = label;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') label = '';
+			if (result.type !== 'failure' && result.type !== 'error') label = '';
 			await update();
 			if (result.type === 'success') toast.success(`Trusted ${subject}`);
 		};
@@ -85,37 +82,39 @@
 
 		<section class="flex flex-col gap-4">
 			<SectionHeading level={2}>This device</SectionHeading>
-			{#if thisOne}
-				<Alert tone="success">
-					This device is already trusted, as {deviceLabel(thisOne)}.
+			{#if data.thisDevice}
+				<!-- Matched on the user agent alone. The engine also compares the
+				     network and more, so the form stays: this device may still
+				     need trusting from where it is now. -->
+				<Alert tone="info">
+					This looks like {deviceLabel(data.thisDevice)}, which you already trust. If you're on a different network, trust it again here.
 				</Alert>
-			{:else}
-				<Card pad="md">
-					<form method="POST" action="?/trust" use:enhance={trustThis} class="flex flex-col gap-4">
-						<p class="max-w-prose text-sm text-muted">
-							You can trust only the device you're using now. Each browser counts as its own device, so open this page in each browser you want to trust.
-						</p>
-						<!-- The label sits above the row and the hint under the input alone,
-						     so the button stays level with the input box. -->
-						<Field id="device-label" label="Name this device" required>
-							{#snippet children(field)}
-								<div class="flex flex-col items-start gap-3 sm:flex-row">
-									<Input
-										id={field.id}
-										name="label"
-										class="w-full sm:w-80"
-										placeholder={suggestedName}
-										hint="Something you will recognize in the list."
-										bind:value={label}
-										required
-									/>
-									<Button variant="primary" type="submit">Trust this device</Button>
-								</div>
-							{/snippet}
-						</Field>
-					</form>
-				</Card>
 			{/if}
+			<Card pad="md">
+				<form method="POST" action="?/trust" use:enhance={trustThis} class="flex flex-col gap-4">
+					<p class="max-w-prose text-sm text-muted">
+						You can trust only the device you're using now. Each browser on each network counts as its own device, so trust each one you sign in from.
+					</p>
+					<!-- The label sits above the row and the hint under the input alone,
+					     so the button stays level with the input box. -->
+					<Field id="device-label" label="Name this device" required>
+						{#snippet children(field)}
+							<div class="flex flex-col items-start gap-3 sm:flex-row">
+								<Input
+									id={field.id}
+									name="label"
+									class="w-full sm:w-80"
+									placeholder={suggestedName}
+									hint="Something you will recognize in the list."
+									bind:value={label}
+									required
+								/>
+								<Button variant="primary" type="submit">Trust this device</Button>
+							</div>
+						{/snippet}
+					</Field>
+				</form>
+			</Card>
 		</section>
 
 		<section class="flex flex-col gap-4">
@@ -154,7 +153,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Your trusted devices">
+				<Table actions label="Your trusted devices" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Device</th>
@@ -188,7 +187,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(d.created_at)}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/untrust" use:enhance={forget(d)}>
 											<input type="hidden" name="id" value={d.id} />
@@ -198,7 +197,7 @@
 												type="submit"
 												aria-label="Forget {deviceLabel(d)}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

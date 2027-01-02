@@ -14,7 +14,7 @@ import type { StatusTone } from '@lyeve-labs/ui-kit';
 import { gateOf, type Gate } from './gate';
 import { errorCodeOf } from './limits';
 import { rowsOf, totalOf, type ListEnvelope } from './list';
-import { listKeys } from './api-keys';
+import { listKeys, scopesOf } from './api-keys';
 import { couldNotLoad } from '../outage';
 
 const CONNECTIONS_URL = '/api/admin/builder/connections';
@@ -79,6 +79,8 @@ export interface Settings {
 	form_flows: string[];
 	/** The ids of the sites whose forms post without a signature, from static files with no server. */
 	form_static_sites?: string[];
+	/** The largest page a tenant saves, in bytes. Absent before engine 0.71.0. */
+	page_bytes?: number;
 	/** Set when a save shortened the lifetime. */
 	note?: string;
 }
@@ -93,6 +95,9 @@ export interface SiteOption {
 	id: string;
 	name: string;
 }
+
+/** Where the builder runs. */
+export const BUILDER_URL = 'https://builder.lyeve.com';
 
 /** The most sites the admin content list answers in one page. */
 const SITES_PAGE = 500;
@@ -141,21 +146,58 @@ export interface ServerKey {
 	site: string;
 	key_id: string;
 	bound_at: string;
+	/** Whether the key holds no role, so the engine refuses it every page. Absent when the keys could not be read. */
+	lacksRole?: boolean;
+	/** Whether the key lacks a scope member sign-in needs. Absent when the keys could not be read. */
+	lacksSignIn?: boolean;
 }
+
+/** The content type that holds the template of a site's sign-in page. */
+export const SIGN_IN_PAGE_TYPE = 'lyeve_builder_login';
+const SIGN_IN_PAGE_SCOPE = `content.${SIGN_IN_PAGE_TYPE}:read`;
+/** Calls the routes that sign a site's members in. */
+const MEMBERS_SCOPE = 'sites.members:write';
+
+/** The content types a server that draws pages on request reads. */
+export const PAGE_TYPES = ['lyeve_builder_sites', 'lyeve_builder_pages', 'lyeve_builder_sections', 'lyeve_builder_themes'] as const;
+
+/** The content types a builder connection works on, which the engine leaves out of the list of content types. */
+export const BUILDER_TYPES = [...PAGE_TYPES, 'lyeve_builder_blocks', 'lyeve_builder_drafts', 'lyeve_builder_publishes', SIGN_IN_PAGE_TYPE] as const;
 
 /**
  * The scopes of a site's server key: what a server that draws pages on
- * request reads, and the refused form posts of its own site. A refused post
- * answers only the key bound to the site that collected it.
+ * request reads, the refused form posts of its own site, and the sign-in of
+ * the site's members. A refused post and a member route answer only the key
+ * bound to the site.
  */
 export const SERVER_KEY_SCOPES = [
-	'content.lyeve_builder_sites:read',
-	'content.lyeve_builder_pages:read',
-	'content.lyeve_builder_sections:read',
-	'content.lyeve_builder_themes:read',
+	...PAGE_TYPES.map((type) => `content.${type}:read`),
+	SIGN_IN_PAGE_SCOPE,
 	'builder.form_refusals:read',
 	'builder.sheet:read',
+	MEMBERS_SCOPE,
 ] as const;
+
+/**
+ * The roles of a site's server key. The engine asks for a role with a rule on
+ * a content type as well as for the scope, and the builder writes its rules
+ * for the editor role. The scopes above hold the key to reading.
+ */
+export const SERVER_KEY_ROLES = ['editor'] as const;
+
+/** Who can create a server key. The engine lets a person give a key only the roles they hold, and a super admin any role. */
+export const SERVER_KEY_CREATORS = [...SERVER_KEY_ROLES, 'super_admin'];
+
+/** Whether a key was made with no role. A key's roles never change, so only a new key adds one. */
+export function lacksRole(key: APIKey): boolean {
+	return !key.roles?.length;
+}
+
+/** Whether a key was made without a scope member sign-in needs. A key's scopes never change, so only a new key adds one. */
+export function lacksSignIn(key: APIKey): boolean {
+	const held = scopesOf(key);
+	return !held.includes(SIGN_IN_PAGE_SCOPE) || !held.includes(MEMBERS_SCOPE);
+}
 
 const SERVER_KEY_PREFIX = 'Server key: ';
 
@@ -182,6 +224,38 @@ export function bindServerKey(client: HttpClient, site: string, keyId: string): 
 	return client.put<ServerKey>(`/api/admin/builder/sites/${encodeURIComponent(site)}/server-key`, { key_id: keyId });
 }
 
+/**
+ * Whether the engine has sign-in pages for sites, which one before 0.71.0
+ * does not. The release that added them also added the page size to the
+ * builder settings, so a settings answer that holds it tells the two apart.
+ * A read that failed says nothing, which reads as no.
+ */
+export async function hasSignInPages(client: HttpClient): Promise<boolean> {
+	return getSettings(client)
+		.then((settings) => settings.page_bytes !== undefined)
+		.catch(() => false);
+}
+
+/**
+ * Whether the engine refuses a server key a content type its site's pages are
+ * built from, its sign-in page included. `asKey` calls the engine with that
+ * key, and `client` as the person who made it. The key holds each type's read
+ * scope, so a refusal means that its role may not read the type. An engine
+ * without sign-in pages refuses their type as well, so that refusal counts
+ * only where the engine has them.
+ * A read that failed another way says nothing about the role.
+ */
+export async function pagesRefused(asKey: HttpClient, client: HttpClient): Promise<boolean> {
+	const refuses = (type: string) =>
+		asKey.get(`/api/v1/content/${type}?limit=1`).then(
+			() => false,
+			(err: unknown) => err instanceof ApiError && err.status === 403,
+		);
+	const refused = await Promise.all([...PAGE_TYPES, SIGN_IN_PAGE_TYPE].map(refuses));
+	const signInPageRefused = refused.pop() === true;
+	return refused.includes(true) || (signInPageRefused && (await hasSignInPages(client)));
+}
+
 /** What the server key card says. */
 export const SERVER_KEY_SAID = {
 	tooOld: 'Server keys need a newer version of the builder plugin.',
@@ -190,9 +264,15 @@ export const SERVER_KEY_SAID = {
 	unconfirmed: 'Check whether the server key was created, then try again.',
 	bindUnconfirmed: 'Could not confirm the site uses the new server key. Create the key again, then delete any unused server key on the API keys page.',
 	detail: "If the site has a server key, it keeps working until you delete it on the API keys page, so you can deploy the new key first.",
-	replaces: 'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+	replaces: 'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts and sign members in.',
 	replaced: 'The previous key keeps working until you delete it on the API keys page, so deploy the new key first.',
 	first: "Set the new key on the site's server and deploy it.",
+	lacksSignIn: 'This server key does not support member sign-in. To let members sign in to this site, create a new server key below.',
+	lacksRole: "This server key has no role, so the site's server cannot read its pages with it. Create a new server key below, then deploy it.",
+	pagesRefused: "The editor role cannot read all of the builder's content types, so the site's server cannot draw every page with this key.",
+	noRules: 'If that page shows no rules for these content types, turn the builder off and on again to add them.',
+	askForRule: 'Ask a super admin to give the editor role read access.',
+	needsRole: 'To create a server key, your account needs the editor role as well. Ask a super admin to give you the role or to create the key.',
 	label: 'Create server key',
 } as const;
 

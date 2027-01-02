@@ -22,10 +22,9 @@
 	import BuilderConnectionTabs from '#lib/components/BuilderConnectionTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, type Settings } from '#lib/api/connected-editors.ts';
 	import { formatDate } from '#lib/format.ts';
-	import { refreshAll } from '$app/navigation';
 	import { FORMS_TYPE_TAKEN, FORM_SUBMISSIONS, SUBMISSIONS_PUBLIC, flowNotes, flowOptions } from '#lib/api/form-destinations.ts';
 	import type { ActionData, PageData } from './$types';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
@@ -44,7 +43,7 @@
 		presetCreated?: boolean;
 		formKeyRevoked?: { site: string; status: 'revoked' | 'none' };
 		formKeyError?: string;
-		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean };
+		serverKeyCreated?: { site: string; name: string; raw_key: string; replaced?: boolean; pagesRefused?: boolean };
 		serverKeyError?: string;
 		/** The person's confirmation was missing or refused. */
 		serverKeyStepUp?: string;
@@ -81,7 +80,10 @@
 
 	let allowedForm = $state<HTMLFormElement | null>(null);
 	const saveAllowed = tracked(() => {});
-	const saveLimits = tracked(() => {});
+	// Without a reset the fields stay on the saved values. A reset would put each one back
+	// to the value it was first drawn with, and the page draws nothing again when the
+	// stored settings match its own state.
+	const saveLimits = tracked(() => async ({ update }) => update({ reset: false }));
 
 	// The switch applies at once, so it sits in a card of its own. Everything
 	// else in the settings saves together under one Save.
@@ -169,7 +171,7 @@
 	// When the preset created its types but the save after it failed, the page reloads its data so it offers to allow them.
 	const applyPreset = tracked(() => async ({ result, update }) => {
 		await update();
-		if (result.type === 'failure' && result.data?.presetCreated) await refreshAll();
+		if (result.type === 'failure' && result.data?.presetCreated) await reloadIfServed();
 	});
 </script>
 
@@ -537,6 +539,16 @@
 							hint="Set it as LYEVE_API_KEY on the site's server now, because it is not shown again."
 							class="w-full max-w-xl"
 						/>
+						{#if answer.serverKeyCreated.pagesRefused}
+							<Alert tone="warn">
+								{SERVER_KEY_SAID.pagesRefused}
+								{#if data.canEditRules}
+									Give the editor role read access on the <a href="/admin/settings/permissions" class="link-inline">Permissions</a> page. {SERVER_KEY_SAID.noRules}
+								{:else}
+									{SERVER_KEY_SAID.askForRule}
+								{/if}
+							</Alert>
+						{/if}
 					{/if}
 					{#if sitesGate}
 						<GateNotice gate={sitesGate} title="Sites" absent="Sites are not included in this build." />
@@ -548,30 +560,41 @@
 						<ul class="flex w-full max-w-xl flex-col gap-2 text-sm">
 							{#each siteOptions as site (site.value)}
 								{@const key = serverKeyOf(site.value)}
-								<li class="flex justify-between gap-4">
-									<span class="text-fg">{site.label}</span>
-									<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
+								<li class="flex flex-col gap-1">
+									<div class="flex justify-between gap-4">
+										<span class="text-fg">{site.label}</span>
+										<span class="text-muted">{key ? `Created ${formatDate(key.bound_at)}` : 'No server key'}</span>
+									</div>
+									{#if key?.lacksRole}
+										<p class="text-warn">{SERVER_KEY_SAID.lacksRole}</p>
+									{:else if key?.lacksSignIn}
+										<p class="text-warn">{SERVER_KEY_SAID.lacksSignIn}</p>
+									{/if}
 								</li>
 							{/each}
 						</ul>
-						<Select
-							id="server-key-site"
-							name="site"
-							label="Site"
-							placeholder="Choose a site"
-							bind:value={serverKeySite}
-							options={siteOptions}
-							searchable={siteOptions.length > 10}
-							class="w-full max-w-sm"
-							error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
-						/>
-						<div class="w-full max-w-sm">
-							<StepUpField id="server-key-step" {mfa} bind:value={serverKeySecret} error={answer.serverKeyStepUp} />
-						</div>
-						{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
-							<Alert tone="danger">{answer.serverKeyError}</Alert>
+						{#if data.canCreateServerKey}
+							<Select
+								id="server-key-site"
+								name="site"
+								label="Site"
+								placeholder="Choose a site"
+								bind:value={serverKeySite}
+								options={siteOptions}
+								searchable={siteOptions.length > 10}
+								class="w-full max-w-sm"
+								error={answer.serverKeyError === SERVER_KEY_SAID.chooseSite ? answer.serverKeyError : undefined}
+							/>
+							<div class="w-full max-w-sm">
+								<StepUpField id="server-key-step" {mfa} bind:value={serverKeySecret} error={answer.serverKeyStepUp} />
+							</div>
+							{#if answer.serverKeyError && answer.serverKeyError !== SERVER_KEY_SAID.chooseSite}
+								<Alert tone="danger">{answer.serverKeyError}</Alert>
+							{/if}
+							<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online || !serverKeySecret}>{SERVER_KEY_SAID.label}</Button>
+						{:else}
+							<p class="text-sm text-muted">{SERVER_KEY_SAID.needsRole}</p>
 						{/if}
-						<Button variant="primary" type="submit" loading={createServerKey.pending} disabled={!online || !serverKeySecret}>{SERVER_KEY_SAID.label}</Button>
 					{/if}
 				</form>
 			</Card>

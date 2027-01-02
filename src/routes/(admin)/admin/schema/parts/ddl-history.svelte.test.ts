@@ -5,15 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async (_title: string, _body: string, _opts?: unknown) => true), success: vi.fn() }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ confirm: kit.confirm, toast: { success: kit.success } }));
 
+const nav = vi.hoisted(() => ({ invalidate: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => nav);
+
 import { DdlHistory } from './ddl-history.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 type Source = { table: string | undefined; isSuperAdmin: boolean; rowCounts: Record<string, number> };
 
 let teardown: (() => void) | undefined;
-afterEach(() => teardown?.());
+afterEach(() => {
+	teardown?.();
+	vi.unstubAllGlobals();
+});
 beforeEach(() => {
 	kit.confirm.mockClear();
 	kit.success.mockClear();
+	nav.invalidate.mockClear();
+	pageServed(true);
 });
 
 /** Builds the history inside an effect root, the way a component would, with a form it can submit. */
@@ -35,6 +45,11 @@ async function answer(fn: DdlHistory['submit'], result: unknown) {
 	const after = (await fn({} as never)) as (a: unknown) => Promise<void>;
 	await after({ result });
 }
+
+const ENDED = [
+	['a redirect', { type: 'redirect', status: 303, location: '/login?ended=1' }],
+	['a 401', { type: 'error', error: { status: 401, message: 'Your session ended. Sign in again.' } }],
+] as const;
 
 describe('DdlHistory', () => {
 	it('reads the history once when the section opens', () => {
@@ -88,6 +103,33 @@ describe('DdlHistory', () => {
 		expect(body).toContain('Could not count the rows in the table. It may have data');
 		expect(body).not.toMatch(/has 0 rows/);
 		expect(apply).toHaveBeenCalledTimes(1);
+	});
+
+	it('leaves the page alone when an apply fails and the page is not served', async () => {
+		pageServed(false);
+		const { ddl } = setup();
+		await answer(ddl.submitApply, { type: 'failure', data: { error: 'A statement failed.' } });
+		expect(ddl.applyError).toBe('A statement failed.');
+		expect(nav.invalidate).not.toHaveBeenCalled();
+	});
+
+	it('says how to check an apply the console never answered, and reads the history again', async () => {
+		const { ddl, submit } = setup();
+		await answer(ddl.submitApply, { type: 'error' });
+		expect(ddl.applyError).toBe('Check whether the queued changes were applied, then try again.');
+		expect(ddl.applying).toBe(false);
+		expect(submit).toHaveBeenCalledTimes(1);
+		expect(nav.invalidate).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(ENDED)('says the session ended for a read and for an apply, and reads nothing again, told by %s', async (_, ended) => {
+		const { ddl, submit } = setup();
+		await answer(ddl.submit, ended);
+		expect(ddl.error).toBe(SIGN_IN_AGAIN);
+		await answer(ddl.submitApply, ended);
+		expect(ddl.applyError).toBe(SIGN_IN_AGAIN);
+		expect(submit).not.toHaveBeenCalled();
+		expect(nav.invalidate).not.toHaveBeenCalled();
 	});
 
 	it('keeps a failed apply apart from the read that follows it', async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup } from '@testing-library/svelte';
+import { render, cleanup, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({
@@ -9,6 +9,7 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import GoroutinesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(() => {
 	cleanup();
@@ -72,12 +73,11 @@ const props = (over: Record<string, unknown> = {}, form: Record<string, unknown>
  */
 describe('Goroutine engine', () => {
 	const section = (container: HTMLElement) => container.querySelector('[data-testid="goroutine-engine"]') as HTMLElement;
-	const fieldsets = (container: HTMLElement) => [...section(container).querySelectorAll('fieldset')] as HTMLFieldSetElement[];
+	const applyButtons = (container: HTMLElement) => within(section(container)).getAllByRole('button', { name: 'Apply' });
 
 	it('wears the Beta badge and renders the four views as tiles', () => {
 		const { container } = render(GoroutinesPage, { props: props() });
 		const el = section(container);
-		expect(el.querySelector('h2')?.textContent).toContain('Goroutine engine');
 		expect([...el.querySelectorAll('span')].some((s) => s.textContent?.trim() === 'Beta')).toBe(true);
 
 		const views = el.querySelector('[data-testid="goroutine-views"]') as HTMLElement;
@@ -107,8 +107,8 @@ describe('Goroutine engine', () => {
 
 	it('opens the forms on the live values and enables them for a super admin', () => {
 		const { container } = render(GoroutinesPage, { props: props() });
-		expect(fieldsets(container)).toHaveLength(3);
-		for (const fs of fieldsets(container)) expect(fs.disabled).toBe(false);
+		expect(applyButtons(container)).toHaveLength(3);
+		for (const button of applyButtons(container)) expect(button.matches(':disabled')).toBe(false);
 		expect((container.querySelector('input[name="size"]') as HTMLInputElement).value).toBe('64');
 		expect((container.querySelector('input[name="max_concurrent"]') as HTMLInputElement).value).toBe('8');
 		expect((container.querySelector('input[name="timeout"]') as HTMLInputElement).value).toBe('30s');
@@ -119,7 +119,7 @@ describe('Goroutine engine', () => {
 		expect(section(container).querySelector('[data-testid="goroutine-license-note"]')).toBeNull();
 	});
 
-	// The role and the plugin's tuning flag disable a form. Neither draws the
+	// The role and the plugin's tuning flag lock a form. Neither draws the
 	// generic not-enabled notice.
 	it('draws no not-enabled notice in this section for either role', () => {
 		for (const superAdmin of [true, false]) {
@@ -130,22 +130,22 @@ describe('Goroutine engine', () => {
 		}
 	});
 
-	it('disables the forms for an admin who is not super admin, with the reason', () => {
+	it('offers no Apply to an admin who is not super admin, with the reason', () => {
 		const { container } = render(GoroutinesPage, {
 			props: props({ goroutineEngine: engine({ superAdmin: false }) }),
 		});
-		for (const fs of fieldsets(container)) expect(fs.disabled).toBe(true);
+		for (const button of applyButtons(container)) expect(button.matches(':disabled')).toBe(true);
 		expect(section(container).querySelector('[data-testid="goroutine-role-note"]')?.textContent).toContain('super admin');
 		// The views stay: the reads are not gated.
 		expect(section(container).querySelector('[data-testid="goroutine-views"]')?.textContent).toContain('Tracked');
 	});
 
-	it('disables the forms for a super admin when tuning is not licensed, with the reason', () => {
+	it('offers no Apply to a super admin when tuning is not licensed, with the reason', () => {
 		const { container } = render(GoroutinesPage, {
 			props: props({ goroutineEngine: engine({ licensed: false }) }),
 		});
-		expect(fieldsets(container)).toHaveLength(3);
-		for (const fs of fieldsets(container)) expect(fs.disabled).toBe(true);
+		expect(applyButtons(container)).toHaveLength(3);
+		for (const button of applyButtons(container)) expect(button.matches(':disabled')).toBe(true);
 		const note = section(container).querySelector('[data-testid="goroutine-license-note"]') as HTMLElement;
 		expect(note.textContent).toContain('Your license does not include tuning the goroutine engine.');
 		expect(note.querySelector('a')).toBeNull();
@@ -160,7 +160,7 @@ describe('Goroutine engine', () => {
 		const { container } = render(GoroutinesPage, {
 			props: props({ goroutineEngine: engine({ superAdmin: false, licensed: false }) }),
 		});
-		for (const fs of fieldsets(container)) expect(fs.disabled).toBe(true);
+		for (const button of applyButtons(container)) expect(button.matches(':disabled')).toBe(true);
 		expect(section(container).querySelector('[data-testid="goroutine-role-note"]')).not.toBeNull();
 		expect(section(container).querySelector('[data-testid="goroutine-license-note"]')).not.toBeNull();
 	});
@@ -234,12 +234,25 @@ describe('Goroutine engine', () => {
 describe('the goroutine engine page', () => {
 	it('carries the observability tabs with Goroutine engine marked', () => {
 		const { getByRole } = render(GoroutinesPage, { props: props() });
-		expect(getByRole('tab', { name: 'Goroutine engine' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Goroutine engine' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it('offers one refresh for the page, in the header', () => {
 		const { getAllByRole } = render(GoroutinesPage, { props: props() });
 		expect(getAllByRole('button', { name: /refresh/i })).toHaveLength(1);
+	});
+});
+
+// The tab opens two panels, so the engine's own heading stays beside the
+// runtime's: without it the engine's eight cards became peers of the runtime
+// panel, and two of their names read twice at one level.
+describe('the open tab', () => {
+	it('keeps one heading per panel, with each card under its own', () => {
+		const { container } = render(GoroutinesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual(['Goroutine engine']);
+		expect(outlineSkips(container)).toEqual([]);
+		const panels = [...container.querySelectorAll('h2')].map((h) => h.textContent?.trim());
+		expect(panels).toEqual(['Goroutine engine', 'Runtime and scaling']);
 	});
 });

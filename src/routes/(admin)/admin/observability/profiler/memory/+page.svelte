@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, EmptyState, PageShell, SectionHeading, Stat, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, EmptyState, PageShell, Stat, confirm as confirmDialog } from '@lyeve-labs/ui-kit';
 	import RefreshButton from '#lib/components/RefreshButton.svelte';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
@@ -67,14 +67,13 @@
 	{#if form?.form === 'reset'}
 		{#if 'error' in form && form.error}
 			<Alert tone="danger">{form.error}</Alert>
-		{:else}
+		{:else if 'reset' in form}
 			<Alert tone="success" autoDismiss>Profiler reset.</Alert>
 		{/if}
 	{/if}
 
 	<section class="flex flex-col gap-4" data-testid="profiler-memory">
 		<div class="flex flex-wrap items-center gap-2">
-			<SectionHeading level={2}>Memory</SectionHeading>
 			{#if memory}
 				{#if memory.leak_likely}
 					<Badge tone="danger"><AlertTriangle size={ICON.xs} /> Leak likely</Badge>
@@ -85,18 +84,18 @@
 			{/if}
 		</div>
 		{#if !data.memory.ok}
-			<GateNotice gate={data.memory.gate} title="the memory trend" absent={ABSENT} />
+			<GateNotice level={2} gate={data.memory.gate} title="the memory trend" absent={ABSENT} />
 		{:else if !memory || !latest}
-			<EmptyState iconSnippet={noMemory} title="No snapshots yet" description="Snapshots are taken on a schedule, and the first one appears here." />
+			<EmptyState level={2} iconSnippet={noMemory} title="No snapshots yet" description="Snapshots are taken on a schedule, and the first one appears here." />
 		{:else}
 			<Card>
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="memory-stats">
-					<Stat size="sm" label="Heap in use" mono value={formatBytes(latest.heap_alloc)} />
-					<Stat size="sm" label="Heap objects" mono value={formatCount(latest.heap_objects)} />
-					<Stat size="sm" label="Allocated total" mono value={formatBytes(latest.total_alloc)} />
-					<Stat size="sm" label="GC cycles" mono value={formatCount(latest.num_gc)} />
-					<Stat size="sm" label="Goroutines" mono value={formatCount(latest.num_goroutine)} />
-					<Stat size="sm" label="Heap slope" mono value="{formatSignedBytes(memory.slope_bytes_per_sec)}/s" tone={memory.leak_likely ? 'danger' : undefined} />
+					<Stat class="tabular-nums" size="sm" label="Heap in use" value={formatBytes(latest.heap_alloc)} />
+					<Stat class="tabular-nums" size="sm" label="Heap objects" value={formatCount(latest.heap_objects)} />
+					<Stat class="tabular-nums" size="sm" label="Allocated total" value={formatBytes(latest.total_alloc)} />
+					<Stat class="tabular-nums" size="sm" label="GC cycles" value={formatCount(latest.num_gc)} />
+					<Stat class="tabular-nums" size="sm" label="Goroutines" value={formatCount(latest.num_goroutine)} />
+					<Stat class="tabular-nums" size="sm" label="Heap slope" value="{formatSignedBytes(memory.slope_bytes_per_sec)}/s" tone={memory.leak_likely ? 'danger' : undefined} />
 				</div>
 				<p class="mt-3 text-xs text-muted">
 					Last snapshot {formatDateTime(latest.timestamp, NO_VALUE)}.

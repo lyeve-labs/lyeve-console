@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import MenuPage from './+page.svelte';
-import { outlineSkips } from '#lib/test-outline.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -32,14 +32,12 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 describe('the menu tab', () => {
 	it('opens on the Menu tab of the customization strip', () => {
 		render(MenuPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Menu' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Menu' }).getAttribute('aria-current')).toBe('page');
 	});
 
-	it('gives each top section a level 2 heading under the page title', () => {
+	it('gives the links section a level 2 heading under the page title', () => {
 		render(MenuPage, { props: props() });
-		for (const name of ['Menu', 'Links']) {
-			expect(screen.getByRole('heading', { name, level: 2 })).toBeTruthy();
-		}
+		expect(screen.getByRole('heading', { name: 'Links', level: 2 })).toBeTruthy();
 	});
 
 	it('says the engine did not answer rather than that customization is not enabled', () => {
@@ -111,6 +109,22 @@ describe('heading outline', () => {
 	it('steps its headings down one level at a time while the feature is not enabled', () => {
 		const { container } = render(MenuPage, { props: props({ entitled: false }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
+		expect(outlineSkips(container)).toEqual([]);
+	});
+});
+
+describe('the Beta mark', () => {
+	it('sits beside the title', () => {
+		render(MenuPage, { props: props() });
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(MenuPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
 		expect(outlineSkips(container)).toEqual([]);
 	});
 });

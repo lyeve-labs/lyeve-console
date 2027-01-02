@@ -50,6 +50,11 @@ describe('testFailure', () => {
 		expect(testFailure(new ApiError(422, list))).toMatchObject({ kind: 'refused', text: 'Fix the problems in the definition.', errors: [{ node_id: 'join' }] });
 	});
 
+	it('says a masked value was refused, and names no problem in the definition', () => {
+		const body = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'definition.nodes.0.config.to', errors: [{ field: 'definition', message: 'x', code: 'masked_value', rule: 'masked_value' }] };
+		expect(testFailure(new ApiError(422, body.error, body))).toEqual({ kind: 'refused', errors: [], text: body.error });
+	});
+
 	it('says the run failed when the error says nothing', () => {
 		expect(testFailure(new Error(''))).toEqual({ kind: 'refused', errors: [], text: 'The test run failed.' });
 	});

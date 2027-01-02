@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, PageShell, SectionHeading, Stat } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, PageShell, Stat } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import type { ActionData, PageData } from './$types';
@@ -45,15 +45,19 @@
 	}
 </script>
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Tenant costs"
 	description="See what this tenant's resources cost this month."
 	width="wide"
 	{back}
+	badge={data.enabled ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		{#if data.enabled}
-			<Badge tone="violet" size="sm">Beta</Badge>
 			<form method="POST" action="?/aggregate" use:enhance={track}>
 				<Button
 					type="submit"
@@ -89,7 +93,6 @@
 			{/if}
 
 			<section class="flex flex-col gap-4" aria-label="This month">
-				<SectionHeading level={2}>This month</SectionHeading>
 				{#if summary || dashboard}
 					<Card>
 						<div class="grid gap-6 lg:grid-cols-2">
@@ -97,7 +100,6 @@
 								<Stat
 									label="Spend so far"
 									value={summary ? money(summary.total_amount, summary.currency) : (dashboard?.total_cost_this_month ?? NO_VALUE)}
-									mono
 								/>
 								{#if dashboard}
 									<div class="grid gap-3 sm:grid-cols-3" data-testid="cost-dashboard">
@@ -113,7 +115,7 @@
 											size="sm"
 											tone={dashboard.open_anomalies > 0 ? 'warn' : undefined}
 										/>
-										<Stat label="Could save" value={money(dashboard.potential_savings, summary?.currency ?? '')} size="sm" mono />
+										<Stat label="Could save" value={money(dashboard.potential_savings, summary?.currency ?? '')} size="sm" />
 									</div>
 								{/if}
 							</div>
@@ -134,7 +136,7 @@
 									<p class="text-xs text-faint">From {summary.entry_count} cost {plural(summary.entry_count, 'line')} since the first of the month. Costs are updated every hour from the usage and AI meters.</p>
 								</div>
 							{:else if !data.summary.ok}
-								<GateNotice gate={data.summary.gate} title="the split by resource" absent="The split by resource is not included in this build." />
+								<GateNotice level={2} gate={data.summary.gate} title="the split by resource" absent="The split by resource is not included in this build." />
 							{/if}
 						</div>
 					</Card>
@@ -152,7 +154,7 @@
 						</ul>
 					{/if}
 				{:else if !data.dashboard.ok}
-					<GateNotice gate={data.dashboard.gate} title="this month's costs" absent="The cost ledger is not included in this build." />
+					<GateNotice level={2} gate={data.dashboard.gate} title="this month's costs" absent="The cost ledger is not included in this build." />
 				{/if}
 			</section>
 		</div>

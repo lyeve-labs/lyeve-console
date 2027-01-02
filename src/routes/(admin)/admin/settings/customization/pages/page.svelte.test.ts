@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
 import PagesPage from './+page.svelte';
-import { outlineSkips } from '#lib/test-outline.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -33,12 +33,7 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 describe('the pages tab', () => {
 	it('opens on the Pages tab of the customization strip', () => {
 		render(PagesPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Pages' }).getAttribute('aria-selected')).toBe('true');
-	});
-
-	it('gives the section a level 2 heading under the page title', () => {
-		render(PagesPage, { props: props() });
-		expect(screen.getByRole('heading', { name: 'Pages', level: 2 })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Pages' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('says the engine did not answer rather than that there are no pages', () => {
@@ -61,8 +56,8 @@ describe('the pages tab', () => {
 		const failed = 'Could not delete the page. Try again.';
 		render(PagesPage, { props: props({ pages: [welcome] }, { pageDeleteError: failed }) });
 		const alert = screen.getByText(failed);
-		const pagesHeading = screen.getByRole('heading', { name: 'Pages' });
-		expect(pagesHeading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const newPage = screen.getByRole('button', { name: /new page/i });
+		expect(newPage.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 });
 
@@ -93,6 +88,22 @@ describe('heading outline', () => {
 	it('steps its headings down one level at a time while the feature is not enabled', () => {
 		const { container } = render(PagesPage, { props: props({ entitled: false }) });
 		expect(container.querySelector('[data-testid="not-enabled"]')).toBeTruthy();
+		expect(outlineSkips(container)).toEqual([]);
+	});
+});
+
+describe('the Beta mark', () => {
+	it('sits beside the title', () => {
+		render(PagesPage, { props: props() });
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(PagesPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
 		expect(outlineSkips(container)).toEqual([]);
 	});
 });

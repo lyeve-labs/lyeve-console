@@ -38,6 +38,14 @@ afterEach(() => {
 });
 
 describe('StreamLab', () => {
+	it('says which writes send an event, because one to a draft sends none', () => {
+		const { container } = render(StreamLab);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain('No events yet. In another tab, publish an entry or save a published one to see an event arrive.');
+		expect(text).toContain('content:<schema> for changes to published entries of a content type');
+		expect(text).not.toContain('Save an entry in another tab');
+	});
+
 	it('subscribes to the topics given and shows each event under its topic', async () => {
 		render(StreamLab);
 		const topics = screen.getByLabelText('Topics') as HTMLInputElement;
@@ -65,6 +73,13 @@ describe('StreamLab', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Connect/ }));
 		expect(FakeEventSource.last!.url).toBe('/api/v1/realtime/events');
 		expect([...FakeEventSource.last!.listeners.keys()]).toEqual(['*']);
+	});
+
+	it('says a content event names the entry and does not carry its fields', () => {
+		const { container } = render(StreamLab);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain("For a content write, the payload has the action, the entry's id and its content type, not the entry's fields.");
+		expect(text).not.toContain('the payload is the record');
 	});
 
 	it('says so when the stream is refused', async () => {

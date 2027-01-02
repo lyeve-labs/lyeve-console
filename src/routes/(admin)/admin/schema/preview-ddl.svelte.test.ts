@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 import type { PageData } from './$types';
@@ -17,6 +17,7 @@ vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), goto: vi.fn(async (
 vi.mock('#lib/canvas/schema.ts', () => ({ SchemaCanvas: null, hasSchemaCanvas: false }));
 
 import SchemaPage from './+page.svelte';
+import { SIGN_IN_AGAIN } from '#lib/session.ts';
 
 afterEach(() => {
 	cleanup();
@@ -41,6 +42,10 @@ const data = {
 
 /** Runs the preview action's result through the page's own submit handler. */
 async function previewAnswers(statements: unknown[]) {
+	await previewResult({ type: 'success', status: 200, data: { scope: 'preview', intent: 'look', statements } });
+}
+
+async function previewResult(result: unknown) {
 	const submit = forms.handlers.get('?/preview') as SubmitFunction;
 	const after = await submit({
 		action: new URL('http://localhost/admin/schema?/preview'),
@@ -55,7 +60,7 @@ async function previewAnswers(statements: unknown[]) {
 		formData: new FormData(),
 		formElement: document.createElement('form'),
 		update: vi.fn(async () => {}),
-		result: { type: 'success', status: 200, data: { scope: 'preview', intent: 'look', statements } },
+		result,
 	});
 }
 
@@ -78,5 +83,23 @@ describe('Preview DDL', () => {
 		expect(drop.getAttribute('data-destructive')).toBe('true');
 		expect(drop.textContent).toContain('Queued');
 		expect(drop.textContent).toContain('This statement drops data. Saving queues it');
+	});
+
+	it('says the session ended instead of a preview', async () => {
+		render(SchemaPage, { props: { data, form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Note' }));
+		await previewResult({ type: 'redirect', status: 303, location: '/login?ended=1' });
+		expect(within(screen.getByRole('dialog')).getByText(SIGN_IN_AGAIN)).toBeTruthy();
+	});
+
+	it('says a save that asks first was not made when the session ended', async () => {
+		HTMLFormElement.prototype.requestSubmit = vi.fn();
+		render(SchemaPage, { props: { data, form: null } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Note' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove field title' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await previewResult({ type: 'redirect', status: 303, location: '/login?ended=1' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(screen.getByTestId('save-error').textContent).toContain('Your session ended. Nothing was saved.');
 	});
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Editor } from '@tiptap/core';
 import RichTextEditor from './RichTextEditor.svelte';
 
 const kit = vi.hoisted(() => ({ openDialog: vi.fn(async () => false) }));
@@ -101,6 +102,33 @@ describe('RichTextEditor toolbar naming', () => {
 			expect(button.className).toContain('w-control');
 			expect(button.className).not.toMatch(/\b[wh]-7\b/);
 		}
+	});
+});
+
+describe('RichTextEditor, a document nobody typed in', () => {
+	it.each([
+		['a heading', '<p>Hi</p><h2>End</h2>'],
+		['a quote', '<blockquote><p>End</p></blockquote>'],
+		['a code block', '<pre><code>end</code></pre>'],
+	])('keeps its value when the caret lands in one that ends in %s', async (_, stored) => {
+		let held = stored;
+		const { container } = render(RichTextEditor, {
+			props: {
+				get value() {
+					return held;
+				},
+				set value(next: string) {
+					held = next;
+				},
+			},
+		});
+		await vi.waitFor(() => expect(container.querySelector('.ProseMirror')).toBeTruthy());
+		const { editor } = container.querySelector('.ProseMirror') as unknown as { editor: Editor };
+		editor.commands.setTextSelection(2);
+		expect(editor.state.selection.from).toBe(2);
+		expect(held).toBe(stored);
+		editor.commands.insertContent('x');
+		expect(held).not.toBe(stored);
 	});
 });
 

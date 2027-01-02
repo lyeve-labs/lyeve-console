@@ -59,7 +59,14 @@ export const CONFIG_FIELDS: Readonly<Record<ProviderType, readonly ConfigField[]
 	plausible: [
 		{ key: 'site_id', label: 'Site id', required: true },
 		{ key: 'api_token', label: 'API token', secret: true },
-		API_URL('the hosted service'),
+		// The plugin has no default address for Plausible, and drops each event
+		// without an error while this is empty.
+		{
+			key: 'api_url',
+			label: 'Endpoint',
+			required: true,
+			hint: 'Enter https://plausible.io for the hosted service, or the address of your own server.',
+		},
 	],
 	segment: [{ key: 'write_key', label: 'Write key', secret: true, required: true }, API_URL('the default endpoint')],
 	posthog: [{ key: 'api_key', label: 'Project API key', secret: true, required: true }, API_URL('the US cloud')],

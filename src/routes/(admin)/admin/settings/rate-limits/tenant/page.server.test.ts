@@ -31,7 +31,7 @@ function loadEvent(query = '') {
 		url: new URL(`http://admin/admin/settings/rate-limits/tenant${query}`),
 		fetch: vi.fn(),
 		cookies: {},
-		parent: async () => ({ user: { roles: ['admin'] } }),
+		parent: async () => ({}),
 	} as never;
 }
 
@@ -160,10 +160,23 @@ describe('removing an address entry', () => {
 		});
 	});
 
+	it('says how to go on when the removal would lock the caller out', async () => {
+		api.deleteAddressEntry.mockRejectedValue(
+			new ApiError(409, 'reworded by the plugin', { error: 'reworded by the plugin', code: 'rate_limit.self_lockout' }),
+		);
+		expect(await actions.deleteAddress(formEvent({ id: 'a1' }))).toMatchObject({
+			status: 409,
+			data: {
+				action: 'deleteAddress',
+				error: 'Removing that entry would lock you out. Remove the deny entry that covers your address first.',
+			},
+		});
+	});
+
 	it('keeps an outage body off the page', async () => {
 		api.deleteAddressEntry.mockRejectedValue(new ApiError(503, 'dial tcp: connection refused'));
 		expect(await actions.deleteAddress(formEvent({ id: 'a1' }))).toMatchObject({
-			data: { action: 'deleteAddress', error: 'Could not remove the entry. Try again.' },
+			data: { action: 'deleteAddress', error: 'Check whether your change was saved, then try again.' },
 		});
 	});
 

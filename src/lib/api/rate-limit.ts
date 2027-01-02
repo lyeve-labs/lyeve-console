@@ -5,9 +5,9 @@
  * every request. The protections are the built-in sign-in and reset limits,
  * enforced on every instance. Custom rules are a rule per endpoint pattern,
  * tenant or role, counted by address or account. Whether this instance may
- * change the protections and enforce custom rules is the plugin's answer, in
- * the overview it serves. A stored custom rule on an instance that may not
- * enforce it stays listed and is not enforced.
+ * change the protections and the custom rules is the plugin's answer, in the
+ * overview it serves. A stored custom rule stays enforced on an instance that
+ * may not change it, and each rule says whether it is enforced.
  *
  * A custom rule is a sustained rate and a burst, matched against an endpoint and
  * optionally narrowed to one tenant. A rule with no tenant applies to every
@@ -339,7 +339,8 @@ export interface AddressListRead {
 /**
  * The codes the plugin gives the three refusals of a new entry, which all
  * answer 409: a deny entry that covers the caller's own address, a tenant
- * at its ceiling, and a range already listed.
+ * at its ceiling, and a range already listed. Removing the allow entry that
+ * keeps the caller from being denied answers the first one too.
  */
 export const ADDRESS_SELF_LOCKOUT = 'rate_limit.self_lockout';
 export const ADDRESS_LIST_FULL = 'rate_limit.list_full';

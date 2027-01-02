@@ -40,6 +40,37 @@ export function watchTransitions(): TransitionWatch {
 	};
 }
 
+/**
+ * Gives jsdom a clock for motion: every exit takes `ms` and then ends, as in a
+ * browser, so a node still there afterward is stuck. It also answers that the
+ * reader accepts motion, because the kit's presets take no time otherwise.
+ * Call the returned function when the test ends.
+ */
+export function playMotion(ms = 10): () => void {
+	const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+	const matchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+	Object.defineProperty(window, 'matchMedia', {
+		configurable: true,
+		writable: true,
+		value: (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }),
+	});
+	Object.defineProperty(Element.prototype, 'animate', {
+		configurable: true,
+		writable: true,
+		value: () => {
+			const animation = { onfinish: null as (() => void) | null, cancel() {}, playState: 'running', currentTime: 0, effect: null };
+			setTimeout(() => animation.onfinish?.(), ms);
+			return animation;
+		},
+	});
+	return () => {
+		if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
+		else delete (Element.prototype as { animate?: unknown }).animate;
+		if (matchMedia) Object.defineProperty(window, 'matchMedia', matchMedia);
+		else delete (window as { matchMedia?: unknown }).matchMedia;
+	};
+}
+
 const HOVER_NEEDS: [RegExp, string][] = [
 	[/^hover:(text|bg|border)-/, 'transition-colors'],
 	[/^hover:opacity-/, 'transition-opacity'],

@@ -12,6 +12,7 @@ import {
 	translationValues,
 	usesMarkedFields,
 	updateTranslation,
+	withStoredDocuments,
 } from './localization';
 
 const field = (name: string, field_type: SchemaField['field_type'], extra: Partial<SchemaField> = {}): SchemaField => ({
@@ -53,6 +54,27 @@ describe('translationValues', () => {
 
 	it('gives every field an empty string when the locale holds nothing yet', () => {
 		expect(translationValues(undefined, translatableFields(FIELDS))).toEqual({ title: '', body: '' });
+	});
+});
+
+describe('a rich text value stored as a document', () => {
+	const doc = { document: { type: 'doc', content: [{ type: 'callout' }] }, html: '<p>Salut</p>' };
+	const title = { document: { type: 'doc' }, html: '<p>Bonjour</p>' };
+	const t = toTranslation({ locale: 'fr', title, body: { body: doc }, translation_status: 'draft' });
+	const rich = [field('title', 'rich_text'), field('body', 'rich_text')];
+
+	it('is edited as the HTML drawn from it, and counts as written', () => {
+		const values = translationValues(t, rich);
+		expect(values).toEqual({ title: '<p>Bonjour</p>', body: '<p>Salut</p>' });
+		expect(completenessOf(values, rich).missing).toEqual([]);
+	});
+
+	it('goes back as the stored document when it was not edited, and as HTML when it was', () => {
+		const values = { title: '<p>Bonjour</p>', body: '<p>Salut toi</p>' };
+		expect(translationInput(withStoredDocuments(values, t))).toEqual({
+			title,
+			body: { title, body: '<p>Salut toi</p>' },
+		});
 	});
 });
 

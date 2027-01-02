@@ -61,6 +61,7 @@ export interface ProbeConfig {
 	/** Masked as "***" on every read. No read returns the stored value. */
 	password?: string;
 	payload?: Record<string, unknown> | null;
+	/** The top-level fields a webhook's JSON answer must hold, each with its value as text. */
 	expected_response?: Record<string, string> | null;
 }
 

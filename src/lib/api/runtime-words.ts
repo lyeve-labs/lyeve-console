@@ -1,4 +1,5 @@
 import { formatBytes, formatCount } from '#lib/format.ts';
+import { maskedValueIn, maskedValueText } from './masked-value';
 
 /**
  * Every sentence the runtime and scaling panel shows for a code the runtime
@@ -290,5 +291,7 @@ export function invalidText(status: number, body: unknown): string | null {
 	const code = str(b.code);
 	if (status === 400) return code === 'unknown_field' ? VERSION_MISMATCH : null;
 	if (status !== 422) return null;
+	const masked = maskedValueIn(body);
+	if (masked) return maskedValueText(masked);
 	return INVALID[code]?.(b) || FALLBACK.invalid;
 }

@@ -17,6 +17,7 @@
 		SearchInput,
 		Pagination,
 		Table,
+		Tag,
 		type StatusTone,
 	} from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
@@ -31,7 +32,7 @@
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { confirmed, fieldErrors, submitter } from '#lib/forms.svelte.ts';
-	import { ROLE_OPTIONS, roleTone } from '#lib/roles.ts';
+	import { ROLE_OPTIONS, roleName } from '#lib/roles.ts';
 	import { formatCount, formatDate, plural } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
@@ -56,6 +57,7 @@
 	import RequestLimits from './RequestLimits.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const createEdits = unsavedEdits();
 	const limitEdits = unsavedEdits();
@@ -205,7 +207,7 @@
 	// page shows on the first. Both live in the URL, so the pager and a reload
 	// keep them.
 	const live = liveFilter(() => data.q);
-	const filtered = $derived(Boolean(data.q || data.status));
+	const filtered = $derived(Boolean(data.q || data.status || data.createdBy));
 	const statusOptions = $derived(
 		[
 			{ value: '', label: 'All' },
@@ -214,7 +216,7 @@
 		].map((o) => ({ ...o, href: filterHref(page.url, 'status', o.value) })),
 	);
 
-	const create = submitter(() => (showCreate = false));
+	const create = submitter(() => (showCreate = false), { reloadOnFailure: true });
 	const limit = submitter(() => (limitOpen = false));
 </script>
 
@@ -248,6 +250,7 @@
 		{#if keys.length > 0 || filtered}
 			<form method="GET" {@attach live.form}>
 				{#if data.status}<input type="hidden" name="status" value={data.status} />{/if}
+				{#if data.createdBy}<input type="hidden" name="created_by" value={data.createdBy} />{/if}
 				<ListToolbar label="Filter API keys">
 					{#snippet search()}
 						<label for="key-search" class="sr-only">Search API keys</label>
@@ -264,6 +267,12 @@
 					{/snippet}
 				</ListToolbar>
 			</form>
+		{/if}
+
+		{#if data.createdBy}
+			<Alert tone="brand" title="Only the keys one account created">
+				<a href={filterHref(page.url, 'created_by', '')} class="link-inline">Show every key</a>
+			</Alert>
 		{/if}
 
 		{#if keys.length === 0 && filtered}
@@ -297,7 +306,7 @@
 				The admin API refuses a key with an admin role. Move automation that calls it to <a class="underline" href="/admin/admin-tokens">admin tokens</a>. These keys still work on the content API.
 			</Alert>
 		{/if}
-		<Table label="API keys">
+		<Table actions label="API keys" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>
@@ -308,7 +317,7 @@
 					<th scope="col">Created</th>
 					<th scope="col">Expires</th>
 					<th scope="col">Usage (this month)</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -326,7 +335,7 @@
 						<td data-cell="nowrap">
 							<div class="flex flex-wrap gap-1">
 								{#each key.roles as role (role)}
-									<Badge tone={roleTone(role)} size="sm">{role}</Badge>
+									<Badge size="sm">{roleName(role)}</Badge>
 								{/each}
 								{#if key.roles.length === 0}
 									<span class="text-xs text-faint">none</span>
@@ -340,9 +349,9 @@
 							{#if scopesOf(key).length === 0}
 								<span class="text-faint">none</span>
 							{:else}
-								<ul class="flex flex-col gap-0.5">
+								<ul class="flex flex-col items-start gap-1" data-testid="key-scopes">
 									{#each describeScopes(scopesOf(key)) as line (line)}
-										<li class="font-mono">{line}</li>
+										<li><Tag label={line} class="whitespace-nowrap font-mono" /></li>
 									{/each}
 								</ul>
 							{/if}
@@ -420,7 +429,7 @@
 										type="submit"
 										aria-label="Delete {key.name}"
 									>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>
@@ -437,6 +446,7 @@
 			noun="keys"
 			href={pageHref('/admin/api-keys', data.limit, {
 				...(data.status ? { status: data.status } : {}),
+				...(data.createdBy ? { created_by: data.createdBy } : {}),
 				...(data.q ? { q: data.q } : {}),
 			})}
 		/>

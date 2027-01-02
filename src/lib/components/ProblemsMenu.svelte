@@ -34,9 +34,11 @@
 		id: string;
 		/** A control of the page's own at the end of a row, such as asking the assistant. */
 		action?: Snippet<[ProblemItem]>;
+		/** Classes for the word after the number, so a crowded toolbar can show the number alone. */
+		wordClass?: string;
 	}
 
-	let { problems, title, onjump, open = $bindable(false), id, action }: Props = $props();
+	let { problems, title, onjump, open = $bindable(false), id, action, wordClass = '' }: Props = $props();
 
 	let root = $state<HTMLDivElement>();
 
@@ -83,11 +85,13 @@
 			class="text-danger"
 			aria-expanded={open}
 			aria-controls={id}
+			aria-label={count}
 			hint={false}
 			onclick={() => (open = !open)}
 		>
 			<CircleAlert size={ICON.sm} />
-			{count}
+			{formatCount(problems.length)}
+			<span class={wordClass}>{plural(problems.length, 'problem')}</span>
 		</Button>
 		{#if open}
 			<div

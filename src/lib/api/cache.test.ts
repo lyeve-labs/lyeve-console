@@ -28,7 +28,7 @@ function stats(over: Partial<CacheStats> = {}): CacheStats {
 }
 
 function provider(over: Partial<CacheProvider> = {}): CacheProvider {
-	return { name: 'redis', kind: 'redis', priority: 1, enabled: true, ...over };
+	return { name: 'redis', kind: 'redis', priority: 1, active: true, ...over };
 }
 
 describe('the hit rate', () => {
@@ -73,8 +73,24 @@ describe('the circuit breaker', () => {
 	it('reads every spelling of the state, and says when there is none', () => {
 		expect(circuitState(provider({ circuit_state: 'OPEN' }))).toBe('open');
 		expect(circuitState(provider({ circuit_state: 'half_open' }))).toBe('half-open');
-		expect(circuitState(provider({ circuit_state: 'closed' }))).toBe('closed');
+		expect(circuitState(provider({ circuit_state: 'closed', circuit_enabled: true }))).toBe('closed');
 		expect(circuitState(provider())).toBe('unknown');
+	});
+
+	// Without a breaker the circuit stays closed even while the provider fails.
+	it('reads a closed circuit as healthy only when a breaker watches the provider', () => {
+		const closed = { kind: 'redis', circuit_state: 'closed' };
+		expect(circuitState(provider({ ...closed, circuit_enabled: false }))).toBe('off');
+		expect(circuitState(provider({ ...closed, kind: 'inmemory', circuit_enabled: false }))).toBe('none');
+		// An older engine does not say whether the breaker is on.
+		expect(circuitState(provider(closed))).toBe('unknown');
+		expect(circuitState(provider({ ...closed, kind: 'inmemory' }))).toBe('none');
+		expect(circuitTone('off')).toBe('neutral');
+		expect(circuitTone('none')).toBe('neutral');
+	});
+
+	it('does not count a provider as cut out once its breaker is off', () => {
+		expect(trippedProviders([provider({ circuit_state: 'open', circuit_enabled: false })])).toEqual([]);
 	});
 
 	// Not reported is not healthy, and coloring it green would hide a

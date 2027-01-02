@@ -36,7 +36,7 @@ describe('AI transcripts page', () => {
 	it('marks the page Beta beside its title', () => {
 		const { getByTestId } = setup();
 		expect(getByTestId('page-title').textContent?.trim()).toBe('AI transcripts');
-		expect(getByTestId('page-actions').textContent).toContain('Beta');
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
 	});
 
 	it('lists use case, kind, caller, model, message count and time per row', () => {

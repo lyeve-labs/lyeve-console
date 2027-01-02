@@ -109,7 +109,7 @@
 							<span class="text-xs text-faint">{triggerLabel(t.definition.trigger.type)} trigger, {t.definition.nodes.length} node{t.definition.nodes.length === 1 ? '' : 's'}</span>
 							{#if t.source === 'saved' && canDelete}
 								<Button variant="ghost" size="sm" class="ms-auto" aria-label="Delete the template {t.name}" onclick={() => void deleteTemplate(t.id, t.name)}>
-									<Trash2 size={ICON.sm} class="text-danger" />
+									<Trash2 size={ICON.sm} />
 								</Button>
 							{/if}
 						</div>

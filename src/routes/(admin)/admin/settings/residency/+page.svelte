@@ -14,7 +14,7 @@
 		toast,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import Globe from '@lucide/svelte/icons/globe';
 	import MapPin from '@lucide/svelte/icons/map-pin';
@@ -38,6 +38,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -101,8 +102,11 @@
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
 			const closeFailed = result.type === 'failure' && result.data?.action === 'close';
-			if (result.type !== 'failure' || closeFailed) open = false;
+			if ((result.type !== 'failure' && result.type !== 'error') || closeFailed) open = false;
 			await update();
+			// The region exists although the action failed, and a failure does
+			// not reload the list.
+			if (closeFailed) await reloadIfServed();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
 	};
@@ -165,12 +169,11 @@
 				/>
 			{:else if summary}
 				<div class="grid gap-4 sm:grid-cols-4">
-					<Stat size="sm" mono label="Regions" value={formatCount(summary.total_regions)} />
-					<Stat size="sm" mono label="Tenants" value={formatCount(summary.total_tenants)} />
-					<Stat size="sm" mono label="Replicated" value={formatCount(summary.replicating_count)} />
+					<Stat size="sm" label="Regions" value={formatCount(summary.total_regions)} />
+					<Stat size="sm" label="Tenants" value={formatCount(summary.total_tenants)} />
+					<Stat size="sm" label="Replicated" value={formatCount(summary.replicating_count)} />
 					<Stat
 						size="sm"
-						mono
 						label="Not placed"
 						value={stranded}
 						tone={stranded > 0 ? 'danger' : 'neutral'}
@@ -284,7 +287,7 @@
 						Showing the first 100 regions. Any others are not listed here.
 					</p>
 				{/if}
-				<Table label="Regions">
+				<Table actions label="Regions" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Region</th>
@@ -306,7 +309,7 @@
 										{REGION_STATE_LABELS[regionState(r)]}
 									</Badge>
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<Button
 											variant="ghost"
@@ -324,7 +327,7 @@
 												type="submit"
 												aria-label="Delete {r.display_name}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

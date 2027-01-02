@@ -5,7 +5,7 @@ import { actionFailure } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { GATE_OK, gateOf, inSentence, type Gate } from '#lib/api/gate.ts';
-import { couldNotLoad } from '#lib/outage.ts';
+import { UNCONFIRMED, couldNotLoad } from '#lib/outage.ts';
 import {
 	CONFIG_FIELDS,
 	DELIVERY_LIMIT,
@@ -83,6 +83,9 @@ function configFrom(type: ProviderType, form: FormData): Record<string, string> 
 	return Object.keys(out).length ? out : null;
 }
 
+/** What a save that may have made a signing secret says when the answer that carries it was lost. */
+const SECRET_UNCONFIRMED = `${UNCONFIRMED} If it was saved, edit the destination and select Make a new signing secret. The first one cannot be shown again.`;
+
 /** The retry policy the form posted, or the sentence that refuses it. */
 function retryFrom(form: FormData): { attempts: number; backoff: number } | { error: string } {
 	const attempts = Number(form.get('max_attempts') ?? 1);
@@ -129,7 +132,8 @@ export const actions: Actions = {
 		try {
 			saved = id ? await updateProvider(authedClient(event), id, body) : await createProvider(authedClient(event), { ...body, type });
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not save the destination. Try again.');
+			const signs = type === 'webhook' && (config || body.rotate_secret);
+			const failed = actionFailure(err, 'Could not save the destination. Try again.', 400, signs ? SECRET_UNCONFIRMED : UNCONFIRMED);
 			return fail(failed.status, { ...failed.data, drawer: true });
 		}
 		return { saved: saved.name || name, signingSecret: saved.signing_secret ?? '' };
@@ -163,7 +167,7 @@ export const actions: Actions = {
 			const out = await replayDelivery(authedClient(event), id);
 			return { replayed: id, delivered: out.delivered, lastError: out.delivery?.last_error ?? '' };
 		} catch (err) {
-			return actionFailure(err, 'Could not send the delivery again. Try again.');
+			return actionFailure(err, 'Could not send the delivery again. Try again.', 400, 'Check whether the delivery was sent again, then try again.');
 		}
 	},
 };

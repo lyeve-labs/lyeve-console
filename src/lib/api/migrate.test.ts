@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from '@lyeve-labs/client';
-import { applyMigrations, pendingMigrations } from './migrate';
+import { applyMigrations, dismissMigration, pendingMigrations, retryMigration } from './migrate';
 
 /** A client whose two verbs are spies, answering with whatever the case gives them. */
 function client(answer: unknown): HttpClient {
@@ -42,6 +42,20 @@ describe('pendingMigrations', () => {
 		expect((await pendingMigrations(client({ pending: 0 }))).items).toEqual([]);
 	});
 
+	it('reads the statements that failed, keeping only well-formed ones', async () => {
+		const drop = { schema_name: 'posts', version: 3, description: 'drop column _posts.title' };
+		const read = await pendingMigrations(
+			client({ pending: 0, items: [], failed: [drop, { schema_name: 'posts', description: 'no version' }, null] })
+		);
+
+		expect(read.failed).toEqual([drop]);
+	});
+
+	// An empty list would say that none failed, which such an engine never said.
+	it('leaves the failed list out when the engine sends none', async () => {
+		expect((await pendingMigrations(client({ pending: 0, items: [] }))).failed).toBeUndefined();
+	});
+
 	it('lets a refusal reach the caller, who decides what it means', async () => {
 		const c = {
 			get: vi.fn(async () => {
@@ -77,5 +91,18 @@ describe('applyMigrations', () => {
 		} as unknown as HttpClient;
 
 		await expect(applyMigrations(c)).rejects.toThrow('migration 059');
+	});
+});
+
+describe('a decision about a failed statement', () => {
+	it.each([
+		[retryMigration, 'retry'],
+		[dismissMigration, 'dismiss'],
+	])('names the statement in the path', async (decide, verb) => {
+		const c = client(undefined);
+
+		await decide(c, 'blog posts', 3);
+
+		expect(c.post).toHaveBeenCalledWith(`/api/admin/migrate/failed/blog%20posts/3/${verb}`, undefined);
 	});
 });

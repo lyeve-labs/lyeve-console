@@ -19,6 +19,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { enhance } from '#lib/enhance.ts';
+	import { roleName } from '#lib/roles.ts';
 	import { tick } from 'svelte';
 	import type { PageData, ActionData } from './$types';
 	import type { SubmitFunction } from '$app/forms';
@@ -34,19 +35,37 @@
 	import RuleControls from './RuleControls.svelte';
 	import RuleDrawer from './RuleDrawer.svelte';
 	import RulesLegend from './RulesLegend.svelte';
+	import MarkKey from './MarkKey.svelte';
 	import SummaryCell from './SummaryCell.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
+	import { PLUGIN } from '#lib/plugin-names.ts';
+	import { runs } from '#lib/plugins.ts';
 	import {
 		ACTIONS,
 		ACTION_LABEL,
 		DEFAULT_ROLE,
 		EXEMPT_ROLE,
+		MEMBER_ONLY,
+		MEMBER_ROLE,
 		RuleMatrix,
 		WILDCARD,
+		applies,
+		conditionOf,
+		conditionText,
 		parentLabel,
+		parentOf,
 		schemaLabel,
 	} from './rules.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	// The pinned rule controls cell paints the surface over its row, so a
+	// tinted row lays its tint over the surface in that cell too, and keeps the
+	// hover fill the rest of the row takes.
+	const ROLE_ROW =
+		'bg-surface-2/30 [&>td:last-child]:bg-[color-mix(in_oklab,var(--color-surface-2)_30%,var(--color-surface))]! [&:hover>td:last-child]:bg-surface-2!';
+	const WILDCARD_ROW =
+		'bg-brand/5 [&>td:last-child]:bg-[color-mix(in_oklab,var(--color-brand)_5%,var(--color-surface))]! [&:hover>td:last-child]:bg-surface-2!';
+
 	const refusal = $derived(formRefusal(form));
 
 	// The rule drawer and the new role drawer each show their own failure, and
@@ -61,7 +80,7 @@
 
 	// The matrix, its cells and the rule drawer read the rules through one
 	// object, so the index over them is built once per load.
-	const rules = new RuleMatrix(() => data);
+	const rules = new RuleMatrix(() => ({ ...data, servesSites: runs(data.plugins, PLUGIN.builder) }));
 
 	// Set when the read failed. An empty matrix and a failed read look the same
 	// on this screen, so the table is withheld rather than drawn from nothing.
@@ -159,14 +178,14 @@
 		let message = '';
 		const kind = isFlowResource(target.schema_name) ? 'flow' : 'content type';
 		if (target.schema_name === WILDCARD || target.schema_name === ALL_FLOWS) {
-			const left = target.role === DEFAULT_ROLE ? `${target.role} can use any ${kind} without one` : `any ${kind} without one is denied`;
+			const left = target.role === DEFAULT_ROLE ? `${roleName(target.role)} can use any ${kind} without one` : `any ${kind} without one is denied`;
 			message = `Every ${kind} falls back to its own rule, and ${left}.`;
 		} else if (rules.defaultUnderneath(target.role, target.schema_name)) {
-			message = `${target.role} can then use this ${kind} by default, until a rule names ${target.role} on it again.`;
+			message = `${roleName(target.role)} can then use this ${kind} by default, until a rule names ${roleName(target.role)} on it again.`;
 		} else if (inherited.length > 0) {
-			message = `The ${parentLabel(target.schema_name)} for ${target.role} then applies to this ${isFlowResource(target.schema_name) ? 'flow' : 'content type'} and grants ${inherited.join(', ')}.`;
+			message = `The ${parentLabel(target.schema_name)} for ${roleName(target.role)} then applies to this ${isFlowResource(target.schema_name) ? 'flow' : 'content type'} and grants ${inherited.join(', ')}.`;
 		}
-		const ok = await confirmDialog(`Delete the rule for ${target.role} on ${where}?`, message, { confirmLabel: 'Delete' });
+		const ok = await confirmDialog(`Delete the rule for ${roleName(target.role)} on ${where}?`, message, { confirmLabel: 'Delete' });
 		if (!ok) return;
 		deleteId = target.id;
 		// The hidden field takes the id on the next render, and the form posts
@@ -183,10 +202,10 @@
 		if (result.type === 'success') document.getElementById('schema-filter')?.focus();
 	};
 
-	let roleOpen = $state(false);
+	let roleDrawer = $state<RoleDrawer>();
 	function openRole() {
 		failures.opened();
-		roleOpen = true;
+		roleDrawer?.create();
 	}
 </script>
 
@@ -232,6 +251,16 @@
 			{#snippet children()}{pageError}{/snippet}
 		</Alert>
 	{/if}
+	{#if form && 'saved' in form}
+		<!-- A closed message stays closed, so each save draws a new one. A rule
+		     far down the matrix is saved with the top of the page out of view, so
+		     the message stays at the top of what is on screen. -->
+		{#key form}
+			<Alert tone="success" autoDismiss class="sticky top-4 z-10 rounded-lg bg-surface">
+				{form.saved === 'role' ? 'Role created.' : 'Rule saved.'}
+			</Alert>
+		{/key}
+	{/if}
 
 	{#if loadGate}
 		<GateNotice
@@ -261,20 +290,22 @@
 				{/snippet}
 			</ListToolbar>
 
+			<MarkKey />
+
 			{#if !filterMatches}
 				<EmptyState
 					title="No resources match this search"
 					description="Clear the search, or turn on Show resources with no rule to include content types and flows without a rule of their own."
 				/>
 			{:else}
-				<Table label="Rules by role">
+				<Table actions label="Rules by role" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Role and resource</th>
 							{#each ACTIONS as action}
-								<th scope="col" class="text-center">{ACTION_LABEL[action]}</th>
+								<th scope="col" class="text-center max-sm:hidden">{ACTION_LABEL[action]}</th>
 							{/each}
-							<th scope="col">Field mask</th>
+							<th scope="col" class="max-sm:hidden">Field mask</th>
 							<th scope="col"><span class="sr-only">Rule controls</span></th>
 						</tr>
 					</thead>
@@ -284,7 +315,7 @@
 						{@const rows = childRows(role)}
 						{@const wildcard = rules.rule(role, WILDCARD)}
 						<tbody>
-							<tr class="bg-surface-2/30">
+							<tr class={ROLE_ROW}>
 								<td data-cell="nowrap">
 									<button
 										type="button"
@@ -299,7 +330,7 @@
 												? 'rotate-90'
 												: ''}"
 										/>
-										<span class="font-mono text-xs font-medium text-fg">{role}</span>
+										<span class="text-sm font-medium text-fg max-sm:break-all max-sm:whitespace-normal">{roleName(role)}</span>
 										{#if role === EXEMPT_ROLE}
 											<Badge tone="violet">Exempt</Badge>
 										{:else if role === DEFAULT_ROLE && rules.ruleCount(role) === 0}
@@ -310,11 +341,15 @@
 											<Badge>{rules.ruleCount(role)} {plural(rules.ruleCount(role), 'rule')}</Badge>
 										{/if}
 									</button>
+									{#if role === MEMBER_ROLE}
+										<span class="block pl-6 text-xs whitespace-normal text-muted">{MEMBER_ONLY}</span>
+									{/if}
+									{@render phoneSummary(role)}
 								</td>
 								{#each ACTIONS as action}
-									<td data-cell="nowrap" class="text-center"><SummaryCell {rules} {role} {action} /></td>
+									<td data-cell="nowrap" class="text-center max-sm:hidden"><SummaryCell {rules} {role} {action} /></td>
 								{/each}
-								<td></td>
+								<td class="max-sm:hidden"></td>
 								<td>
 									<div class="flex justify-end">
 										<Button
@@ -333,25 +368,27 @@
 
 						<tbody id="rules-{role}">
 							{#if open}
-								<tr class="bg-brand/5" transition:motion.fade|global>
+								<tr class={WILDCARD_ROW} transition:motion.fade|global>
 									<td data-cell="nowrap">
 										<span class="flex items-center gap-2 pl-6">
 											<Asterisk size={ICON.sm} class="shrink-0 text-brand" aria-hidden="true" />
 											<Badge tone="brand">Every content type</Badge>
 										</span>
+										{@render phoneActions(role, WILDCARD, wildcard)}
 									</td>
 									{#each ACTIONS as action}
-										<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
+										<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={WILDCARD} {action} /></td>
 									{/each}
-									<td><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
+									<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={WILDCARD} perm={wildcard} /></td>
 									<td><RuleControls {role} schema={WILDCARD} perm={wildcard} onedit={openRule} ondelete={askDelete} /></td>
 								</tr>
 
 								{#each rows as row (row.schema)}
-									<tr class={row.schema === ALL_FLOWS ? 'bg-brand/5' : ''} transition:motion.fade|global>
+									{@const limit = conditionOf(row.perm)}
+									<tr class={row.schema === ALL_FLOWS ? WILDCARD_ROW : ''} transition:motion.fade|global>
 										<td data-cell="nowrap">
 											<span class="flex items-center gap-2 pl-6">
-												<span class="font-mono text-xs text-fg">{row.schema}</span>
+												<span class="font-mono text-xs text-fg max-sm:break-all max-sm:whitespace-normal">{row.schema}</span>
 												{#if row.schema === ALL_FLOWS}
 													<Badge tone="brand">Every flow</Badge>
 												{:else if isFlowResource(row.schema)}
@@ -363,13 +400,17 @@
 											{:else if !row.perm}
 												<span class="block pl-6 text-xs text-faint">no rule, denied</span>
 											{:else if row.perm.actions.length === 0}
-												<span class="block pl-6 text-xs text-faint">rule grants nothing</span>
+												<span class="block pl-6 text-xs text-faint">rule allows nothing</span>
 											{/if}
+											{#if limit}
+												<span class="block pl-6 text-xs whitespace-normal text-muted">Only entries where {conditionText(role, limit)}</span>
+											{/if}
+											{@render phoneActions(role, row.schema, row.perm)}
 										</td>
 										{#each ACTIONS as action}
-											<td data-cell="nowrap" class="text-center"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
+											<td data-cell="nowrap" class="text-center max-sm:hidden"><MarkCell {rules} {role} schema={row.schema} {action} /></td>
 										{/each}
-										<td><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
+										<td class="max-sm:hidden"><FieldMaskCell {rules} {role} schema={row.schema} perm={row.perm} /></td>
 										<td><RuleControls {role} schema={row.schema} perm={row.perm} onedit={openRule} ondelete={askDelete} /></td>
 									</tr>
 								{/each}
@@ -380,13 +421,13 @@
 											{#if filterText}
 												No content types in this role match this search.
 											{:else if wildcard && role === DEFAULT_ROLE}
-												No content type rules of its own. Every content type uses the wildcard rule above, and {role} can use every flow by default.
+												No content type rules of its own. Every content type uses the wildcard rule above, and {roleName(role)} can use every flow by default.
 											{:else if wildcard}
 												No content type rules of its own. Every content type uses the wildcard rule above, and every flow is denied.
 											{:else if role === DEFAULT_ROLE}
-												{role} can use every content type and flow by default. Once you save a rule for {role} on a content type or on Every content type, that rule decides.
+												{roleName(role)} can use every content type and flow by default. Once you save a rule for {roleName(role)} on a content type or on Every content type, that rule decides.
 											{:else}
-												{role} has no rules, so it is denied every action on every content type and flow.
+												{roleName(role)} has no rules, so it is denied every action on every content type and flow.
 											{/if}
 										</td>
 									</tr>
@@ -402,10 +443,40 @@
 	{/if}
 </PageShell>
 
+<!-- Below the small breakpoint the action columns fold into these lines, so a
+     phone reads every action of a row without scrolling the table. A rule's
+     row draws each action with the mark the key explains, and its field mask
+     when one applies. A role's row writes None, Some or All for each action. -->
+{#snippet phoneActions(role: string, schema: string, perm: Permission | undefined)}
+	<span class="flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-actions">
+		{#each ACTIONS.filter((action) => applies(action, schema)) as action (action)}
+			<span class="inline-flex items-center gap-1" data-action={action}>
+				<MarkCell {rules} {role} {schema} {action} />
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+			</span>
+		{/each}
+		{#if perm?.field_mask?.length || (parentOf(schema) === WILDCARD && rules.rule(role, WILDCARD)?.field_mask?.length)}
+			<span class="basis-full">Field mask: <FieldMaskCell {rules} {role} {schema} {perm} /></span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet phoneSummary(role: string)}
+	<span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs whitespace-normal text-muted sm:hidden" data-testid="phone-summary">
+		{#each ACTIONS as action (action)}
+			<span class="inline-flex items-center gap-1">
+				<span aria-hidden="true">{ACTION_LABEL[action]}</span>
+				<SummaryCell {rules} {role} {action} />
+			</span>
+		{/each}
+	</span>
+{/snippet}
+
 <RuleDrawer
 	bind:this={ruleDrawer}
 	{rules}
 	flowsFailed={data.flowsFailed}
+	manyTenants={data.manyTenants}
 	error={textOf(freshIn('rule'))}
 	refused={formRefusal(freshIn('rule'))}
 	ondelete={(perm) => void askDelete(perm)}
@@ -416,7 +487,7 @@
 </form>
 
 <RoleDrawer
-	bind:open={roleOpen}
+	bind:this={roleDrawer}
 	error={textOf(freshIn('role'))}
 	refused={formRefusal(freshIn('role'))}
 />

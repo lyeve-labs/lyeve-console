@@ -381,6 +381,15 @@ describe('admin/flows import action', () => {
 		expect(result.data.errors).toEqual([{ node_id: '', path: '/trigger', message: 'unknown type' }]);
 	});
 
+	it('names a masked value in an import as the cause', async () => {
+		const form = new FormData();
+		form.set('text', '{}');
+		const { event } = actionEvent({ '/api/admin/flows/import': () => json({ error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'content', errors: [{ field: 'content', message: 'x', code: 'masked_value', rule: 'masked_value' }] }, 422) }, form);
+		const result = (await actions.import(event)) as { status: number; data: unknown };
+		expect(result.status).toBe(422);
+		expect(result.data).toMatchObject({ action: 'import', error: 'A field holds a masked value. Enter the value in full and save again.', errors: [] });
+	});
+
 	it("relays the engine's own refusal and keeps a proxy's page off the screen", async () => {
 		const form = new FormData();
 		form.set('text', '{}');
@@ -423,7 +432,7 @@ describe('admin/flows import action', () => {
 	});
 
 	it('claims nothing about the flow after a 5xx or a dropped connection', async () => {
-		const uncertain = 'Could not import the flow. Check whether it appears in the list, then try again.';
+		const uncertain = 'Check whether the flow was imported, then try again.';
 		const form = new FormData();
 		form.set('text', '{}');
 		const down = actionEvent({ '/api/admin/flows/import': () => json({ error: 'failed to import flow', code: 'internal' }, 500) }, form);

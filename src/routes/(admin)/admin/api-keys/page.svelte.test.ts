@@ -102,6 +102,16 @@ describe('API keys page', () => {
 		expect(container.textContent).toContain('none');
 	});
 
+	// A scope broken before its colon read as two scopes and made the row four
+	// lines tall, so each one is a tag that keeps to one line.
+	it('draws each scope as one tag that does not wrap', () => {
+		const { container } = setup([key({ scopes: ['content.posts:read', 'content.posts:create', 'schemas:read'] })]);
+		const cell = container.querySelector('[data-testid="key-scopes"]') as HTMLElement;
+		const tags = [...cell.querySelectorAll('li > span')];
+		expect(tags.map((t) => t.textContent?.trim())).toEqual(['content.posts: read, create', 'schemas: read']);
+		for (const t of tags) expect(t.className).toContain('whitespace-nowrap');
+	});
+
 	it('shows the hourly and daily ceilings beside the usage', () => {
 		const { container } = setup([key({ hourly_limit: 60, daily_limit: 1000 })]);
 		expect(container.textContent).toMatch(/Also 60\/h, 1,?000\/day/);
@@ -351,5 +361,31 @@ describe('server key badges', () => {
 		const badges = [...document.querySelectorAll('td')].map((td) => td.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => t?.startsWith('Server key:'));
 		expect(badges).toEqual(['Server key: Agency Server key of Agency', 'Server key: Shop Server key']);
 		expect(document.body.textContent).not.toContain('a site');
+	});
+});
+
+describe('API key roles', () => {
+	it('names each role in words', () => {
+		const { container } = setup([key({ roles: ['super_admin', 'editor'] })]);
+		const row = container.querySelector('tbody tr') as HTMLElement;
+		expect(row.textContent).toContain('Super admin');
+		expect(row.textContent).toContain('Editor');
+		expect(row.textContent).not.toContain('super_admin');
+	});
+});
+
+describe('API keys of one account', () => {
+	const creator = '00000000-0000-4000-8000-0000000000a1';
+
+	it('says the list is narrowed, and keeps the account through a search', () => {
+		const { container, getByRole } = setup([key({})], { createdBy: creator });
+		expect(container.textContent).toContain('Only the keys one account created');
+		expect(getByRole('link', { name: 'Show every key' })).toBeTruthy();
+		expect(container.querySelector<HTMLInputElement>('input[name="created_by"]')?.value).toBe(creator);
+	});
+
+	it('says no key matches when the account created none', () => {
+		const { container } = setup([], { createdBy: creator });
+		expect(container.textContent).toContain('No keys match these filters');
 	});
 });

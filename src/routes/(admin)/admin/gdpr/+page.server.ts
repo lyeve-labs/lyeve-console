@@ -3,7 +3,7 @@ import { exportSubject, eraseSubject } from '@lyeve-labs/client-rest';
 import { fail, error } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient, loadUser, requireRole } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { isOutage } from '#lib/api/gate.ts';
 import { rolesInWords } from '#lib/roles.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async (event) => {
 		? { ok: false, stopped: whyNotRunning(PLUGIN.productAnalytics, plugins, pluginStatus) }
 		: await installSetting(
 				readStepUp(authedClient(event)),
-				'Could not load the export requirements.',
+				'Could not load the export and erasure requirements.',
 			);
 	return { stepUp };
 };
@@ -42,7 +42,7 @@ export const actions: Actions = {
 			const result = await exportSubject(subject, client);
 			return { action: 'export', ok: true, subject, result };
 		} catch (err) {
-			return tagged('export', actionFailure(err, 'Could not export data for this subject. Try again.'));
+			return tagged('export', readOnlyFailure(err, 'Could not export data for this subject. Try again.'));
 		}
 	},
 
@@ -70,7 +70,7 @@ export const actions: Actions = {
 			// answers 503, never a client error.
 			const failed = actionFailure(
 				err,
-				'Could not save the export requirements. Try again.',
+				'Could not save the export and erasure requirements. Try again.',
 				isOutage(err) ? 503 : 400,
 			);
 			return fail(failed.status, { action: 'stepUp' as const, ...failed.data });
@@ -96,7 +96,7 @@ export const actions: Actions = {
 			const result = await eraseSubject(subject, client);
 			return { action: 'erase', ok: true, subject, result };
 		} catch (err) {
-			return tagged('erase', actionFailure(err, 'Could not start the erasure. Nothing was erased. Try again.'));
+			return tagged('erase', actionFailure(err, 'Could not start the erasure. Nothing was erased. Try again.', 400, 'Check whether the erasure started, then try again.'));
 		}
 	},
 };

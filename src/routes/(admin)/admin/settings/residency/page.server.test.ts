@@ -82,10 +82,20 @@ describe('region writes', () => {
 		expect(calls[1]).toEqual({ method: 'PUT', path: '/api/admin/regions/r9', body: { enabled: false } });
 	});
 
-	it('says a created region is still open when closing it fails', async () => {
+	it('says to check a created region when the answer to closing it is lost', async () => {
 		const { event } = engine(
 			{ ...REGION, enabled: 'false' },
 			{ respond: (call) => (call.method === 'POST' ? json({ id: 'r9' }) : OUTAGE.clone()) },
+		);
+		const out = (await actions.create(event)) as Failure;
+		expect(out.data.action).toBe('close');
+		expect(out.data.error).toContain('was created. Check whether it still accepts new tenants');
+	});
+
+	it('says a created region is still open when closing it is refused', async () => {
+		const { event } = engine(
+			{ ...REGION, enabled: 'false' },
+			{ respond: (call) => (call.method === 'POST' ? json({ id: 'r9' }) : json({ error: 'refused' }, 409)) },
 		);
 		const out = (await actions.create(event)) as Failure;
 		expect(out.data.action).toBe('close');
@@ -139,9 +149,9 @@ describe('region writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the region. Try again.'],
-		['update', 'Could not save the region. Try again.'],
-		['delete', 'Could not delete the region. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['update', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = engine({ id: 'r1', ...REGION }, { reply: OUTAGE });
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

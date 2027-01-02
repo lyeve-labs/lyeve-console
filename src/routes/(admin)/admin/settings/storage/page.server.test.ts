@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 
-import { actions } from './+page.server';
+import { actions, load } from './+page.server';
 
 type Call = { method: string; path: string; body: unknown };
 type Failure = { status: number; data: { error?: string; providerError?: string } };
@@ -43,6 +43,35 @@ function ping(healthy: boolean, error = '') {
 	return json({ provider_id: 'p1', provider_type: 's3', provider_name: 'Uploads', healthy, latency_ms: healthy ? 41.2 : 0, error });
 }
 const S3 = { provider_type: 's3', name: ' Uploads ', bucket: 'uploads', region: 'us-east-1', access_key: 'AK', secret_key: 'SK', priority: '5', enabled: 'on' };
+
+describe('loading the page', () => {
+	function loadEvent(health: Response) {
+		const fetch = vi.fn(async (url: string) =>
+			String(url).includes('/storage/health') ? health.clone() : json({ data: [{ id: 'p1', name: 'Uploads' }], total: 1 }),
+		);
+		return { fetch, cookies: cookies(), url: new URL('http://localhost/admin/settings/storage'), parent: async () => ({ plugins: [], user: { roles: ['super_admin'] } }) } as never;
+	}
+
+	it('returns what the last health check found', async () => {
+		const report = [{ provider_id: 'p1', status: 'unhealthy' }];
+		expect(await load(loadEvent(json({ providers: report })))).toMatchObject({ providers: [{ id: 'p1' }], health: report, gate: { state: 'ok' } });
+	});
+
+	it("returns the region the tenant's uploads are pinned to, and none from an engine that does not report one", async () => {
+		expect(await load(loadEvent(json({ providers: [], region: 'eu-west-1' })))).toMatchObject({ region: 'eu-west-1' });
+		expect(await load(loadEvent(json({ providers: [] })))).toMatchObject({ region: '' });
+	});
+
+	it('returns the tenant the engine ran the request as, and null from one that does not say', async () => {
+		expect(await load(loadEvent(json({ providers: [], tenant: '' })))).toMatchObject({ tenant: '' });
+		expect(await load(loadEvent(json({ providers: [], tenant: 'acme' })))).toMatchObject({ tenant: 'acme' });
+		expect(await load(loadEvent(json({ providers: [] })))).toMatchObject({ tenant: null });
+	});
+
+	it('still lists the providers when the health report fails', async () => {
+		expect(await load(loadEvent(OUTAGE))).toMatchObject({ providers: [{ id: 'p1' }], health: null, gate: { state: 'ok' } });
+	});
+});
 
 describe('storage writes by role', () => {
 	it.each([
@@ -127,7 +156,7 @@ describe('creating a provider', () => {
 			providerError: 'region must be 1 to 32 lower-case letters, digits and hyphens for s3 providers',
 		});
 		const down = engine(S3, { reply: OUTAGE });
-		expect(((await actions.create(down.event)) as Failure).data).toEqual({ action: 'create', providerError: 'Could not create the provider. Try again.' });
+		expect(((await actions.create(down.event)) as Failure).data).toEqual({ action: 'create', providerError: 'Check whether your change was saved, then try again.' });
 	});
 });
 
@@ -152,7 +181,7 @@ describe('saving a provider', () => {
 		const refused = engine({ id: 'p1', ...S3 }, { reply: json({ error: 'invalid provider ID', code: 'bad_request' }, 400) });
 		expect(((await actions.update(refused.event)) as Failure).data).toEqual({ action: 'update', providerError: 'invalid provider ID' });
 		const down = engine({ id: 'p1', ...S3 }, { reply: OUTAGE });
-		expect(((await actions.update(down.event)) as Failure).data).toEqual({ action: 'update', providerError: 'Could not save the provider. Try again.' });
+		expect(((await actions.update(down.event)) as Failure).data).toEqual({ action: 'update', providerError: 'Check whether your change was saved, then try again.' });
 	});
 });
 
@@ -167,6 +196,6 @@ describe('removing a provider', () => {
 		const refused = engine({ id: 'p1' }, { reply: json({ error: 'failed to delete provider', code: 'not_found' }, 404) });
 		expect(((await actions.delete(refused.event)) as Failure).data).toEqual({ error: 'failed to delete provider' });
 		const down = engine({ id: 'p1' }, { reply: OUTAGE });
-		expect(((await actions.delete(down.event)) as Failure).data).toEqual({ error: 'Could not delete the provider. Try again.' });
+		expect(((await actions.delete(down.event)) as Failure).data).toEqual({ error: 'Check whether your change was saved, then try again.' });
 	});
 });

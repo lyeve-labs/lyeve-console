@@ -191,7 +191,7 @@ describe('canceling an import', () => {
 		api.cancelJob.mockRejectedValue(new ApiError(503, 'pq: down'));
 		expect(((await actions.cancel(formEvent({ id: 'j1' }))) as Failure).data).toEqual({
 			action: 'cancel',
-			error: 'Could not cancel the import. Try again.',
+			error: 'Check whether the import was canceled, then try again.',
 		});
 	});
 

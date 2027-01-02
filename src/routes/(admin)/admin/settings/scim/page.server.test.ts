@@ -168,9 +168,9 @@ describe('SCIM writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the connection. Try again.'],
-		['rotate', 'Could not rotate the token. Try again.'],
-		['delete', 'Could not delete the connection. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['rotate', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write(CONNECTION, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

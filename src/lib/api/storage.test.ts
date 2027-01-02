@@ -35,6 +35,8 @@ function provider(over: Partial<StorageProvider> = {}): StorageProvider {
 }
 
 describe('which provider receives uploads', () => {
+	const pick = (providers: StorageProvider[]) => activeProvider(providers, providers.map((p) => ({ provider_id: p.id, status: 'healthy' as const })));
+
 	// Lowest priority number wins among usable providers, which nobody should
 	// have to work out from a column of integers.
 	it('picks the lowest priority that can actually take a write', () => {
@@ -42,7 +44,7 @@ describe('which provider receives uploads', () => {
 			provider({ id: 'a', priority: 5 }),
 			provider({ id: 'b', priority: 1 }),
 		];
-		expect(activeProvider(providers)?.id).toBe('b');
+		expect(pick(providers)?.id).toBe('b');
 	});
 
 	it('ranks a weighted provider by cost before priority, as the plugin does', () => {
@@ -51,8 +53,8 @@ describe('which provider receives uploads', () => {
 			provider({ id: 'cheap', priority: 9, cost_weight: 0.2 }),
 			provider({ id: 'unweighted', priority: 0, cost_weight: 0 }),
 		];
-		expect(activeProvider(providers)?.id).toBe('cheap');
-		expect(activeProvider([provider({ id: 'a', priority: 4, cost_weight: 0 }), provider({ id: 'b', priority: 2, cost_weight: 0 })])?.id).toBe('b');
+		expect(pick(providers)?.id).toBe('cheap');
+		expect(pick([provider({ id: 'a', priority: 4, cost_weight: 0 }), provider({ id: 'b', priority: 2, cost_weight: 0 })])?.id).toBe('b');
 	});
 
 	it('skips a provider whose credentials will not decrypt', () => {
@@ -60,18 +62,85 @@ describe('which provider receives uploads', () => {
 			provider({ id: 'broken', priority: 1, credentials_unavailable: true }),
 			provider({ id: 'good', priority: 5 }),
 		];
-		expect(activeProvider(providers)?.id).toBe('good');
+		expect(pick(providers)?.id).toBe('good');
 	});
 
 	it('skips a disabled provider, and reports none when nothing can take a write', () => {
-		expect(activeProvider([provider({ enabled: false })])).toBeNull();
-		expect(activeProvider([])).toBeNull();
+		expect(pick([provider({ enabled: false })])).toBeNull();
+		expect(pick([])).toBeNull();
+	});
+
+	// The list arrives oldest first, and the engine breaks a tie by id.
+	it('gives a tie on priority or on cost to the lower id', () => {
+		const tied = (cost_weight: number) => [provider({ id: 'b', priority: 0, cost_weight }), provider({ id: 'a', priority: 0, cost_weight })];
+		expect(pick(tied(0))?.id).toBe('a');
+		expect(pick(tied(2))?.id).toBe('a');
+	});
+
+	it('passes over a provider that is failing or not loaded', () => {
+		const providers = [provider({ id: 'down', priority: 0 }), provider({ id: 'absent', priority: 1 }), provider({ id: 'up', priority: 2 })];
+		const health = [{ provider_id: 'down', status: 'unhealthy' as const }, { provider_id: 'up', status: 'degraded' as const }];
+		expect(activeProvider(providers, health)?.id).toBe('up');
+		expect(activeProvider(providers.slice(0, 2), health)).toBeNull();
+	});
+
+	describe('for a tenant pinned to a region', () => {
+		const pinned = (providers: StorageProvider[], region: string) =>
+			activeProvider(providers, providers.map((p) => ({ provider_id: p.id, status: 'healthy' as const })), region)?.id;
+
+		it('passes over a better provider in another region', () => {
+			const providers = [provider({ id: 'us', priority: 0, region: 'us-east-1' }), provider({ id: 'eu', priority: 9, region: 'eu-west-1' })];
+			expect(pinned(providers, 'eu-west-1')).toBe('eu');
+			expect(pinned(providers, '')).toBe('us');
+		});
+
+		it('chooses by cost before priority inside the region, as the engine does', () => {
+			const providers = [
+				provider({ id: 'us', priority: 5, region: 'us-east-1', cost_weight: 0.5 }),
+				provider({ id: 'first', priority: 0, region: 'eu-west-1', cost_weight: 0 }),
+				provider({ id: 'cheap', priority: 9, region: 'eu-west-1', cost_weight: 1 }),
+			];
+			expect(pinned(providers, 'eu-west-1')).toBe('cheap');
+		});
+
+		it('names none when no provider is set to the region', () => {
+			const providers = [provider({ id: 'us', region: 'us-east-1' }), provider({ id: 'none', region: undefined })];
+			expect(pinned(providers, 'eu-west-1')).toBeUndefined();
+		});
+
+		it('names none while the only provider in the region is failing', () => {
+			const providers = [provider({ id: 'us', region: 'us-east-1' }), provider({ id: 'eu', region: 'eu-west-1' })];
+			const health = [{ provider_id: 'us', status: 'healthy' as const }, { provider_id: 'eu', status: 'unhealthy' as const }];
+			expect(activeProvider(providers, health, 'eu-west-1')).toBeNull();
+		});
+
+		it('says on a row that its provider is outside the region, after any fault of its own', () => {
+			const up = [{ provider_id: 'us', status: 'healthy' as const }];
+			const us = provider({ id: 'us', region: 'us-east-1' });
+			expect([providerTone(us, up, 'eu-west-1'), providerState(us, up, 'eu-west-1')]).toEqual(['warn', 'Outside eu-west-1']);
+			expect(providerState(us, up, 'us-east-1')).toBe('Ready');
+			expect(providerState(us, up)).toBe('Ready');
+			expect(providerState(us, [], 'eu-west-1')).toBe('Not loaded');
+			expect(providerState({ ...us, local_public_unsigned: true }, up, 'eu-west-1')).toBe('Serving unsigned URLs');
+		});
+	});
+
+	it('still counts a provider with a failed check or two', () => {
+		const providers = [provider({ id: 'shaky', priority: 0 }), provider({ id: 'steady', priority: 9 })];
+		const health = [{ provider_id: 'shaky', status: 'degraded' as const }, { provider_id: 'steady', status: 'healthy' as const }];
+		expect(activeProvider(providers, health)?.id).toBe('shaky');
+	});
+
+	it('prefers a checked provider, and names an unchecked one when it is all there is', () => {
+		const providers = [provider({ id: 'new', priority: 0, cost_weight: 0.1 }), provider({ id: 'old', priority: 9, cost_weight: 0 })];
+		const health = [{ provider_id: 'new', status: 'unknown' as const }, { provider_id: 'old', status: 'healthy' as const }];
+		expect(activeProvider(providers, health)?.id).toBe('old');
+		expect(activeProvider(providers.slice(0, 1), health)?.id).toBe('new');
 	});
 });
 
 describe('providers that look fine and are not', () => {
-	// A row whose secrets will not decrypt fails every upload, and the failure
-	// surfaces as a media error far from this page.
+	// The engine does not load a row whose secrets will not decrypt.
 	it('finds the ones whose credentials will not decrypt', () => {
 		const providers = [provider(), provider({ id: 'x', credentials_unavailable: true })];
 		expect(brokenCredentials(providers).map((p) => p.id)).toEqual(['x']);
@@ -85,6 +154,22 @@ describe('providers that look fine and are not', () => {
 		expect(publiclyReadable([open])).toHaveLength(1);
 		expect(providerTone(open)).toBe('warn');
 		expect(providerState(open)).toContain('unsigned');
+	});
+
+	it('names a provider that is out of use or not loaded', () => {
+		const health = [{ provider_id: 'down', status: 'unhealthy' as const }, { provider_id: 'new', status: 'unknown' as const }];
+		const state = (over: Partial<StorageProvider>) => [providerTone(provider(over), health), providerState(provider(over), health)];
+		expect(state({ id: 'down' })).toEqual(['danger', 'Out of use after failed health checks']);
+		expect(state({ id: 'absent' })).toEqual(['danger', 'Not loaded']);
+		expect(state({ id: 'new' })).toEqual(['success', 'Ready']);
+		expect(state({ id: 'absent', enabled: false })).toEqual(['neutral', 'Disabled']);
+	});
+
+	it('does not call a provider ready without a health report', () => {
+		const state = (over: Partial<StorageProvider>) => [providerTone(provider(over), null), providerState(provider(over), null)];
+		expect(state({})).toEqual(['neutral', 'Health unknown']);
+		expect(state({ enabled: false })).toEqual(['neutral', 'Disabled']);
+		expect(state({ local_public_unsigned: true })).toEqual(['warn', 'Serving unsigned URLs']);
 	});
 
 	// Broken credentials outrank a warning: it cannot serve anything at all.

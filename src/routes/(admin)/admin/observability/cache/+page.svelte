@@ -15,13 +15,15 @@
 		circuitTone,
 		fullness,
 		hitRate,
+		serves,
 		trippedProviders,
 		underPressure,
 		type CacheProvider,
 	} from '#lib/api/cache.ts';
-	import { plural } from '#lib/format.ts';
+	import { NO_VALUE, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -29,6 +31,7 @@
 	const rate = $derived(hitRate(data.stats));
 	const full = $derived(fullness(data.stats));
 	const tripped = $derived(trippedProviders(data.providers));
+	const resettable = $derived(data.superAdmin && data.providers.some((p) => circuitState(p) === 'open'));
 	const refusal = $derived(formRefusal(form));
 
 	function reset(p: CacheProvider): SubmitFunction {
@@ -59,33 +62,35 @@
 		<FormErrors message={formError} refused={refusal} />
 
 		{#if tripped.length > 0}
-			<!-- The reading the stats hide. A lower-priority provider picks up
-			     when one trips, so the hit rate stays plausible while a backend
-			     is entirely out of service. -->
+			<!-- The stats do not show it: with another provider running, the
+			     hit rate stays plausible. With none, nothing is cached. -->
 			<Alert tone="danger">
 				{tripped.length}
-				{plural(tripped.length, 'provider is', 'providers are')} switched off by their circuit
-				breaker. Another provider is taking over, so the hit rate above stays normal.
+				{plural(tripped.length, 'provider is switched off by its circuit breaker', 'providers are switched off by their circuit breakers')}.
+				{#if data.providers.some(serves)}
+					The cache is running on another provider.
+				{:else if tripped.length === data.providers.length}
+					No other provider is running, so nothing is cached until one recovers.
+				{/if}
 			</Alert>
 		{/if}
 
 		{#if data.stats}
-			<div class="grid gap-4 sm:grid-cols-4">
+			<div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
 				<Stat
 					size="sm"
-					mono
 					label="Hit rate"
-					value={rate === null ? 'No requests yet' : `${rate}%`}
+					value={rate === null ? NO_VALUE : `${rate}%`}
+					sub={rate === null ? 'No requests yet' : undefined}
 				/>
-				<Stat size="sm" mono label="Entries" value={data.stats.entries} />
+				<Stat size="sm" label="Entries" value={data.stats.entries} />
 				<Stat
 					size="sm"
-					mono
 					label="Evicted"
 					value={data.stats.evictions}
 					tone={underPressure(data.stats) ? 'warn' : 'neutral'}
 				/>
-				<Stat size="sm" mono label="Misses" value={data.stats.misses} />
+				<Stat size="sm" label="Misses" value={data.stats.misses} />
 			</div>
 
 			{#if underPressure(data.stats)}
@@ -108,7 +113,8 @@
 			{#if data.providersRead && data.providersLicensed !== null}
 				<p class="text-sm text-muted" data-testid="provider-tier">
 					{#if data.providersLicensed}
-						Every configured provider runs, in priority order, with failover and a circuit breaker on each.
+						Every configured provider runs, in priority order, with failover. Redis, Valkey and KeyDB
+						providers can also have a circuit breaker, which is off by default.
 					{:else}
 						Your license allows one provider: the highest-priority one that starts. Other configured
 						providers are listed below as left out.
@@ -133,13 +139,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Providers">
+				<Table actions={resettable} label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
 							<th scope="col">Circuit</th>
 							<th scope="col">Priority</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if resettable}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -155,24 +163,26 @@
 									</Badge>
 								</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{p.priority}</td>
-								<td data-cell="nowrap">
-									<div class="flex justify-end">
-										{#if data.superAdmin && circuitState(p) === 'open'}
-											<form method="POST" action="?/resetCircuit" use:enhance={reset(p)}>
-												<input type="hidden" name="name" value={p.name} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													aria-label="Reset the circuit for {p.name}"
-													title="Try this provider again"
-												>
-													<RotateCcw size={ICON.sm} />
-												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+								{#if resettable}
+									<td>
+										<div class="flex justify-end">
+											{#if data.superAdmin && circuitState(p) === 'open'}
+												<form method="POST" action="?/resetCircuit" use:enhance={reset(p)}>
+													<input type="hidden" name="name" value={p.name} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														aria-label="Reset the circuit for {p.name}"
+														title="Try this provider again"
+													>
+														<RotateCcw size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

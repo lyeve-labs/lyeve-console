@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, Card, ColorField, Input, PageShell, SectionHeading, Textarea } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, Card, ColorField, Input, PageShell, Textarea } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import type { SubmitFunction } from '$app/forms';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
@@ -80,7 +80,7 @@
 	description="Set this tenant's name, accent color, welcome line, logo and tab icon."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
@@ -106,9 +106,6 @@
 		     here do. -->
 		<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
 			<Card pad="md">
-				{#snippet header()}
-					<SectionHeading level={2}>Brand</SectionHeading>
-				{/snippet}
 				<form method="POST" action="?/brand" class="flex flex-col gap-4" use:enhance={saveBrand}>
 					{#if form?.brandError}
 						<Alert tone="danger">{form.brandError}</Alert>

@@ -1,5 +1,6 @@
 import { text } from './narrow';
 import { plural } from '../format';
+import { UNCONFIRMED } from '../outage';
 /**
  * The alert channels every monitoring plugin offers, in the one shape they
  * all answer and accept: email recipients, a Slack and a Discord URL, a
@@ -69,6 +70,20 @@ export function channelsFrom(form: FormData, prefix: string): AlertChannels {
 		if (v) out[k] = v;
 	}
 	return out;
+}
+
+/** Whether a value is the masked form of the one stored, which a write keeps. */
+const masked = (v: string) => v.startsWith('...') || v.includes('/...');
+
+/**
+ * What a write of channels says when its answer was lost. That answer alone
+ * carries the signing secret of a new webhook URL. Saving the same URL again
+ * keeps the secret nobody saw, so only a URL removed and added back gets
+ * another.
+ */
+export function channelsUnconfirmed(c: AlertChannels | null | undefined): string {
+	if (!c?.webhook_url || masked(c.webhook_url)) return UNCONFIRMED;
+	return `${UNCONFIRMED} If it was saved, remove the webhook URL, save, then add it again to get a new signing secret. The first one cannot be shown again.`;
 }
 
 /** The one-line summary a list row shows for a setting. */

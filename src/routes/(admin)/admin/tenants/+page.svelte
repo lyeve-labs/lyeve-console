@@ -4,6 +4,7 @@
 		Button,
 		EmptyState,
 		Drawer,
+		Dropdown,
 		Input,
 		ListToolbar,
 		Modal,
@@ -17,6 +18,7 @@
 	import { enhance } from '#lib/enhance.ts';
 	import Building2 from '@lucide/svelte/icons/building-2';
 	import Coins from '@lucide/svelte/icons/coins';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Power from '@lucide/svelte/icons/power';
@@ -39,6 +41,7 @@
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -82,7 +85,7 @@
 	const removeTenant: SubmitFunction = () => {
 		const subject = deleting?.name ?? '';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') deleting = null;
+			if (result.type !== 'failure' && result.type !== 'error') deleting = null;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} deleted.`);
 		};
@@ -91,6 +94,20 @@
 
 	/** The tenant whose enable or disable is on its way, so only its button waits. */
 	let toggling = $state<string | null>(null);
+
+	// Each row's enable and disable form, which the row menu submits.
+	const toggleForms: Record<string, HTMLFormElement | undefined> = $state({});
+
+	/** A row's actions in words, the delete last. */
+	function rowActions(tenant: Tenant) {
+		return [
+			{ label: 'Edit', icon: Pencil, onclick: () => openEdit(tenant) },
+			tenant.enabled
+				? { label: 'Disable', icon: PowerOff, onclick: () => toggleForms[tenant.id]?.requestSubmit() }
+				: { label: 'Enable', icon: Power, onclick: () => toggleForms[tenant.id]?.requestSubmit() },
+			{ label: 'Delete', icon: Trash2, variant: 'danger' as const, onclick: () => openDelete(tenant) },
+		];
+	}
 
 	/** Enabling and disabling both leave the row in place, so the toast says it worked. */
 	function toggleTenant(id: string, name: string, enabled: boolean): SubmitFunction {
@@ -137,7 +154,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
@@ -260,7 +277,7 @@
 	{:else}
 		{@render toolbar()}
 
-		<Table label="Tenants">
+		<Table actions label="Tenants" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Slug</th>
@@ -268,7 +285,7 @@
 					<th scope="col">Plan</th>
 					<th scope="col">Status</th>
 					<th scope="col">Created</th>
-					<th scope="col" class="text-right">Actions</th>
+					<th scope="col">Actions</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -292,47 +309,35 @@
 						</td>
 						<td data-cell="nowrap" class="text-xs text-faint">{formatDate(tenant.created_at, 'Unknown')}</td>
 						<td>
-							<div class="flex items-center justify-end gap-2">
-								<Button
-									variant="ghost"
-									size="sm"
-									aria-label="Edit {tenant.name}"
-									onclick={() => openEdit(tenant)}
-								>
-									<Pencil size={ICON.sm} />
-								</Button>
+							<!-- One menu of actions in words. A bare power icon beside a red
+							     trash on every row named neither until hovered. The toggle
+							     form stays in the row, so its result is the row's own, and the
+							     menu's trigger waits while it runs. -->
+							<div class="flex items-center justify-end">
+								<Dropdown items={rowActions(tenant)}>
+									{#snippet trigger({ toggle, attrs })}
+										<Button
+											variant="ghost"
+											size="sm"
+											aria-label="Actions for {tenant.name}"
+											loading={toggling === tenant.id}
+											{...attrs}
+											onclick={toggle}
+										>
+											<Ellipsis size={ICON.sm} />
+										</Button>
+									{/snippet}
+								</Dropdown>
 								<form
 									method="post"
 									action="?/toggle"
+									class="hidden"
+									bind:this={toggleForms[tenant.id]}
 									use:enhance={toggleTenant(tenant.id, tenant.name, tenant.enabled)}
 								>
 									<input type="hidden" name="id" value={tenant.id} />
 									<input type="hidden" name="enabled" value={String(tenant.enabled)} />
-									<Button
-										variant="ghost"
-										size="sm"
-										type="submit"
-										loading={toggling === tenant.id}
-										aria-label="{tenant.enabled ? 'Disable' : 'Enable'} {tenant.name}"
-									>
-										<!-- A power glyph names the action. A switch glyph drew a
-										     setting the button does not hold, beside the Status badge
-										     that already shows it. -->
-										{#if tenant.enabled}
-											<PowerOff size={ICON.sm} aria-hidden="true" />
-										{:else}
-											<Power size={ICON.sm} aria-hidden="true" />
-										{/if}
-									</Button>
 								</form>
-								<Button
-									variant="ghost"
-									size="sm"
-									aria-label="Delete {tenant.name}"
-									onclick={() => openDelete(tenant)}
-								>
-									<Trash2 size={ICON.sm} class="text-danger" />
-								</Button>
 							</div>
 						</td>
 					</tr>
@@ -359,7 +364,7 @@
 		{#if editing}
 			<input type="hidden" name="id" value={editing.id} />
 			<!-- The slug is the tenant's address, and the engine offers no rename. -->
-			<Input id="slug" label="Slug" value={slug} disabled />
+			<Input id="slug" label="Slug" value={slug} readonly />
 		{:else}
 			<Input
 				id="slug"
@@ -402,7 +407,7 @@
 			<input type="hidden" name="id" value={deleting.id} />
 			<input type="hidden" name="confirmed" value="yes" />
 			<p class="text-sm text-fg">
-				All of its data and users are deleted. Its stored files stay in the storage backend until that backend's own lifecycle rules remove them. This cannot be undone.
+				All of its data, users and media files are deleted. Any other files, such as backups, exports and audit log archives, stay in your storage until you remove them. This cannot be undone.
 			</p>
 			<FormErrors message={deleteFailure?.fields?.step_up ? undefined : deleteFailure?.error || undefined} />
 			<StepUpField id="tenant-delete-step" {mfa} bind:value={secret} error={deleteFailure?.fields?.step_up} />

@@ -2,10 +2,19 @@
 import { render, cleanup, fireEvent } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => nav);
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, (input: unknown) => unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
 
 import ResidencyPage from './+page.svelte';
 import type { Region, ResidencyReport } from '#lib/api/residency.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 
@@ -200,6 +209,29 @@ describe('Data residency failures stay where they were made', () => {
 		await fireEvent.click(getByRole('button', { name: /new region/i }));
 		const form = document.getElementById('region-form') as HTMLFormElement;
 		expect(form.textContent).not.toContain('Could not delete');
+	});
+});
+
+// SvelteKit reloads the page data after a success only, and a region that was
+// created and then not closed comes back as a failure.
+describe('a region created but not closed', () => {
+	it.each([
+		['close', 1, true],
+		['close', 0, false],
+		['create', 0, true],
+	])('reads the list again after a failed %s step %i times, with the page served: %s', async (action, times, served) => {
+		pageServed(served);
+		nav.refreshAll.mockClear();
+		const { getByRole } = render(ResidencyPage, { props: props() });
+		await fireEvent.click(getByRole('button', { name: /new region/i }));
+		const form = document.getElementById('region-form') as HTMLFormElement;
+		const after = (await forms.submits.get(form)?.({})) as (o: unknown) => Promise<void>;
+		const order: string[] = [];
+		nav.refreshAll.mockImplementation(async () => void order.push('refresh'));
+		await after({ result: { type: 'failure', status: 400, data: { action } }, update: async () => void order.push('update') });
+		expect(nav.refreshAll).toHaveBeenCalledTimes(times);
+		expect(order[0]).toBe('update');
+		vi.unstubAllGlobals();
 	});
 });
 

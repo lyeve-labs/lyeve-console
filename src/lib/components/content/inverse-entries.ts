@@ -17,5 +17,7 @@ export type InverseEntries =
 	  }
 	/** No key on the other content type can be read for this relation. */
 	| { state: 'unresolved' }
+	/** The reader's role may not read the other content type, which no reload changes. `type` is its name. */
+	| { state: 'forbidden'; type: string }
 	/** The other content type or its entries could not be read. */
 	| { state: 'failed' };

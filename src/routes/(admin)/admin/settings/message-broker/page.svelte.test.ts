@@ -94,11 +94,36 @@ describe('what the numbers mean', () => {
 		expect(text).toContain('Your license does not include the message broker, so events are dropped instead of published.');
 	});
 
-	// A counter reset by a restart is not a quiet week, and a reader comparing
+	// A counter that was reset is not a quiet week, and a reader comparing
 	// today's number to yesterday's needs to know which it is.
-	it('says the counters are per process', () => {
+	it('says that a restart or a change of broker starts the counters again', () => {
 		const { container } = render(BrokerPage, { props: props() });
-		expect(said(container)).toContain('since the engine last started');
+		expect(said(container)).toContain('Counted since the engine last started or last applied new broker settings.');
+	});
+
+	// The outbox figures come from a table, so a restart leaves them standing.
+	it('keeps the outbox figures out of what a reset clears', () => {
+		const outbox = 'Waiting and lost events are current outbox counts, which neither of these resets.';
+		const { container } = render(BrokerPage, {
+			props: props({ status: status({ published: 0, outbox: { enabled: true, available: true, pending: 0, dead: 2 } }) }),
+		});
+		expect(said(container)).toContain(outbox);
+		cleanup();
+		expect(said(render(BrokerPage, { props: props() }).container)).not.toContain(outbox);
+	});
+
+	it.each([true, false])('gives refused attempts no other window in the alert, outbox counts available: %s', (available) => {
+		const { container } = render(BrokerPage, {
+			props: props({
+				status: status({
+					failed: 4,
+					outbox: { enabled: true, available, pending: 2, dead: 0 },
+				}),
+			}),
+		});
+		const text = said(container);
+		expect(text).toContain('The broker refused 4 publish attempts. The outbox retries');
+		expect(text.match(/since the engine last started/g)).toHaveLength(1);
 	});
 });
 
@@ -120,13 +145,28 @@ describe('an engine with no broker', () => {
 		expect(text).toContain('Published counts events that were discarded');
 	});
 
-	it('states no connection, TLS setting or publish time', () => {
+	it('states no connection or TLS setting', () => {
 		const { container } = render(BrokerPage, none(''));
 		const row = (name: string) =>
 			[...container.querySelectorAll('th')].find((th) => th.textContent?.trim() === name)?.nextElementSibling?.textContent?.trim();
 		expect(row('Connected')).toBe('-');
 		expect(row('TLS')).toBe('-');
-		expect(row('Last publish')).toBe('No events published yet');
+	});
+
+	// Events dropped under a lapsed license stay in the count after a renewal.
+	it('blames no broken connection for a dropped event', () => {
+		const { container } = render(BrokerPage, props({ status: status({ backend: '', target: '', stream: '', tls: false, connected: false, published: 0, dropped: 3 }) }));
+		expect(said(container)).not.toContain('no broker connection was open');
+	});
+
+	it('gives the time of the last event beside a count, and says that nothing was published beside none', () => {
+		const last = (over: Partial<BrokerStatus>) => {
+			const { container } = render(BrokerPage, props({ status: status({ backend: '', target: '', stream: '', tls: false, ...over }) }));
+			return [...container.querySelectorAll('th')].find((th) => th.textContent?.trim() === 'Last publish')?.nextElementSibling?.textContent?.trim();
+		};
+		expect(last({ published: 11 })).toMatch(/^Last event .*2026/);
+		cleanup();
+		expect(last({ published: 0, last_publish_at: undefined })).toBe('No events published yet');
 	});
 
 	it('still states the delivery rate with a broker', () => {

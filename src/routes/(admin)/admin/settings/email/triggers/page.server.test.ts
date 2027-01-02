@@ -181,8 +181,8 @@ describe('email trigger writes', () => {
 	});
 
 	it.each([
-		['save', 'Could not save the trigger. Try again.'],
-		['delete', 'Could not delete the trigger. Try again.'],
+		['save', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('answers an outage on %s as an outage, without the engine text', async (name, sentence) => {
 		const { event } = write({ ...TRIGGER, id: 't1' }, json({ error: 'dial tcp 10.0.0.4:5432' }, 503));
 		const out = (await actions[name](event)) as Failure;

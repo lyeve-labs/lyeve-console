@@ -22,13 +22,14 @@ import {
 	type Flow,
 	type ImportResult,
 } from '#lib/api/flows.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 199;
 
 /** The outcome of an import that met a 5xx or a dropped connection, which claims nothing about the flow. */
-const UNCERTAIN_IMPORT = 'Could not import the flow. Check whether it appears in the list, then try again.';
+const UNCERTAIN_IMPORT = 'Check whether the flow was imported, then try again.';
 
 /** The statuses the list filters by. Anything else in the address is no filter. */
 const STATUSES: readonly string[] = ['draft', 'active', 'disabled', 'blocked'];
@@ -89,6 +90,8 @@ export const load: PageServerLoad = async (event) => {
 
 /** The 422 shape, surfaced as a form failure the page can list. */
 function validationFailure(err: unknown, fallback: string) {
+	const masked = maskedValueOf(err);
+	if (masked) return fail(422, { error: masked.message, errors: [] });
 	if (err instanceof ApiError && err.status === 422) {
 		return fail(422, { error: 'Fix the problems in the definition.', errors: validationErrors(err.message) });
 	}

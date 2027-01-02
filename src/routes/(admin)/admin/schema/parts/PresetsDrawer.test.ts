@@ -23,6 +23,7 @@ vi.mock('@lyeve-labs/ui-kit', async (importOriginal) => {
 });
 
 import PresetsDrawer from './PresetsDrawer.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -39,7 +40,7 @@ const presets = [
 
 function setup(props: Record<string, unknown> = {}) {
 	return render(PresetsDrawer, {
-		props: { open: true, presets, presetsGate: null, canWrite: true, canSavePresets: true, applyFailure: null, deleteFailure: '', ...props } as never,
+		props: { open: true, tenant: 'harbor', presets, presetsGate: null, canWrite: true, canSavePresets: true, applyFailure: null, deleteFailure: '', ...props } as never,
 	});
 }
 
@@ -182,11 +183,16 @@ describe('PresetsDrawer import file', () => {
 		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
-	it('shows the uncertain sentence after a 5xx and reloads in case the write landed', async () => {
+	it.each([
+		['reloads in case the write landed', true, 1],
+		['keeps the drawer while the page is not served', false, 0],
+	])('shows the uncertain sentence after a 5xx and %s', async (_what, served, reloads) => {
+		pageServed(served);
 		setup();
-		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		const uncertain = "Check whether the preset's content types were created, then try again.";
 		await importAnswer({ type: 'failure', status: 502, data: { importError: uncertain, importField: '' } });
 		expect(await screen.findByText(uncertain)).toBeTruthy();
-		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
+		expect(nav.refreshAll).toHaveBeenCalledTimes(reloads);
+		vi.unstubAllGlobals();
 	});
 });

@@ -90,7 +90,7 @@ export const load: PageServerLoad = async (event) => {
 	try {
 		release = await getRelease(client, event.params.id);
 	} catch (err) {
-		if (err instanceof ApiError && err.status === 404) error(404, 'Release not found');
+		if (err instanceof ApiError && err.status === 404) error(404, 'This release no longer exists.');
 		const gate = gateOf(err, couldNotLoad('the release'));
 		return {
 			release: null,
@@ -217,12 +217,14 @@ export const actions: Actions = {
 
 	publish: async (event) => {
 		await requireUser(event);
+		// An accepted publish can leave the release in publishing, for the
+		// engine to finish later, so the answer says whether it is out.
 		try {
-			await publishRelease(authedClient(event), event.params.id);
+			const { status } = await publishRelease(authedClient(event), event.params.id);
+			return { published: status === 'published' };
 		} catch (err) {
 			return goOutFailure('publish', err, 'Could not publish the release. Try again.');
 		}
-		return { published: true };
 	},
 
 	cancel: async (event) => {

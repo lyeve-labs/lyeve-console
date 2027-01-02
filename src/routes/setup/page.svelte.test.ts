@@ -278,6 +278,39 @@ describe('Setup page: create the first admin', () => {
 		expect(container.querySelector('#email-error')).toBeNull();
 	});
 
+	it('drops the answer to the last submit once the next one starts', async () => {
+		const refused = 'Password must be at least 12 characters.';
+		const form = { error: refused, fields: { password: refused } };
+		const { container } = render(SetupPage, { props: { data: data('needs_admin'), form: form as never } });
+		expect(container.textContent).toContain(refused);
+
+		(container.querySelector('#setup_token') as HTMLInputElement).value = 'from-the-log';
+		(container.querySelector('#email') as HTMLInputElement).value = 'a@b.test';
+		(container.querySelector('#password') as HTMLInputElement).value = 'longenough1';
+		(container.querySelector('#confirm') as HTMLInputElement).value = 'different1';
+		await fireEvent.submit(container.querySelector('form')!);
+
+		expect(container.textContent).not.toContain(refused);
+		expect(container.querySelector('#confirm-error')?.textContent).toContain('The passwords do not match.');
+	});
+
+	it('shows the same answer again when the next submit gets it', async () => {
+		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+		try {
+			const refused = { error: 'The setup token is not right.' };
+			const { container, rerender } = render(SetupPage, { props: { data: data('needs_admin'), form: refused as never } });
+			for (const [id, value] of [['setup_token', 't'], ['email', 'a@b.test'], ['password', 'longenough1'], ['confirm', 'longenough1']]) {
+				(container.querySelector(`#${id}`) as HTMLInputElement).value = value;
+			}
+			await fireEvent.submit(container.querySelector('form')!);
+			expect(container.textContent).not.toContain(refused.error);
+			await rerender({ form: { ...refused } as never });
+			expect(container.textContent).toContain(refused.error);
+		} finally {
+			fetchSpy.mockRestore();
+		}
+	});
+
 	it('asks the browser for new passwords and no saved secret for the token', () => {
 		const { container } = render(SetupPage, { props: { data: data('needs_admin'), form: null } });
 		for (const field of ['password', 'confirm']) {

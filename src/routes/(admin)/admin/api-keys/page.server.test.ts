@@ -38,6 +38,18 @@ describe('API keys load', () => {
 		});
 	});
 
+	it.each([
+		['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1'],
+		['not-an-id', ''],
+	])('narrows the list to the creator %s names', async (sent, kept) => {
+		const asked: string[] = [];
+		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));
+		const out = await load(event(answer, `?created_by=${sent}`));
+		const url = new URL(asked.find((p) => p.startsWith('/api/admin/api-keys'))!, 'http://e');
+		expect(url.searchParams.get('created_by') ?? '').toBe(kept);
+		expect(out).toMatchObject({ createdBy: kept });
+	});
+
 	it('sends the search and the status to the engine and back to the page', async () => {
 		const asked: string[] = [];
 		const answer = (path: string) => (asked.push(path), path.startsWith('/api/admin/api-keys') ? json({ data: [], total_count: 0 }) : json({}));
@@ -174,8 +186,8 @@ describe('API keys revoke and delete', () => {
 	});
 
 	it.each([
-		['revoke', 'Could not revoke the API key. Try again.'],
-		['delete', 'Could not delete the API key. Try again.'],
+		['revoke', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('names %s on a refusal and keeps outage detail off the page', async (name, fallback) => {
 		const { actions } = await import('./+page.server');
 		const refused = write(['super_admin'], () => json({ error: 'api key not found', code: 'not_found' }, 404));
@@ -236,6 +248,13 @@ describe('API keys create step-up', () => {
 		const url = new URL('http://localhost/admin/api-keys');
 		return { sent, run: async () => (await import('./+page.server')).actions.create({ fetch, cookies, url, request: new Request(url, { method: 'POST', body: form }) } as never) };
 	}
+
+	it('says what to do about a key whose value was lost with the answer', async () => {
+		const c = create({ step: 'password', password: 'pw' }, () => json({ error: 'upstream' }, 502));
+		expect(await c.run()).toMatchObject({
+			data: { action: 'create', error: 'Check whether the key is in the list. If it is, revoke it and create another, because its value is shown only once.' },
+		});
+	});
 
 	it('asks for the password before it calls the engine', async () => {
 		const c = create({ step: 'password' }, () => json({ raw_key: 'k', name: 'svc' }));

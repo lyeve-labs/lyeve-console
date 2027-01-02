@@ -33,14 +33,15 @@ const ADMIN = ['admin'];
 const SUPER = ['super_admin'];
 
 describe('adminNav role gate', () => {
-	it('gives an admin and a super admin the seven daily destinations at depth 0', () => {
+	it('gives an admin and a super admin the eight daily destinations at depth 0', () => {
 		for (const roles of [ADMIN, SUPER]) {
-			expect(ids(adminNav(roles)).slice(0, 7)).toEqual([
+			expect(ids(adminNav(roles)).slice(0, 8)).toEqual([
 				'dashboard',
 				'content',
 				'schema',
 				'flows',
 				'reviews',
+				'requests',
 				'media',
 				'search',
 			]);
@@ -67,7 +68,7 @@ describe('adminNav role gate', () => {
 
 	it('gives a role with neither tier the pages any reader may open and nothing privileged', () => {
 		const tree = adminNav(EDITOR);
-		expect(ids(tree)).toEqual(['dashboard', 'schema', 'flows', 'reviews', 'delivery', 'settings']);
+		expect(ids(tree)).toEqual(['dashboard', 'schema', 'flows', 'reviews', 'requests', 'delivery', 'settings']);
 		// The token exchange is open to every account. The rest of Delivery
 		// opens on reads the engine serves to an admin.
 		expect(ids(find(tree, 'delivery').children ?? [])).toEqual(['api-access']);
@@ -94,7 +95,7 @@ describe('adminNav role gate', () => {
 		]);
 		// An admin issues admin tokens of their own. The rest of Access (users,
 		// keys, identity providers) stays the super admin's.
-		expect(ids(find(tree, 'access').children ?? [])).toEqual(['admin-tokens']);
+		expect(ids(find(tree, 'access').children ?? [])).toEqual(['organizations', 'site-members', 'admin-tokens']);
 		// Plugins, AI, quotas and tenant costs are the operations entries an
 		// admin may reach: the AI switch, prompts and transcripts are the
 		// tenant's own, and the quota reads and the cost ledger read the
@@ -115,7 +116,7 @@ describe('adminNav role gate', () => {
 		]);
 	});
 
-	it('gives a super admin every section and all seventy-two destinations', () => {
+	it('gives a super admin every section and all seventy-five destinations', () => {
 		const tree = adminNav(SUPER);
 		expect(ids(tree)).toEqual([
 			'dashboard',
@@ -123,6 +124,7 @@ describe('adminNav role gate', () => {
 			'schema',
 			'flows',
 			'reviews',
+			'requests',
 			'media',
 			'search',
 			'delivery',
@@ -131,7 +133,7 @@ describe('adminNav role gate', () => {
 			'insight',
 			'settings',
 		]);
-		expect(labels(tree)).toHaveLength(72);
+		expect(labels(tree)).toHaveLength(75);
 		expect(ids(find(tree, 'settings').children ?? [])).toEqual([
 			'email',
 			'recommendations',
@@ -155,6 +157,8 @@ describe('adminNav role gate', () => {
 		]);
 		expect(ids(find(tree, 'access').children ?? [])).toEqual([
 			'users',
+			'organizations',
+			'site-members',
 			'api-keys',
 			'admin-tokens',
 			'permissions',
@@ -176,7 +180,7 @@ describe('adminNav reach by role', () => {
 	// Each entry is listed to the roles the engine answers on the read its
 	// page opens with. Listed to anybody else, it would open on a page the
 	// engine refuses, drawn as an empty one.
-	const ADMIN_DAILY = ['dashboard', 'content', 'schema', 'flows', 'reviews', 'media', 'search'];
+	const ADMIN_DAILY = ['dashboard', 'content', 'schema', 'flows', 'reviews', 'requests', 'media', 'search'];
 	const READER_DAILY = ['dashboard', 'schema', 'flows', 'reviews'];
 	const DELIVERY = [
 		'api-access',
@@ -214,7 +218,6 @@ describe('adminNav reach by role', () => {
 	});
 
 	it.each([
-		{ who: 'an editor', roles: EDITOR },
 		{ who: 'a viewer', roles: VIEWER },
 		{ who: 'a custom role', roles: TRANSLATOR },
 	])('gives $who only the pages any signed-in reader may open', ({ roles }) => {
@@ -225,6 +228,13 @@ describe('adminNav reach by role', () => {
 		expect(delivery(tree)).toEqual(['api-access']);
 		// Access, Operations and Insight hold nothing this role may open, so
 		// none of the three is drawn.
+		expect(sections(tree)).toEqual(['delivery', 'settings']);
+	});
+
+	it('gives an editor those pages and Requests, which writes content', () => {
+		const tree = adminNav(EDITOR);
+		expect(daily(tree)).toEqual([...READER_DAILY, 'requests']);
+		expect(delivery(tree)).toEqual(['api-access']);
 		expect(sections(tree)).toEqual(['delivery', 'settings']);
 	});
 
@@ -321,6 +331,11 @@ describe('adminNav plugin gate', () => {
 		for (const id of ['permissions', 'telemetry', 'profiler']) expect(without, id).not.toContain(id);
 		const withThem = present(adminNav(SUPER, { plugins: named([...RUNNING, 'permissions', 'telemetry', 'profiler']) }));
 		for (const id of ['permissions', 'telemetry', 'profiler']) expect(withThem, id).toContain(id);
+	});
+
+	it('drops Requests while the schema plugin, whose content types it writes, does not run', () => {
+		expect(present(adminNav(EDITOR, { plugins: named(['schema']) }))).toContain('requests');
+		expect(present(adminNav(EDITOR, { plugins: named(['content', 'review']) }))).not.toContain('requests');
 	});
 
 	it('keeps privacy requests, which the engine serves itself', () => {
@@ -430,35 +445,35 @@ describe('adminSection', () => {
 		// /admin/settings/license lives under a Settings node that also owns
 		// /admin/settings, and the shallower one matches too. Taking the first
 		// match would call every settings sub-page Settings.
-		expect(adminSection('/admin/settings/license', tree)).toBe('Settings / License');
+		expect(adminSection('/admin/settings/license', tree)).toEqual(['Settings', 'License']);
 	});
 
 	it('names content activity from its own row, not the content one', () => {
-		expect(adminSection('/admin/content-activity', tree)).toBe('Insight / Content activity');
-		expect(adminSection('/admin/content-activity', adminNav(['admin']))).toBe('Insight / Content activity');
+		expect(adminSection('/admin/content-activity', tree)).toEqual(['Insight', 'Content activity']);
+		expect(adminSection('/admin/content-activity', adminNav(['admin']))).toEqual(['Insight', 'Content activity']);
 	});
 
 	it('names a section from its own entry', () => {
-		expect(adminSection('/admin/settings', tree)).toBe('Settings');
+		expect(adminSection('/admin/settings', tree)).toEqual(['Settings']);
 	});
 
 	it('ignores a trailing slash', () => {
-		expect(adminSection('/admin/settings/', tree)).toBe('Settings');
+		expect(adminSection('/admin/settings/', tree)).toEqual(['Settings']);
 	});
 
 	it('falls back to the product name for a route with no nav entry', () => {
-		expect(adminSection('/admin/nowhere', tree)).toBe('LyEve Console');
+		expect(adminSection('/admin/nowhere', tree)).toEqual(['LyEve Console']);
 	});
 
 	it('files a page where the sidebar files it, not where its URL is mounted', () => {
-		expect(adminSection('/admin/settings/graphql', tree)).toBe('Delivery / GraphQL');
-		expect(adminSection('/admin/settings/oauth', tree)).toBe('Access / OAuth providers');
-		expect(adminSection('/admin/api-labs', tree)).toBe('Delivery / API labs');
+		expect(adminSection('/admin/settings/graphql', tree)).toEqual(['Delivery', 'GraphQL']);
+		expect(adminSection('/admin/settings/oauth', tree)).toEqual(['Access', 'OAuth providers']);
+		expect(adminSection('/admin/api-labs', tree)).toEqual(['Delivery', 'API labs']);
 	});
 
 	it('keeps the last two labels of a deep trail', () => {
 		expect(adminTrail('/admin/observability/queries', tree)).toEqual(['Observability', 'Slow queries']);
-		expect(adminSection('/admin/ai/providers/p1', tree)).toBe('AI / Providers');
+		expect(adminSection('/admin/ai/providers/p1', tree)).toEqual(['AI', 'Providers']);
 	});
 
 	it('files every tab under the row of its area', () => {
@@ -477,23 +492,23 @@ describe('adminSection', () => {
 	});
 
 	it('names a depth-0 destination and its detail pages by the destination alone', () => {
-		expect(adminSection('/admin/flows', tree)).toBe('Flows');
-		expect(adminSection('/admin/flows/f1', tree)).toBe('Flows');
+		expect(adminSection('/admin/flows', tree)).toEqual(['Flows']);
+		expect(adminSection('/admin/flows/f1', tree)).toEqual(['Flows']);
 	});
 
 	it('names a page with no sidebar row by its own title, under the row that encloses it', () => {
 		for (const roles of [['super_admin'], ['viewer']]) {
 			const nav = adminNav(roles);
-			expect(adminSection('/admin/settings/mfa', nav)).toBe('Settings / Two-factor authentication');
-			expect(adminSection('/admin/settings/devices', nav)).toBe('Settings / Trusted devices');
-			expect(adminSection('/admin/settings/account', nav)).toBe('Settings / Account and appearance');
-			expect(adminSection('/admin/settings/connected-editors', nav)).toBe('Settings / Builder connections');
-			expect(adminSection('/admin/settings/connected-editors/builder', nav)).toBe('Settings / Builder connections');
+			expect(adminSection('/admin/settings/mfa', nav)).toEqual(['Settings', 'Two-factor authentication']);
+			expect(adminSection('/admin/settings/devices', nav)).toEqual(['Settings', 'Trusted devices']);
+			expect(adminSection('/admin/settings/account', nav)).toEqual(['Settings', 'Account and appearance']);
+			expect(adminSection('/admin/settings/connected-editors', nav)).toEqual(['Settings', 'Builder connections']);
+			expect(adminSection('/admin/settings/connected-editors/builder', nav)).toEqual(['Settings', 'Builder connections']);
 		}
 		// A tenant's own page is named by its menu row when the menu lists it.
 		const custom = customizeNav(tree, { hidden: [], pinned: [], links: [], pages: [{ slug: 'launch', title: 'Launch' }] }, ['super_admin']);
-		expect(adminSection('/admin/pages/launch', custom)).toBe('Pages / Launch');
-		expect(adminSection('/admin/pages/launch', tree)).toBe('Pages');
+		expect(adminSection('/admin/pages/launch', custom)).toEqual(['Pages', 'Launch']);
+		expect(adminSection('/admin/pages/launch', tree)).toEqual(['Pages']);
 	});
 
 	it('names the deepest section this reader can actually see', () => {
@@ -501,15 +516,15 @@ describe('adminSection', () => {
 		// License row, so the page falls back to the section that encloses it
 		// rather than naming a destination that is not in their nav.
 		const editor = adminNav(['editor']);
-		expect(adminSection('/admin/settings/license', editor)).toBe('Settings');
+		expect(adminSection('/admin/settings/license', editor)).toEqual(['Settings']);
 	});
 
 	it('does not let the dashboard claim a route with no entry', () => {
 		// Dashboard's href is /admin, which is a prefix of every admin route. A
 		// plain prefix test over every node would name every unmapped page
 		// Dashboard.
-		expect(adminSection('/admin', tree)).toBe('Dashboard');
-		expect(adminSection('/admin/nowhere', tree)).toBe('LyEve Console');
+		expect(adminSection('/admin', tree)).toEqual(['Dashboard']);
+		expect(adminSection('/admin/nowhere', tree)).toEqual(['LyEve Console']);
 	});
 });
 
@@ -534,6 +549,8 @@ describe('pagePlugin', () => {
 	it('names the same plugin whoever reads, because the role gate is the page\'s own', () => {
 		expect(pagePlugin('/admin/settings/email')).toBe('email');
 		expect(pagePlugin('/admin/tenants')).toBe('multitenant');
+		expect(pagePlugin('/admin/organizations/o1')).toBe('multitenant');
+		expect(pagePlugin('/admin/site-members')).toBe('builder');
 	});
 
 	it('names the plugin of a tab below its area', () => {

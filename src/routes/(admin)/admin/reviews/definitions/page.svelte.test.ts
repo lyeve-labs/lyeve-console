@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import DefinitionsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -47,7 +48,7 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('definitions page', () => {
 	it('lists a definition with its ordered stages, roles and SLAs', () => {
 		render(DefinitionsPage, { props: { data: data(), form: null } });
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		const row = screen.getByTestId('definition-row');
 		expect(row.textContent).toContain('Editorial');
 		expect(row.textContent).toContain('editorial');
@@ -59,7 +60,7 @@ describe('definitions page', () => {
 
 	it('opens on the Definitions tab', () => {
 		render(DefinitionsPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'Definitions' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Definitions' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('names the read that failed, never the first-run state', () => {
@@ -70,6 +71,7 @@ describe('definitions page', () => {
 			},
 		});
 		expect(screen.getByText('The review definitions could not be read.')).toBeTruthy();
+		expect(screen.queryByTestId('page-actions')).toBeNull();
 		expect(screen.queryByText('No definitions yet')).toBeNull();
 		expect(screen.queryByRole('button', { name: /New definition/ })).toBeNull();
 	});
@@ -174,5 +176,19 @@ describe('definition stages', () => {
 		for (const chip of screen.getAllByTestId('stage-chip')) {
 			expect(chip.className).toContain('whitespace-nowrap');
 		}
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(DefinitionsPage, { props: { data: data(), form: null } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(DefinitionsPage, { props: { data: data({ definitions: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

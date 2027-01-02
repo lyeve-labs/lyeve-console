@@ -77,13 +77,39 @@ export function categoryLabel(category: string): string {
 }
 
 /**
+ * The words of a registered plugin name that sentence case would misspell:
+ * acronyms, and names registered as one word. The palette read "Ai plugin",
+ * "Graphql plugin" and "Messagebroker plugin" without it.
+ */
+const PLUGIN_WORDS: Record<string, string> = {
+	ab: 'A/B',
+	ai: 'AI',
+	apianalytics: 'API analytics',
+	apikey: 'API key',
+	graphql: 'GraphQL',
+	grpc: 'gRPC',
+	mcp: 'MCP',
+	messagebroker: 'Message broker',
+	mfa: 'MFA',
+	oauth: 'OAuth',
+	pii: 'PII',
+	saml: 'SAML',
+	scim: 'SCIM',
+};
+
+/**
  * A plugin's display name from its registered name, in sentence case:
- * "device-fingerprint" reads "Device fingerprint". The plugins page shows the raw
- * name, so this is the one place the admin humanizes it.
+ * "device-fingerprint" reads "Device fingerprint" and "graphql" reads
+ * "GraphQL". The plugins page shows the raw name, so this is the one place
+ * the admin humanizes it.
  */
 export function pluginLabel(name: string): string {
-	const words = name.split(/[\s_-]+/).filter(Boolean);
+	const words = name
+		.split(/[\s_-]+/)
+		.filter(Boolean)
+		.map((w) => w.toLowerCase());
 	if (words.length === 0) return name;
-	const text = words.join(' ').toLowerCase();
-	return text.charAt(0).toUpperCase() + text.slice(1);
+	const known = (w: string) => Object.hasOwn(PLUGIN_WORDS, w);
+	const text = words.map((w) => (known(w) ? PLUGIN_WORDS[w] : w)).join(' ');
+	return known(words[0]) ? text : text.charAt(0).toUpperCase() + text.slice(1);
 }

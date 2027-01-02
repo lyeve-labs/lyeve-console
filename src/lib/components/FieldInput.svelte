@@ -34,6 +34,7 @@
 		relationItems = [],
 		relationTotal = undefined,
 		relationFailed = false,
+		relationRefused = undefined,
 		linksFailed = false,
 		inverse = undefined,
 		relationAssistantLabels = undefined,
@@ -53,6 +54,8 @@
 		relationTotal?: number;
 		/** The related schema could not be read, so the picker has nothing to offer. */
 		relationFailed?: boolean;
+		/** The related type's name, when the reader's role may not view its entries. */
+		relationRefused?: string;
 		/** The entry's own links in this many_to_many field could not be read, so the picker cannot show them. */
 		linksFailed?: boolean;
 		/** The entries a has_one or has_many resolves to. Absent while the entry is not created. */
@@ -266,15 +269,15 @@
 	<!-- Nothing here is posted: the save sends the stored value, which the
 	     engine refuses to see changed. No name, so an assistant never fills it. -->
 	{#if field.field_type === 'boolean'}
-		<Checkbox {id} {error} hint={lockedHint} checked={Boolean(value)} label={field.name} labelHidden disabled />
+		<Checkbox {id} {error} hint={lockedHint} checked={Boolean(value)} label={field.name} labelHidden readonly />
 	{:else if field.field_type === 'date'}
 		<DatePicker {id} {error} hint={lockedHint} value={String(value ?? '')} disabled />
 	{:else if field.field_type === 'datetime'}
 		<DateTimePicker {id} {error} hint={lockedHint} value={dateTimeValue} seconds={dateTimeSeconds} disabled />
 	{:else if field.field_type === 'json' || field.field_type === 'rich_text'}
-		<Textarea {id} {error} hint={lockedHint} value={lockedText} rows={4} mono={field.field_type === 'json'} disabled />
+		<Textarea {id} {error} hint={lockedHint} value={lockedText} rows={4} mono={field.field_type === 'json'} readonly />
 	{:else}
-		<Input {id} {error} hint={lockedHint} type="text" value={lockedText} autocomplete="off" disabled />
+		<Input {id} {error} hint={lockedHint} type="text" value={lockedText} autocomplete="off" readonly />
 	{/if}
 
 {:else if field.field_type === 'text' && field.options?.length}
@@ -369,6 +372,8 @@
 		<div {id} class="rounded-md border border-line bg-surface-2 px-3 py-2 text-sm" data-testid="inverse-relation">
 			{#if !inverse}
 				<p class="text-faint">Linked entries show here after you create this entry.</p>
+			{:else if inverse.state === 'forbidden'}
+				<p class="text-muted">Your role cannot view entries of {inverse.type}.</p>
 			{:else if inverse.state === 'failed'}
 				<p class="text-danger">Could not load the linked entries. Reload the page to try again.</p>
 			{:else if inverse.state === 'unresolved'}
@@ -398,7 +403,9 @@
 			</p>
 		</div>
 	{:else if field.relation_type === 'many_to_many'}
-		{#if linksFailed}
+		{#if relationRefused}
+			<p class="text-xs text-muted">Your role cannot view entries of {relationRefused}.</p>
+		{:else if linksFailed}
 			<p class="text-xs text-danger">
 				Could not load the linked entries. Reload the page to try again. Saving leaves the links as they are.
 			</p>
@@ -467,11 +474,13 @@
 			type="text"
 			bind:value={text.get, text.set}
 			placeholder="UUID"
-			hint={withHelp(relationFailed
-				? `Could not load the entries in ${field.relation_to}. Enter an ID by hand, or reload the page to try again.`
-				: relationTotal === 0
-					? `${field.relation_to} has no entries yet. Enter an ID by hand.`
-					: `Enter the ID of an entry in ${field.relation_to}.`)}
+			hint={withHelp(relationRefused
+				? `Your role cannot view entries of ${relationRefused}. Enter an ID by hand.`
+				: relationFailed
+					? `Could not load the entries in ${field.relation_to}. Enter an ID by hand, or reload the page to try again.`
+					: relationTotal === 0
+						? `${field.relation_to} has no entries yet. Enter an ID by hand.`
+						: `Enter the ID of an entry in ${field.relation_to}.`)}
 			required={field.required}
 		/>
 	{/if}

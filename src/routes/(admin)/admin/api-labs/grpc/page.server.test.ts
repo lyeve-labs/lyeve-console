@@ -53,16 +53,20 @@ describe('the gRPC action takes its allowlist from the engine', () => {
 });
 
 describe('a call the plugin would not run', () => {
-	function invokeAnswers(res: () => Response) {
-		const { event } = sendEvent({ route: 'GET /api/content/{schema}', g_schema: 'post' });
+	function invokeAnswers(res: () => Response, route = 'GET /api/content/{schema}') {
+		const { event } = sendEvent({ route, g_schema: 'post', confirmed: 'yes' });
 		const held = event as unknown as { fetch: typeof globalThis.fetch };
 		const base = held.fetch;
 		held.fetch = (async (url: string, init?: RequestInit) =>
-			String(url).includes('grpc/invoke') ? res() : base(url, init)) as typeof globalThis.fetch;
+			String(url).includes('grpc/invoke')
+				? res()
+				: String(url).includes('grpc/status')
+					? json({ listening: true, transcoded_routes: [route] })
+					: base(url, init)) as typeof globalThis.fetch;
 		return event;
 	}
-	const said = async (res: () => Response) =>
-		((await actions.grpc(invokeAnswers(res))) as { data: { error: string } }).data.error;
+	const said = async (res: () => Response, route?: string) =>
+		((await actions.grpc(invokeAnswers(res, route))) as { data: { error: string } }).data.error;
 
 	it("relays the plugin's sentence for a coded refusal", async () => {
 		expect(await said(() => json({ error: 'every path parameter needs a value', code: 'bad_request' }, 400))).toBe(
@@ -82,6 +86,12 @@ describe('a call the plugin would not run', () => {
 			'Could not run the call. Try again.',
 		);
 		expect(await said(() => new Response('<html>413 Request Entity Too Large</html>', { status: 413 }))).toBe('Could not run the call. Try again.');
+	});
+
+	it('claims nothing about a write that met a 5xx, and that a refused one did not run', async () => {
+		const write = 'POST /api/content/{schema}';
+		expect(await said(() => new Response('Bad Gateway', { status: 502 }), write)).toBe('Check whether your change was saved, then try again.');
+		expect(await said(() => new Response('<html>413</html>', { status: 413 }), write)).toBe('Could not run the call. Try again.');
 	});
 });
 

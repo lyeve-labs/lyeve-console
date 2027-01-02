@@ -7,6 +7,7 @@
 import { ApiError } from '@lyeve-labs/client';
 import { FlowRefusal, validationErrors, type ValidationError } from '#lib/api/flows.ts';
 import { isOutage } from '#lib/api/gate.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { outageFor } from '#lib/outage.ts';
 import { SIGN_IN_AGAIN } from '#lib/session.ts';
 import { isBlockedMessage, notEnabledText } from './blocked';
@@ -77,6 +78,9 @@ export function testFailure(err: unknown, nameOf?: (id: string) => string | unde
 	if (isOutage(err)) return { kind: 'refused', errors: [], text: outageFor('the test run did not finish') };
 	const message = err instanceof Error ? err.message : '';
 	if (isBlockedMessage(message)) return { kind: 'blocked' };
+	// The definition is on the canvas, where the validation marks the value.
+	const masked = maskedValueOf(err);
+	if (masked) return { kind: 'refused', errors: [], text: masked.message };
 	const errors = validationErrors(message);
 	if (errors.length > 0) return { kind: 'refused', errors, text: 'Fix the problems in the definition.' };
 	// The client puts the raw body of an answer that was not JSON in the

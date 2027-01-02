@@ -33,7 +33,8 @@ export interface SessionEvent extends SessionRead {
 	cookies: Cookies;
 }
 
-function isSecure(event: SessionRead): boolean {
+/** Whether the browser reached this console over HTTPS, which decides every cookie's name. */
+export function isSecure(event: SessionRead): boolean {
 	return event.url?.protocol !== 'http:';
 }
 

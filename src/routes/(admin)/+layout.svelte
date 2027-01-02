@@ -14,7 +14,6 @@
 		RouteProgress,
 		SidebarNav,
 		ThemeToggle,
-		Toaster,
 		activeAssistForm,
 	} from '@lyeve-labs/ui-kit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
@@ -41,6 +40,7 @@
 	import { accentStyle } from '#lib/api/customization.ts';
 	import { provideShell } from '#lib/shell.svelte.ts';
 	import { provideInstance } from '#lib/instance.svelte.ts';
+	import { holdsEdits } from '#lib/unsaved.svelte.ts';
 	import { hasLicenseModule } from '#lib/entitlements.ts';
 	import { PLUGIN } from '#lib/plugin-names.ts';
 	import { notRunning, runs, whyNotRunning, UNNAMED } from '#lib/plugins.ts';
@@ -98,6 +98,16 @@
 			title: pageLabel(page.url.pathname) ?? plugin,
 			reason: whyNotRunning(plugin, plugins, data.pluginStatus),
 		};
+	});
+	// A page reads its data again after a write that failed, and the plugin can
+	// have stopped since. The page then stays while something on it holds
+	// edits, because the notice in its place would take an open drawer and the
+	// text typed in it. The next page, and a reload with nothing to lose, get
+	// the notice.
+	let drawn = '';
+	const keptPage = $derived(!!gated && untrack(() => drawn === page.url.pathname && holdsEdits()));
+	$effect(() => {
+		drawn = gated && !keptPage ? '' : page.url.pathname;
 	});
 	const section = $derived(adminSection(page.url.pathname, navItems, appName(brand)));
 
@@ -291,14 +301,15 @@
 				onclick={() => (assistantOpen = !assistantOpen)}
 			>
 				<Sparkles size={ICON.sm} aria-hidden="true" />
-				<!-- A phone's header has room for the icon alone. -->
-				<span class="hidden sm:inline">Assistant</span>
+				<!-- Below xl the header has room for the icon alone, and the
+				     button's hint names it. -->
+				<span class="hidden xl:inline">Assistant</span>
 			</Button>
 		{/if}
 		<!-- Absent for a session that cannot apply a migration: the engine refuses
 		     the write to anyone but an admin, so the control is not offered. -->
 		{#if data.migrations}
-			<DbStatus pending={data.migrations.pending} items={data.migrations.items} redirectTo={here} />
+			<DbStatus pending={data.migrations.pending} items={data.migrations.items} failed={data.migrations.failed} redirectTo={here} />
 		{/if}
 		<!-- Below sm the page title needs the room. The release notes move into
 		     the account menu, and the theme toggle is put away because the
@@ -381,18 +392,22 @@
 			{couldNotLoad('the list of running plugins')} The sidebar shows only the built-in pages. Reload the page to try again.
 		</Banner>
 	{/if}
-	{#if gated}
+	{#if gated && !keptPage}
 		<PageShell title={gated.title} width="wide">
 			<NotRunning level={2} title={gated.title} plugin={gated.plugin} reason={gated.reason} {operator} />
 		</PageShell>
 	{:else}
 		<ConfirmFallback />
+		{#if gated}
+			<Banner tone="warn">
+				This page is no longer available. Copy any text you still need before you leave.
+			</Banner>
+		{/if}
 		{@render children()}
 	{/if}
 </AppShell>
 </div>
 
-<Toaster />
 <!-- The kit's confirm() and every dialog it stacks render through this. Without
      it the calls resolve to nothing and the reader sees no dialog at all. -->
 <DialogContainer />

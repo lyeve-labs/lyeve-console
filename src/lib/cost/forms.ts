@@ -2,6 +2,7 @@ import {
 	isBudgetPeriod,
 	isResourceType,
 	type BudgetInput,
+	type BudgetPeriod,
 	type PriceInput,
 	type ResourceType,
 } from '#lib/api/cost.ts';
@@ -36,6 +37,27 @@ export function lastDay(periodEnd: string): string {
 }
 
 /**
+ * Whether a window starts and ends on the first instant of a month in UTC.
+ * Metered costs arrive as one line per whole month, and a budget counts a
+ * line only when all of it is inside the window.
+ */
+export function coversWholeMonths(periodStart: string, periodEnd: string): boolean {
+	return [periodStart, periodEnd].every((value) => {
+		const d = new Date(value);
+		return d.getTime() === Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+	});
+}
+
+/** The first and last day of the month, quarter or year that `now` is in, in UTC. */
+export function periodDays(period: BudgetPeriod, now: Date): { first: string; last: string } {
+	const months = { monthly: 1, quarterly: 3, annual: 12 }[period];
+	const year = now.getUTCFullYear();
+	const month = Math.floor(now.getUTCMonth() / months) * months;
+	const day = (d: number) => new Date(d).toISOString().slice(0, 10);
+	return { first: day(Date.UTC(year, month, 1)), last: day(Date.UTC(year, month + months, 0)) };
+}
+
+/**
  * The budget form, checked before the engine sees it so the refusal names
  * the control. The thresholds are percentages, comma separated, and default
  * to the engine's own 50, 80 and 100 when left empty.
@@ -62,6 +84,9 @@ export function parseBudget(form: FormData): { budget: BudgetInput } | { error: 
 	const period_end = dayAfter(String(form.get('period_end') ?? ''));
 	if (!period_start || !period_end) return { error: 'Choose the first and last day of the budget window.' };
 	if (period_end <= period_start) return { error: 'Choose an end date after the start date.' };
+	if (!coversWholeMonths(period_start, period_end)) {
+		return { error: 'Choose whole months: the first day of a month, and the last day of that month or a later one.' };
+	}
 	return {
 		budget: { name, resource_type, period, amount, currency, alert_thresholds, period_start, period_end },
 	};

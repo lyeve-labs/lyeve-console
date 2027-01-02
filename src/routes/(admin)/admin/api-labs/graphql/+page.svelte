@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, PageShell, SectionHeading, Textarea, confirm as confirmDialog, motion } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, PageShell, Textarea, confirm as confirmDialog, motion } from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
 	import type { SubmitFunction } from '$app/forms';
@@ -58,7 +58,6 @@
 	<ApiLabsTabs active="graphql" {superAdmin} />
 
 	<section class="flex flex-col gap-4">
-		<SectionHeading level={2}>GraphQL</SectionHeading>
 		<p class="text-xs text-muted">
 			Sent to <span class="font-mono">{GRAPHQL_URL}</span>. The schema is generated from your
 			content types, so its fields match what you built in the schema builder.

@@ -6,6 +6,7 @@
 
 import { ApiError, type HttpClient } from '@lyeve-labs/client';
 import { listComments, type EntryComment } from '#lib/api/content-comments.ts';
+import { gateOf, type Gate } from '#lib/api/gate.ts';
 import { editable, listReleases, type Release } from '#lib/api/content-releases.ts';
 import { rowsOf } from '#lib/api/list.ts';
 import { getLocales, listTranslations, type LocalePreferences, type Translation } from '#lib/api/localization.ts';
@@ -17,6 +18,7 @@ import {
 	type ReviewDefinition,
 	type StageSLA,
 } from '#lib/api/review.ts';
+import { couldNotLoad } from '#lib/outage.ts';
 import type { Person } from '#lib/server/people.ts';
 
 /**
@@ -24,13 +26,13 @@ import type { Person } from '#lib/server/people.ts';
  *
  * The panel exists only while the localization plugin runs: without it the
  * routes are refused and a panel over them would be a row of refusals. A
- * plugin that runs but is not answering is `unavailable`, which the panel
- * says in one line rather than hiding.
+ * read that failed keeps the panel and its reason, so text typed in it stays.
  */
 type EntryLocalization = {
 	locales: LocalePreferences;
 	translations: Translation[];
-	unavailable: boolean;
+	/** Why the translations were not read, or null when they were. */
+	gate: Gate | null;
 };
 
 export async function loadLocalization(
@@ -44,12 +46,12 @@ export async function loadLocalization(
 			getLocales(client),
 			listTranslations(client, entryId),
 		]);
-		return { locales, translations, unavailable: false };
-	} catch {
+		return { locales, translations, gate: null };
+	} catch (err) {
 		return {
 			locales: { default_locale: '', enabled_locales: [], fallback_chain: [] },
 			translations: [],
-			unavailable: true,
+			gate: gateOf(err, couldNotLoad('translations')),
 		};
 	}
 }
@@ -58,9 +60,8 @@ export async function loadLocalization(
  * What the review bar renders, or null when the review plugin does not run.
  *
  * Without it the routes are 404 and a bar over them would offer actions that
- * cannot land. The assignment read is a 404 for an entry under no review and a 403
- * for a caller the permission rules refuse, and the two are told apart: one
- * is a bar that can start a review, the other is a bar that says so.
+ * cannot land. The assignment read is a 404 for an entry under no review, whose
+ * bar can start one. Any other failure keeps the bar and its reason.
  */
 export type EntryReview = {
 	assignment: ReviewAssignment | null;
@@ -73,8 +74,8 @@ export type EntryReview = {
 	people: Person[];
 	/** Every account the directory names, so an assignee outside the tenant still reads by email. */
 	named: Person[];
-	unavailable: boolean;
-	forbidden: boolean;
+	/** Why the review was not read, or null when it was. */
+	gate: Gate | null;
 	/** The definitions read failed, so the bar cannot offer to start a review. */
 	definitionsFailed: boolean;
 };
@@ -87,8 +88,7 @@ const REVIEW_NONE = (userId: string): EntryReview => ({
 	userId,
 	people: [],
 	named: [],
-	unavailable: false,
-	forbidden: false,
+	gate: null,
 	definitionsFailed: false,
 });
 
@@ -127,10 +127,7 @@ export async function loadReview(
 			const read = await definitions;
 			return { ...base, definitions: read.items, definitionsFailed: read.failed };
 		}
-		if (err instanceof ApiError && err.status === 403) {
-			return { ...base, forbidden: true };
-		}
-		return { ...base, unavailable: true };
+		return { ...base, gate: gateOf(err, couldNotLoad('the review')) };
 	}
 }
 

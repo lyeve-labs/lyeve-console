@@ -35,8 +35,13 @@ export function jobTone(status: string): StatusTone {
 	return 'neutral';
 }
 
-/** Tells the events that fire after a write from the ones that fire before it. */
+/**
+ * Tells the events that fire after a write from the ones that fire before it.
+ * A named content or content type event says what a webhook listens to, not
+ * how something turned out, so it is neutral.
+ */
 export function eventTone(event: string): StatusTone {
+	if (event.startsWith('schema.') || event.startsWith('content.')) return 'neutral';
 	return event.startsWith('after_') ? 'success' : 'warn';
 }
 

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import VariablesPage from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import type { Entitlements } from '#lib/entitlements.ts';
 import type { Variable } from '#lib/api/flows.ts';
 
@@ -97,6 +98,7 @@ describe('variables page', () => {
 		expect((form.querySelector('[name="value"]') as HTMLInputElement).value).toBe('eu');
 		expect((form.querySelector('[name="existing"]') as HTMLInputElement).value).toBe('true');
 		expect((form.querySelector('[name="key"]') as HTMLInputElement).value).toBe('region');
+		expectFixedValue(form.querySelector('#variable-key'), 'region');
 		expect(dialog.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
 	});
 
@@ -204,5 +206,16 @@ describe('variables search', () => {
 		expect(form.querySelector('button[type="submit"]')).toBeNull();
 		expect(form.hasAttribute('data-sveltekit-replacestate')).toBe(true);
 		expect(queryByRole('link', { name: 'Clear' })).toBeNull();
+	});
+});
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup([]);
+		await fireEvent.click(getAllByRole('button', { name: /new variable/i })[0]);
+		await fireEvent.input(getByLabelText('Value'), { target: { value: 'typed' } });
+		await rerender({ data: { variables: [], locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText('Value') as HTMLInputElement).value).toBe('typed');
 	});
 });

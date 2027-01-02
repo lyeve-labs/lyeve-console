@@ -2,7 +2,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
 import { authedClient } from '#lib/server/authz.ts';
-import { actionFailure } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure } from '#lib/server/action-error.ts';
 import { section } from '#lib/api/gate.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 
@@ -88,7 +88,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 404) {
 				return fail(404, { step: 'idle' as const, error: 'No passkey is registered on this account. Enter a code instead.' });
 			}
-			const failed = actionFailure(err, 'Could not start the passkey check. Try again.');
+			const failed = readOnlyFailure(err, 'Could not start the passkey check. Try again.');
 			return fail(failed.status, { step: 'idle' as const, ...failed.data });
 		}
 	},
@@ -120,7 +120,7 @@ export const actions: Actions = {
 			if (firstFactor) return firstFactor;
 			const refused = proofRefusal(err, 'proof_session_id' in body);
 			if (refused) return fail(refused.status, { step: 'idle' as const, error: refused.error });
-			const failed = actionFailure(err, 'Could not create the authenticator key. Try again.');
+			const failed = readOnlyFailure(err, 'Could not create the authenticator key. Try again.');
 			return fail(failed.status, { step: 'idle' as const, ...failed.data });
 		}
 	},
@@ -144,7 +144,14 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 409 && (err.body as { code?: unknown } | undefined)?.code === 'mfa.totp.setup_unproven') {
 				return fail(409, { step: 'idle' as const, error: 'This setup started before the account had a second factor. Start the setup again.' });
 			}
-			const failed = actionFailure(err, 'Could not check the code. Try again.');
+			// The codes come with this answer alone, and the console has no page
+			// that makes new ones.
+			const failed = actionFailure(
+				err,
+				'Could not check the code. Try again.',
+				400,
+				'Reload the page to see whether two-factor authentication is on. If it is, turn it off and set it up again to get backup codes.',
+			);
 			return fail(failed.status, { step: 'confirming' as const, uri, secret, ...failed.data });
 		}
 	},
@@ -162,7 +169,7 @@ export const actions: Actions = {
 			if (err instanceof ApiError && err.status === 400 && /not enabled/i.test(err.message)) {
 				return fail(400, { step: 'idle' as const, error: 'No authenticator app is set up on this account.' });
 			}
-			const failed = actionFailure(err, 'Could not turn off two-factor authentication. Try again.');
+			const failed = actionFailure(err, 'Could not turn off two-factor authentication. Try again.', 400, 'Check whether two-factor authentication is off, then try again.');
 			return fail(failed.status, { step: 'idle' as const, ...failed.data });
 		}
 	},

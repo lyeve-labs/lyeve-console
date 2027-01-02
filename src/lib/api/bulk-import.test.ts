@@ -4,6 +4,7 @@ import {
 	OUTCOME_LABELS,
 	cancelable,
 	outcome,
+	outcomeLabel,
 	outcomeTone,
 	previewImport,
 	startImport,
@@ -49,6 +50,58 @@ describe('what actually happened', () => {
 		expect(outcome(nothing)).toBe('nothing');
 		expect(outcomeTone('nothing')).toBe('danger');
 		expect(OUTCOME_LABELS.nothing).toContain('nothing imported');
+	});
+
+	// A create-only import with a key skips the rows an entry already holds,
+	// so a second run of the same file writes nothing and rejects nothing.
+	// Each row: inserted, updated, skipped, errored, then what the job reads as.
+	it.each([
+		[0, 0, 0, 0, 'neutral', 'Finished with nothing imported'],
+		[0, 0, 0, 1, 'danger', 'Finished with nothing imported'],
+		[0, 0, 2, 0, 'neutral', 'Finished with nothing imported, 2 rows skipped'],
+		[0, 0, 2, 1, 'danger', 'Finished with nothing imported, 2 rows skipped'],
+		[0, 3, 0, 0, 'success', 'Every row imported'],
+		[0, 3, 0, 1, 'warn', 'Finished with rows rejected'],
+		[0, 3, 2, 0, 'success', 'Imported, 2 rows skipped'],
+		[0, 3, 2, 1, 'warn', 'Finished with rows rejected, 2 rows skipped'],
+		[4, 0, 0, 0, 'success', 'Every row imported'],
+		[4, 0, 0, 1, 'warn', 'Finished with rows rejected'],
+		[4, 0, 2, 0, 'success', 'Imported, 2 rows skipped'],
+		[4, 0, 2, 1, 'warn', 'Finished with rows rejected, 2 rows skipped'],
+		[4, 3, 0, 0, 'success', 'Every row imported'],
+		[4, 3, 0, 1, 'warn', 'Finished with rows rejected'],
+		[4, 3, 2, 0, 'success', 'Imported, 2 rows skipped'],
+		[4, 3, 2, 1, 'warn', 'Finished with rows rejected, 2 rows skipped'],
+	])('reads %i inserted, %i updated, %i skipped and %i errored as %s: %s', (inserted, updated, skipped, errored, tone, label) => {
+		const finished = job({
+			inserted_rows: inserted,
+			updated_rows: updated,
+			skipped_rows: skipped,
+			errored_rows: errored,
+			status: errored > 0 ? 'completed_with_errors' : 'completed',
+		});
+		expect(outcomeLabel(finished)).toBe(label);
+		expect(outcomeTone(outcome(finished))).toBe(tone);
+	});
+
+	it('names one skipped row in the singular', () => {
+		expect(outcomeLabel(job({ skipped_rows: 1 }))).toBe('Imported, 1 row skipped');
+	});
+
+	// The plugin counts every row a dry run passes as skipped, because the dry
+	// run writes none of them.
+	it('does not call the rows a dry run passed skipped', () => {
+		const passed = job({ dry_run: true, inserted_rows: 0, skipped_rows: 100 });
+		expect(outcomeLabel(passed)).toBe('Every row passes');
+		expect(outcomeTone(outcome(passed))).toBe('neutral');
+		const refused = job({ dry_run: true, inserted_rows: 0, skipped_rows: 98, errored_rows: 2 });
+		expect(outcomeLabel(refused)).toBe('Finished with rows rejected');
+		expect(outcomeTone(outcome(refused))).toBe('warn');
+	});
+
+	it('adds no skipped count to a job that did not finish', () => {
+		expect(outcomeLabel(job({ status: 'canceled', skipped_rows: 5 }))).toBe('Stopped');
+		expect(outcomeLabel(job({ status: 'running', skipped_rows: 5 }))).toBe('Running');
 	});
 
 	it('does not judge a job that has not finished', () => {
@@ -196,7 +249,7 @@ describe('a refused import call', () => {
 	it('says it in its own words when a refusal carries no code', async () => {
 		const err = await refusal(413, { error: 'client intended to send too large body' });
 		expect(err.message).toBe('The file is larger than the 50 MB an import takes. Split it and import the parts.');
-		expect((await refusal(400, { error: 'bad request from upstream' })).message).toBe('The request was refused.');
+		expect((await refusal(400, { error: 'bad request from upstream' })).message).toBe('Could not complete the request. Try again.');
 	});
 
 	// The engine's 413 names the route's request limit, the base64 encoding

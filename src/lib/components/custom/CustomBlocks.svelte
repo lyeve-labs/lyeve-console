@@ -54,7 +54,7 @@
 				{#if block.title}<SectionHeading level={2}>{block.title}</SectionHeading>{/if}
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
 					{#each block.counts as c (c.schema)}
-						<Stat size="sm" mono label={c.schema} value={c.rows === null ? 'n/a' : c.rows} />
+						<Stat size="sm" label={c.schema} value={c.rows === null ? 'n/a' : c.rows} />
 					{/each}
 				</div>
 			</section>

@@ -12,6 +12,7 @@
 		Table,
 		confirm as confirmDialog,
 		motion,
+		type AccentTone,
 	} from '@lyeve-labs/ui-kit';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
@@ -19,10 +20,11 @@
 	import type { SubmitFunction } from '$app/forms';
 	import Play from '@lucide/svelte/icons/play';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { diffChanged, type ReplaySet, type SetReplay } from '#lib/api/request-capture.ts';
+	import { replayVerdict, type ReplaySet, type ReplayVerdict, type SetReplay } from '#lib/api/request-capture.ts';
 	import { formatDateTime } from '#lib/format.ts';
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -31,6 +33,16 @@
 	const needsWrites = $derived((form as { needsWrites?: string } | null)?.needsWrites ?? '');
 	const replay = $derived((form as { replay?: SetReplay } | null)?.replay ?? null);
 	const replayedSet = $derived(replay ? data.sets.find((s) => s.id === replay.set_id) : undefined);
+
+	const VERDICTS: Record<ReplayVerdict, { tone: AccentTone; label: string }> = {
+		changed: { tone: 'warn', label: 'Changed' },
+		same: { tone: 'success', label: 'Same' },
+		'same-without-body': { tone: 'neutral', label: 'Same status and headers' },
+	};
+
+	function verdictCount(run: SetReplay, verdict: ReplayVerdict): number {
+		return run.results.filter((r) => r.diff && replayVerdict(r.diff) === verdict).length;
+	}
 
 	function remove(what: string, detail: string): SubmitFunction {
 		return confirmed(
@@ -117,10 +129,9 @@
 		{/if}
 
 		<section class="flex flex-col gap-4" aria-label="Replay sets">
-			<SectionHeading level={2}>Replay sets</SectionHeading>
 			{#if !data.setsRead}
 				{#if data.setsGate}
-					<GateNotice gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
+					<GateNotice level={2} gate={data.setsGate} title="the replay sets" absent="Replay sets need a newer version of the request capture plugin." />
 				{:else}
 					<Alert tone="danger">Could not load replay sets. Reload the page to try again.</Alert>
 				{/if}
@@ -131,7 +142,7 @@
 					as a set to replay them together and compare each response with the original.
 				</p>
 			{:else}
-				<Table label="Replay sets">
+				<Table actions label="Replay sets" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Set</th>
@@ -146,7 +157,7 @@
 								<td class="font-medium text-fg">{s.name}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{s.capture_ids.length}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(s.created_at)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/replaySet" use:enhance={runSet(s, false)}>
 											<input type="hidden" name="id" value={s.id} />
@@ -161,7 +172,7 @@
 										>
 											<input type="hidden" name="id" value={s.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {s.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -173,13 +184,22 @@
 			{/if}
 
 			{#if replay}
+				{@const same = verdictCount(replay, 'same')}
+				{@const withoutBody = verdictCount(replay, 'same-without-body')}
 				<div class="grid" transition:motion.collapse|global>
 					<div class="min-h-0">
 						<div class="flex flex-col gap-3" data-testid="replay-results">
-							<SectionHeading level={3}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
+							<SectionHeading level={2}>Replayed {replayedSet?.name ?? 'the set'}</SectionHeading>
 							<p class="text-sm text-muted">
-								{replay.results.filter((r) => r.diff && !diffChanged(r.diff)).length} of {replay.results.length} returned
-								the same response as when captured.
+								{#if same > 0 || withoutBody === 0}
+									{same} of {replay.results.length} returned the same response as when captured.
+								{/if}
+								{#if withoutBody > 0}
+									{withoutBody} of {replay.results.length} returned the same status and headers.
+									{withoutBody === 1
+										? 'Its body was not compared, because the capture has no response body.'
+										: 'Their bodies were not compared, because the captures have no response body.'}
+								{/if}
 							</p>
 							{#each replay.results as r (r.capture_id)}
 								<div class="rounded border border-line bg-surface-2 p-3">
@@ -194,9 +214,8 @@
 										{#if r.error}
 											<Badge tone="danger">Not replayed</Badge>
 										{:else if r.diff}
-											<Badge tone={diffChanged(r.diff) ? 'warn' : 'success'} dot>
-												{diffChanged(r.diff) ? 'Changed' : 'Same'}
-											</Badge>
+											{@const verdict = VERDICTS[replayVerdict(r.diff)]}
+											<Badge tone={verdict.tone} dot>{verdict.label}</Badge>
 										{/if}
 									</div>
 									{#if r.error}

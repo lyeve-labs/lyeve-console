@@ -1,7 +1,7 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 import { authedClient, requireRole } from '#lib/server/authz.ts';
-import { actionFailure, tagged } from '#lib/server/action-error.ts';
+import { actionFailure, readOnlyFailure, tagged } from '#lib/server/action-error.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import {
@@ -98,7 +98,7 @@ export const actions: Actions = {
 					error: 'A recompute is already running. Wait for it to finish.',
 				});
 			}
-			return tagged('refresh', actionFailure(err, 'Could not start the recompute. Try again.'));
+			return tagged('refresh', actionFailure(err, 'Could not start the recompute. Try again.', 400, 'Check whether the recompute started, then try again.'));
 		}
 	},
 
@@ -115,7 +115,7 @@ export const actions: Actions = {
 			const entries = await generateFeed(client, userId);
 			return { previewFor: userId, feed: entries ?? [] };
 		} catch (err) {
-			return tagged('preview', actionFailure(err, 'Could not generate the feed. Try again.'));
+			return tagged('preview', readOnlyFailure(err, 'Could not generate the feed. Try again.'));
 		}
 	},
 };

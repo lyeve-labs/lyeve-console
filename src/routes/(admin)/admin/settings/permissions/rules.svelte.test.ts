@@ -64,6 +64,39 @@ describe('rule matrix', () => {
 		expect(m.markFor('super_admin', 'article', 'read')).toBe('exempt');
 	});
 
+	it('marks a write action as having no effect where the role cannot write entries', () => {
+		const m = matrix([rule('reviewer', '*', ['read', 'delete']), rule('reviewer', 'article', ['create', 'read'])]);
+		expect(m.markFor('reviewer', 'article', 'create')).toBe('no-effect');
+		expect(m.markFor('reviewer', 'article', 'read')).toBe('stored');
+		expect(m.markFor('reviewer', 'article', 'update')).toBe('none');
+		expect(m.markFor('reviewer', '*', 'delete')).toBe('no-effect');
+		expect(m.markFor('reviewer', 'page', 'delete')).toBe('no-effect');
+		expect(m.markText('reviewer', 'article', 'create')).toBe(
+			'reviewer is denied create on article. The action has no effect in this rule. Only an editor, an admin or a super admin can create, update or delete entries.',
+		);
+		expect(m.markText('reviewer', 'page', 'delete')).toContain('The action has no effect in the wildcard rule.');
+		expect(m.markText('reviewer', 'article', 'delete')).toBe('reviewer is denied delete on article.');
+	});
+
+	it('counts no write action a role cannot use as granted in its summary', () => {
+		const m = matrix([rule('reviewer', '*', ['create', 'read'])]);
+		expect(m.summaryState('reviewer', 'create')).toBe('none');
+		expect(m.summaryText('reviewer', 'create')).toBe('reviewer is denied create on every content type. reviewer is denied create on every flow.');
+		expect(m.summaryText('reviewer', 'read')).toContain('reviewer is allowed read on every content type.');
+	});
+
+	it.each([
+		['editor', 'article'],
+		['admin', 'article'],
+		['@anonymous', 'article'],
+		['site_member', 'article'],
+		['reviewer', 'flow:sync'],
+		['reviewer', 'reviews'],
+	])('draws a write action of %s on %s as allowed', (role, resource) => {
+		const m = matrix([rule(role, resource, ['create'])], ['article'], ['sync']);
+		expect(m.markFor(role, resource, 'create')).toBe('stored');
+	});
+
 	it('keeps the wildcard rule away from flows in the summary', () => {
 		const m = matrix([rule('editor', '*', ['read'])], ['article'], ['sync']);
 		expect(m.summaryState('editor', 'read')).toBe('some');
@@ -82,6 +115,52 @@ describe('rule matrix', () => {
 		expect(ruled.summaryState('admin', 'create')).toBe('some');
 		expect(ruled.summaryText('admin', 'create')).toBe('admin is denied create on every content type. admin is allowed create on every flow.');
 		expect(ruled.summaryText('admin', 'read')).toBe('admin is allowed read on every content type. admin is allowed read on every flow.');
+	});
+
+	it('lists the site member role where sites are served, and offers it content types alone', () => {
+		expect(matrix([]).allRoles).not.toContain('site_member');
+		const schemas = [{ name: 'task' }, { name: 'page' }] as Schema[];
+		const m = new RuleMatrix(() => ({ permissions: [], schemas, flows: [{ id: 'f1', slug: 'sync', name: 'Sync' }], servesSites: true }));
+		expect(m.allRoles).toContain('site_member');
+		expect(m.unruledSchemas('site_member').map((o) => o.value)).toEqual(['page', 'task']);
+		expect(m.unruledSchemas('editor').map((o) => o.value)).toContain('flow:sync');
+	});
+
+	describe("the builder's own content types", () => {
+		const PAGES = 'lyeve_builder_pages';
+		const on = (permissions: Permission[], servesSites = true, signInPages = true) =>
+			new RuleMatrix(() => ({ permissions, schemas: [{ name: 'page' }] as Schema[], servesSites, signInPages }));
+		const offered = (m: RuleMatrix, role: string) => m.unruledSchemas(role).map((o) => o.value);
+
+		it('can be named in a new rule while the builder runs', () => {
+			expect(offered(on([]), 'editor').filter((name) => name.startsWith('lyeve_builder_'))).toEqual([
+				'lyeve_builder_blocks',
+				'lyeve_builder_drafts',
+				'lyeve_builder_login',
+				'lyeve_builder_pages',
+				'lyeve_builder_publishes',
+				'lyeve_builder_sections',
+				'lyeve_builder_sites',
+				'lyeve_builder_themes',
+			]);
+			expect(offered(on([], false), 'editor')).not.toContain(PAGES);
+		});
+
+		it('leave out the sign-in page where the engine has none', () => {
+			expect(offered(on([], true, false), 'editor')).toContain(PAGES);
+			expect(offered(on([], true, false), 'editor')).not.toContain('lyeve_builder_login');
+		});
+
+		it('are not offered again where the role has a rule', () => {
+			const m = on([rule('editor', PAGES, ['read'])]);
+			expect(offered(m, 'editor')).not.toContain(PAGES);
+			expect(offered(m, 'editor')).toContain('lyeve_builder_sites');
+		});
+
+		it('are not offered for visitors, who never read them', () => {
+			expect(offered(on([rule('@anonymous', 'flows', ['read'])]), '@anonymous')).not.toContain(PAGES);
+			expect(offered(on([]), 'site_member')).toEqual(['page']);
+		});
 	});
 
 	it('counts a rule on a dropped schema among the role resources', () => {

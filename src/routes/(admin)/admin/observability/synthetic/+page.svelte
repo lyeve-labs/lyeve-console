@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { formRefusal } from '#lib/api/refusal.ts';
 	import {
 		Alert,
@@ -60,6 +61,7 @@
 	import { page } from '$app/state';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const probeEdits = unsavedEdits();
 	const channelEdits = unsavedEdits();
@@ -155,6 +157,9 @@
 	let username = $state('');
 	let expectedRedirect = $state('');
 	let webhookUrl = $state('');
+	let expectedFields = $state<{ id: number; name: string; value: string }[]>([]);
+	let nextField = 0;
+	let addField = $state<HTMLElement>();
 	let secret = $state('');
 
 	// The plugin replaces a probe's config whole on a save and masks its
@@ -177,7 +182,15 @@
 		username = '';
 		expectedRedirect = '';
 		webhookUrl = '';
+		expectedFields = [];
 		secret = '';
+	}
+
+	/** Removes a row and leaves the keyboard on the button that adds one. */
+	async function removeField(id: number) {
+		expectedFields = expectedFields.filter((f) => f.id !== id);
+		await tick();
+		addField?.querySelector('button')?.focus();
 	}
 
 	function openCreate() {
@@ -211,6 +224,7 @@
 		username = c.username ?? '';
 		expectedRedirect = c.expected_redirect ?? '';
 		webhookUrl = c.webhook_url ?? '';
+		expectedFields = Object.entries(c.expected_response ?? {}).map(([name, value]) => ({ id: nextField++, name, value }));
 		open = true;
 	}
 
@@ -218,7 +232,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`Probe ${subject} ${verb}.`);
 		};
@@ -279,16 +293,15 @@
 		<FormErrors message={formError || undefined} refused={pageRefusal} />
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
+			<Stat size="sm" label="Probes" value={formatCount(data.total ?? data.probes.length)} sub={data.total === null ? pageNote : undefined} />
 			<Stat
 				size="sm"
-				mono
 				label="Failing"
 				value={failing}
 				sub={pageNote}
 				tone={failing > 0 ? 'danger' : 'neutral'}
 			/>
-			<Stat size="sm" mono label="Paused" value={paused} sub={pageNote} />
+			<Stat size="sm" label="Paused" value={paused} sub={pageNote} />
 		</div>
 
 		{#if !data.alerts.ok}
@@ -378,7 +391,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Probes">
+				<Table actions label="Probes" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Probe</th>
@@ -414,7 +427,7 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{p.last_run_at ? formatDateTime(p.last_run_at) : 'Never'}
 								</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/run" use:enhance={runNow(p)}>
 											<input type="hidden" name="id" value={p.id} />
@@ -453,7 +466,7 @@
 												type="submit"
 												aria-label="Delete {p.name}"
 											>
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -592,6 +605,39 @@
 					bind:value={webhookUrl}
 					required
 				/>
+				<fieldset class="flex flex-col gap-2">
+					<legend class="text-sm font-medium text-fg">Expected response</legend>
+					<p class="text-xs text-muted">
+						The probe fails unless the response is a JSON object with each of these fields and its exact value.
+						Write an object or a list as JSON with no spaces between its parts. With no fields, only the status code
+						is checked. Older versions of the synthetic monitoring plugin always check only the status code.
+					</p>
+					<!-- One list rather than an input per field, because a text input
+					     drops a line break from a stored value nobody edited. -->
+					<input
+						type="hidden"
+						name="expected_response"
+						value={JSON.stringify(expectedFields.map(({ name, value }) => ({ name, value })))}
+					/>
+					{#each expectedFields as f, i (f.id)}
+						<div class="flex items-end gap-2" transition:motion.fade|global animate:motion.reorder>
+							<Input id="probe-expected-field-{f.id}" label="Field" bind:value={f.name} class="min-w-0 flex-1" />
+							<Input id="probe-expected-value-{f.id}" label="Value" bind:value={f.value} class="min-w-0 flex-1" />
+							<Button variant="ghost" size="sm" aria-label="Remove expected field {f.name || i + 1}" onclick={() => removeField(f.id)}>
+								<Trash2 size={ICON.sm} />
+							</Button>
+						</div>
+					{/each}
+					<div bind:this={addField}>
+						<Button
+							variant="secondary"
+							size="sm"
+							onclick={() => (expectedFields = [...expectedFields, { id: nextField++, name: '', value: '' }])}
+						>
+							<Plus size={ICON.sm} /> Add field
+						</Button>
+					</div>
+				</fieldset>
 			{/if}
 
 			<div class="grid gap-4 sm:grid-cols-2">

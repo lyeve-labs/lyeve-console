@@ -3,9 +3,25 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaField } from '@lyeve-labs/client';
 import type { Translation } from '#lib/api/localization.ts';
+import { BUSY, OUTAGE } from '#lib/outage.ts';
+const served = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ refreshAll: served.refreshAll }));
+
 import TranslationsPanel from './TranslationsPanel.svelte';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, unknown>() }));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit?: unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+
+// TipTap builds its editor after mount, which jsdom cannot drive, so the
+// kit's Textarea stands in for it and holds the HTML the editor would.
+vi.mock('./RichTextEditor.svelte', async () => ({
+	default: (await import('@lyeve-labs/ui-kit')).Textarea,
+}));
 
 afterEach(cleanup);
 
@@ -36,6 +52,9 @@ function mount(translations: Translation[], extra: Record<string, unknown> = {})
 function hidden(name: string): HTMLInputElement {
 	return document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
 }
+
+const write = (locale: string, name: string, html: string) =>
+	fireEvent.input(document.getElementById(`translation-${locale}-${name}`) as HTMLElement, { target: { value: html } });
 
 describe('TranslationsPanel', () => {
 	it('gives the Locales link a touch-sized target', () => {
@@ -87,6 +106,21 @@ describe('TranslationsPanel', () => {
 		expect(JSON.parse(hidden('data').value)).toEqual({ title: '' });
 	});
 
+	it('gives a rich text field a label its editor is named by', () => {
+		mount([row('fr', 'draft', 'Bonjour')], { fields: [field('title', 'text'), field('body', 'rich_text')] });
+		expect(document.getElementById('translation-fr-body-label')?.textContent).toContain('body');
+	});
+
+	it('counts a document rich text value as written and saves it back unchanged', () => {
+		const stored = { document: { type: 'doc', content: [] }, html: '<p>Salut</p>' };
+		mount([{ ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body: stored } }], {
+			fields: [field('title', 'text'), field('body', 'rich_text')],
+		});
+		expect(screen.getByTestId('completeness-fr').textContent).toContain('2 of 2');
+		expect(screen.queryByText(/while this is empty/)).toBeNull();
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: 'Bonjour', body: stored });
+	});
+
 	it('keeps an edit when switching tabs and back', async () => {
 		mount([]);
 		const title = screen.getByRole('textbox', { name: /^title/ }) as HTMLInputElement;
@@ -94,6 +128,16 @@ describe('TranslationsPanel', () => {
 		await fireEvent.click(screen.getByRole('tab', { name: 'de' }));
 		await fireEvent.click(screen.getByRole('tab', { name: 'fr' }));
 		expect((screen.getByRole('textbox', { name: /^title/ }) as HTMLInputElement).value).toBe('Salut');
+	});
+
+	it.each(['text', 'rich_text'] as const)('lets a required %s field stay empty, as the line under it says', (type) => {
+		const required = [field('title', type, { required: true }), field('summary', type, { required: true })];
+		mount([row('fr', 'draft', 'Bonjour')], { fields: required });
+		for (const name of ['title', 'summary']) {
+			const box = document.getElementById(`translation-fr-${name}`) as HTMLInputElement;
+			expect(box.required, name).toBe(false);
+			expect(box.getAttribute('aria-required'), name).not.toBe('true');
+		}
 	});
 
 	it('opens on the locale a refusal was about and shows it there', () => {
@@ -115,10 +159,29 @@ describe('TranslationsPanel', () => {
 		expect(screen.getByRole('link', { name: 'locales' }).classList).toContain('underline');
 	});
 
-	it('says so when the plugin is entitled and not answering', () => {
-		mount([], { unavailable: true });
-		expect(screen.getByText('Could not load translations')).toBeTruthy();
+	it('names the plugin only when it does not run', () => {
+		mount([], { gate: { state: 'absent' } });
+		expect(screen.getByText('The localization plugin is not running on this engine, so translations are not available.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 		expect(screen.queryByRole('tab')).toBeNull();
+	});
+
+	it.each([
+		['an outage', { state: 'unavailable' }, 'The engine is unavailable, so translations did not load. Try again in a moment.'],
+		['a failed read', { state: 'error', message: 'Could not load translations.' }, 'Could not load translations.'],
+		['a refusal for the rate', { state: 'busy' }, BUSY.body],
+	])('says %s in its own words and offers another try', (_, gate, sentence) => {
+		mount([], { gate });
+		expect(screen.getByText(sentence)).toBeTruthy();
+		expect(screen.queryByText(/plugin is not running/)).toBeNull();
+		expect(screen.getByRole('button', { name: OUTAGE.action })).toBeTruthy();
+		expect(screen.queryByText(/has not been saved/)).toBeNull();
+	});
+
+	it('says a refused role in the console\'s words, with no second try', () => {
+		mount([], { gate: { state: 'forbidden' } });
+		expect(screen.getByText('Your role cannot open translations. Ask a super admin if you need it.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: OUTAGE.action })).toBeNull();
 	});
 });
 
@@ -217,6 +280,49 @@ describe('TranslationsPanel progress and fallback', () => {
 	});
 });
 
+describe('TranslationsPanel with a rich text box typed in and cleared', () => {
+	const rich = [field('title', 'text'), field('body', 'rich_text')];
+	const cleared = async (html: string) => {
+		const seen = { dirty: false };
+		render(TranslationsPanel, {
+			props: {
+				fields: rich,
+				locales,
+				translations: [],
+				get dirty() {
+					return seen.dirty;
+				},
+				set dirty(v: boolean) {
+					seen.dirty = v;
+				},
+			},
+		});
+		await write('fr', 'body', html);
+		return seen;
+	};
+
+	it.each(['<p></p>', '<h2></h2>', '<ul><li><p></p></li></ul>'])('counts %s as empty text', async (html) => {
+		const seen = await cleared(html);
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: '', body: '' });
+		expect(seen.dirty).toBe(false);
+		expect(screen.getByTestId('completeness-fr').textContent).toContain('0 of 2');
+		expect(screen.getByText('Readers of fr see the source while this is empty.')).toBeTruthy();
+	});
+
+	it.each(['<p></p>', '', { document: { type: 'doc', content: [] }, html: '<p></p>' }])('says a stored %j hides the source until a save', (body) => {
+		const stored = { ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body } };
+		mount([stored], { fields: rich });
+		expect(screen.getByText('This field is saved empty, which replaces the source. Save to use the source instead.')).toBeTruthy();
+		expect(screen.queryByText(/see the source while this is empty/)).toBeNull();
+	});
+
+	it.each(['<p>Salut</p>', '<p><img src="/a.png"></p>', '<hr>'])('keeps %s', async (html) => {
+		const seen = await cleared(html);
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: '', body: html });
+		expect(seen.dirty).toBe(true);
+	});
+});
+
 describe('TranslationsPanel without update', () => {
 	it('shows the translations with no save and no mark translated', () => {
 		const { container } = mount([row('fr', 'outdated', 'Bonjour')], { readOnly: true });
@@ -238,5 +344,125 @@ describe('TranslationsPanel without update', () => {
 		expect(container.querySelector('form[action="?/saveTranslation"]')).toBeTruthy();
 		expect(container.querySelector('form[action="?/markTranslated"]')).toBeTruthy();
 		expect(screen.queryByTestId('translation-read-only')).toBeNull();
+	});
+});
+
+describe('TranslationsPanel after a write', () => {
+	type After = (o: { result: { type: string }; formElement: HTMLFormElement; update: () => Promise<void> }) => Promise<void>;
+	type Submit = (o: { cancel: () => void; formData: FormData; formElement: HTMLFormElement }) => Promise<After>;
+	const box = (locale: string) => document.getElementById(`translation-${locale}-title`) as HTMLInputElement;
+	const open = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+	const type = (locale: string, value: string) => fireEvent.input(box(locale), { target: { value } });
+	const later = (t: Translation): Translation => ({ ...t, updated_at: '2026-09-19T11:00:00Z' });
+
+	/** Posts the open tab's form and applies the result the way enhance does. */
+	async function save(result: string, reload: () => Promise<void>) {
+		const form = screen.getByRole('button', { name: 'Save' }).closest('form') as HTMLFormElement;
+		const after = await (forms.submits.get(form) as Submit)({ cancel: vi.fn(), formData: new FormData(form), formElement: form });
+		return () => after({ result: { type: result }, formElement: form, update: reload });
+	}
+
+	it('keeps the text typed in another language when one is saved', async () => {
+		const { rerender } = mount([]);
+		await type('fr', 'Bonjour');
+		await open('de');
+		await type('de', 'Hallo');
+		await (await save('redirect', () => rerender({ translations: [row('de', 'draft', 'Hallo')] })))();
+		expect(box('de').value).toBe('Hallo');
+		await open('fr');
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	const failed = { translations: [], gate: { state: 'unavailable' as const } };
+
+	it('says that typed text is kept while the translations are unread, and reads the page again without leaving it', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(null)));
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		await rerender(failed);
+		expect(screen.getByText('The text you typed is kept on this page, but it has not been saved.')).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: OUTAGE.action }));
+		await vi.waitFor(() => expect(served.refreshAll).toHaveBeenCalledOnce());
+		await rerender({ translations: [row('fr', 'draft', 'Bonjour')], gate: null });
+		expect(box('fr').value).toBe('Salut');
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the open tab and the other language through a save whose reload failed', async () => {
+		const { rerender } = mount([]);
+		await type('fr', 'Bonjour');
+		await open('de');
+		await type('de', 'Hallo');
+		await (await save('redirect', () => rerender(failed)))();
+		await rerender({ translations: [row('de', 'draft', 'Hallo')], gate: null });
+		expect(box('de').value).toBe('Hallo');
+		await open('fr');
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('fills an emptied box with the stored title once a read works again, although nothing changed', async () => {
+		const stored = [row('fr', 'draft', 'Bonjour')];
+		const { rerender } = mount(stored);
+		await type('fr', '');
+		await (await save('redirect', () => rerender(failed)))();
+		await rerender({ translations: stored, gate: null });
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('keeps typed text when a translation is marked translated or the entry is restored', async () => {
+		const { rerender } = mount([row('fr', 'outdated', 'Bonjour'), row('de', 'draft', 'Hallo')]);
+		await type('fr', 'Salut');
+		await rerender({ translations: [later(row('fr', 'translated', 'Bonjour')), row('de', 'outdated', 'Hallo')] });
+		expect(box('fr').value).toBe('Salut');
+	});
+
+	it('shows the text stored since for a box nobody typed in', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour'), row('de', 'draft', 'Hallo')]);
+		await open('de');
+		await type('de', 'Guten Tag');
+		await rerender({ translations: [later(row('fr', 'draft', 'Salut')), row('de', 'draft', 'Hallo')] });
+		expect(box('de').value).toBe('Guten Tag');
+		await open('fr');
+		expect(box('fr').value).toBe('Salut');
+	});
+
+	it('shows the title the save stored for a box left empty', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', '');
+		await (await save('redirect', () => rerender({ translations: [later(row('fr', 'draft', 'Bonjour'))] })))();
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('shows the stored title again when the save of an empty box changed nothing', async () => {
+		mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', '');
+		await (await save('redirect', async () => {}))();
+		expect(box('fr').value).toBe('Bonjour');
+	});
+
+	it('keeps what is typed while the save runs', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		const apply = await save('redirect', () => rerender({ translations: [later(row('fr', 'draft', 'Salut'))] }));
+		await type('fr', 'Salut à tous');
+		await apply();
+		expect(box('fr').value).toBe('Salut à tous');
+	});
+
+	it('takes the text stored since for a rich text box that was typed in and cleared', async () => {
+		const rich = [field('title', 'text'), field('body', 'rich_text')];
+		const { rerender } = mount([], { fields: rich });
+		await write('fr', 'body', '<p></p>');
+		const stored = { ...row('fr', 'draft', 'Bonjour'), body: { title: 'Bonjour', body: '<p>Salut</p>' } };
+		await rerender({ fields: rich, translations: [stored] });
+		expect(JSON.parse(hidden('data').value)).toEqual({ title: 'Bonjour', body: '<p>Salut</p>' });
+	});
+
+	it('keeps the typed text after a refused save, and through the next reload', async () => {
+		const { rerender } = mount([row('fr', 'draft', 'Bonjour')]);
+		await type('fr', 'Salut');
+		await (await save('failure', async () => {}))();
+		await rerender({ translations: [later(row('fr', 'outdated', 'Bonjour'))] });
+		expect(box('fr').value).toBe('Salut');
 	});
 });

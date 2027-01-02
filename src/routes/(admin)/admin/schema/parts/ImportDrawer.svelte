@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { Alert, Badge, Button, Collapsible, Drawer, FileInput, Panel, SectionHeading, Select, Textarea, toast } from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import type { ImportPlan } from '../+page.server';
 	import { IMPORT_SOURCES } from '../import-sources';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import { formatCount } from '#lib/format.ts';
+
+	/** The tenant the page was opened for, sent with each import. */
+	let { tenant }: { tenant: string } = $props();
 
 	const drawerEdits = unsavedEdits();
 
@@ -73,6 +77,9 @@
 		importError = '';
 		return async ({ result }) => {
 			importing = false;
+			// A check that failed says nothing about the file, and neither does
+			// the plan of the check before it.
+			if (!importApply && result.type !== 'success') importPlan = null;
 			if (result.type === 'success' && result.data && 'plan' in result.data) {
 				const d = result.data as {
 					applied: boolean;
@@ -83,8 +90,10 @@
 				if (d.applied) {
 					const n = d.plan.schemas.filter((x) => x.action !== 'unchanged').length;
 					importOpen = false;
-					toast.success(n === 1 ? 'Imported one content type' : `Imported ${n} content types`);
-					await refreshAll();
+					// The types can come to match between the check and the import.
+					if (n === 0) toast.info('Nothing was imported. Every content type in the file already matches.');
+					else toast.success(n === 1 ? 'Imported one content type' : `Imported ${n} content types`);
+					await reloadIfServed();
 					return;
 				}
 				importPlan = d.plan;
@@ -94,8 +103,12 @@
 				const d = (result.data ?? {}) as { error?: string; plan?: ImportPlan | null };
 				importError = d.error ?? 'Could not import the definitions. Try again.';
 				if (d.plan) importPlan = d.plan;
+			} else if (signInPage(result)) {
+				importError = SIGN_IN_AGAIN;
 			} else if (result.type === 'error') {
-				importError = 'Could not import the definitions. Try again.';
+				importError = importApply
+					? 'Check whether the content types were imported, then try again.'
+					: 'Could not import the definitions. Try again.';
 			}
 		};
 	};
@@ -115,6 +128,7 @@
 		class="flex flex-col gap-4"
 	>
 		<FormErrors message={importError || undefined} />
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="apply" value={importApply ? 'true' : 'false'} />
 		<Select
 			id="import-source"
@@ -151,7 +165,7 @@
 		{#if importPlan}
 			<div class="flex flex-col gap-3" data-testid="import-plan">
 				<SectionHeading level={3}>What importing does</SectionHeading>
-				{#if importChanges === 0}
+				{#if importChanges === 0 && importBlocked.length === 0}
 					<p class="text-sm text-muted">Every content type in the file already matches. Importing changes nothing.</p>
 				{/if}
 				{#if importBlocked.length > 0}

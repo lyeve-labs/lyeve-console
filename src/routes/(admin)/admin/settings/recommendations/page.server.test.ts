@@ -83,7 +83,7 @@ describe('the recompute', () => {
 	it('gives its own sentence for an outage, not the driver text', async () => {
 		engine.post.mockRejectedValue(new ApiError(503, 'dial tcp: connection refused', {}));
 		const out = (await actions.refresh(actionEvent({}))) as Failure;
-		expect(String(out.data.error)).toContain('Could not start the recompute. Try again.');
+		expect(String(out.data.error)).toContain('Check whether the recompute started, then try again.');
 		expect(String(out.data.error)).not.toContain('dial tcp');
 	});
 

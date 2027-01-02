@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import CostsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -49,8 +50,8 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('tenant costs page', () => {
 	it('renders the summary and the month under the strip', () => {
 		render(CostsPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'This month' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('page');
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('12.50 USD')).toBeTruthy();
 		expect(screen.getByTestId('cost-summary').textContent).toContain('USD');
 		expect(screen.getByText('From 4 cost lines since the first of the month. Costs are updated every hour from the usage and AI meters.')).toBeTruthy();
@@ -112,5 +113,19 @@ describe('tenant costs page', () => {
 			props: { data: data(), form: { form: 'aggregate', error: 'Your license does not include the cost ledger.', locked: true } as never },
 		});
 		expect(screen.getAllByText('Your license does not include the cost ledger.')).toHaveLength(1);
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(CostsPage, { props: { data: data(), form: null } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(CostsPage, { props: { data: data({ dashboard: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

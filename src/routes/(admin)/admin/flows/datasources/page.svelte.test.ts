@@ -5,6 +5,7 @@ import DatasourcesPage from './+page.svelte';
 import type { Entitlements } from '#lib/entitlements.ts';
 import type { Datasource } from '#lib/api/flows.ts';
 import { AUTH_TYPES } from '#lib/flow/datasources.ts';
+import { expectReachable } from '#lib/read-only.test-support.ts';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/flows/datasources') } }));
 // enhance keeps each form's submit handler, so a case can run the one a
@@ -69,7 +70,7 @@ function setup(datasources: Datasource[] = [warehouse, inventory], form: unknown
 describe('datasources page', () => {
 	it('lists every datasource with its kind, secret, write and private flags', () => {
 		const { container } = setup();
-		expect(container.textContent).toContain('Beta');
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('Postgres');
@@ -325,6 +326,7 @@ describe('datasources page and the role of the reader', () => {
 		expect(container.textContent).toContain('Your role cannot open datasources.');
 		expect(container.textContent).not.toContain('Reload');
 		expect(queryByText('New datasource')).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	// The plugin takes either grant from a super admin only.
@@ -369,6 +371,27 @@ describe('where a datasource failure shows', () => {
 	});
 });
 
+describe('the kind of a stored datasource', () => {
+	it('is read by keyboard, opens no list and is posted once', async () => {
+		const { container, getByLabelText, queryByRole } = setup([warehouse]);
+		await fireEvent.click(getByLabelText('Edit warehouse'));
+		const kind = container.querySelector('#ds-kind') as HTMLButtonElement;
+		expectReachable(kind);
+		expect(kind.getAttribute('aria-readonly')).toBe('true');
+		await fireEvent.click(kind);
+		await fireEvent.keyDown(kind, { key: 'ArrowDown' });
+		expect(queryByRole('listbox')).toBeNull();
+		expect(kind.textContent).toContain('Postgres');
+		expect(new FormData(container.querySelector('#datasource-form') as HTMLFormElement).getAll('kind')).toEqual(['postgres']);
+	});
+
+	it('stays a choice on a new one', async () => {
+		const { container, getAllByRole } = setup([]);
+		await fireEvent.click(getAllByRole('button', { name: /New datasource/ })[0]);
+		expect((container.querySelector('#ds-kind') as HTMLElement).hasAttribute('aria-readonly')).toBe(false);
+	});
+});
+
 // The plugin refuses an admin who moves the target of a granted row.
 describe('the target of a granted datasource', () => {
 	const granted: Datasource = { ...warehouse, id: 'd9', name: 'ledger', allow_private: true };
@@ -377,10 +400,13 @@ describe('the target of a granted datasource', () => {
 		const { container, getByLabelText } = setup([granted], null, false, { state: 'ok' }, ['admin']);
 		await fireEvent.click(getByLabelText('Edit ledger'));
 		const form = container.querySelector('#datasource-form') as HTMLFormElement;
-		expect((form.querySelector('#ds-host') as HTMLInputElement).disabled).toBe(true);
-		expect((form.querySelector('#ds-port') as HTMLInputElement).disabled).toBe(true);
-		expect((form.querySelector('input[type="hidden"][name="host"]') as HTMLInputElement).value).toBe('db.example.test');
-		expect((form.querySelector('input[type="hidden"][name="port"]') as HTMLInputElement).value).toBe('5432');
+		for (const id of ['#ds-host', '#ds-port']) {
+			const input = form.querySelector(id) as HTMLInputElement;
+			expectReachable(input);
+			expect(input.readOnly).toBe(true);
+		}
+		const sent = new FormData(form);
+		expect([sent.getAll('host'), sent.getAll('port')]).toEqual([['db.example.test'], ['5432']]);
 		expect(form.textContent).toContain('Only a super admin can change this.');
 		// The database and the user are not the target, so they stay open.
 		expect((form.querySelector('[name="database"]') as HTMLInputElement).disabled).toBe(false);
@@ -389,19 +415,19 @@ describe('the target of a granted datasource', () => {
 	it('stays open on a row with no grant', async () => {
 		const { container, getByLabelText } = setup([warehouse], null, false, { state: 'ok' }, ['admin']);
 		await fireEvent.click(getByLabelText('Edit warehouse'));
-		expect((container.querySelector('#ds-host') as HTMLInputElement).disabled).toBe(false);
+		expect((container.querySelector('#ds-host') as HTMLInputElement).readOnly).toBe(false);
 	});
 
 	it('stays open for a super admin', async () => {
 		const { container, getByLabelText } = setup([granted]);
 		await fireEvent.click(getByLabelText('Edit ledger'));
-		expect((container.querySelector('#ds-host') as HTMLInputElement).disabled).toBe(false);
+		expect((container.querySelector('#ds-host') as HTMLInputElement).readOnly).toBe(false);
 	});
 
 	it('fixes the base URL of a granted http row for an admin', async () => {
 		const { container, getByLabelText } = setup([inventory], null, false, { state: 'ok' }, ['admin']);
 		await fireEvent.click(getByLabelText('Edit inventory'));
-		expect((container.querySelector('#ds-base-url') as HTMLInputElement).disabled).toBe(true);
+		expect((container.querySelector('#ds-base-url') as HTMLInputElement).readOnly).toBe(true);
 		expect((container.querySelector('input[type="hidden"][name="base_url"]') as HTMLInputElement).value).toBe('https://inventory.example.test');
 	});
 });
@@ -504,5 +530,16 @@ describe('a stored header turned secret', () => {
 		expect([d.getAll('header_key'), d.getAll('header_value'), d.getAll('header_secret')]).toEqual([['Accept'], ['application/json'], ['true']]);
 		const rule = container.querySelector('[data-testid="secret-rule"]') as HTMLElement;
 		expect(rule.textContent).toContain('If you type a secret or turn on Secret for a header, all stored secrets are replaced');
+	});
+});
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup([]);
+		await fireEvent.click(getAllByRole('button', { name: /new datasource/i })[0]);
+		await fireEvent.input(getByLabelText(/^Host/), { target: { value: 'typed' } });
+		await rerender({ data: { datasources: [], locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText(/^Host/) as HTMLInputElement).value).toBe('typed');
 	});
 });

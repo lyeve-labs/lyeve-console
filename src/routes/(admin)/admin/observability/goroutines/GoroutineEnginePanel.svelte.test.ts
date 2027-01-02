@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import GoroutineEnginePanel from './GoroutineEnginePanel.svelte';
+import { expectReachable } from '#lib/read-only.test-support.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 
@@ -64,9 +65,27 @@ describe('GoroutineEnginePanel', () => {
 		expect(container.textContent).toContain('128');
 	});
 
-	it('disables the forms with the reason for a role or a license that cannot tune', () => {
+	it.each([
+		['a role', { superAdmin: false }],
+		['a license', { licensed: false }],
+	])('keeps the values %s cannot tune in reach, but for the number boxes', async (_, over) => {
+		const { container } = setup(over);
+		for (const [id, value] of [['ge-parallel-timeout', '30s'], ['ge-async-timeout', '5s']]) {
+			expectReachable(field(container, id));
+			expect([field(container, id).readOnly, field(container, id).value]).toEqual([true, value]);
+		}
+		const hooks = field(container, 'ge-async-enabled');
+		expectReachable(hooks);
+		expect(hooks.getAttribute('aria-readonly')).toBe('true');
+		await fireEvent.click(hooks);
+		expect(hooks.checked).toBe(true);
+		for (const id of ['ge-pool-size', 'ge-parallel-max', 'ge-async-workers', 'ge-async-queue']) expect(field(container, id).matches(':disabled'), id).toBe(true);
+	});
+
+	it('offers no Apply, with the reason, to a role or a license that cannot tune', () => {
 		const { container } = setup({ superAdmin: false, licensed: false });
-		for (const action of ['pool', 'parallel', 'asyncHooks']) expect(fieldset(container, action).disabled).toBe(true);
+		const apply = [...container.querySelectorAll('form button[type="submit"]')];
+		expect(apply.map((b) => b.matches(':disabled'))).toEqual([true, true, true]);
 		expect(container.querySelector('[data-testid="goroutine-role-note"]')?.textContent).toContain('Only a super admin can change these.');
 		expect(container.querySelector('[data-testid="goroutine-license-note"]')).toBeTruthy();
 	});
@@ -75,6 +94,7 @@ describe('GoroutineEnginePanel', () => {
 		const { container } = setup({ parallel: undefined });
 		expect(fieldset(container, 'pool').disabled).toBe(false);
 		expect(fieldset(container, 'parallel').disabled).toBe(true);
+		expect(fieldset(container, 'asyncHooks').disabled).toBe(false);
 		expect(container.textContent).toContain('This engine runs without a parallel engine.');
 	});
 
@@ -87,6 +107,20 @@ describe('GoroutineEnginePanel', () => {
 		const saved = setup({}, { form: 'pool', saved: true });
 		await vi.waitFor(() => expect((saved.container.querySelector('form[action="?/pool"]') as HTMLFormElement).textContent).toContain('Applied.'));
 		expect((saved.container.querySelector('form[action="?/asyncHooks"]') as HTMLFormElement).textContent).not.toContain('Applied.');
+	});
+
+	it('says who can see the tracker when the role may not, and draws no empty owner list', () => {
+		const { container } = setup({ snapshot: null, snapshotRefused: true, byOwner: [], superAdmin: false });
+		expect(container.textContent).toContain('Only a super admin can see the tracker.');
+		expect(container.textContent).not.toContain('Could not load the tracker.');
+		expect(container.textContent).not.toContain('Goroutines by owner');
+	});
+
+	it('says the tracker could not be loaded when its read failed, and draws no empty owner list', () => {
+		const { container } = setup({ snapshot: null, snapshotRefused: false, byOwner: [] });
+		expect(container.textContent).toContain('Could not load the tracker. Reload the page to try again.');
+		expect(container.textContent).not.toContain('Only a super admin can see the tracker.');
+		expect(container.textContent).not.toContain('Goroutines by owner');
 	});
 
 	it('says the engine did not answer instead of drawing empty tiles and forms', () => {

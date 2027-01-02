@@ -5,6 +5,7 @@ import { error } from '@sveltejs/kit';
 import { actionFailure, tagged } from '#lib/server/action-error.ts';
 import { section } from '#lib/api/gate.ts';
 import { asked } from '#lib/server/asked.ts';
+import { confirmWhenAsked } from '#lib/server/confirm-when-asked.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const user = await loadUser(event);
@@ -27,9 +28,10 @@ export const actions: Actions = {
 		const scopesRaw = form.get('scopes') as string;
 		const defaultRolesRaw = form.get('default_roles') as string;
 
-		try {
-			await createOAuthProvider(
+		const failed = await confirmWhenAsked(form, 'create', (answer) =>
+			createOAuthProvider(
 				{
+					...answer,
 					name: (form.get('name') as string) ?? '',
 					client_id: (form.get('client_id') as string) ?? '',
 					client_secret: (form.get('client_secret') as string) ?? '',
@@ -43,11 +45,8 @@ export const actions: Actions = {
 					enabled: form.get('enabled') === 'true',
 				} as Parameters<typeof createOAuthProvider>[0],
 				client,
-			);
-		} catch (e: unknown) {
-			return tagged('create', actionFailure(e, 'Could not create the provider. Try again.'));
-		}
-		return { success: true };
+			), 'Could not create the provider. Try again.');
+		return failed ?? { success: true };
 	},
 
 	update: async (event) => {
@@ -74,12 +73,13 @@ export const actions: Actions = {
 		};
 		if (secret) payload['client_secret'] = secret;
 
-		try {
-			await updateOAuthProvider(id, payload as Parameters<typeof updateOAuthProvider>[1], client);
-		} catch (e: unknown) {
-			return tagged('update', actionFailure(e, 'Could not save the provider. Try again.'));
-		}
-		return { success: true };
+		const failed = await confirmWhenAsked(
+			form,
+			'update',
+			(answer) => updateOAuthProvider(id, { ...payload, ...answer } as Parameters<typeof updateOAuthProvider>[1], client),
+			'Could not save the provider. Try again.',
+		);
+		return failed ?? { success: true };
 	},
 
 	delete: asked(

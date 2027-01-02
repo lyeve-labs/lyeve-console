@@ -49,6 +49,11 @@ describe('the profiler page', () => {
 		expect(getByTestId('profiler-plugins').textContent).toContain('core');
 	});
 
+	it('sets the sampled count apart from the sentence before it', () => {
+		const { getByTestId } = render(ProfilerPage, props(page()));
+		expect(getByTestId('profiler-slowest').textContent).toMatch(/by p95\.\s+1 endpoint sampled\./);
+	});
+
 	it('links every endpoint row to its own detail by query parameter', () => {
 		const { container } = render(ProfilerPage, props(page()));
 		const link = container.querySelector('a[href^="/admin/observability/profiler?endpoint="]');
@@ -113,7 +118,7 @@ describe('the profiler links under a finger', () => {
 describe('the timings page', () => {
 	it('carries the profiler tabs with Timings marked', () => {
 		const { getByRole } = render(ProfilerPage, props(page()));
-		expect(getByRole('tab', { name: 'Timings' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Timings' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('leaves the memory trend and the capture forms to their own tabs', () => {

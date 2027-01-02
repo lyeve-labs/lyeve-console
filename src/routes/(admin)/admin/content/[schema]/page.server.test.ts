@@ -178,6 +178,8 @@ describe('content listing reads its collection', () => {
 		rest.getSchema.mockRejectedValueOnce(new ApiError(404, 'not found'));
 		const thrown = await runLoad('', { data: [] }).catch((err: unknown) => err);
 		expect(isHttpError(thrown) && thrown.status).toBe(404);
+		// The error page shows the message only when it is a sentence.
+		expect(isHttpError(thrown) && thrown.body.message).toBe('This content type no longer exists.');
 	});
 
 	it('reports an outage as an outage, not as a missing collection', async () => {
@@ -533,7 +535,7 @@ describe('deleting an entry', () => {
 	it('keeps outage detail out of the message', async () => {
 		const { event } = deleteEvent(async () => json({ error: 'pq: connection refused' }, 503));
 		const out = (await actions.delete(event)) as { status: number; data: { error: string } };
-		expect(out.data.error).toBe('Could not delete the entry. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 });
 

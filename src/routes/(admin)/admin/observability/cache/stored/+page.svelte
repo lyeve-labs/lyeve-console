@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, EmptyState, PageShell, SectionHeading, Table, Pagination } from '@lyeve-labs/ui-kit';
+	import { Alert, Button, EmptyState, PageShell, Table, Pagination } from '@lyeve-labs/ui-kit';
 	import CacheTabs from '#lib/components/CacheTabs.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
@@ -9,7 +9,6 @@
 	import type { SubmitFunction } from '$app/forms';
 	import Database from '@lucide/svelte/icons/database';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { tagsOf } from '#lib/api/cache.ts';
 	import { formatBytes, formatDateTime } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -18,7 +17,6 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const formError = $derived((form as { error?: string } | null)?.error ?? '');
-	const tags = $derived(tagsOf(data.entries));
 	const refusal = $derived(formRefusal(form));
 
 	const RECOMPUTED =
@@ -48,8 +46,8 @@
 	function flushTag(tag: string): SubmitFunction {
 		return confirmed(
 			`Flush everything tagged ${tag}?`,
-			`Every entry with this tag is removed, for every tenant. ${RECOMPUTED}`,
-			{ confirmLabel: 'Flush', success: `Entries tagged ${tag} flushed.` },
+			`Every cached response with this tag is removed. The tag belongs to one tenant, so other tenants' responses are kept. ${RECOMPUTED}`,
+			{ confirmLabel: 'Flush', success: `Responses tagged ${tag} flushed.` },
 		);
 	}
 </script>
@@ -74,7 +72,6 @@
 		<FormErrors message={formError} refused={refusal} />
 
 		<section class="flex flex-col gap-4">
-			<SectionHeading level={2}>Stored</SectionHeading>
 			<div class="flex flex-wrap items-center gap-2">
 				<form method="POST" action="?/flush" use:enhance={flushAll()}>
 					<Button variant="secondary" size="sm" type="submit">
@@ -82,15 +79,21 @@
 						{data.flushScoped ? "Flush this tenant's responses" : 'Flush the cache'}
 					</Button>
 				</form>
-				{#if data.superAdmin}
-					{#each tags as tag (tag)}
-						<form method="POST" action="?/flush" use:enhance={flushTag(tag)}>
-							<input type="hidden" name="tag" value={tag} />
-							<Button variant="ghost" size="sm" type="submit">Flush {tag}</Button>
-						</form>
-					{/each}
-				{/if}
+				{#each data.tags as tag (tag)}
+					<form method="POST" action="?/flush" use:enhance={flushTag(tag)}>
+						<input type="hidden" name="tag" value={tag} />
+						<Button variant="ghost" size="sm" type="submit">Flush {tag}</Button>
+					</form>
+				{/each}
 			</div>
+			{#if data.tagsGate}
+				<GateNotice
+					level={2}
+					gate={data.tagsGate}
+					title="the cache tags"
+					absent="Flushing one tag needs a newer version of the cache plugin."
+				/>
+			{/if}
 
 			{#if !data.superAdmin}
 				<p class="text-sm text-muted">
@@ -98,6 +101,7 @@
 				</p>
 			{:else if data.entriesGate}
 				<GateNotice
+					level={2}
 					gate={data.entriesGate}
 					title="the stored entries"
 					absent="Stored entries need a newer version of the cache plugin."
@@ -108,7 +112,7 @@
 					include them.
 				</Alert>
 			{:else if data.entries.length === 0}
-				<EmptyState
+				<EmptyState level={2}
 					title="No cached entries yet"
 					description="Entries appear here after the first cached request."
 				>
@@ -134,7 +138,7 @@
 							<tr>
 								<td class="max-w-md truncate font-mono text-xs" title={e.key}>{e.key}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{formatBytes(e.size, 'GB')}</td>
-								<td data-cell="nowrap" class="text-xs text-faint">
+								<td class="text-xs text-faint">
 									{(e.tags ?? []).join(', ') || '-'}
 								</td>
 								<td data-cell="nowrap" class="text-xs text-faint">

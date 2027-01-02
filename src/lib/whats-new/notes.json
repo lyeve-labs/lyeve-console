@@ -2,6 +2,334 @@
   "releases": [
     {
       "product": "console",
+      "version": "0.37.0",
+      "date": "2027-01-04",
+      "summary": "Confirm who you are when you save a sign-in provider, read entries as a board or a calendar, group accounts into organizations, and manage who signs in to your sites.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "A content type's entries open as a board, with a column for each option of a field that holds one of a set of options, or as a month calendar of a date field in your own time zone. Moving a card saves the new value, and a move the content type does not allow puts the card back and says why. The table stays the default.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "new",
+          "text": "With Builder Pro, an admin or a super admin groups a tenant's accounts into organizations on a new page under Access, so a permission rule can share an organization's entries with its accounts. It needs engine 0.71.0 or later.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "new",
+          "text": "A Site members page under Access shows who can sign in to each site you made in the builder. Invite a person by email, disable or enable a member, turn sign-up on or off and choose the content types members can use. It needs engine 0.71.0 or later."
+        },
+        {
+          "kind": "new",
+          "text": "A site's server can show the sign-in page and sign the site's members in with a new server key from the builder settings page. A key made before cannot, so the page asks for a new one beside it. It needs engine 0.71.0 or later.",
+          "docs": "/docs/console/builder-connections/"
+        },
+        {
+          "kind": "new",
+          "text": "A permission rule can limit a role to the entries a person owns, to those of their organization, or to entries whose parent they can read, and the Permissions page says in words which entries a limited rule covers. It needs engine 0.71.0 or later.",
+          "docs": "/docs/features/access-rules/"
+        },
+        {
+          "kind": "new",
+          "text": "The Schema builder can record the owner and the organization of each entry, which a rule for owned entries or for an organization's entries needs. Entries saved before you turn it on have no owner, and turning it off loses every entry's owner, so the save asks first. It needs engine 0.71.0 or later.",
+          "docs": "/docs/console/schema-builder/"
+        },
+        {
+          "kind": "new",
+          "text": "Sign in with a passkey on another device: the sign-in page shows a QR code, and the device that scans it shows which site and network the sign-in came from before it asks for the passkey. A console that asks for a tenant at sign-in does not offer it. It needs engine 0.71.0 or later.",
+          "docs": "/docs/console/start-and-account/"
+        },
+        {
+          "kind": "new",
+          "text": "On the Requests page, an editor, an admin or a super admin asks for time off, an expense, equipment or access. The requests are stored in the content types of the approvals preset. It needs engine 0.71.0 or later."
+        },
+        {
+          "kind": "new",
+          "text": "With engine 0.70.0 or later, the assistant panel shows a reply as it is written. While PII masking runs with its built-in rules, the reply appears whole once it is finished. A reply you stop keeps the text received so far, and a reply that is cut off is marked as interrupted and offers another try.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "A line under the assistant's message box says that the assistant is AI, not a person, and asks you to check its answers before you rely on them.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "With Full-text Search, the Settings tab of Search says what visitors can find in each public content type. Choose the fields a search matches and the conditions an entry must meet, or let the search follow the permission rule for visitors.",
+          "docs": "/docs/console/search/"
+        },
+        {
+          "kind": "new",
+          "text": "A webhook can listen for a content type that is created, updated, renamed or deleted, for a removed field whose data waits to be dropped, and for a type change that was refused. It needs engine 0.68.0 or later.",
+          "docs": "/docs/console/webhooks/"
+        },
+        {
+          "kind": "new",
+          "text": "After you set an account's password or delete an account, the Users page says how many active API keys that account created are left and links to them, so you can revoke the ones that should stop working.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "Saving a permission rule or creating a role shows a confirmation, and keyboard focus returns to the button that opened the drawer. A custom role is offered only read on content types, because only editor, admin and super admin can create, update or delete entries.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "The Permissions page explains its marks above the table, says in words how much each role is allowed, and lists each row's actions on a phone.",
+          "docs": "/docs/console/access/"
+        },
+        {
+          "kind": "improved",
+          "text": "The entry editor shows its fields first and keeps Save in reach of the keyboard, with review and release details in a side column on a wide screen.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "improved",
+          "text": "Tables keep the column of row actions at the end while the rest scrolls, so a phone never loses the controls. The Users and Tenants lists put each row's actions in one menu with text labels."
+        },
+        {
+          "kind": "improved",
+          "text": "In focus mode, the flow editor keeps its toolbar on one row from a window 1024 pixels wide, with what does not fit one menu away, and keeps node names whole.",
+          "docs": "/docs/console/flows/"
+        },
+        {
+          "kind": "improved",
+          "text": "On the cache rules page, you choose the tag to purge from the tags your rules use, and Purge all stands apart as its own action.",
+          "docs": "/docs/console/cache-and-requests/"
+        },
+        {
+          "kind": "improved",
+          "text": "The optional Organization field on the sign-in, password reset and email link pages is now called Tenant, because an organization is now a group of accounts inside a tenant.",
+          "docs": "/docs/console/start-and-account/"
+        },
+        {
+          "kind": "improved",
+          "text": "A value you may read and not change, such as a read-only field of an entry, stays in reach of the Tab key, and a screen reader announces it as read-only. Number fields outside an entry, date fields, switches, option lists and lists of checkboxes are still skipped."
+        },
+        {
+          "kind": "fixed",
+          "text": "Save on an entry changes only the links you added or removed. Before, it removed any link another person added while the entry was open.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving an entry or moving a card on the board no longer overwrites a change someone else saved after you opened it. The console says that the entry changed and asks you to reload it. It needs engine 0.71.0 or later.",
+          "docs": "/docs/console/content/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving a translation keeps the stored text of a field that is no longer marked as translated, and a translation you typed stays when you save another language. Before, both were lost.",
+          "docs": "/docs/features/localization/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A failed save, delete or import keeps your open form and what you typed when the engine is down. When the answer to a change is lost, the console asks you to check whether it was saved before you try again."
+        },
+        {
+          "kind": "fixed",
+          "text": "In the flow editor, what you type for a node stays with that node. Before, a setting you were still typing when you chose another node was saved into that other node.",
+          "docs": "/docs/console/flows/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Create server key on the builder settings page makes a key that can read the site's pages. Before, every page the site's server asked for was refused. The page marks such a key, so you can replace it.",
+          "docs": "/docs/console/builder-connections/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Saving a Google Cloud, Azure or local storage provider keeps its region, and the form has a Region field for it. Before, every save erased a region set through the API.",
+          "docs": "/docs/features/object-storage/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Privacy requests page tells apart the reasons an export is incomplete and says what to do about each. An export that covers no tenant no longer reads as complete.",
+          "docs": "/docs/console/privacy/"
+        },
+        {
+          "kind": "fixed",
+          "text": "An import says how many rows it skipped, and one that skipped every row no longer reads as Every row imported.",
+          "docs": "/docs/console/media-and-imports/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With SAML SSO, the hint for a provider's attribute mapping gives the order sign-in reads, field=claim. Before, it showed the reverse, and a mapping written that way was ignored.",
+          "docs": "/docs/features/saml-sso/"
+        },
+        {
+          "kind": "fixed",
+          "text": "A console container started with another PORT, with HOST set to one address or with http_proxy set reports healthy once it serves. Before, its health check failed, so an orchestrator could restart a console that worked.",
+          "docs": "/docs/deploy/docker/"
+        },
+        {
+          "kind": "security",
+          "text": "Saving an OAuth or SAML sign-in provider asks you to confirm with the code from your authenticator app, or with your password when your account has no two-factor authentication. Engine 0.71.0 and later refuse the save without that answer, and older ones save as before.",
+          "docs": "/docs/features/oauth-sign-in/"
+        }
+      ],
+      "upgrade": [
+        "Upgrade the console to 0.37.0 together with engine 0.71.0, or before it. An older console does not send the confirmation that engine asks for when you save an OAuth or SAML provider, so the save is refused. If you search with Meilisearch, upgrade both together, because an older engine sends this console the whole text of each result.",
+        "Pull ghcr.io/lyeve-labs/lyeve-console to keep updating. Releases are no longer published as ghcr.io/lyeve-labs/lyeve-admin, and the tags already published under that name stay.",
+        "Set LYEVE_CONSOLE_KEY on the console to the same value as LYEVE_CONSOLE_KEY on the engine before you upgrade. The console no longer reads ADMIN_CONSOLE_KEY, and a console with only the old name signs no engine requests, so the engine counts sign-in attempts against the console rather than each person.",
+        "With Device Fingerprint, trust your devices again after the upgrade, because a device you trusted before it is no longer recognized."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.70.1",
+      "date": "2027-01-01",
+      "summary": "A text made of links inside links no longer keeps a processor busy for seconds in a flow with an AI step, the AI assistant or the MCP server.",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "A text made of links inside links is read in a time that follows its length, in a flow step that calls an AI provider, in the AI assistant and in the MCP server. Before, a few kilobytes of such text could keep a processor busy for seconds. Up to three links, each inside the one before, are checked within an outer link. A link nested deeper is hidden whole if it contains an @, a ? or a #, even when it holds no secret.",
+          "docs": "/docs/features/ai-assistant/"
+        }
+      ],
+      "upgrade": [
+        "Upgrade soon if a flow that people outside your team can start has a step that calls an AI provider.",
+        "From 0.70.0, pull the 0.70.1 image and restart the engine. From an older release, follow the 0.70.0 steps first."
+      ]
+    },
+    {
+      "product": "engine",
+      "version": "0.70.0",
+      "date": "2026-12-29",
+      "summary": "Count content entries by field, read the AI assistant's reply while the model writes it, build a careers site from a preset, and get a prompt 503 when every database connection is busy.",
+      "items": [
+        {
+          "kind": "new",
+          "text": "GET /api/v1/content/{schema}/aggregate counts the entries of a content type, or the entries for each value of one field. It takes the filters a list takes and counts only the entries that list serves the same caller. It groups by a text field with options, a boolean or a belongs_to relation, and returns the 200 largest groups."
+        },
+        {
+          "kind": "new",
+          "text": "The AI assistant and the builder's assistant send their reply while the model writes it, with OpenAI, Anthropic and compatible providers. The whole reply still arrives at the end, so a client that waits for it works as before.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "new",
+          "text": "With PII Masking, a GDPR access or portability request includes the subject's reads of personal data from the access log, with every value passed through the tenant's masking rules.",
+          "docs": "/docs/features/pii-masking/"
+        },
+        {
+          "kind": "new",
+          "text": "A Careers preset builds a site with a list of open jobs, a page for each job with an application form, and a page on the team. It comes with a jobs sample type. An administrator allows its careers-application flow for forms before the site is published.",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "new",
+          "text": "An entry page in the builder can name which entries it draws, such as only the jobs whose status is open. A form posted to an entry the page leaves out answers 404.",
+          "docs": "/docs/builder/content/"
+        },
+        {
+          "kind": "improved",
+          "text": "Each builder preset has its own palette, fonts, spacing, corners and type scale, so two presets in one category no longer draw nearly the same page. A site made from a preset offers 64 fonts, up from 12, and a site's registry holds up to 128 fonts, up from 32.",
+          "docs": "/docs/builder/sites-and-pages/"
+        },
+        {
+          "kind": "improved",
+          "text": "A site's build can read its builder registry with the API key it pushes with, to compare its blocks before a push. A push keeps the group and source each block names.",
+          "docs": "/docs/builder/own-blocks/"
+        },
+        {
+          "kind": "security",
+          "text": "Setting a relation needs read access to the content type it points to, for every caller below admin, on a create, an update and a write to an entry's relations. A refused write answers 422 with the message for an entry that does not exist, so a caller learns nothing about a type it may not read."
+        },
+        {
+          "kind": "security",
+          "text": "Changing an account's roles ends its sessions, so it signs in again with the roles it now has. Before, an open session kept the old roles until its token expired."
+        },
+        {
+          "kind": "security",
+          "text": "Resolving an account link conflict refuses with 409 to merge away an account whose erasure is still running. Before, the merge moved its sign-in links and deleted it, so the person's next sign-in reached an account the erasure could no longer find.",
+          "docs": "/docs/features/oauth-sign-in/"
+        },
+        {
+          "kind": "security",
+          "text": "A site's preview address and allowed origin change only through a builder connection an admin or a super admin approved. With Audit Plus, each change is recorded in the audit log. Before, an address set through a connection an editor approved kept receiving drafts and preview tokens after the connection was revoked.",
+          "docs": "/docs/builder/connect/"
+        },
+        {
+          "kind": "security",
+          "text": "A builder API key is bound to the site its first registry push names. Before, one site's build key could set another site's form public key.",
+          "docs": "/docs/builder/own-blocks/"
+        },
+        {
+          "kind": "security",
+          "text": "With PII Masking, a reply the assistant streams is masked as it goes out, one finished line at a time, so a value written in pieces never shows in full.",
+          "docs": "/docs/features/pii-masking/"
+        },
+        {
+          "kind": "security",
+          "text": "The release binary links go-chi/chi v5.5.0, golang.org/x/net v0.64.0, golang.org/x/crypto v0.60.0 and andybalholm/brotli v1.2.7, past the advisories published against the versions it linked before."
+        },
+        {
+          "kind": "fixed",
+          "text": "A request that waits more than 5 s for a database connection answers 503 with Retry-After: 1 and the DATABASE_BUSY code, on every route. Before, a request past the pool's capacity waited with no bound while latency, goroutines and memory grew.",
+          "docs": "/docs/scaling/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With BACKPRESSURE_ENABLED, the shedder acts once requests queue for a database connection, where it acted when the pool was busy. A full pool that is moving is served, where before about half of what the engine could serve was refused, and the shedder waits 30 s after the first request before it acts on the queue.",
+          "docs": "/docs/scaling/"
+        },
+        {
+          "kind": "fixed",
+          "text": "Confirming a change with the right password no longer answers 429 when more confirmations for one account arrive at once than the lockout allows. Repeated wrong passwords still stop at the same limit, and sign-in is unchanged."
+        },
+        {
+          "kind": "fixed",
+          "text": "On MySQL and SQL Server, a content list filter on a text field with options matches the exact value, as it does on PostgreSQL. Before, a filter on open also matched Open and a trailing space, and on MySQL cafe matched café."
+        },
+        {
+          "kind": "fixed",
+          "text": "An empty string sent for an optional email, URL, UUID, date or datetime field, or for an optional unique text, slug, rich text or media field, is stored as null, so any number of entries can leave it empty. Before, the databases refused it, stored a date of 1900-01-01, or refused a second empty value as a duplicate."
+        },
+        {
+          "kind": "fixed",
+          "text": "On SQL Server, an edit that loses a race with another edit of the same entry is refused as a conflict. Before, two edits within a few milliseconds held the same updated_at, and the second could overwrite the first."
+        },
+        {
+          "kind": "fixed",
+          "text": "On SQL Server, a content list sorted by an indexed field takes the time its own rows need. Before, SQL Server could reuse the plan of an earlier list, so a filter with few matches was slow after a filter with many, or the other way around."
+        },
+        {
+          "kind": "fixed",
+          "text": "A successful sign-in no longer counts toward the limit of five sign-in attempts per address every 15 minutes. Before, the sixth sign-in from one address was refused with the right password. Failed attempts still count.",
+          "docs": "/docs/features/rate-limiting/"
+        },
+        {
+          "kind": "fixed",
+          "text": "With Audit Plus, the audit log stores a client's address without its port, for IPv4 and IPv6. Entries already written keep theirs, because the log is chained.",
+          "docs": "/docs/features/audit-log/"
+        },
+        {
+          "kind": "fixed",
+          "text": "An AI call is priced by its model when the provider answers with a dated model name. Before, such a call was charged at the default price, 16.7 times too much for gpt-4o-mini. Costs already logged stay as they are, so an affected provider's monthly cap reads high until the month ends.",
+          "docs": "/docs/features/ai-assistant/"
+        },
+        {
+          "kind": "fixed",
+          "text": "The AI assistant stops once a write of its answer fails, such as on a slow connection. Before, it went on making model and tool calls nobody would see."
+        },
+        {
+          "kind": "fixed",
+          "text": "A builder call that waits on another call's content type check answers 503 after 5 seconds, and a signed builder call holds one database connection where it held two. Before, one slow check could take every connection in the pool. A site created from a slowly uploaded preset also gets its answer."
+        }
+      ],
+      "upgrade": [
+        "Set the console's signing key as LYEVE_CONSOLE_KEY, and its rotation partner as LYEVE_CONSOLE_KEY_PREVIOUS, before you upgrade. The engine no longer reads ADMIN_CONSOLE_KEY or ADMIN_CONSOLE_KEY_PREVIOUS.",
+        "An API key that sets a relation needs a read scope on the target type, such as content.categories:read, and the type in its schema list when it has one. Its role needs read on the type too. Without them, such a write answers 422.",
+        "The shedder's database refusal now carries X-Shedding-Reason: database_wait, Retry-After: 1 and the usual error body with DATABASE_BUSY, where it carried pool_pressure. BACKPRESSURE_POOL_PRESSURE_THRESHOLD has no effect and is read only until the next minor release.",
+        "On MySQL and SQL Server, a client that sends an option filter in the wrong case gets fewer entries from equality and in, and more from ne and nin.",
+        "An OpenAI compatible AI provider has to accept the stream_options field, because the assistant now asks for a streamed answer.",
+        "The AI routes that drafted and explained a flow are removed and answer 404. The console's assistant drafts and explains flows itself.",
+        "Check the preview address and allowed origin of each builder site once after the upgrade, because stored addresses stay as they were. The site setting preview_ttl_seconds no longer has an effect, and a preview token lives ten minutes.",
+        "A public delivery request with a locale parameter answers 404 where it answered 400, unless the locale is not a language tag, which still answers 400."
+      ]
+    },
+    {
+      "product": "console",
       "version": "0.36.0",
       "date": "2026-12-28",
       "summary": "File fields show the file you chose, a dropped file reaches its import, a masking rule's test keeps your sample, and the webhook history fits its panel.",

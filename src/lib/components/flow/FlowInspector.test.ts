@@ -2,10 +2,12 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FlowInspector from './FlowInspector.svelte';
+import InspectorHost from './inspector-host.test.svelte';
 import { tick } from 'svelte';
-import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, withLocked } from '#lib/flow/fixtures.ts';
+import { fixtureCatalog, fixtureEventTypes, fixtureGroupedEventTypes, fixtureSchemas, joinFlow, respondingFlow, withLocked } from '#lib/flow/fixtures.ts';
 import type { ValidationError } from '#lib/api/flows.ts';
 import type { NodeSpec, SchemaOption, Selection } from '#lib/flow/types.ts';
+import { playMotion } from '#lib/transitions.test-support.ts';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/flows/f1') } }));
 
@@ -25,6 +27,27 @@ describe('FlowInspector node header', () => {
 		const spec = fixtureCatalog.find((s) => s.type === 'content.query');
 		expect(getByTestId('node-description').textContent).toBe(spec?.description);
 		expect(header.querySelector('[title]')).toBeNull();
+	});
+});
+
+describe('FlowInspector description', () => {
+	const long =
+		'Starts the flow when a caller reaches it. With the flow-pro capability a GraphQL mutation may start it too. The payload carries the method.';
+
+	it('shows the first sentence of a node\'s description and leaves the rest to the guide', () => {
+		const catalog = fixtureCatalog.map((s) => (s.type === 'content.query' ? { ...s, description: long } : s));
+		const { getByTestId } = render(FlowInspector, {
+			props: { definition: joinFlow, catalog, selected: { kind: 'node', id: 'orders' }, errors: [], onchange: vi.fn(), onselect: vi.fn() },
+		});
+		expect(getByTestId('node-description').textContent).toBe('Starts the flow when a caller reaches it.');
+	});
+
+	it('shows the first sentence of the trigger\'s description', () => {
+		const catalog = fixtureCatalog.map((s) => (s.type === joinFlow.trigger.type ? { ...s, description: long } : s));
+		const { getByTestId } = render(FlowInspector, {
+			props: { definition: joinFlow, catalog, selected: null, errors: [], onchange: vi.fn(), onselect: vi.fn() },
+		});
+		expect(getByTestId('trigger-description').textContent).toBe('Starts the flow when a caller reaches it.');
 	});
 });
 
@@ -64,9 +87,9 @@ describe('FlowInspector validation errors', () => {
 	});
 
 	it('does the same for the trigger and flow settings when nothing is selected', () => {
-		// The wire omits node_id on a flow-level error.
+		// The flow plugin names the trigger by its node id, and omits the id on a flow-level error.
 		const { getByTestId, container } = setup(null, [
-			{ path: '/trigger/config/method', message: 'unknown method' },
+			{ node_id: 'trigger', path: '/config/method', message: 'unknown method' },
 			{ path: '/settings/timeout', message: 'not a duration' },
 		]);
 		expect(container.textContent).toContain('unknown method');
@@ -276,13 +299,33 @@ describe('FlowInspector event trigger', () => {
 				catalog: fixtureCatalog,
 				selected: null,
 				eventTypes: fixtureEventTypes,
-				errors: [{ path: '/trigger/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
+				errors: [{ node_id: 'trigger', path: '/config/name', message: 'must match [a-z][a-z0-9_.:-]{0,79}' }],
 				onchange: vi.fn(),
 				onselect: vi.fn(),
 			},
 		});
 		expect(container.textContent).toContain('must match');
 		expect(queryByTestId('orphan-errors')).toBeNull();
+	});
+
+	it.each([
+		['the kind itself', { kind: 'other', schema: 'orders', event: 'after_create' }, '/config/kind'],
+		['a content key on a system event', { kind: 'system', name: 'flow.run_failed' }, '/config/event'],
+		['a system key on a content event', { kind: 'content', schema: 'orders', event: 'after_create' }, '/config/name'],
+	])('lists a problem on %s, which no field of the form shows', (_, config, path) => {
+		const { getByTestId } = render(FlowInspector, {
+			props: {
+				definition: withTrigger(config),
+				catalog: fixtureCatalog,
+				selected: null,
+				schemas: fixtureSchemas,
+				eventTypes: fixtureEventTypes,
+				errors: [{ node_id: 'trigger', path, message: 'not allowed here' }],
+				onchange: vi.fn(),
+				onselect: vi.fn(),
+			},
+		});
+		expect(getByTestId('orphan-errors').textContent).toContain(`${path}: not allowed here`);
 	});
 });
 
@@ -525,5 +568,282 @@ describe('FlowInspector and the Fill fields with AI node', () => {
 		await fireEvent.click(container.querySelector('#node-fill-fields') as HTMLElement);
 		const offered = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim());
 		expect(offered).toEqual(['title']);
+	});
+});
+
+describe('FlowInspector as the selection moves', () => {
+	let restore = () => {};
+	afterEach(() => restore());
+
+	/** Every exit takes `ms`, so what stays behind is stuck. */
+	const playing = (ms?: number) => (restore = playMotion(ms));
+
+	const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+	const definition = {
+		...respondingFlow,
+		nodes: respondingFlow.nodes.map((n) => (n.id === 'orders' ? { ...n, config: { ...n.config, filters: { status: 'paid' } } } : n)),
+	};
+
+	function inspector(selected: Selection, extra: Record<string, unknown> = {}) {
+		return render(FlowInspector, {
+			props: { definition, catalog: fixtureCatalog, schemas: fixtureSchemas, eventTypes: fixtureEventTypes, selected, onchange: vi.fn(), onselect: vi.fn(), ...extra },
+		});
+	}
+
+	async function chooseCustom(container: HTMLElement, picker: string) {
+		await fireEvent.click(container.querySelector(picker) as HTMLElement);
+		await fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Custom value')) as HTMLElement);
+	}
+
+	/** A trigger that takes a content type, as two plugins may each contribute one. */
+	const watching = (type: string): NodeSpec => ({
+		...(fixtureCatalog.find((s) => s.type === 'trigger.http') as NodeSpec),
+		type,
+		config_schema: { type: 'object', properties: { schema: { type: 'string', 'x-source': 'content-schemas' } } },
+	});
+
+	/** The ids of the controls on screen, which name the node or trigger each one writes to. */
+	const controls = (container: HTMLElement) =>
+		[...container.querySelectorAll('[data-testid="node-config-form"] :is(input, textarea, button)[id]')].map((el) => el.id);
+
+	it('drops every field of the node before, whose filter fades out', async () => {
+		playing();
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		expect(controls(container)).toContain('node-orders-limit');
+		await settled();
+		await rerender({ selected: { kind: 'node', id: 'respond' } });
+		await settled();
+		expect(controls(container).length).toBeGreaterThan(0);
+		expect(controls(container).filter((id) => !id.startsWith('node-respond-'))).toEqual([]);
+	});
+
+	it('draws one node at a time while an exit would still be playing', async () => {
+		playing(60_000);
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await settled();
+		await rerender({ selected: { kind: 'node', id: 'respond' } });
+		expect(controls(container).filter((id) => !id.startsWith('node-respond-'))).toEqual([]);
+		await rerender({ selected: null });
+		expect(controls(container).filter((id) => !id.startsWith('trigger-'))).toEqual([]);
+	});
+
+	it('draws one trigger, and one kind of event, at a time', async () => {
+		playing(60_000);
+		const withTrigger = (type: string, config: Record<string, unknown>) => ({ ...joinFlow, trigger: { type, config } });
+		const { container, rerender } = inspector(null, {
+			definition: withTrigger('trigger.event', { schema: 'orders', event: 'after_create' }),
+		});
+		await fireEvent.click(container.querySelector('#trigger-event') as HTMLElement);
+		await settled();
+		await rerender({ definition: withTrigger('trigger.event', { kind: 'system' }) });
+		expect(controls(container)).not.toContain('trigger-event');
+		expect(controls(container)).toContain('trigger-name');
+		await fireEvent.click(container.querySelector('#trigger-name') as HTMLElement);
+		await settled();
+		await rerender({ definition: withTrigger('trigger.http', { method: 'GET', auth: 'auth' }) });
+		expect(controls(container)).not.toContain('trigger-name');
+		expect(controls(container)).toContain('trigger-method');
+	});
+
+	it('draws the grid or the text of data typed in place, never both', async () => {
+		playing(60_000);
+		const typed = (config: Record<string, unknown>) => ({ ...joinFlow, nodes: [{ id: 'data', type: 'data.inline', name: 'Data', position: { x: 0, y: 0 }, config }], edges: [] });
+		const { queryByTestId, container, rerender } = inspector(
+			{ kind: 'node', id: 'data' },
+			{ definition: typed({ format: 'table', columns: ['id'], rows: [['1']] }) },
+		);
+		await settled();
+		expect(container.querySelector('table')).toBeTruthy();
+		await rerender({ definition: typed({ format: 'json', content: '[]' }) });
+		expect(queryByTestId('code-editor')).toBeTruthy();
+		expect(container.querySelector('table')).toBeNull();
+	});
+
+	it('leaves a half-typed key behind with the node it was typed for', async () => {
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' }, { schemas: [] });
+		await fireEvent.input(container.querySelector('#node-orders-filters-new') as HTMLElement, { target: { value: 'region' } });
+		await rerender({ selected: { kind: 'node', id: 'shipments' } });
+		expect((container.querySelector('#node-shipments-filters-new') as HTMLInputElement).value).toBe('');
+	});
+
+	it('opens the picker of the next node on its own value, not on the custom one chosen before', async () => {
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await chooseCustom(container, '#node-orders-schema');
+		expect(container.querySelector('#node-orders-schema-custom')).toBeTruthy();
+		await rerender({ selected: { kind: 'node', id: 'shipments' } });
+		expect(container.querySelector('#node-shipments-schema')).toBeTruthy();
+		expect(container.querySelector('#node-shipments-schema-custom')).toBeNull();
+	});
+
+	it.each([
+		[
+			'the other kind of event',
+			fixtureCatalog,
+			{ type: 'trigger.event', config: { kind: 'content', schema: 'orders', event: 'after_create' } },
+			{ type: 'trigger.event', config: { kind: 'system' } },
+		],
+		[
+			'another trigger',
+			[...fixtureCatalog, ...['trigger.one', 'trigger.two'].map(watching)],
+			{ type: 'trigger.one', config: { schema: 'orders' } },
+			{ type: 'trigger.two', config: {} },
+		],
+	])('opens the picker of %s on its own value, not on the custom one chosen before', async (_, catalog, before, after) => {
+		const { container, rerender } = inspector(null, { catalog, definition: { ...joinFlow, trigger: before } });
+		await chooseCustom(container, '#trigger-schema');
+		expect(container.querySelector('#trigger-schema-custom')).toBeTruthy();
+		await rerender({ definition: { ...joinFlow, trigger: after } });
+		expect(container.querySelector('#trigger-schema')).toBeTruthy();
+		expect(container.querySelector('#trigger-schema-custom')).toBeNull();
+	});
+
+	it('draws the form of the new type when an undo gives a node another type under the same id', async () => {
+		playing(60_000);
+		const { container, rerender } = inspector({ kind: 'node', id: 'orders' });
+		await settled();
+		const orders = definition.nodes.find((n) => n.id === 'orders')!;
+		const respond = definition.nodes.find((n) => n.id === 'respond')!;
+		const retyped = { ...orders, type: respond.type, config: respond.config };
+		await rerender({ definition: { ...definition, nodes: definition.nodes.map((n) => (n === orders ? retyped : n)) } });
+		const own = inspector({ kind: 'node', id: 'respond' });
+		expect(controls(container)).toEqual(controls(own.container).map((id) => id.replace('node-respond-', 'node-orders-')));
+	});
+
+	it('draws one trigger at a time while the selected node is no longer in the flow', async () => {
+		playing(60_000);
+		const gone: Selection = { kind: 'node', id: 'gone' };
+		const { container, rerender } = inspector(gone, { definition: joinFlow });
+		await fireEvent.click(container.querySelector('#trigger-method') as HTMLElement);
+		await settled();
+		await rerender({ definition: { ...joinFlow, trigger: { type: 'trigger.cron', config: { schedule: '0 6 * * *' } } } });
+		expect(controls(container)).toContain('trigger-schedule');
+		expect(controls(container)).not.toContain('trigger-method');
+	});
+});
+
+describe('FlowInspector writes to the node its fields were drawn for', () => {
+	const catalog: NodeSpec[] = [
+		...fixtureCatalog,
+		{
+			...(fixtureCatalog.find((s) => s.type === 'content.query') as NodeSpec),
+			type: 'http.call',
+			label: 'HTTP call',
+			config_schema: { type: 'object', properties: { body: {}, headers: { type: 'object', additionalProperties: { type: 'string' } } } },
+		},
+	];
+	const call = (id: string, x: number) => ({ id, type: 'http.call', name: id, position: { x, y: 0 }, config: { body: { from: id }, headers: { Accept: id } } });
+	const flow = { ...joinFlow, nodes: [call('one', 0), call('two', 300)], edges: [{ from: 'one', to: 'two' }] };
+
+	function host(first: Selection = { kind: 'node', id: 'one' }) {
+		const { container, component } = render(InspectorHost, { props: { flow, first, catalog } });
+		const field = (id: string) => container.querySelector(`#${id}`) as HTMLInputElement;
+		const configs = () => Object.fromEntries(component.held().definition.nodes.map((n) => [n.id, n.config]));
+		return { container, component, field, configs };
+	}
+
+	/** Types into a field and moves the selection before it loses focus, the order a press on the canvas gives. */
+	async function typeThenSelect(h: ReturnType<typeof host>, id: string, text: string, next: Selection) {
+		const el = h.field(id);
+		el.focus();
+		el.value = text;
+		h.component.select(next);
+		el.dispatchEvent(new Event('change', { bubbles: true }));
+		el.blur();
+		await tick();
+	}
+
+	it.each([
+		['another node', { kind: 'node', id: 'two' } as Selection],
+		['the trigger', null],
+	])('keeps typed JSON when %s is pressed next', async (_, next) => {
+		const h = host();
+		await typeThenSelect(h, 'node-one-body', '{"typed":true}', next);
+		expect(h.configs()).toEqual({ one: { body: { typed: true }, headers: { Accept: 'one' } }, two: flow.nodes[1].config });
+		expect(h.component.held().selected).toEqual(next);
+	});
+
+	it('keeps a typed map value with its node', async () => {
+		const h = host();
+		await typeThenSelect(h, 'node-one-headers-v0', 'text/plain', { kind: 'node', id: 'two' });
+		expect(h.configs()).toEqual({ one: { body: { from: 'one' }, headers: { Accept: 'text/plain' } }, two: flow.nodes[1].config });
+	});
+
+	it('writes to its own node when the field is gone before it loses focus', async () => {
+		const h = host();
+		const el = h.field('node-one-body');
+		el.value = '{"typed":true}';
+		h.component.select({ kind: 'node', id: 'two' });
+		await tick();
+		el.dispatchEvent(new FocusEvent('blur'));
+		await tick();
+		expect(h.configs()).toEqual({ one: { body: { typed: true }, headers: { Accept: 'one' } }, two: flow.nodes[1].config });
+	});
+
+	it('writes nothing for a node that left the flow', async () => {
+		const h = host();
+		const el = h.field('node-one-body');
+		const without = { ...flow, nodes: [flow.nodes[1]], edges: [] };
+		h.component.replace(without);
+		await tick();
+		el.dispatchEvent(new FocusEvent('blur'));
+		await tick();
+		expect(h.component.held().definition).toBe(without);
+	});
+
+	it('writes nothing into a node that took its id with another type', async () => {
+		const h = host();
+		const el = h.field('node-one-body');
+		const retyped = { ...flow, nodes: [{ ...flow.nodes[0], type: 'content.query', config: { schema: 'orders' } }, flow.nodes[1]] };
+		h.component.replace(retyped);
+		await tick();
+		el.value = '{"typed":true}';
+		el.dispatchEvent(new FocusEvent('blur'));
+		await tick();
+		expect(h.component.held().definition).toBe(retyped);
+	});
+
+	it('gives a new id to the node it was typed for and leaves the pressed one selected', async () => {
+		const h = host();
+		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
+		await typeThenSelect(h, 'node-id', 'first', { kind: 'node', id: 'two' });
+		const { definition, selected } = h.component.held();
+		expect(definition.nodes.map((n) => n.id)).toEqual(['first', 'two']);
+		expect(definition.edges).toEqual([{ from: 'first', to: 'two' }]);
+		expect(selected).toEqual({ kind: 'node', id: 'two' });
+	});
+
+	it('keeps the fields, and a half-typed key, through a new id', async () => {
+		const h = host();
+		await fireEvent.input(h.field('node-one-headers-new'), { target: { value: 'X-Half' } });
+		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
+		const body = h.field('node-one-body');
+		await fireEvent.change(h.field('node-id'), { target: { value: 'first' } });
+		expect(h.component.held().selected).toEqual({ kind: 'node', id: 'first' });
+		expect(h.field('node-first-body')).toBe(body);
+		expect(h.field('node-first-headers-new').value).toBe('X-Half');
+		body.value = '{"typed":true}';
+		await fireEvent.blur(body);
+		expect(h.configs()).toEqual({ first: { body: { typed: true }, headers: { Accept: 'one' } }, two: flow.nodes[1].config });
+	});
+
+	it('draws a new form when a renamed node comes back with another type', async () => {
+		const h = host();
+		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
+		await fireEvent.change(h.field('node-id'), { target: { value: 'first' } });
+		const name = h.field('node-name');
+		const { definition } = h.component.held();
+		h.component.replace({ ...definition, nodes: [{ ...definition.nodes[0], type: 'content.query', config: {} }, definition.nodes[1]] });
+		await tick();
+		expect(h.field('node-name')).not.toBe(name);
+	});
+
+	it('keeps Advanced open from one node to the next', async () => {
+		const h = host();
+		await fireEvent.click(h.container.querySelector('[aria-expanded]') as HTMLElement);
+		h.component.select({ kind: 'node', id: 'two' });
+		await tick();
+		expect(h.field('node-id').value).toBe('two');
+		expect(h.container.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
 	});
 });

@@ -1,29 +1,24 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (href: string) => goto(href) }));
+import { afterEach, describe, expect, it } from 'vitest';
 
 import CustomizationTabs from './CustomizationTabs.svelte';
 
-afterEach(() => {
-	cleanup();
-	goto.mockClear();
-});
+afterEach(cleanup);
 
 // Every tab is open to the same roles, an admin or a super admin, so the
 // strip has one list of tabs for everyone who can see it.
 describe('CustomizationTabs', () => {
 	it('names the four features in order', () => {
 		const { getAllByRole } = render(CustomizationTabs, { props: { active: 'brand' } });
-		expect(getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Brand', 'Menu', 'Dashboard', 'Pages']);
+		expect(getAllByRole('link').map((t) => t.textContent?.trim())).toEqual(['Brand', 'Menu', 'Dashboard', 'Pages']);
 	});
 
 	it('marks the feature that is on screen', () => {
 		const { getByRole } = render(CustomizationTabs, { props: { active: 'dashboard' } });
-		expect(getByRole('tab', { name: 'Dashboard' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Brand' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('navigation', { name: 'Customization' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Brand' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it.each([
@@ -31,10 +26,8 @@ describe('CustomizationTabs', () => {
 		['Menu', '/admin/settings/customization/menu'],
 		['Dashboard', '/admin/settings/customization/dashboard'],
 		['Pages', '/admin/settings/customization/pages'],
-	])('navigates to the %s route rather than swapping a panel', async (name, href) => {
+	])('links to the %s route rather than swapping a panel', (name, href) => {
 		const { getByRole } = render(CustomizationTabs, { props: { active: name === 'Brand' ? 'pages' : 'brand' } });
-		getByRole('tab', { name }).click();
-		await Promise.resolve();
-		expect(goto).toHaveBeenCalledWith(href);
+		expect(getByRole('link', { name }).getAttribute('href')).toBe(href);
 	});
 });

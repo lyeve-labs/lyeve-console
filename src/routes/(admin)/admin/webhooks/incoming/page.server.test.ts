@@ -242,9 +242,9 @@ describe('admin/webhooks/incoming writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the incoming webhook. Try again.'],
-		['update', 'Could not save the incoming webhook. Try again.'],
-		['delete', 'Could not delete the incoming webhook. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['update', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = superAdminWrite({ ...ENDPOINT, id: 'i1' }, json({ error: 'dial tcp 10.0.0.4:5432' }, 503));
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

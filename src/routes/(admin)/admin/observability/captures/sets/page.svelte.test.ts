@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, screen } from '@testing-library/svelte';
+import { render, cleanup, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 
@@ -18,6 +18,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import SetsPage from './+page.svelte';
 import { watchTransitions } from '#lib/transitions.test-support.ts';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -81,6 +82,40 @@ describe('replay results', () => {
 		expect(said(container)).toContain('0 of 2 returned the same response');
 	});
 
+	it('tells a body that matched from one the capture never kept', () => {
+		const same = { status_match: true, status_code1: 200, status_code2: 200, duration1_ms: 4, duration2_ms: 5 };
+		const result = (id: string, diff: Record<string, unknown>) => ({ capture_id: id, method: 'GET', path: `/${id}`, replay_id: `r-${id}`, diff: { id1: id, id2: `r-${id}`, ...same, ...diff } });
+		const replay = {
+			set_id: 's1',
+			results: [
+				result('compared', { body_compared: true }),
+				result('no-body', { body_compared: false }),
+				result('no-body-too', { body_compared: false }),
+				result('other-status', { body_compared: false, status_match: false, status_code2: 500 }),
+				// An engine that does not say so compared every body.
+				result('older-engine', {}),
+			],
+		};
+		const { container } = render(SetsPage, { props: props({}, { replay }) });
+		const badges = within(screen.getByTestId('replay-results')).getAllByText(/^(Same|Changed)/).map((badge) => said(badge).trim());
+		expect(badges).toEqual(['Same', 'Same status and headers', 'Same status and headers', 'Changed', 'Same']);
+		expect(said(container)).toContain('2 of 5 returned the same response as when captured.');
+		expect(said(container)).toContain('2 of 5 returned the same status and headers. Their bodies were not compared, because the captures have no response body.');
+	});
+
+	it('counts no full match when no body could be compared, since that would read as a change', () => {
+		const replay = { set_id: 's1', results: [{ capture_id: 'c', diff: { id1: 'c', id2: 'r', status_match: true, body_compared: false, status_code1: 200, status_code2: 200, duration1_ms: 1, duration2_ms: 1 } }] };
+		const { container } = render(SetsPage, { props: props({}, { replay }) });
+		expect(said(container)).toContain('1 of 1 returned the same status and headers. Its body was not compared, because the capture has no response body.');
+		expect(said(container)).not.toContain('the same response as when captured');
+	});
+
+	it('leaves out the note about bodies when every body was compared', () => {
+		const replay = { set_id: 's1', results: [{ capture_id: 'c', diff: { id1: 'c', id2: 'r', status_match: true, body_compared: true, status_code1: 200, status_code2: 200, duration1_ms: 1, duration2_ms: 1 } }] };
+		const { container } = render(SetsPage, { props: props({}, { replay }) });
+		expect(said(container)).not.toContain('not compared');
+	});
+
 	it('names each result by the method and path the replay answered', () => {
 		const replay = {
 			set_id: 's1',
@@ -117,7 +152,7 @@ describe('no sets yet', () => {
 	it('sends the reader to the Captures tab to make one', () => {
 		const { container } = render(SetsPage, { props: props({ sets: [] }) });
 		expect(said(container)).toContain('Select captures on the Captures tab');
-		expect(screen.getByRole('link', { name: 'Captures' }).getAttribute('href')).toBe('/admin/observability/captures');
+		expect(screen.getAllByRole('link', { name: 'Captures' }).find((a) => a.matches('.link-inline'))?.getAttribute('href')).toBe('/admin/observability/captures');
 	});
 });
 
@@ -189,5 +224,14 @@ describe('replay results arriving', () => {
 		} finally {
 			watch.stop();
 		}
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(SetsPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

@@ -84,6 +84,15 @@ describe('release actions', () => {
 		expect(out.data.conflicts).toEqual(conflicts);
 	});
 
+	it.each([
+		['published', true],
+		['publishing', false],
+		['failed', false],
+	])('reports a release that came back %s as published: %s', async (status, published) => {
+		engine.post.mockResolvedValue({ ...release, status });
+		expect(await actions.publish(event())).toEqual({ published });
+	});
+
 	it('schedules at the UTC instant the browser sent', async () => {
 		engine.post.mockResolvedValue(release);
 		await actions.schedule(event({ publish_at: '2027-01-02T03:04:00.000Z' }));
@@ -129,10 +138,10 @@ describe('release writes', () => {
 	});
 
 	it.each([
-		['update', () => actions.update(event({ name: 'Launch' })), 'put', 'Could not save the release. Try again.'],
-		['unschedule', () => actions.unschedule(event()), 'delete', 'Could not remove the schedule. Try again.'],
-		['cancel', () => actions.cancel(event()), 'post', 'Could not cancel the release. Try again.'],
-		['delete', () => actions.delete(event()), 'delete', 'Could not delete the release. Try again.'],
+		['update', () => actions.update(event({ name: 'Launch' })), 'put', 'Check whether your change was saved, then try again.'],
+		['unschedule', () => actions.unschedule(event()), 'delete', 'Check whether your change was saved, then try again.'],
+		['cancel', () => actions.cancel(event()), 'post', 'Check whether your change was saved, then try again.'],
+		['delete', () => actions.delete(event()), 'delete', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail out of %s', async (action, run, method, sentence) => {
 		engine[method].mockRejectedValue(new ApiError(503, 'pq: down'));
 		expect(((await run()) as Failure).data).toMatchObject({ action, error: sentence });

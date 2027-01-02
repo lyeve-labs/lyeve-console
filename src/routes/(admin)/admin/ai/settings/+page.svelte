@@ -36,7 +36,7 @@
 </script>
 
 <PageShell title="AI settings" description="Turn AI on or off for this tenant, and choose whether and how long transcripts are kept." width="wide">
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
@@ -121,7 +121,7 @@
 								label="Retention"
 								value={retentionDays(fixedRetention.value)}
 								hint={fixedRetention.reason}
-								disabled
+								readonly
 								class="sm:max-w-xs"
 							/>
 						</div>
@@ -134,7 +134,7 @@
 							{#if data.instanceReadable && retention && instanceTranscripts}
 								<DescriptionList
 									items={[
-										{ term: 'Retention', value: `${retention.value} (${retention.source})` },
+										{ term: 'Retention', value: `${settings.transcript_retention?.value ?? retention.value} (${retention.source})` },
 										{ term: 'Engine transcript switch', value: `${instanceTranscripts.value} (${instanceTranscripts.source})` },
 									]}
 								/>

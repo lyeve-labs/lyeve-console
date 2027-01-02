@@ -29,7 +29,7 @@
 	description="Review every AI request from routes, flow nodes, the editor assistant and other plugins, with the prompt and the reply."
 	width="wide"
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
 	{/snippet}
 
@@ -88,7 +88,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Transcripts">
+			<Table actions label="Transcripts">
 				<thead>
 					<tr>
 						<th scope="col">Use case</th>
@@ -97,7 +97,7 @@
 						<th scope="col">Model</th>
 						<th scope="col">Messages</th>
 						<th scope="col">Time</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -115,7 +115,7 @@
 							<td data-cell="nowrap" class="text-muted">{t.model || 'none'}</td>
 							<td data-cell="nowrap" class="text-muted">{t.message_count}</td>
 							<td data-cell="nowrap" class="text-muted">{formatDateTime(t.created_at)}</td>
-							<td class="text-right">
+							<td>
 								<Button href="/admin/ai/transcripts/{t.id}" variant="ghost" size="sm">
 									Open <ChevronRight size={ICON.sm} aria-hidden="true" />
 								</Button>

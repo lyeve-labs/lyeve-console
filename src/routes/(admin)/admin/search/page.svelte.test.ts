@@ -55,7 +55,7 @@ describe('Search page results panel', () => {
 
 	it('opens on the Search tab', () => {
 		render(SearchPage, { props: { data: data() as never } });
-		expect(screen.getByRole('tab', { name: 'Search' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByRole('link', { name: 'Search' }).getAttribute('aria-current')).toBe('page');
 	});
 });
 
@@ -73,7 +73,7 @@ describe('Search page counts', () => {
 	// A snippet is escaped HTML with live mark tags. Printed as text it showed
 	// the tags and the entities, and rendered as HTML it would run the markup.
 	it('renders a snippet match in a mark and escaped markup as text', () => {
-		const snippets = { title: '&lt;img src=x onerror=alert(1)&gt; <mark>Lamp</mark> &amp; desk' };
+		const snippets = { title: '<mark>Lamp</mark>', body: '&lt;img src=x onerror=alert(1)&gt; <mark>Lamp</mark> &amp; desk' };
 		const results = ok({ results: [{ ...hit(1), snippets }], total: 1 });
 		const { container } = render(SearchPage, { props: { data: data({ results }) as never } });
 		const marks = container.querySelectorAll('mark');

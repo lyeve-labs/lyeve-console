@@ -1,9 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SubmitFunction } from '$app/forms';
+import { refreshAll } from '$app/navigation';
+import { pageServed } from '#lib/served.test-support.ts';
 import Page from './+page.svelte';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }), applyAction: vi.fn() }));
+/** Each form's submit handler, by the action it posts to, so a test can answer it. */
+const submits = vi.hoisted(() => new Map<string | null, SubmitFunction>());
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit: SubmitFunction) => {
+		submits.set(form.getAttribute('action'), submit);
+		return { destroy() {} };
+	},
+	applyAction: vi.fn(),
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn() }));
 const appState = vi.hoisted(() => ({ page: { url: new URL('http://admin/admin/admin-tokens') } }));
 vi.mock('$app/state', () => appState);
@@ -172,6 +183,28 @@ describe('admin tokens page', () => {
 		expect(panel.textContent).toContain('The old token keeps working until');
 		expect(panel.textContent).toContain('Your password');
 		expect(panel.querySelector('button[type="submit"][form="rotate-form"]')?.textContent?.trim()).toBe('Rotate');
+	});
+
+	it('reads the list again after a lost answer, and not while a field needs an answer or the page is not served', async () => {
+		pageServed(true);
+		const view = setup({ tokens: [token({})], total: 1 });
+		await fireEvent.click(view.getAllByRole('button', { name: /New token/ })[0]);
+		const answer = async (data: Record<string, unknown>) => {
+			vi.mocked(refreshAll).mockClear();
+			const after = await submits.get('?/create')!({ cancel: vi.fn(), formData: new FormData() } as never);
+			await after!({ result: { type: 'failure', status: 400, data: { action: 'create', ...data } } } as never);
+		};
+
+		await answer({ error: 'Check the highlighted fields.', fields: { password: 'That password is not right.' } });
+		expect(refreshAll).not.toHaveBeenCalled();
+		await answer({ error: 'Check whether the token was created, then try again.', fields: {} });
+		expect(refreshAll).toHaveBeenCalledOnce();
+		expect(view.getByText('Check whether the token was created, then try again.')).toBeTruthy();
+
+		pageServed(false);
+		await answer({ error: 'Check whether the token was created, then try again.', fields: {} });
+		expect(refreshAll, 'the error page would replace the open form').not.toHaveBeenCalled();
+		vi.unstubAllGlobals();
 	});
 
 	it('shows a revoke refusal that arrives after the page drew, as a post from the confirmation banner does', async () => {

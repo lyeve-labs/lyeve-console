@@ -6,7 +6,7 @@ import { refusalOf, refusalText } from '#lib/api/refusal.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { GATE_OK, gateOf, type Gate } from '#lib/api/gate.ts';
-import { couldNotLoad } from '#lib/outage.ts';
+import { UNCONFIRMED, couldNotLoad } from '#lib/outage.ts';
 import { createSink, deleteSink, isSinkKind, listSinks, testSink, updateSink, type AuditSink } from '#lib/api/audit-sinks.ts';
 import { asked } from '#lib/server/asked.ts';
 
@@ -42,15 +42,19 @@ function common(form: FormData) {
 	};
 }
 
+/** What a create that generates the signing secret says when the answer that carries it was lost. */
+const SECRET_UNCONFIRMED =
+	'Check whether the destination is in the list. If it is, edit it and enter a signing secret of your own, because the generated one cannot be shown again. If it is not, try again.';
+
 /**
  * A failed write, tagged with the action that made it. Every form on the page
  * reports through one result, and the tag is how the drawer tells its own
  * failure from a delete or a test made from a row.
  */
-function failure(action: string, err: unknown, fallback: string) {
+function failure(action: string, err: unknown, fallback: string, unconfirmed?: string) {
 	const refused = refusalOf(err);
 	if (refused) return fail(402, { action, error: refusalText(refused), refused });
-	return tagged(action, actionFailure(err, fallback));
+	return tagged(action, actionFailure(err, fallback, 400, unconfirmed));
 }
 
 function missing(action: string, body: { name: string; url: string }) {
@@ -87,7 +91,7 @@ export const actions: Actions = {
 			// A secret the plugin generated is in this answer and nowhere else.
 			return { created: created.name, secret: created.secret ?? '' };
 		} catch (err) {
-			return failure('create', err, 'Could not create the destination. Try again.');
+			return failure('create', err, 'Could not create the destination. Try again.', secret ? UNCONFIRMED : SECRET_UNCONFIRMED);
 		}
 	},
 
@@ -137,7 +141,7 @@ export const actions: Actions = {
 			const res = await testSink(authedClient(event), id);
 			return { tested: id, delivered: res.delivered, testError: res.error ?? '' };
 		} catch (err) {
-			return failure('test', err, 'Could not send the test. Try again.');
+			return failure('test', err, 'Could not send the test. Try again.', 'Check whether the test arrived, then try again.');
 		}
 	},
 };

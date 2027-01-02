@@ -39,6 +39,7 @@
 	import RuleDrawer from './RuleDrawer.svelte';
 	import GlobalDrawer from './GlobalDrawer.svelte';
 	import ProtectionDrawer from './ProtectionDrawer.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -64,7 +65,13 @@
 	// The rules are paged, so the count comes from the engine's total when it
 	// states one, not from the rows on this page.
 	const stored = $derived(data.total ?? data.rules.length);
+	// The engine states no total of the enforced ones, so on a paged list the
+	// figure says it counts this page.
+	const paged = $derived(data.hasMore || data.offset > 0);
 	const canEditProtections = $derived(data.superAdmin && customEnabled === true);
+	const protectionActions = $derived(
+		canEditProtections || (data.superAdmin && (overview?.protections ?? []).some((p) => p.customized)),
+	);
 
 	/**
 	 * Whether this reader may change or delete a rule. A rule with no tenant
@@ -160,11 +167,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Custom rules" value={formatCount(stored)} />
+			<Stat size="sm" label="Custom rules" value={formatCount(stored)} />
 			<Stat
 				size="sm"
-				mono
-				label="Enforced"
+				label={paged ? 'Enforced on this page' : 'Enforced'}
 				value={data.rules.filter((r) => r.enforced).length}
 				tone={unenforced.length > 0 ? 'warn' : 'neutral'}
 			/>
@@ -173,14 +179,16 @@
 		{#if overview}
 			<section class="flex flex-col gap-4">
 				<SectionHeading level={2}>Global limit</SectionHeading>
-				<Table label="Global limit">
+				<Table actions={data.superAdmin} label="Global limit" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Applies to</th>
 							<th scope="col">Rate</th>
 							<th scope="col">Burst</th>
 							<th scope="col">State</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if data.superAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -194,8 +202,8 @@
 										{overview.global.enabled ? 'On' : 'Off'}
 									</Badge>
 								</td>
-								<td data-cell="nowrap">
-									{#if data.superAdmin}
+								{#if data.superAdmin}
+									<td>
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -206,12 +214,12 @@
 												<Pencil size={ICON.sm} />
 											</Button>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{:else}
 							<tr>
-								<td colspan="5" class="text-xs text-muted">
+								<td colspan={data.superAdmin ? 5 : 4} class="text-xs text-muted">
 									The global limit is missing. It is created each time the engine starts.
 								</td>
 							</tr>
@@ -234,13 +242,15 @@
 						Your license does not include changing them.
 					{/if}
 				</p>
-				<Table label="Protections">
+				<Table actions={protectionActions} label="Protections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Protection</th>
 							<th scope="col">Limit</th>
 							<th scope="col">Shipped value</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if protectionActions}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -259,33 +269,35 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{windowLabel(p.default_requests, p.default_window_seconds)}
 								</td>
-								<td data-cell="nowrap">
-									<div class="flex items-center justify-end gap-1">
-										{#if canEditProtections}
-											<Button
-												variant="ghost"
-												size="sm"
-												aria-label="Edit {p.name}"
-												onclick={() => openProtection(p)}
-											>
-												<Pencil size={ICON.sm} />
-											</Button>
-										{/if}
-										{#if data.superAdmin && p.customized}
-											<form method="POST" action="?/resetProtection" use:enhance={resetOne(p)}>
-												<input type="hidden" name="name" value={p.name} />
+								{#if protectionActions}
+									<td>
+										<div class="flex items-center justify-end gap-1">
+											{#if canEditProtections}
 												<Button
 													variant="ghost"
 													size="sm"
-													type="submit"
-													aria-label="Reset {p.name} to its shipped value"
+													aria-label="Edit {p.name}"
+													onclick={() => openProtection(p)}
 												>
-													<RotateCcw size={ICON.sm} />
+													<Pencil size={ICON.sm} />
 												</Button>
-											</form>
-										{/if}
-									</div>
-								</td>
+											{/if}
+											{#if data.superAdmin && p.customized}
+												<form method="POST" action="?/resetProtection" use:enhance={resetOne(p)}>
+													<input type="hidden" name="name" value={p.name} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														aria-label="Reset {p.name} to its shipped value"
+													>
+														<RotateCcw size={ICON.sm} />
+													</Button>
+												</form>
+											{/if}
+										</div>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -300,14 +312,11 @@
 					title="Custom rate limits"
 					description="Set limits for an endpoint, a tenant or a role, counted by address or by signed-in account. You can also change the built-in sign-in and reset limits."
 				/>
-				{#if data.rules.length > 0}
-					<!-- Rules stay stored while the capability is off and apply again
-					     when it is on. An endpoint somebody protected is unprotected
-					     until then, and the page says so rather than listing them as
-					     live. -->
-					<Alert tone="warn">
-						{stored}
-						{plural(stored, 'saved rule is', 'saved rules are')} not enforced, because your license does not include custom rules. They apply again once your license includes them. You can still delete them.
+				{#if data.rules.some((r) => r.enforced)}
+					<!-- The license gates changing a rule, not enforcing one. An older
+					     plugin did stop enforcing, and its rows carry the badge below. -->
+					<Alert tone="brand">
+						Saved rules that are turned on still apply. Your license lets you delete a custom rule but not change it.
 					</Alert>
 				{/if}
 			{/if}
@@ -340,7 +349,7 @@
 					</EmptyState>
 				{/if}
 			{:else}
-				<Table label="Custom rules">
+				<Table actions label="Custom rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Endpoint</th>
@@ -373,7 +382,7 @@
 								<td data-cell="nowrap" class="text-xs">{audienceLabel(r)}</td>
 								<td data-cell="nowrap" class="text-xs text-faint">{rateLabel(r.rate)}</td>
 								<td data-cell="nowrap" class="font-mono text-xs">{formatCount(r.burst)}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex items-center justify-end gap-1">
 										{#if !canChange(r)}
 											<span class="text-xs text-muted">Only a super admin can change a rule for every tenant.</span>
@@ -407,7 +416,7 @@
 													type="submit"
 													aria-label="Delete the rule for {r.endpoint}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										{/if}

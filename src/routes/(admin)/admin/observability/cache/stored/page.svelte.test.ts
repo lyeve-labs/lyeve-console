@@ -2,10 +2,27 @@
 import { render, cleanup, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
+// enhance keeps each form's submit handler, so a case can run it and read the
+// question it asks.
+const forms = vi.hoisted(() => ({
+	submits: new Map<HTMLFormElement, (input: unknown) => unknown>(),
+	confirm: vi.fn(async () => true),
+	success: vi.fn(),
+}));
+vi.mock('$app/forms', () => ({
+	enhance: (node: HTMLFormElement, submit: (input: unknown) => unknown) => {
+		forms.submits.set(node, submit);
+		return { destroy: () => forms.submits.delete(node) };
+	},
+}));
+vi.mock('@lyeve-labs/ui-kit', async (original) => {
+	const kit = await original<typeof import('@lyeve-labs/ui-kit')>();
+	return { ...kit, confirm: forms.confirm, toast: { ...kit.toast, success: forms.success } };
+});
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import StoredPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -16,6 +33,8 @@ function said(c: HTMLElement): string {
 const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 	data: {
 		superAdmin: false,
+		tags: [],
+		tagsGate: null,
 		entries: [],
 		entriesGate: null,
 		unlisted: false,
@@ -52,7 +71,41 @@ describe('flush', () => {
 	});
 });
 
+describe('flushing one tag', () => {
+	it('asks about one tenant and confirms without a count', async () => {
+		render(StoredPage, { props: props({ tags: ['posts'] }) });
+		const button = screen.getByRole('button', { name: 'Flush posts' }) as HTMLButtonElement;
+		const form = button.form as HTMLFormElement;
+		expect(new FormData(form).get('tag')).toBe('posts');
+
+		const after = (await forms.submits.get(form)?.({ cancel: vi.fn(), formData: new FormData() })) as (o: unknown) => Promise<void>;
+		expect(forms.confirm).toHaveBeenLastCalledWith(
+			'Flush everything tagged posts?',
+			"Every cached response with this tag is removed. The tag belongs to one tenant, so other tenants' responses are kept. Each flushed key is computed again on its next request, which adds that load to the database immediately.",
+			expect.objectContaining({ confirmLabel: 'Flush' }),
+		);
+		await after({ result: { type: 'success', data: { flushed: 'posts' } }, update: async () => {} });
+		expect(forms.success).toHaveBeenLastCalledWith('Responses tagged posts flushed.');
+	});
+
+	it('says the tags could not be loaded', () => {
+		const { container } = render(StoredPage, { props: props({ tagsGate: { state: 'error', message: 'Could not load cache tags.' } }) });
+		expect(said(container)).toContain('Could not load cache tags.');
+	});
+});
+
 describe('stored entries', () => {
+	// Three tags on one line pushed Expires past the edge of a 1440 px window.
+	it('lets the tags wrap while the size and the expiry stay on one line', () => {
+		const entry = {
+			key: 'rc:default:1', size: 10, expires_at: '2026-09-23T12:00:00Z', created_at: '2026-09-23T11:00:00Z', ttl_mode: 'fixed',
+			tags: ['rc:all:tenant:default', 'rc:tag:posts:tenant:default'],
+		};
+		const { container } = render(StoredPage, { props: props({ superAdmin: true, entries: [entry], total: 1 }) });
+		const cells = [...container.querySelectorAll('tbody td')].map((td) => td.getAttribute('data-cell'));
+		expect(cells).toEqual([null, 'nowrap', null, 'nowrap']);
+	});
+
 	it('stops an entry size at GB', () => {
 		const entry = { key: 'page:/', size: 2 * 1024 ** 4, expires_at: '2026-09-23T12:00:00Z', created_at: '2026-09-23T11:00:00Z', ttl_mode: 'fixed', tags: null };
 		const { container } = render(StoredPage, { props: props({ superAdmin: true, entries: [entry], total: 1 }) });
@@ -93,5 +146,14 @@ describe('the gate', () => {
 		const { container } = render(StoredPage, { props: props({ gate: { state: 'absent' }, entries: [] }) });
 		expect(said(container)).toContain('The cache is not included in this build.');
 		expect(said(container)).not.toContain('No cached entries yet');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(StoredPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

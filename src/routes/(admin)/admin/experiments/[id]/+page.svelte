@@ -44,6 +44,7 @@
 	import { page } from '$app/state';
 	import { listBack } from '#lib/back.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const variantEdits = unsavedEdits();
 	const metricEdits = unsavedEdits();
@@ -114,7 +115,7 @@
 	const saveVariant: SubmitFunction = () => {
 		const subject = variantName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingVariant = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingVariant = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject}`);
 		};
@@ -123,7 +124,7 @@
 	const saveMetric: SubmitFunction = () => {
 		const subject = metricName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingMetric = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingMetric = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject}`);
 		};
@@ -184,9 +185,9 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
-			<Stat size="sm" mono label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
-			<Stat size="sm" mono label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
+			<Stat size="sm" label="Exposures" value={data.results.ok ? exposures : 'unknown'} />
+			<Stat size="sm" label="Variants" value={data.variants.ok ? formatCount(data.variants.value.length) : 'unknown'} />
+			<Stat size="sm" label="Metrics" value={data.metrics.ok ? formatCount(data.metrics.value.length) : 'unknown'} />
 		</div>
 
 		{#if results && results.variants.length > 0}
@@ -252,7 +253,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Variants">
+			<Table actions label="Variants" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Variant</th>
@@ -277,12 +278,12 @@
 							<td class="max-w-sm truncate font-mono text-xs text-faint" title={v.config}>
 								{v.config || NO_VALUE}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeVariant" use:enhance={removeVariant(v)}>
 										<input type="hidden" name="vid" value={v.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Remove {v.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>
@@ -318,7 +319,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Metrics">
+			<Table actions label="Metrics" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Metric</th>
@@ -338,12 +339,12 @@
 							</td>
 							<td data-cell="nowrap" class="font-mono text-xs">{m.event_name}</td>
 							<td data-cell="nowrap" class="text-xs text-faint">{m.metric_type}</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex justify-end">
 									<form method="POST" action="?/removeMetric" use:enhance={removeMetric(m)}>
 										<input type="hidden" name="mid" value={m.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Remove {m.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

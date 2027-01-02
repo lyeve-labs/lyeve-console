@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Cookies } from '@sveltejs/kit';
 import { actions, load, ssr } from './+page.server';
+import { OTHER_TENANT } from '#lib/session.ts';
 import { signedIn } from '#lib/server/test-support/signed-in.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -52,6 +53,7 @@ function loadEvent(routes: Record<string, Route>, roles: string[] = ['super_admi
 function actionEvent(routes: Record<string, Route>, id: string) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	form.set('id', id);
 	return {
 		calls,
@@ -229,6 +231,7 @@ describe('admin/schema preset action', () => {
 			return json({ created: ['notes'] }, 201);
 		}) as unknown as typeof globalThis.fetch;
 		const form = new FormData();
+		form.set('tenant', '');
 		form.set('id', 'notes');
 		const event = {
 			fetch,
@@ -253,6 +256,7 @@ describe('admin/schema preset action', () => {
 function formEvent(routes: Record<string, Route>, fields: Record<string, string>) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	for (const [k, v] of Object.entries(fields)) form.set(k, v);
 	return {
 		calls,
@@ -387,6 +391,23 @@ describe('admin/schema save action', () => {
 		expect(out.data.params).toEqual({ field: 'title', key: 'options' });
 	});
 
+	it('sends the owner setting, and passes on why the engine refuses it', async () => {
+		const owned = { ...posts, with_owner: true };
+		const fields = { schema: JSON.stringify(owned), original: 'posts', renames: '[]' };
+		const taken = formEvent({ '/api/admin/schemas': () => json(owned) }, fields);
+		await actions.save(taken.event);
+		expect(JSON.parse(String(taken.calls.find((c) => c.init?.method === 'POST')?.init?.body)).with_owner).toBe(true);
+		for (const error of [
+			'A content type that keeps an owner on each entry cannot be open to public delivery, which cannot tell whose entries a visitor may see. Turn off with_owner or public_delivery.',
+			'A content type that keeps an organization on each entry has to keep its owner too. Turn on with_owner, or turn off with_organization.',
+		]) {
+			const { event } = formEvent({ '/api/admin/schemas': () => json({ error, code: 'SCHEMA_DEFINITION_INVALID' }, 422) }, fields);
+			const out = (await actions.save(event)) as { status: number; data: { error: string } };
+			expect(out.status).toBe(422);
+			expect(out.data.error).toBe(error);
+		}
+	});
+
 	it('sends the public delivery mark and a private field as the builder set them', async () => {
 		const marked = { ...posts, public_delivery: true, fields: [{ ...posts.fields[0], private: true }] };
 		const { event, calls } = formEvent({ '/api/admin/schemas': () => json(marked) }, { schema: JSON.stringify(marked), original: 'posts', renames: '[]' });
@@ -435,7 +456,7 @@ describe('admin/schema preview, delete and rename actions', () => {
 	it('hides a server failure behind a sentence', async () => {
 		const { event } = formEvent({ '/api/admin/schemas/posts': () => json({ error: 'pq: relation missing' }, 500) }, { name: 'posts' });
 		const out = (await actions.delete(event)) as { data: { error: string } };
-		expect(out.data.error).toBe('Could not delete the content type. Try again.');
+		expect(out.data.error).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it('moves the table through the rename route', async () => {
@@ -505,10 +526,33 @@ describe('admin/schema import', () => {
 	});
 
 	it('relays what the engine says is wrong with the file and hides a server failure', async () => {
-		const bad = formEvent({ '/api/admin/schemas/import': () => json({ error: 'line 3: unknown field_type "strng"' }, 422) }, { text: 'x', source: 'lyeve' });
+		const bad = formEvent({ '/api/admin/schemas/import': () => json({ error: 'line 3: unknown field_type "strng"', code: 'unprocessable_entity' }, 422) }, { text: 'x', source: 'lyeve' });
 		expect(((await actions.import(bad.event)) as { data: { error: string } }).data.error).toBe('line 3: unknown field_type "strng"');
 		const broken = formEvent({ '/api/admin/schemas/import': () => json({ error: 'pq: deadlock' }, 500) }, { text: 'x', source: 'lyeve' });
 		expect(((await actions.import(broken.event)) as { data: { error: string } }).data.error).toBe('Could not import the definitions. Try again.');
+		const proxy = formEvent({ '/api/admin/schemas/import': () => json({ error: 'blocked by gateway policy 7' }, 403) }, { text: 'x', source: 'lyeve' });
+		expect(((await actions.import(proxy.event)) as { data: { error: string } }).data.error).toBe('Could not import the definitions. Try again.');
+	});
+
+	it('claims nothing about the content types when the answer to an applied import is lost', async () => {
+		const sent = { text: 'x', source: 'lyeve', apply: 'true' };
+		const unsure = 'Check whether the content types were imported, then try again.';
+		const broken = formEvent({ '/api/admin/schemas/import': () => json({ error: 'pq: deadlock' }, 500) }, sent);
+		expect(await actions.import(broken.event)).toMatchObject({ status: 500, data: { scope: 'import', error: unsure } });
+		const dropped = formEvent({ '/api/admin/schemas/import': () => Promise.reject(new TypeError('fetch failed')) }, sent);
+		expect(await actions.import(dropped.event)).toMatchObject({ status: 502, data: { scope: 'import', error: unsure } });
+	});
+
+	it.each([
+		['a body that is not JSON', () => new Response('<html>gateway</html>', { status: 200 })],
+		['JSON that holds no object', () => json(null)],
+		['no plan', () => json({ applied: true })],
+		['a plan with no list', () => json({ applied: true, plan: { schemas: null } })],
+	])('claims nothing about the content types when a success holds %s', async (_, reply) => {
+		const check = formEvent({ '/api/admin/schemas/import': reply }, { text: 'x', source: 'lyeve' });
+		expect(await actions.import(check.event)).toMatchObject({ status: 502, data: { scope: 'import', error: 'Could not import the definitions. Try again.' } });
+		const run = formEvent({ '/api/admin/schemas/import': reply }, { text: 'x', source: 'lyeve', apply: 'true' });
+		expect(await actions.import(run.event)).toMatchObject({ status: 502, data: { scope: 'import', error: 'Check whether the content types were imported, then try again.' } });
 	});
 
 	it('refuses an empty form and an unknown source before calling the engine', async () => {
@@ -606,6 +650,7 @@ describe('admin/schema saved presets', () => {
 function fileEvent(routes: Record<string, Route>, file?: File, text?: string) {
 	const { fetch, calls } = fetchFor(routes);
 	const form = new FormData();
+	form.set('tenant', '');
 	if (file) form.set('file', file);
 	if (text !== undefined) form.set('text', text);
 	return {
@@ -646,7 +691,7 @@ describe('admin/schema preset import', () => {
 	});
 
 	it('keeps a 5xx and a dropped connection in its own words and claims nothing', async () => {
-		const uncertain = 'Could not import the preset. Check whether its content types were created, then try again.';
+		const uncertain = "Check whether the preset's content types were created, then try again.";
 		const down = fileEvent({ [IMPORT]: () => new Response('<html>Bad Gateway</html>', { status: 502 }) }, yaml);
 		expect(await actions.importPreset(down.event)).toMatchObject({ status: 502, data: { importError: uncertain, importField: '' } });
 		const dropped = fileEvent(
@@ -706,6 +751,78 @@ describe('admin/schema preset import', () => {
 			expect(parse.mock.calls.filter(([text]) => text === paste)).toEqual([]);
 		} finally {
 			parse.mockRestore();
+		}
+	});
+});
+
+describe('admin/schema save that got no answer', () => {
+	it('tells the page whether the write may have landed', async () => {
+		const save = (answer: Route) => actions.save(formEvent({ '/api/admin/schemas': answer }, { schema: JSON.stringify(posts), original: 'posts' }).event);
+		expect(await save(() => json({ error: 'db down' }, 500))).toMatchObject({ data: { unanswered: true } });
+		expect(await save(() => { throw new Error('reset'); })).toMatchObject({ data: { unanswered: true } });
+		expect(await save(() => json({ error: 'no', code: 'SCHEMA_INVALID' }, 422))).toMatchObject({ status: 422, data: { unanswered: false } });
+	});
+});
+
+describe('admin/schema writes from a page opened for another tenant', () => {
+	const schema = JSON.stringify(posts);
+	/** Every action that changes something, with a form it would otherwise carry out. */
+	const writes: [keyof typeof actions, Record<string, string>][] = [
+		['save', { schema, original: 'posts', version: 'v1' }],
+		['delete', { name: 'posts' }],
+		['rename', { from: 'posts', to: 'articles' }],
+		['applyPending', { name: 'posts' }],
+		['import', { source: 'lyeve', text: '{"schemas":[]}', apply: 'true' }],
+		['preset', { id: 'notes' }],
+		['savePreset', { document: 'id: notes' }],
+		['importPreset', { text: 'id: notes' }],
+		['deletePreset', { id: 'notes' }],
+		['saveLayout', { positions: '{}' }],
+	];
+
+	/** Posts to an action as the account that holds the session now, which acts in `tenant_id`. */
+	async function post(action: keyof typeof actions, fields: Record<string, string>, me: Record<string, unknown>) {
+		const asked: string[] = [];
+		const fetch = signedIn((async (url: string) => {
+			asked.push(String(url));
+			return json({ plan: { schemas: [] } });
+		}) as unknown as typeof globalThis.fetch, { id: 'u2', roles: ['super_admin'], ...me });
+		const form = new FormData();
+		for (const [k, v] of Object.entries(fields)) form.set(k, v);
+		const event = { fetch, cookies: mockCookies(), request: { formData: async () => form }, url: new URL('http://localhost/admin/schema'), params: {} } as never;
+		const answer = (await actions[action](event)) as { status?: number; data?: Record<string, unknown> };
+		const said = answer.data ?? {};
+		return { asked, status: answer.status, said: said.error ?? said.saveError ?? said.importError ?? said.layoutError };
+	}
+
+	it('covers every action but the two that only read', () => {
+		expect([...writes.map(([name]) => name), 'history', 'preview'].sort()).toEqual(Object.keys(actions).sort());
+	});
+
+	it.each(writes)('refuses %s before it asks the engine for anything', async (action, fields) => {
+		for (const [opened, now] of [['harbor', 'lagoon'], ['harbor', ''], ['', 'lagoon']])
+			expect(await post(action, { ...fields, tenant: opened }, { tenant_id: now }), `${opened} then ${now}`).toEqual({ asked: [], status: 409, said: OTHER_TENANT });
+	});
+
+	it.each(writes)('refuses %s from a form that names no tenant', async (action, fields) => {
+		const { asked, said } = await post(action, fields, { tenant_id: 'harbor' });
+		expect(asked).toEqual([]);
+		expect(said).toBe('This form is missing its tenant. Reload the page and try again.');
+	});
+
+	it.each(writes)('carries out %s for any account of the same tenant, or of none', async (action, fields) => {
+		for (const me of [{ tenant_id: 'harbor' }, { id: 'a-colleague', tenant_id: 'harbor' }, { tenant_id: '' }, {}]) {
+			const { asked, said } = await post(action, { ...fields, tenant: 'tenant_id' in me ? String(me.tenant_id) : '' }, me);
+			expect(asked.length).toBeGreaterThan(0);
+			expect(said).toBeUndefined();
+		}
+	});
+
+	it('hands the page the tenant the session acts in', async () => {
+		for (const [me, tenant] of [[{ tenant_id: 'harbor' }, 'harbor'], [{}, '']] as const) {
+			const { fetch } = fetchFor(schemaRoutes);
+			const out = await load({ fetch: signedIn(fetch, { roles: ['admin'], ...me }), cookies: mockCookies() } as never);
+			expect(out).toMatchObject({ tenant });
 		}
 	});
 });

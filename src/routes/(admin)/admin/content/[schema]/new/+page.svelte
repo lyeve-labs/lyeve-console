@@ -2,12 +2,14 @@
 	import { Alert, Card, Breadcrumb, Button, PageShell, Select } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '#lib/enhance.ts';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
-	import { buildEmpty, validate, serialize, extractM2MRelations } from '#lib/utils/content-form.ts';
+	import { buildEmpty, fieldTypes, validate, serialize, changedLinks } from '#lib/utils/content-form.ts';
+	import { authoredSlug, entryIdentity } from '#lib/utils/new-entry.ts';
 	import ContentForm from '#lib/components/ContentForm.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { couldNotLoad } from '#lib/outage.ts';
@@ -25,10 +27,55 @@
 
 	// svelte-ignore state_referenced_locally
 	let formValues = $state<Record<string, unknown>>(buildEmpty(data.schemaDef?.fields ?? []));
+	// A reload can bring a field the type gained or retyped while the form is
+	// open. It gets its empty value before the draw, because a field needs one
+	// when it first shows. Every other field keeps what the reader typed.
+	// svelte-ignore state_referenced_locally
+	let filledTypes = fieldTypes(userFields);
+	$effect.pre(() => {
+		const types = fieldTypes(userFields);
+		const empty = Object.entries(buildEmpty(userFields));
+		untrack(() => {
+			formValues = Object.fromEntries(empty.map(([key, blank]) => [key, types[key] === filledTypes[key] ? formValues[key] : blank]));
+		});
+		filledTypes = types;
+	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	const create = tracked(() => {});
+	// The slug of a create that got no answer. Every later one sends it again, so
+	// it meets the entry the first one may have made instead of adding another.
+	// One the reader typed is sent beside it when a lost create had it, so the
+	// same slug reads as a retry whatever was tried in between.
+	let lostSlug = '';
+	const lostTyped = new Set<string>();
+	// enhance posts the form whatever an onsubmit handler decided, so a wrong
+	// field cancels the post here.
+	const create = tracked(({ cancel, formData }) => {
+		const errors = validate(userFields, formValues, true);
+		if (Object.keys(errors).length > 0) {
+			validationErrors = errors;
+			errorKeys = {};
+			pathErrors = {};
+			cancel();
+			return;
+		}
+		const values = JSON.parse(serialized()) as Record<string, unknown>;
+		const typed = authoredSlug(values);
+		const slug = typed ? '' : entryIdentity(values, userFields, lostSlug).slug;
+		formData.set('slug', slug);
+		formData.set('tried', lostTyped.has(typed) ? typed : '');
+		return async ({ result, update }) => {
+			if (mayHaveLanded(result)) {
+				lostSlug = slug || lostSlug;
+				if (typed) lostTyped.add(typed);
+			} else if (result.type === 'success') {
+				lostSlug = '';
+				lostTyped.clear();
+			}
+			await update();
+		};
+	});
 
 	// Locale. Default to first locale's code or 'en'. A schema that is not
 	// localized, or an instance without the localization plugin, has none.
@@ -41,9 +88,7 @@
 		if (locales.length > 0) base._locale = selectedLocale;
 		return JSON.stringify(base);
 	});
-	let m2mRelations = $derived(JSON.stringify(
-		Object.fromEntries(extractM2MRelations(userFields, formValues).map((r) => [r.fieldName, r.ids]))
-	));
+	let m2mRelations = $derived(JSON.stringify(changedLinks(userFields, {}, formValues)));
 
 	// A value the plugin refused comes back by field, so each control marks its
 	// own message the way a value refused before sending does.
@@ -61,9 +106,12 @@
 	let createdUnreadable = $derived(
 		form && 'createdUnreadable' in form && typeof form.createdUnreadable === 'string' ? form.createdUnreadable : '',
 	);
+	// Derived and untracked, so a reload that brings no new result never
+	// clears the next entry being typed.
+	const answer = $derived(form);
 	$effect(() => {
-		if (!form || !('createdUnreadable' in form)) return;
-		formValues = buildEmpty(data.schemaDef?.fields ?? []);
+		if (!answer || !('createdUnreadable' in answer)) return;
+		formValues = untrack(() => buildEmpty(userFields));
 		validationErrors = {};
 		errorKeys = {};
 		pathErrors = {};
@@ -73,15 +121,9 @@
 	// so the form offers the entry instead of a second Create.
 	let created = $derived(form && 'created' in form && typeof form.created === 'string' ? form.created : '');
 
-	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues, true);
-		if (Object.keys(errors).length > 0) {
-			e.preventDefault();
-			validationErrors = errors;
-			errorKeys = {};
-			pathErrors = {};
-		}
-	}
+	// The entry that has the typed slug, which an earlier try may have made. The
+	// reader can also change the slug, so Create stays beside it.
+	let holder = $derived(form && 'holder' in form && typeof form.holder === 'string' ? form.holder : '');
 
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
@@ -135,7 +177,6 @@
 		{@attach unsaved.form}
 		method="POST"
 		use:enhance={create.enhance}
-		onsubmit={handleSubmit}
 	>
 		<!-- Serialized data hidden field. Reactive, always current -->
 		<input type="hidden" name="data" value={serialized()} />
@@ -163,6 +204,9 @@
 				     the reader publishes it as a step of its own. -->
 				{#if data.schemaDef?.with_draft_publish}
 					<p class="text-sm text-muted">A new entry starts as a draft, which you publish from its page.</p>
+				{/if}
+				{#if holder}
+					<Button variant="secondary" href={`/admin/content/${schemaName}/${encodeURIComponent(holder)}`}>Open the entry</Button>
 				{/if}
 				<Button type="submit" loading={create.pending}>Create</Button>
 			{/if}

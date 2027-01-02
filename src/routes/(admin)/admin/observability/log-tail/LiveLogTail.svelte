@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Badge, Button, EmptyState, Input, ListToolbar, SectionHeading, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
+	import { Alert, Badge, Button, EmptyState, Input, ListToolbar, SegmentedControl, Table, motion } from '@lyeve-labs/ui-kit';
 	import { onMount, tick } from 'svelte';
 	import Activity from '@lucide/svelte/icons/activity';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -128,15 +128,29 @@
 	// box again on each line fails once the drawn lines grow after the box
 	// scrolled, because a reader still at the bottom then reads as scrolled
 	// away. The box's own scroll lands where it scrolled to, so it changes
-	// nothing, and only a scroll by the reader does. The browser reports a
-	// scroll a frame late, so each batch reads the box first, or a line that
-	// arrives in that frame would pull the reader back down.
+	// nothing. A scroll up by the reader stops the follow, and a move down
+	// while following, by the reader or by the browser, ends at the bottom.
+	// The browser reports a scroll a frame late, so each batch reads the box
+	// first, or a line that arrives in that frame would pull the reader back
+	// down.
 	let following = true;
 	let scrolledTo = 0;
 
 	function readScroll() {
 		const box = scroller;
 		if (!box || box.scrollTop === scrolledTo) return;
+		// The place the box last scrolled to is a number only while the reader
+		// follows. A move down from it ends at the bottom, whoever made it.
+		// Lines that grow a frame later above the one the browser holds in view
+		// move the box down short of the bottom, and a reader who scrolls down
+		// after lines grew below wants the bottom too. A box at its top has
+		// nothing above for the browser to hold, so a move from there is read
+		// as below.
+		if (scrolledTo > 0 && box.scrollTop > scrolledTo) {
+			box.scrollTop = box.scrollHeight;
+			scrolledTo = box.scrollTop;
+			return;
+		}
 		following = box.scrollHeight - box.scrollTop - box.clientHeight < 2;
 		// A reader who scrolled up can come back to the place the box last
 		// scrolled to, so that place is forgotten. A reader back at the bottom
@@ -217,7 +231,6 @@
 
 <section class="flex flex-col gap-4">
 	<div class="flex items-center gap-2">
-		<SectionHeading level={2}>Live log tail</SectionHeading>
 		{#if !logTail}
 			<Badge tone="neutral" dot>Not running</Badge>
 		{:else if logState === 'open'}
@@ -281,6 +294,7 @@
 				{#if logEntries.length === 0}
 					<EmptyState
 						class="h-full"
+						level={2}
 						iconSnippet={noLogEntries}
 						title="Waiting for log entries"
 						description="Entries at the selected level appear here as they are written."

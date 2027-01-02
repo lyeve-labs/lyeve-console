@@ -2,8 +2,9 @@
 	import { Button, Input, Modal, toast } from '@lyeve-labs/ui-kit';
 	import type { Schema } from '@lyeve-labs/client';
 	import type { SubmitFunction } from '$app/forms';
+	import { reloadIfServed } from '#lib/forms.svelte.ts';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
+	import { SIGN_IN_AGAIN, signInPage } from '#lib/session.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const renameEdits = unsavedEdits();
@@ -15,9 +16,12 @@
 	 * onrenamed before the dialog closes.
 	 */
 	let {
+		tenant,
 		name,
 		onrenamed,
 	}: {
+		/** The tenant the page was opened for, sent with the rename. */
+		tenant: string;
 		name: string | undefined;
 		onrenamed: (from: string, stored: Schema) => void;
 	} = $props();
@@ -45,9 +49,11 @@
 				onrenamed(from, stored);
 				open = false;
 				toast.success(`Renamed ${from} to ${stored.name}`);
-				await refreshAll();
+				await reloadIfServed();
 			} else if (result.type === 'failure') {
 				renameError = String((result.data as { error?: string })?.error ?? 'Could not rename the content type. Try again.');
+			} else if (signInPage(result)) {
+				renameError = SIGN_IN_AGAIN;
 			}
 		};
 	};
@@ -56,6 +62,7 @@
 <!-- A one-field prompt: the new machine name. -->
 <Modal dirty={renameEdits.dirty} bind:open title="Rename {name ?? 'content type'}">
 	<form {@attach renameEdits.form} method="POST" action="?/rename" use:enhance={submitRename} id="schema-rename" class="flex flex-col gap-3">
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="from" value={name ?? ''} />
 		<Input
 			id="schema-rename-to"

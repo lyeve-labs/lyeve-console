@@ -28,9 +28,25 @@ export interface ListedSetting {
 	value?: string;
 	origin?: string;
 	editable: boolean;
+	/** Why it cannot be edited. Engines up to 0.70.0 do not say. */
+	pinned_by?: string;
 	secret?: boolean;
 	description?: string;
 	default?: string;
+}
+
+/** Why a setting cannot be edited here, and where to set it instead. */
+export function whyFixed(s: Pick<ListedSetting, 'source' | 'origin' | 'pinned_by'>): string {
+	// A variable wins over the file, whatever else keeps the setting fixed.
+	if (s.source === 'env') return 'Set by an environment variable, which always wins.';
+	const anyPlace = s.pinned_by === 'operator' || s.pinned_by === 'boot';
+	if (s.source === 'file' && (anyPlace || s.pinned_by === 'file')) {
+		const where = `Set in ${s.origin ?? 'the configuration file'}.`;
+		return anyPlace ? `${where} Change it there, then restart the engine.` : `${where} Tag the value !overridable there to edit it here.`;
+	}
+	// The variable sets every setting. The file does not, and an engine that
+	// gives no reason lists a file value it may never read.
+	return `This cannot be changed here. Set ${anyPlace ? 'it in the environment or the configuration file' : 'its environment variable'}, then restart the engine.`;
 }
 
 interface SchemaProperty {

@@ -18,8 +18,9 @@ vi.mock('@lyeve-labs/client-rest', () => ({
 import { isHttpError } from '@sveltejs/kit';
 import { load, actions } from './+page.server';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { buildFromData, extractM2MRelations, serialize } from '#lib/utils/content-form.ts';
+import { buildFromData, extractM2MRelations, serialize, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import type { PluginSet } from '#lib/plugins.ts';
+import type { Gate } from '#lib/api/gate.ts';
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -106,15 +107,25 @@ describe('content editor load, translations', () => {
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: localized })
-		} as never)) as { localization: { locales: unknown; translations: { locale: string }[]; unavailable: boolean } };
-		expect(result.localization.unavailable).toBe(false);
+		} as never)) as { localization: { locales: unknown; translations: { locale: string }[]; gate: Gate | null } };
+		expect(result.localization.gate).toBeNull();
 		expect(result.localization.locales).toEqual({ default_locale: 'en', enabled_locales: ['en', 'fr'], fallback_chain: [] });
 		expect(result.localization.translations.map((t) => t.locale)).toEqual(['fr']);
 	});
 
-	it('keeps the panel, marked unavailable, when the running plugin does not answer', async () => {
+	it('keeps the panel when the list of plugins could not be read, so text typed in it stays', async () => {
+		const result = await loadWith({ data: [], total: 0 }, 200, { state: 'unread' });
+		expect(result.localization).not.toBeNull();
+	});
+
+	it.each([
+		['an outage', 503, { state: 'unavailable' }],
+		['a plugin that does not run', 404, { state: 'absent' }],
+		['a role that may not read them', 403, { state: 'forbidden' }],
+		['a failed read', 500, { state: 'error', message: 'Could not load translations.' }],
+	])('keeps the panel and tells %s apart', async (_, status, gate) => {
 		const fetchFn = vi.fn(async (path: string) => {
-			if (path.includes('/localization/') || path.includes('/translations')) return json({ error: 'x' }, 503);
+			if (path.includes('/localization/') || path.includes('/translations')) return json({ error: 'x' }, status);
 			if (path.includes('/revisions')) return json({ data: [], total: 0 });
 			return json(entry);
 		}) as unknown as typeof globalThis.fetch;
@@ -123,8 +134,8 @@ describe('content editor load, translations', () => {
 			cookies: mockCookies(),
 			params: { schema: 'article', id: 'e1' },
 			parent: async () => ({ plugins: localized })
-		} as never)) as { localization: { unavailable: boolean } };
-		expect(result.localization.unavailable).toBe(true);
+		} as never)) as { localization: { gate: Gate | null } };
+		expect(result.localization.gate).toEqual(gate);
 	});
 });
 
@@ -213,9 +224,39 @@ describe('content editor load, the entry read', () => {
 		expect(out.item.data).toEqual({ contact: 'ada@example.com', summary: 'Hello', title: 'One', _status: 'draft' });
 	});
 
+	const copied = '00000000-0000-0000-0000-000000000000';
+	it.each([
+		['the copy got a suffix', copied, 'about-3f9a', { slug: 'about' }, ['slug'], 'about-3f9a'],
+		['both hold one slug', copied, 'about', { slug: 'about' }, ['slug'], ''],
+		['only spaces around the field set them apart', copied, 'about', { slug: ' about ' }, ['slug'], ''],
+		['only the accent encoding sets them apart', copied, 'caf\u{e9}', { slug: 'cafe\u{301}' }, ['slug'], ''],
+		['the field is empty', copied, 'about', { slug: '' }, ['slug'], ''],
+		['the body has no slug', copied, 'about', {}, ['slug'], ''],
+		['the field holds no text', copied, 'about', { slug: 7 }, ['slug'], ''],
+		['the content type declares no slug', copied, 'about-3f9a', { slug: 'about' }, ['title'], ''],
+		['the engine left the slug out', copied, undefined, { slug: 'about' }, ['slug'], ''],
+		['the entry was made in the console', 'u1', 'about-x7k2p9', { slug: 'about' }, ['slug'], ''],
+	])('reads the slug of a copy when %s', async (_case, created_by, slug, body, declared, copySlug) => {
+		vi.mocked(getSchema).mockResolvedValueOnce({ name: 'article', fields: declared.map((name) => ({ name, field_type: 'text' })) } as never);
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			return json({ ...entry, created_by, slug, body });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { item: { copySlug: string } };
+		expect(out.item.copySlug).toBe(copySlug);
+	});
+
 	it('answers 404 when the engine says the entry does not exist', async () => {
 		const thrown = await entryAnswering(404);
 		expect(isHttpError(thrown) && thrown.status).toBe(404);
+		// The error page shows the message only when it is a sentence.
+		expect(isHttpError(thrown) && thrown.body.message).toBe('This entry no longer exists.');
 	});
 
 	it('reports an outage as an outage, never as an entry that is not there', async () => {
@@ -458,6 +499,22 @@ describe('content editor load, relation pickers', () => {
 		expect(engine.byId()).toEqual([]);
 	});
 
+	it('names the related type when the role may not view its entries', async () => {
+		const { getSchema } = await import('@lyeve-labs/client-rest');
+		const tags = { name: 'tag', display_name: 'Tags', fields: [] } as never;
+		// The assistant's labels read the definition too.
+		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly).mockResolvedValueOnce(tags).mockResolvedValueOnce(tags);
+		const engine = heldEngine({}, { filter: json({ code: 'forbidden', error: 'permission denied' }, 403) });
+		const result = (await load({
+			fetch: linkedFetch(engine, { tags: [uid(8)] }),
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none })
+		} as never)) as unknown as { relations: Record<string, unknown> };
+
+		expect(result.relations.tag).toEqual({ items: [], total: 0, failed: true, refused: 'Tags' });
+	});
+
 	it('draws the choices as failed when the id filter refuses the ids for another reason, and reads none by id', async () => {
 		const { getSchema } = await import('@lyeve-labs/client-rest');
 		vi.mocked(getSchema).mockResolvedValueOnce(tagsOnly);
@@ -695,7 +752,7 @@ function relationFetch(held: { id: string; target_id: string }[]) {
 
 function saveEvent(
 	fetchFn: typeof globalThis.fetch,
-	m2m: Record<string, string[]>,
+	m2m: Record<string, LinkChanges>,
 	address = 'http://localhost/admin/content/article/e1?/save',
 ) {
 	const fd = new FormData();
@@ -885,6 +942,19 @@ describe('content editor load, has_one and has_many entries', () => {
 		expect(inverse.comments).toEqual({ state: 'failed' });
 	});
 
+	// A reload cannot change what the reader's role may read, so the panel is
+	// told the role refused and names the type.
+	it('says the reader\'s role refused the entries of the target type', async () => {
+		const { inverse } = await loadInverse({ ...comments, display_name: 'Comments' }, () => json({ error: 'forbidden' }, 403));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'Comments' });
+	});
+
+	it('says the reader\'s role refused the target type itself', async () => {
+		const { ApiError } = await import('@lyeve-labs/client');
+		const { inverse } = await loadInverse(new ApiError(403, 'forbidden'), () => json({ data: [] }));
+		expect(inverse.comments).toEqual({ state: 'forbidden', type: 'comments' });
+	});
+
 	it('says a target type that could not be read failed', async () => {
 		const { ApiError } = await import('@lyeve-labs/client');
 		const { inverse } = await loadInverse(new ApiError(503, 'down'), () => json({ data: [] }));
@@ -922,7 +992,7 @@ describe('content editor save, many_to_many fields', () => {
 			{ id: 'rel-drop', target_id: 't2' }
 		]);
 
-		const failure = await runSave(saveEvent(fn, { tags: ['t1', 't3'] }));
+		const failure = await runSave(saveEvent(fn, { tags: { add: ['t3'], remove: ['t2'] } }));
 		expect(failure, 'a save carrying a many_to_many field must not fail').toBeUndefined();
 
 		const deletes = calls.filter((c) => c.method === 'DELETE');
@@ -950,7 +1020,7 @@ describe('content editor save, many_to_many fields', () => {
 
 	it('never names a field where the route expects a relationship id', async () => {
 		const { fn, calls } = relationFetch([]);
-		await runSave(saveEvent(fn, { tags: ['t1'] }));
+		await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
 		// A PUT of the whole set to .../relationships/tags answers `invalid UUID
 		// for parameter "relID"` and fails every save of an entry carrying a
@@ -959,21 +1029,21 @@ describe('content editor save, many_to_many fields', () => {
 		expect(calls.some((c) => c.method === 'PUT' && c.path.includes('/relationships'))).toBe(false);
 	});
 
-	it('reports a link the plugin refused instead of redirecting as a success', async () => {
+	it('reports a link whose answer was lost instead of redirecting as a success', async () => {
 		const fn = vi.fn(async (path: string, init?: RequestInit) => {
 			if (path.includes('/relationships?')) return json({ data: [], total: 0 });
 			if (init?.method === 'POST') return json({ error: 'failed to create relationship' }, 503);
 			return json({ ok: true });
 		}) as unknown as typeof globalThis.fetch;
 
-		const failure = await runSave(saveEvent(fn, { tags: ['t1'] }));
+		const failure = await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
-		expect(failure?.data?.error).toBe('Entry saved. Could not add 1 link in tags.');
+		expect(failure?.data?.error).toBe('Entry saved. Check whether the links in tags were saved, then try again.');
 	});
 
-	it('leaves a set that has not changed alone', async () => {
+	it('writes nothing for a link another client already added', async () => {
 		const { fn, calls } = relationFetch([{ id: 'rel-1', target_id: 't1' }]);
-		await runSave(saveEvent(fn, { tags: ['t1'] }));
+		await runSave(saveEvent(fn, { tags: { add: ['t1'], remove: [] } }));
 
 		expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0);
 		expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
@@ -1161,6 +1231,33 @@ describe('content editor translations', () => {
 		expect(JSON.parse(calls.at(-1)?.body ?? '{}')).not.toHaveProperty('translation_status');
 	});
 
+	// The plugin replaces the stored fields with the ones a save sends.
+	it('keeps the stored fields the panel did not post, and removes one it posted empty', async () => {
+		const kept = { summary: { doc: { type: 'doc' }, html: '<p>Bref</p>' }, note: '' };
+		const calls: Call[] = [];
+		const fn = vi.fn(async (path: string, init?: RequestInit) => {
+			calls.push({ method: init?.method ?? 'GET', path, body: init?.body as string });
+			return json({ locale: 'fr', title: 'Un', body: { title: 'Un', body: '<p>Salut</p>', teaser: 'Vieux', ...kept } });
+		}) as unknown as typeof globalThis.fetch;
+		const data = JSON.stringify({ title: 'Deux', body: '<p>Salut</p>', teaser: '' });
+
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data }));
+
+		expect(out).toMatchObject({ status: 303 });
+		expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+			'GET /api/admin/content/e1/translations/fr',
+			'PUT /api/admin/content/e1/translations/fr',
+		]);
+		expect(JSON.parse(calls[1].body ?? '{}')).toEqual({ title: 'Deux', body: { title: 'Deux', body: '<p>Salut</p>', ...kept } });
+	});
+
+	it('writes nothing when the stored translation could not be read', async () => {
+		const fn = vi.fn(async () => json({ error: 'down' }, 503)) as unknown as typeof globalThis.fetch;
+		const out = await runAction('saveTranslation', translationEvent(fn, { locale: 'fr', exists: 'true', data: '{"title":"Un"}' }));
+		expect(out).toMatchObject({ status: 400, data: { error: 'Could not save the translation. Try again.', translationLocale: 'fr' } });
+		expect(vi.mocked(fn).mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET']);
+	});
+
 	it('marks a locale translated without sending its text', async () => {
 		const { fn, calls } = relationFetch([]);
 		const out = await runAction('markTranslated', translationEvent(fn, { locale: 'de' }));
@@ -1310,6 +1407,33 @@ describe('content editor load, mentions', () => {
 		expect(out.comments.people.map((p) => p.id)).toEqual(['setup', 'ana', 'bo']);
 	});
 
+	// The review plugin takes an account with no tenant in the default tenant,
+	// and the content plugin still refuses to mention it.
+	it('offers the account made at setup to a review in the default tenant, and not to a mention', async () => {
+		const fetchFn = vi.fn(async (path: string) => {
+			if (path.includes('/api/admin/users')) return json([{ id: 'setup', email: 'setup@test.invalid', tenant_id: '' }]);
+			if (path.includes('/api/admin/tenant-members/default')) {
+				return json({ members: [{ id: 'ana', email: 'ana@test.invalid', disabled: false, home: true, roles: ['editor'] }], total: 1 });
+			}
+			if (path.includes('/comments')) return json({ data: [] });
+			if (path.includes('/revisions')) return json([]);
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			if (path.includes('/api/admin/workflow') || path.includes('/api/admin/review')) return json({ error: 'not found' }, 404);
+			return json({ ...entry, tenant_id: 'default' });
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({
+				user: { id: 'setup', roles: ['super_admin'] },
+				plugins: { state: 'named', running: ['multitenant', 'review'], withheld: [] },
+			}),
+		} as never)) as { comments: { mentionable: { id: string }[] }; review: { people: { id: string }[] } };
+		expect(out.review.people.map((p) => p.id)).toEqual(['setup', 'ana']);
+		expect(out.comments.mentionable.map((p) => p.id)).toEqual(['ana']);
+	});
+
 	// The directory is one page of every tenant's accounts, oldest first, so a
 	// tenant created after two hundred others has none of its people on it.
 	// The tenancy plugin lists the entry's tenant alone. A member whose home is
@@ -1392,5 +1516,194 @@ describe('content editor, an integer past 2^53', () => {
 		expect(puts).toEqual([
 			'{"title":"New","body":{"title":"New","views":"9007199254740993","price":"19.90","stats":{"big":1790000000000000000}}}',
 		]);
+	});
+});
+
+describe('saving an entry someone changed since it was read', () => {
+	const CHANGED = 'Someone changed this entry after you opened it. Reload it to see the latest version.';
+
+	/** An engine that tags the entry's read with `tag`, answers each write with `write`, and logs the If-Match each write carries. */
+	function taggedEngine(tag: string | null, write = () => json({ ok: true })) {
+		const writes: (string | null)[] = [];
+		const fn = vi.fn(async (path: string, init?: RequestInit) => {
+			if ((init?.method ?? 'GET') !== 'GET') {
+				writes.push(new Headers(init?.headers).get('If-Match'));
+				return write();
+			}
+			if (path.includes('/revisions')) return json({ data: [] });
+			if (path.includes('/api/admin/content?')) return json({ data: [] });
+			const res = json(entry);
+			if (tag) res.headers.set('ETag', tag);
+			return res;
+		}) as unknown as typeof globalThis.fetch;
+		return { fn, writes };
+	}
+
+	function saveAt(fetchFn: typeof globalThis.fetch, etag?: string) {
+		const event = saveEvent(fetchFn, {}) as unknown as { request: { formData: () => Promise<FormData> } };
+		const sent = event.request.formData;
+		event.request.formData = async () => {
+			const fd = await sent();
+			if (etag !== undefined) fd.set('etag', etag);
+			return fd;
+		};
+		return event as never;
+	}
+
+	async function loaded(fetchFn: typeof globalThis.fetch) {
+		return (await load({
+			fetch: fetchFn,
+			cookies: mockCookies(),
+			params: { schema: 'article', id: 'e1' },
+			parent: async () => ({ plugins: none }),
+		} as never)) as { item: { etag?: string } };
+	}
+
+	it('carries the tag of the read from the load to the form', async () => {
+		expect((await loaded(taggedEngine('"7"').fn)).item.etag).toBe('"7"');
+		expect((await loaded(taggedEngine(null).fn)).item.etag).toBeUndefined();
+	});
+
+	it('writes only over the revision the form was opened on', async () => {
+		const engine = taggedEngine('"7"');
+		await runSave(saveAt(engine.fn, '"7"'));
+		expect(engine.writes).toEqual(['"7"']);
+	});
+
+	// An engine whose content plugin sends no tag saves as it always did.
+	it('sends no condition when the read carried no tag', async () => {
+		for (const etag of [undefined, '']) {
+			const engine = taggedEngine(null);
+			await runSave(saveAt(engine.fn, etag));
+			expect(engine.writes).toEqual([null]);
+		}
+	});
+
+	// The first write moved the entry on, so the tag the form was opened with
+	// would refuse the reader's own second try.
+	it('returns the revision its own write made when a link then fails', async () => {
+		const save = async (etag: string, stored: unknown) => {
+			const fn = vi.fn(async (path: string, init?: RequestInit) => {
+				if (path.includes('/relationships')) return json({ error: 'down' }, 503);
+				return json(init?.method === 'PUT' ? stored : entry);
+			}) as unknown as typeof globalThis.fetch;
+			const event = saveAt(fn, etag) as unknown as { request: { formData: () => Promise<FormData> } };
+			const sent = event.request.formData;
+			event.request.formData = async () => {
+				const fd = await sent();
+				fd.set('m2m_relations', JSON.stringify({ tags: { add: ['t1'], remove: [] } }));
+				return fd;
+			};
+			return (await actions.save(event as never)) as { status: number; data: { etag?: string } };
+		};
+		expect(await save('"7"', { ...entry, current_rev: 8 })).toMatchObject({
+			status: 400,
+			data: { etag: '"8"', triedLinks: { tags: { add: ['t1'], remove: [] } } },
+		});
+		expect(await save('"7"', { ...entry, current_rev: 7 }), 'a save that changed no field').toMatchObject({ data: { etag: '"7"' } });
+		expect((await save('"7"', { ...entry, current_rev: 9 })).data, 'a revision somebody else made since').not.toHaveProperty('etag');
+		expect((await save('"7"', entry)).data, 'an answer that names no revision').not.toHaveProperty('etag');
+		expect((await save('', { ...entry, current_rev: 8 })).data, 'an engine that tags no read').not.toHaveProperty('etag');
+	});
+
+	it('says someone changed the entry when the write is refused for it', async () => {
+		const engine = taggedEngine('"7"', () => json({ error: 'precondition failed' }, 412));
+		const out = (await actions.save(saveAt(engine.fn, '"7"'))) as { status?: number; data?: { error?: string } };
+		expect(out.status).toBe(412);
+		expect(out.data?.error).toBe(CHANGED);
+	});
+
+	describe('after a save whose answer was lost', () => {
+		const fields = [
+			{ name: 'title', field_type: 'text' },
+			{ name: 'starts', field_type: 'datetime' },
+			{ name: 'extra', field_type: 'json' },
+			{ name: 'secret', field_type: 'text' },
+		];
+		const mine = { title: 'Mine', starts: '2026-05-01T10:00:00.000Z', extra: { a: 1, b: 2 } };
+
+		/** An engine at revision 8 that holds `stored`, and takes a write only over that revision. */
+		function engineAt8(stored: Record<string, unknown>, read = 200) {
+			const writes: (string | null)[] = [];
+			const fn = vi.fn(async (_path: string, init?: RequestInit) => {
+				if (init?.method === 'PUT') {
+					const tag = new Headers(init.headers).get('If-Match');
+					writes.push(tag);
+					return tag === '"8"' ? json({ ...entry, current_rev: 9 }) : json({ error: 'the entry changed' }, 412);
+				}
+				const { title, ...body } = stored;
+				const res = json(read === 200 ? { ...entry, title, body: { ...body, title } } : { error: 'down' }, read);
+				if (read === 200) res.headers.set('ETag', '"8"');
+				return res;
+			}) as unknown as typeof globalThis.fetch;
+			return { fn, writes };
+		}
+
+		async function saveAgain(fn: typeof globalThis.fetch, tried: Record<string, unknown>[], etag = '"7"') {
+			vi.mocked(getSchema).mockResolvedValue({ name: 'article', fields } as never);
+			const event = saveAt(fn, etag) as unknown as { request: { formData: () => Promise<FormData> } };
+			const sent = event.request.formData;
+			event.request.formData = async () => {
+				const fd = await sent();
+				for (const t of tried) fd.append('tried', valuesDigest(fields as never, t));
+				return fd;
+			};
+			return (await runSave(event as never)) as { status?: number; data?: Record<string, unknown> } | undefined;
+		}
+
+		afterEach(() => {
+			vi.mocked(getSchema).mockResolvedValue({ name: 'article', with_draft_publish: true, fields: [] } as never);
+		});
+
+		// The database gives an object's keys back in an order of its own, and a time in a form of its own.
+		it('writes over the revision that save made', async () => {
+			const engine = engineAt8({ title: 'Mine', starts: '2026-05-01T10:00:00Z', extra: { b: 2, a: 1 } });
+			expect(await saveAgain(engine.fn, [{ title: 'Earlier' }, mine])).toBeUndefined();
+			expect(engine.writes).toEqual(['"7"', '"8"']);
+		});
+
+		it.each([
+			['changed a value that save wrote', { ...mine, title: 'Theirs' }],
+			['set a value that save left empty', { ...mine, secret: 'Theirs' }],
+			['wrote before that save, which never landed', { title: 'Theirs' }],
+			['restored an older state of the database', { title: 'Theirs' }, '"12"'],
+		])('writes nothing when somebody else %s', async (_what, stored, etag = '"7"') => {
+			const engine = engineAt8(stored);
+			const moved = 'This entry changed after you opened it. Reload it to see the latest version.';
+			expect(await saveAgain(engine.fn, [mine], etag)).toMatchObject({ status: 412, data: { error: moved } });
+			expect(engine.writes).toEqual([etag]);
+		});
+
+		// The entry is at 8. One write moved it from 7, or two from 6.
+		it.each([
+			['"6"', 1, ['"6"']],
+			['"6"', 2, ['"6"', '"8"']],
+			['"7"', 1, ['"7"', '"8"']],
+		])('from revision %s after %i lost writes sends %j, so a value somebody else put back is kept', async (etag, lost, writes) => {
+			const engine = engineAt8(mine);
+			await saveAgain(engine.fn, Array.from({ length: lost }, () => mine), etag);
+			expect(engine.writes).toEqual(writes);
+		});
+
+		it('keeps earlier values somebody else put back after a later save', async () => {
+			const engine = engineAt8({ title: 'One' });
+			expect(await saveAgain(engine.fn, [{ title: 'One' }, mine, mine], '"6"')).toMatchObject({ status: 412 });
+			expect(engine.writes).toEqual(['"6"']);
+		});
+
+		it('claims nothing while the entry cannot be read to compare', async () => {
+			const engine = engineAt8(mine, 503);
+			expect(await saveAgain(engine.fn, [mine])).toMatchObject({ status: 400, data: { error: 'Check whether your change was saved, then try again.' } });
+			expect(engine.writes).toEqual(['"7"']);
+		});
+
+		it('says which failure leaves the save unanswered', async () => {
+			const refused = taggedEngine('"7"', () => json({ error: 'no', code: 'forbidden' }, 403));
+			expect((await actions.save(saveAt(refused.fn, '"7"')) as { data: object }).data).not.toHaveProperty('unanswered');
+			const lost = taggedEngine('"7"', () => json({ error: 'down' }, 503));
+			expect(await actions.save(saveAt(lost.fn, '"7"'))).toMatchObject({ data: { unanswered: true } });
+			expect(await actions.publish(saveAt(lost.fn))).toMatchObject({ data: { unanswered: true } });
+			expect(await actions.unpublish(saveAt(lost.fn))).toMatchObject({ data: { unanswered: true } });
+		});
 	});
 });

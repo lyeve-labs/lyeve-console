@@ -33,6 +33,7 @@
 	import { NO_VALUE, formatDateTime } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -209,14 +210,15 @@
 					<!-- A save the license refuses is not offered. The fields stay in
 					     sight, so the reader sees what is set, and the reason is
 					     beside the button. -->
-					<fieldset class="flex min-w-0 flex-col gap-4" disabled={!licensed}>
-						<SegmentedControl label="Protocol" name="kind" bind:value={kind} options={[...DESTINATION_KINDS]} disabled={!licensed} />
+					<div class="flex min-w-0 flex-col gap-4">
+						<SegmentedControl label="Protocol" name="kind" bind:value={kind} options={[...DESTINATION_KINDS]} readonly={!licensed} />
 						<Input
 							id="destination-url"
 							name="url"
 							label="URL"
 							placeholder="https://otlp.example.com/v1/metrics"
 							hint="An http or https address. Credentials go in a header, never in the URL."
+							readonly={!licensed}
 							bind:value={destUrl}
 							required
 						/>
@@ -226,7 +228,7 @@
 								label="Headers"
 								name="headers_mode"
 								bind:value={headersMode}
-								disabled={!licensed}
+								readonly={!licensed}
 								options={[
 									{ value: 'keep', label: 'Keep the stored headers' },
 									{ value: 'replace', label: 'Replace them' },
@@ -252,21 +254,22 @@
 									<div class="flex flex-col gap-3">
 										{#each headers as h (h.id)}
 											<div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" transition:motion.fade|global animate:motion.reorder>
-												<Input id="header-name-{h.id}" name="header_name" label="Header" placeholder="Authorization" bind:value={h.name} />
+												<Input id="header-name-{h.id}" name="header_name" label="Header" placeholder="Authorization" readonly={!licensed} bind:value={h.name} />
 												<PasswordInput
 													id="header-value-{h.id}"
 													name="header_value"
 													label="Value"
 													autocomplete="off"
+													readonly={!licensed}
 													bind:value={h.value}
 												/>
-												<Button variant="ghost" size="sm" aria-label="Remove header {h.name || h.id}" onclick={() => dropHeader(h.id)}>
-													<Trash2 size={ICON.sm} class="text-danger" />
+												<Button variant="ghost" size="sm" aria-label="Remove header {h.name || h.id}" disabled={!licensed} onclick={() => dropHeader(h.id)}>
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</div>
 										{/each}
 										<div>
-											<Button variant="secondary" size="sm" onclick={addHeader}>
+											<Button variant="secondary" size="sm" disabled={!licensed} onclick={addHeader}>
 												<Plus size={ICON.sm} /> Add header
 											</Button>
 										</div>
@@ -292,7 +295,7 @@
 								<span class="text-xs text-muted">{NOT_IN_LICENSE}.</span>
 							{/if}
 						</div>
-					</fieldset>
+					</div>
 				</form>
 				{#if destination}
 					<form method="POST" action="?/removeDestination" class="mt-4 flex flex-col gap-3 border-t border-line pt-4" use:enhance={removeDest}>
@@ -337,7 +340,7 @@
 					description="Set a Pushgateway URL, an OTLP endpoint, a StatsD address or a New Relic key in the plugin's settings and restart the engine."
 				/>
 			{:else}
-				<Table label="Exporters">
+				<Table actions label="Exporters" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Exporter</th>
@@ -346,7 +349,7 @@
 							<th scope="col" class="text-right">Exports</th>
 							<th scope="col" class="text-right">Failures</th>
 							<th scope="col">Last error</th>
-							<th scope="col" class="w-12"><span class="sr-only">Export now</span></th>
+							<th scope="col"><span class="sr-only">Export now</span></th>
 						</tr>
 					</thead>
 					<tbody>

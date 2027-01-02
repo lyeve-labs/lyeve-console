@@ -67,17 +67,15 @@
 			{/if}
 			{#if !data.streamGate}
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-					<Stat size="sm" mono label="Open now" value={formatCount(data.stream?.active_connections)} />
-					<Stat
+					<Stat class="tabular-nums" size="sm" label="Open now" value={formatCount(data.stream?.active_connections)} />
+					<Stat class="tabular-nums"
 						size="sm"
-						mono
 						label="Accepted in {window_(data.stream)}"
 						value={formatCount(data.stream?.total_connections)}
 					/>
-					<Stat size="sm" mono label="Events pushed, whole engine" value={formatCount(data.stream?.events_dispatched)} />
-					<Stat
+					<Stat class="tabular-nums" size="sm" label="Events pushed, whole engine" value={formatCount(data.stream?.events_dispatched)} />
+					<Stat class="tabular-nums"
 						size="sm"
-						mono
 						label="Rejected, whole engine"
 						value={formatCount(data.stream?.connections_rejected)}
 						tone={(data.stream?.connections_rejected ?? 0) > 0 ? 'warn' : undefined}
@@ -101,9 +99,9 @@
 			{/if}
 			{#if !data.socketGate}
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					<Stat size="sm" mono label="Open now" value={formatCount(data.socket?.active_connections)} />
-					<Stat size="sm" mono label="Broadcasts, whole engine" value={formatCount(data.socket?.broadcasts_sent)} />
-					<Stat size="sm" mono label="Reconnections, whole engine" value={formatCount(data.socket?.reconnections)} />
+					<Stat class="tabular-nums" size="sm" label="Open now" value={formatCount(data.socket?.active_connections)} />
+					<Stat class="tabular-nums" size="sm" label="Broadcasts, whole engine" value={formatCount(data.socket?.broadcasts_sent)} />
+					<Stat class="tabular-nums" size="sm" label="Reconnections, whole engine" value={formatCount(data.socket?.reconnections)} />
 				</div>
 				<p class="text-xs text-faint">
 					Open now counts this tenant's sockets. Broadcasts and reconnections cover every tenant on the

@@ -17,7 +17,7 @@ vi.mock('$app/navigation', () => ({
 const kit = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
 vi.mock('@lyeve-labs/ui-kit', () => ({ confirm: kit.confirm }));
 
-import { applyingResult, guardUnsaved, unsavedEdits } from './unsaved.svelte.ts';
+import { applyingResult, guardUnsaved, holdsEdits, unsavedEdits } from './unsaved.svelte.ts';
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 const settled = async () => {
@@ -171,6 +171,15 @@ describe('unsavedEdits', () => {
 	it('reads a typed value as an edit at once', () => {
 		typed('Invoices');
 		expect(edits.dirty).toBe(true);
+	});
+
+	it('says that the page holds edits while the form is open', () => {
+		expect(holdsEdits()).toBe(false);
+		typed('Invoices');
+		expect(holdsEdits()).toBe(true);
+		detach?.();
+		detach = undefined;
+		expect(holdsEdits()).toBe(false);
 	});
 
 	it('reads a value typed and deleted again as clean', () => {

@@ -7,6 +7,11 @@ import {
 	validate,
 	serialize,
 	extractM2MRelations,
+	changeLinks,
+	isBlankRichText,
+	changedLinks,
+	settleLinks,
+	valuesDigest,
 } from './content-form';
 
 // helpers
@@ -104,6 +109,20 @@ describe('buildFromData', () => {
 });
 
 // validate
+
+describe('settleLinks', () => {
+	const tried = { tags: { add: ['t1'], remove: ['t2'] } };
+
+	it('sends each link whose write may have landed as the form holds it now', () => {
+		expect(settleLinks({}, tried, { tags: ['t2'] })).toEqual({ tags: { add: ['t2'], remove: ['t1'] } });
+		expect(settleLinks({}, tried, { tags: ['t1'] })).toEqual({ tags: { add: ['t1'], remove: ['t2'] } });
+	});
+
+	it('keeps the changes made since, and a field nobody tried', () => {
+		const changes = { tags: { add: ['t1', 't3'], remove: ['t2'] }, topics: { add: [], remove: ['p1'] } };
+		expect(settleLinks(changes, tried, { tags: ['t1', 't3'], topics: [] })).toEqual(changes);
+	});
+});
 
 describe('validate', () => {
 	it('returns empty errors when all required fields are filled', () => {
@@ -245,6 +264,36 @@ describe('extractM2MRelations', () => {
 	});
 });
 
+describe('isBlankRichText', () => {
+	it.each(['', '<p></p>', '<p><br></p>', '<p>&nbsp;</p>', '<h2></h2><p> </p>', '<ol><li><p></p></li></ol>', '<pre><code></code></pre>'])(
+		'reads %j as blank',
+		(html) => expect(isBlankRichText(html)).toBe(true),
+	);
+
+	it.each(['<p>a</p>', '<hr>', '<p><img src="/a.png"></p>', '<picture></picture>'])('reads %j as content', (html) =>
+		expect(isBlankRichText(html)).toBe(false),
+	);
+});
+
+describe('changes to many_to_many links', () => {
+	const tags = field({ name: 'tags', field_type: 'relation', relation_type: 'many_to_many' });
+	const topics = field({ name: 'topics', field_type: 'relation', relation_type: 'many_to_many' });
+
+	it('names what each field gained and lost, and no field left as it was', () => {
+		expect(
+			changedLinks([tags, topics], { tags: ['t1', 't2'], topics: ['p1'] }, { tags: ['t2', 't3'], topics: ['p1'] }),
+		).toEqual({ tags: { add: ['t3'], remove: ['t1'] } });
+	});
+
+	it('counts every link of a new entry as added', () => {
+		expect(changedLinks([tags, topics], {}, { tags: ['t1'], topics: [] })).toEqual({ tags: { add: ['t1'], remove: [] } });
+	});
+
+	it('makes a change to links that moved on, and adds none twice', () => {
+		expect(changeLinks(['t1', 't2', 't3'], { add: ['t3', 't4'], remove: ['t1', 'gone'] })).toEqual(['t2', 't3', 't4']);
+	});
+});
+
 // serialize / buildFromData / validate. rich_text & JSON edge cases
 
 describe('serialize - JSON and text edge cases', () => {
@@ -316,6 +365,10 @@ describe('rich_text stored as a document', () => {
 });
 
 describe('validate - rich_text', () => {
+	it.each(['<hr>', '<p></p><img src="/a.png">'])('takes a required value that holds no text, such as %s', (html) => {
+		expect(validate([field({ name: 'intro', field_type: 'rich_text', required: true })], { intro: html })).toEqual({});
+	});
+
 	it('reports an error when rich_text contains only empty markup', () => {
 		const errors = validate(
 			[field({ name: 'body', field_type: 'rich_text', required: true })],
@@ -558,5 +611,77 @@ describe('serialize, a number past what a double holds', () => {
 		const sent = JSON.parse(serialize(fields, { count: '9007199254740993', amount: '12345678901234567.89' }));
 
 		expect(sent).toEqual({ count: '9007199254740993', amount: '12345678901234567.89' });
+	});
+});
+
+describe('valuesDigest', () => {
+	const fields = [
+		{ name: 'title', field_type: 'text' },
+		{ name: 'price', field_type: 'decimal' },
+		{ name: 'intro', field_type: 'rich_text' },
+		{ name: 'starts', field_type: 'datetime' },
+		{ name: 'extra', field_type: 'json' },
+		{ name: 'views', field_type: 'integer' },
+		{ name: 'live', field_type: 'boolean' },
+		{ name: 'author', field_type: 'relation', relation_type: 'belongs_to' },
+	] as SchemaField[];
+	const same = (a: Record<string, unknown>, b: Record<string, unknown>) => valuesDigest(fields, a) === valuesDigest(fields, b);
+
+	// Each pair is what a save sent and what the API then stored.
+	it.each([
+		['a decimal at its scale', { price: '7' }, { price: '7.00' }],
+		['a decimal typed with extra zeros', { price: '007.10' }, { price: '7.10' }],
+		['a decimal typed with a sign', { price: '+3' }, { price: '3.00' }],
+		['a negative zero', { price: '-0' }, { price: '0.00' }],
+		['a link the editor added attributes to', { intro: '<p><a target="_blank" rel="noopener noreferrer nofollow" href="/a">x</a>&nbsp;y</p>' }, { intro: '<p><a href="/a">x</a>\u{A0}y</p>' }],
+		['spaces the editor kept', { intro: '<p>a  b <em>c</em> </p><p> d</p>' }, { intro: '<p>a b <em>c</em></p><p>d</p>' }],
+		['a space on both sides of the end of a mark', { intro: '<p>a <strong>b </strong> c</p>' }, { intro: '<p>a <strong>b </strong>c</p>' }],
+		['empty paragraphs', { intro: '<p>a</p><p></p><p>b</p><p> </p>' }, { intro: '<p>a</p><p>b</p>' }],
+		['rich text that holds a space alone', { intro: '<p> </p>' }, { intro: '' }],
+		['a code language the API does not store', { intro: '<pre><code class="language-js">x</code></pre>' }, { intro: '<pre><code>x</code></pre>' }],
+		['a class on a link', { intro: '<p><a class="btn" href="/a">x</a></p>' }, { intro: '<p><a href="/a">x</a></p>' }],
+		['a time', { starts: '2026-05-01T10:00:00.000Z' }, { starts: '2026-05-01T10:00:00Z' }],
+		['the keys of an object', { extra: { b: 1, a: { d: 1, c: 2 } } }, { extra: { a: { c: 2, d: 1 }, b: 1 } }],
+		['an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740993' }],
+		['a space at the end of a mark that ends the block', { intro: '<p>a <em>b </em></p>' }, { intro: '<p>a <em>b</em></p>' }],
+		['a value left empty', { title: '', live: false, author_id: null }, {}],
+	])('is equal for %s', (_what, sent, stored) => {
+		expect(same(sent, stored)).toBe(true);
+	});
+
+	it.each([
+		['text', { title: 'One' }, { title: 'one' }],
+		['a decimal', { price: '70' }, { price: '7.00' }],
+		['the sign of a decimal', { price: '-7' }, { price: '7' }],
+		['where a link leads', { intro: '<a href="/a">x</a>' }, { intro: '<a href="/b">x</a>' }],
+		['the spaces in a code block', { intro: '<pre><code>a  b</code></pre>' }, { intro: '<pre><code>a b</code></pre>' }],
+		['a space beside a mark', { intro: '<p>a <em>b</em></p>' }, { intro: '<p>a<em>b</em></p>' }],
+		['text that reads like an attribute', { intro: '<p>say rel="a"</p>' }, { intro: '<p>say</p>' }],
+		['the order of a list', { extra: [1, 2] }, { extra: [2, 1] }],
+		['the last digit of an integer past 2^53', { views: '9007199254740993' }, { views: '9007199254740992' }],
+		['the language of a code block', { intro: '<pre><code class="language-go">x</code></pre>' }, { intro: '<pre><code class="language-python">x</code></pre>' }],
+		['a json false', { extra: false }, { extra: null }],
+		['the two times one wall clock names when summer time ends', { starts: '2026-10-25T00:30:00Z' }, { starts: '2026-10-25T01:30:00Z' }],
+		['a switch', { live: true }, { live: false }],
+		['which field holds the value', { title: '7' }, { price: '7' }],
+	])('differs by %s', (_what, sent, stored) => {
+		expect(same(sent, stored)).toBe(false);
+	});
+
+	// The API reads a time without a zone as UTC, and the browser's zone is the reader's.
+	it('reads a time that names no zone as UTC', () => {
+		expect(same({ starts: '2026-05-01T10:00:00' }, { starts: '2026-05-01T10:00:00Z' })).toBe(true);
+	});
+
+	it('stays short for a long entry', () => {
+		expect(valuesDigest(fields, { title: 'x'.repeat(500_000) }).length).toBeLessThan(12);
+	});
+
+	// The server reads the stored text while every other request waits.
+	it.each([[' class="a"'], ['<pre>'], ['<'], ['a <'], [' <b> '], [' '], ['<p> '], ['&nbsp;'], ['<a rel="']])('reads a long text of %j in one pass', (piece) => {
+		const intro = piece.repeat(Math.ceil(900_000 / piece.length));
+		const start = performance.now();
+		valuesDigest(fields, { intro });
+		expect(performance.now() - start).toBeLessThan(2000);
 	});
 });

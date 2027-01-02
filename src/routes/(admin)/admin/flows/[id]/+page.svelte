@@ -59,8 +59,9 @@
 	import { LICENSE_PAGE } from '#lib/api/refusal.ts';
 	import { flowGrants } from '#lib/flow/permissions.ts';
 	import { draftIsLive, writeButtons } from '#lib/flow/publish.ts';
-	import { describeError } from '#lib/flow/problems.ts';
+	import { describeError, maskedProblem } from '#lib/flow/problems.ts';
 	import type { ProblemItem } from '#lib/components/ProblemsMenu.svelte';
+	import { maskedValueOf } from '#lib/api/masked-value.ts';
 	import { FlowRefusal, refusalAware, type ValidationError } from '#lib/api/flows.ts';
 	import { formatDateTime, relativeTime } from '#lib/format.ts';
 	import { focusMode } from '#lib/flow/focus.svelte.ts';
@@ -68,6 +69,7 @@
 	import { RUN_QUESTION, parseTrigger, sampleKey, testFailure, untilOptions } from '#lib/flow/test-run.ts';
 	import { renewingOnce } from '#lib/renew.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -195,6 +197,8 @@
 			// Nodes this instance does not enable are problems on the canvas,
 			// as the save would mark them.
 			if (err instanceof FlowRefusal && err.errors.length > 0) validation = { ok: false, errors: err.errors };
+			const masked = maskedValueOf(err);
+			if (masked) validation = { ok: false, errors: [maskedProblem(masked, JSON.parse(snap) as FlowDefinition)] };
 			// Any other refused validation is not a broken draft. The save reports it.
 		} finally {
 			validating = false;
@@ -215,9 +219,11 @@
 	 * Takes the reader to what an error names: the node is selected, so the
 	 * inspector shows the field it is about, and brought into view. An error
 	 * on the flow itself or its trigger shows the flow settings, which is
-	 * what the inspector holds with nothing selected.
+	 * what the inspector holds with nothing selected. An inspector that was
+	 * folded takes its width from the canvas, so it opens before the canvas
+	 * judges what is in view.
 	 */
-	function focusProblem(err: ValidationError) {
+	async function focusProblem(err: ValidationError) {
 		const onNode = !!err.node_id && err.node_id !== 'trigger' && !!nodeById(definition, err.node_id);
 		selected = onNode ? { kind: 'node', id: err.node_id as string } : null;
 		inspectorOpen = true;
@@ -225,6 +231,7 @@
 			showInspector = true;
 			showPalette = false;
 		}
+		await tick();
 		canvas?.reveal(onNode ? (err.node_id as string) : 'trigger');
 	}
 
@@ -979,7 +986,7 @@
 						{:else if data.runs.value.rows.length === 0}
 							<p class="text-sm text-muted">No runs yet.</p>
 						{:else}
-							<Table hoverable label="Runs">
+							<Table actions hoverable label="Runs" class={RAISE_PINNED_CELL}>
 								<thead>
 									<tr>
 										<th scope="col">Status</th>

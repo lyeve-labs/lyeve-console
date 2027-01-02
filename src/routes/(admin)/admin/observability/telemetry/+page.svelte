@@ -69,6 +69,10 @@
 	<Activity size={ICON.lg} />
 {/snippet}
 
+{#snippet betaBadge()}
+	<Badge tone="violet" size="sm">Beta</Badge>
+{/snippet}
+
 <PageShell
 	title="Telemetry"
 	description={data.superAdmin
@@ -76,6 +80,7 @@
 		: 'Browse the request metrics recorded for this tenant.'}
 	width="wide"
 	back={{ href: '/admin/observability', label: 'Observability' }}
+	badge={beta ? betaBadge : undefined}
 >
 	{#snippet actions()}
 		<RefreshButton />
@@ -83,15 +88,10 @@
 
 	<TelemetryTabs active="metrics" />
 
-	<div class="flex flex-wrap items-center gap-2">
-		{#if beta}
-			<Badge tone="violet" size="sm">Beta</Badge>
-		{/if}
-		<span class="text-xs text-muted">
-			Histograms use the engine's buckets. One exporter set serves the whole engine. The
-			tenant label is the tenant slug.
-		</span>
-	</div>
+	<p class="text-xs text-muted">
+		Histograms use the engine's buckets. One exporter set serves the whole engine. The
+		tenant label is the tenant slug.
+	</p>
 
 	<section class="flex flex-col gap-4" data-testid="telemetry-metrics">
 		<div class="flex flex-wrap items-center gap-2">

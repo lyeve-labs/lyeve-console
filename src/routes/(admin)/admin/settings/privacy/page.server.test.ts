@@ -113,7 +113,7 @@ describe('privacy settings: form erasure save', () => {
 		const result = (await actions.erasure(formEvent({ mode: 'auto' }))) as { status: number; data: { error: string } };
 		expect(result.status).toBe(503);
 		expect(result.data.error).not.toContain('pq');
-		expect(result.data.error).toContain('Could not save');
+		expect(result.data.error).toContain('Check whether your change was saved, then try again.');
 	});
 });
 
@@ -260,6 +260,12 @@ describe('privacy settings: export roles save', () => {
 		expect(engine.put).toHaveBeenCalledWith(ROLES_URL, { roles: ['admin'] });
 	});
 
+	it('names the export and the erasure when a save fails', async () => {
+		engine.put.mockRejectedValue(new ApiError(500, 'boom'));
+		const result = (await actions.roles(formWith([['scope', 'every']]))) as { data: { error: string } };
+		expect(result.data.error).toBe('Check whether your change was saved, then try again.');
+	});
+
 	it('refuses a role name past 64 characters without asking the engine', async () => {
 		const result = (await actions.roles(formWith([['scope', 'chosen'], ['roles', 'r'.repeat(65)]]))) as { status: number };
 		expect(engine.put).not.toHaveBeenCalled();
@@ -274,8 +280,9 @@ describe('privacy settings: export roles save', () => {
 	});
 
 	it('refuses a scope it does not know', async () => {
-		const result = (await actions.roles(formWith([['scope', 'some']]))) as { status: number };
+		const result = (await actions.roles(formWith([['scope', 'some']]))) as { status: number; data: { error: string } };
 		expect(engine.put).not.toHaveBeenCalled();
 		expect(result.status).toBe(400);
+		expect(result.data.error).toBe('Choose who may export or erase.');
 	});
 });

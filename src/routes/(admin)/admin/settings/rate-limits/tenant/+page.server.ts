@@ -139,6 +139,12 @@ export const actions: Actions = {
 			try {
 				await deleteAddressEntry(authedClient(event), id);
 			} catch (err) {
+				if (errorCodeOf(err) === ADDRESS_SELF_LOCKOUT) {
+					return fail(409, {
+						action: 'deleteAddress',
+						error: 'Removing that entry would lock you out. Remove the deny entry that covers your address first.',
+					});
+				}
 				return tagged('deleteAddress', actionFailure(err, 'Could not remove the entry. Try again.'));
 			}
 			return { removedAddress: id };

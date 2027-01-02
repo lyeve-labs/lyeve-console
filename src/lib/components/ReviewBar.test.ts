@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewAssignment, StageSLA } from '#lib/api/review.ts';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const nav = vi.hoisted(() => ({ refreshAll: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => nav);
 
 import ReviewBar from './ReviewBar.svelte';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 
@@ -94,7 +97,7 @@ describe('ReviewBar', () => {
 	});
 
 	it('says when the caller may not read the review at all', () => {
-		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], forbidden: true } });
+		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], gate: { state: 'forbidden' } } });
 		expect(screen.getByText("You cannot see this entry's review")).toBeTruthy();
 		expect(screen.queryByTestId('review-actions')).toBeNull();
 	});
@@ -133,9 +136,19 @@ describe('ReviewBar', () => {
 		expect(screen.queryByRole('form', { name: 'Start a review' })).toBeNull();
 	});
 
-	it('reports a plugin that did not answer', () => {
-		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], unavailable: true } });
-		expect(screen.getByText('Could not load the review')).toBeTruthy();
+	it.each([
+		['an outage', { state: 'unavailable' }, 'The engine is unavailable, so reviews did not load. Try again in a moment.'],
+		['a refusal for the request rate', { state: 'busy' }, 'Too many requests in a short time. Wait a moment, then try again.'],
+		['a failed read', { state: 'error', message: 'Could not load the review.' }, 'Could not load the review.'],
+	] as const)('says what happened after %s, and reads the review again in place', async (_what, gate, said) => {
+		pageServed(true);
+		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [], gate } });
+		expect(screen.getByText(said)).toBeTruthy();
+		expect(screen.queryByText(/not running/)).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		await vi.waitFor(() => expect(nav.refreshAll).toHaveBeenCalledOnce());
+		nav.refreshAll.mockClear();
+		vi.unstubAllGlobals();
 	});
 });
 
@@ -255,5 +268,39 @@ describe('ReviewBar with no definitions to offer', () => {
 	it('says nothing more for a reader who may not start a review', () => {
 		render(ReviewBar, { props: { entryId: 'e1', assignment: null, stages: [] } });
 		expect(screen.queryByText(/could not be read/)).toBeNull();
+	});
+});
+
+// The bar sits in the entry editor's side column on a wide window and spans
+// the page on a narrow one, so its grids follow its own width. A window
+// breakpoint gave a review four columns of about 60px in a 320px column.
+describe('ReviewBar layout', () => {
+	const windowSplit = /(^|\s)(sm|md|lg|xl|2xl):grid-cols-/;
+
+	it('sets the review facts by the width of the bar, never the window', () => {
+		render(ReviewBar, { props: { entryId: 'e1', assignment: assignment(), stages, userId: USER } });
+		const bar = screen.getByTestId('review-bar');
+		expect(bar.classList).toContain('@container');
+		const facts = screen.getByTestId('review-facts');
+		expect(facts.className).not.toMatch(windowSplit);
+		expect(facts.className).toMatch(/@\w+:grid-cols-2/);
+		expect(screen.getByTestId('review-assignee').className).toContain('[overflow-wrap:anywhere]');
+	});
+
+	it('sets the start form by the width of the bar, never the window', () => {
+		render(ReviewBar, {
+			props: {
+				entryId: 'e1',
+				assignment: null,
+				stages: [],
+				userId: USER,
+				definitions: [
+					{ id: 'd1', name: 'Editorial', slug: 'editorial', content_schema: 'article', publish_on_approve: true, created_at: '', updated_at: '' },
+				],
+			},
+		});
+		const grid = screen.getByRole('form', { name: 'Start a review' }).querySelector('.grid') as HTMLElement;
+		expect(grid.className).not.toMatch(windowSplit);
+		expect(grid.className).toMatch(/@\w+:grid-cols-2/);
 	});
 });

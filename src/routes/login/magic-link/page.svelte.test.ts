@@ -28,15 +28,15 @@ describe('Magic link request page', () => {
 		const field = container.querySelector('#tenant') as HTMLInputElement;
 		expect(field.name).toBe('tenant');
 		expect(field.required).toBe(false);
-		expect(container.textContent).toContain('Organization (optional)');
-		expect(container.textContent).toContain("Leave this empty unless your organization's identity provider created your account.");
+		expect(container.textContent).toContain('Tenant (optional)');
+		expect(container.textContent).toContain("Leave this empty unless your tenant's identity provider created your account.");
 	});
 
 	it('asks for no organization when the console is not set to', () => {
 		const { container } = render(MagicLinkPage, { props: { form: null, data: { organization: false, carried: '' } } as never });
 
 		expect(container.querySelector('[name="tenant"]')).toBeNull();
-		expect(container.textContent).not.toContain('Organization (optional)');
+		expect(container.textContent).not.toContain('Tenant (optional)');
 		expect(container.querySelector('a[href="/login"]')).not.toBeNull();
 	});
 
@@ -56,7 +56,7 @@ describe('Magic link request page', () => {
 		expect(field.value).toBe('acme');
 		expect(container.querySelectorAll('[name="tenant"]')).toHaveLength(1);
 		expect(container.querySelector('input[type="hidden"][name="tenant"]')).toBeNull();
-		expect(container.textContent).toContain('The link you followed filled this in. Change or clear it if it is not your organization.');
+		expect(container.textContent).toContain('The link you followed filled this in. Change or clear it if it is not your tenant.');
 		expect(container.querySelector('a[href="/login?tenant=acme"]')).not.toBeNull();
 	});
 

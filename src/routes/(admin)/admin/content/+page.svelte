@@ -35,6 +35,7 @@
 	import { may } from '#lib/utils/content-access.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -62,6 +63,7 @@
 	let filtered = $derived(
 		rows.filter((s: Schema) => matches(s, live.value.trim().toLowerCase())),
 	);
+	const anyCreatable = $derived(filtered.some((s: Schema) => facts(s).creatable));
 
 	/**
 	 * What a row says before the collection is opened.
@@ -280,7 +282,7 @@
 					</p>
 				{/if}
 
-				<Table label="Content types" hoverable cell="truncate">
+				<Table actions={anyCreatable} label="Content types" hoverable cell="truncate" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							{@render sortHeader('name', 'Content type', 'left')}
@@ -289,7 +291,9 @@
 							<th scope="col" class="text-right">Relations</th>
 							{@render sortHeader('updated', 'Last change', 'left')}
 							<th scope="col">Options</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if anyCreatable}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -327,18 +331,20 @@
 										{/each}
 									</div>
 								</td>
-								<td class="text-right">
-									{#if f.creatable}
-										<Button
-											variant="ghost"
-											size="sm"
-											href="/admin/content/{schema.name}/new"
-											aria-label="New entry in {schema.display_name || schema.name}"
-										>
-											<Plus size={ICON.sm} />
-										</Button>
-									{/if}
-								</td>
+								{#if anyCreatable}
+									<td>
+										{#if f.creatable}
+											<Button
+												variant="ghost"
+												size="sm"
+												href="/admin/content/{schema.name}/new"
+												aria-label="New entry in {schema.display_name || schema.name}"
+											>
+												<Plus size={ICON.sm} />
+											</Button>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

@@ -2,7 +2,7 @@ import { authedClient, loadUser } from '#lib/server/authz.ts';
 import type { LayoutServerLoad } from './$types';
 import { getEntitlements, getPluginStatus, type PluginStatusReport } from '@lyeve-labs/client-rest';
 import { NO_ENTITLEMENTS, type LicenseEntitlements } from '#lib/entitlements.ts';
-import { MIGRATIONS_DEPENDENCY, pendingMigrations, type PendingStatement } from '#lib/api/migrate.ts';
+import { MIGRATIONS_DEPENDENCY, pendingMigrations, type PendingMigrations } from '#lib/api/migrate.ts';
 import { getCustomization, NO_CUSTOMIZATION, type Customization } from '#lib/api/customization.ts';
 import { brandOf } from '#lib/brand.ts';
 import { NO_LICENSING, readLicensing } from '#lib/api/license.ts';
@@ -25,7 +25,7 @@ const OPERATOR_ROLES = ['admin', 'super_admin'];
  * count null inside it when the engine did not answer, and null instead of it
  * for a session that could not apply a migration anyway.
  */
-export type MigrationStatus = { pending: number | null; items: PendingStatement[] } | null;
+export type MigrationStatus = PendingMigrations | null;
 
 export const load: LayoutServerLoad = async (event) => {
 	// Only an engine that says the session is over ends it here. One that

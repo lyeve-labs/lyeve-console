@@ -3,6 +3,9 @@ import { fail } from '@sveltejs/kit';
 import { authedClient, loadUser } from '#lib/server/authz.ts';
 import { actionError } from '#lib/server/action-error.ts';
 
+const NEEDS_SECOND_FACTOR =
+	'Signing in to this account needs a second factor, so you cannot get a token with the password alone. Use an account without two-factor authentication, or an API key.';
+
 export const load: PageServerLoad = async (event) => {
 	const user = await loadUser(event);
 	return { user };
@@ -22,7 +25,10 @@ export const actions: Actions = {
 		const password = String(form.get('password') ?? '');
 		if (!email || !password) return fail(400, { tokenError: 'Enter the account email and password.' });
 		try {
-			const r = await authedClient(event).post<{ token: string }>('/api/v1/auth/token', { email, password });
+			const r = await authedClient(event).post<{ token: string } | { mfa_required: true }>('/api/v1/auth/token', { email, password });
+			// The challenge is not completed here: that opens a full session for
+			// the account, and an external app has nobody to enter a code.
+			if ('mfa_required' in r) return fail(400, { tokenError: NEEDS_SECOND_FACTOR });
 			return { token: r.token };
 		} catch (err) {
 			return fail(400, { tokenError: actionError(err, 'Could not create the token. Try again.') });

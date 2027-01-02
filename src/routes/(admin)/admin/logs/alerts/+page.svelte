@@ -32,6 +32,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -144,7 +145,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Volume alert rules">
+				<Table actions={data.superAdmin} label="Volume alert rules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Watches</th>
@@ -152,7 +153,7 @@
 							<th scope="col">Status</th>
 							<th scope="col">Channels</th>
 							{#if data.superAdmin}
-								<th scope="col" class="text-right">Actions</th>
+								<th scope="col">Actions</th>
 							{/if}
 						</tr>
 					</thead>
@@ -168,7 +169,7 @@
 								</td>
 								<td class="text-xs text-muted" data-testid="rule-channels">{channelSummary(rule.channels)}</td>
 								{#if data.superAdmin}
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex items-center justify-end gap-2">
 											<Button variant="ghost" size="sm" aria-label="Edit rule {i + 1}" onclick={() => openEdit(rule)}>
 												<Pencil size={ICON.sm} />
@@ -176,7 +177,7 @@
 											<form method="POST" action="?/delete" use:enhance={deleteRule(rule)}>
 												<input type="hidden" name="key" value={rule.id} />
 												<Button variant="ghost" size="sm" type="submit" aria-label="Delete rule {i + 1}">
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>

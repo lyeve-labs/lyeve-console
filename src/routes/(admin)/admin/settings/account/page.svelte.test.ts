@@ -69,7 +69,7 @@ describe('the account card', () => {
 
 	it('names each role in words, as the account menu does', () => {
 		mount();
-		expect(document.body.textContent).toContain('super admin');
+		expect(document.body.textContent).toContain('Super admin');
 		expect(document.body.textContent).not.toContain('super_admin');
 	});
 });

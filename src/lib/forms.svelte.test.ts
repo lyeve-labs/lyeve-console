@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmitFunction } from '$app/forms';
 import { confirmed, drawerFailure, submitter, tracked } from './forms.svelte';
 
@@ -81,20 +81,59 @@ describe('submitter', () => {
 });
 
 describe('submitter after an outage', () => {
-	async function fail(enhance: SubmitFunction, status: number) {
-		const o = { ...opts('failure'), result: { type: 'failure', status, data: {} } as never };
+	async function fail(enhance: SubmitFunction, status: number, data: Record<string, unknown> = {}) {
+		const o = { ...opts('failure'), result: { type: 'failure', status, data } as never };
 		const after = await enhance({ ...o, cancel: vi.fn(), submitter: null, controller: new AbortController() } as never);
 		await (after as (a: unknown) => Promise<void>)(o);
 	}
 
-	beforeEach(() => nav.refreshAll.mockClear());
+	const served = (answer: () => Promise<unknown>) => vi.stubGlobal('fetch', vi.fn(answer));
+	beforeEach(() => {
+		nav.refreshAll.mockClear();
+		served(async () => ({ ok: true, redirected: false }));
+		vi.stubGlobal('location', { href: 'http://console.test/admin/webhooks' });
+	});
+	afterEach(() => vi.unstubAllGlobals());
 
-	it('reloads the page data after a 5xx when asked, and not after a refusal', async () => {
-		const s = submitter(undefined, { reloadAfterOutage: true });
-		await fail(s.enhance, 422);
+	it('reloads the page data after a failure when asked, and not after one that names a field', async () => {
+		const s = submitter(undefined, { reloadOnFailure: true });
+		await fail(s.enhance, 422, { fields: { name: 'Enter a name.' } });
 		expect(nav.refreshAll).not.toHaveBeenCalled();
 		await fail(s.enhance, 502);
-		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
+		await fail(s.enhance, 400, { error: 'Check whether your change was saved, then try again.' });
+		expect(nav.refreshAll).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		['the engine is still down', async () => ({ ok: false, redirected: false })],
+		['the session ended', async () => ({ ok: true, redirected: true })],
+		['the console does not answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+	])('keeps the page and what was typed when %s', async (_why, answer) => {
+		served(answer);
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(fetch).toHaveBeenCalledWith(location.href, { method: 'HEAD' });
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['the engine is down', { ok: false, redirected: false }],
+		['the session ended', { ok: true, redirected: true }],
+	])('keeps a page drawn in the browser, whose own HEAD answers 200, when %s', async (_why, session) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => (url === '/admin/session-check' ? session : { ok: true, redirected: false })),
+		);
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(nav.refreshAll).not.toHaveBeenCalled();
+	});
+
+	it('leaves a page the reader opened in the meantime alone', async () => {
+		served(async () => {
+			vi.stubGlobal('location', { href: 'http://console.test/admin/flows' });
+			return { ok: true, redirected: false };
+		});
+		await fail(submitter(undefined, { reloadOnFailure: true }).enhance, 400);
+		expect(nav.refreshAll).not.toHaveBeenCalled();
 	});
 
 	it('leaves the page data alone after a 5xx by default', async () => {

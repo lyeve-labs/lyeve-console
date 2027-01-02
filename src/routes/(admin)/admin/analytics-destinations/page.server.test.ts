@@ -131,6 +131,29 @@ describe('saving a destination', () => {
 		expect(engine.post).not.toHaveBeenCalled();
 	});
 
+	// The plugin has a default address for every other type and none for
+	// Plausible, where an empty one drops each event without an error.
+	it('refuses a Plausible destination with no endpoint, and sends the one given', async () => {
+		const fields = { name: 'Site', type: 'plausible', config_site_id: 'example.com', max_attempts: '1', enabled: 'true' };
+		const out = (await actions.save(actionEvent(fields))) as Failure;
+		expect(out.status).toBe(400);
+		expect(out.data.error).toBe('Enter the endpoint.');
+		expect(engine.post).not.toHaveBeenCalled();
+
+		engine.post.mockResolvedValue({ ...PROVIDER, name: 'Site', type: 'plausible' });
+		await actions.save(actionEvent({ ...fields, config_api_url: 'https://plausible.io' }));
+		expect(engine.post.mock.calls[0][1]).toMatchObject({ config: { site_id: 'example.com', api_url: 'https://plausible.io' } });
+	});
+
+	it('refuses an edit that replaces the Plausible settings with no endpoint', async () => {
+		const out = (await actions.save(
+			actionEvent({ id: 'p1', name: 'Site', type: 'plausible', config_site_id: 'example.com', max_attempts: '1', enabled: 'true' }),
+		)) as Failure;
+		expect(out.data.error).toBe('Enter the endpoint.');
+		expect(engine.put).not.toHaveBeenCalled();
+		expect(engine.patch).not.toHaveBeenCalled();
+	});
+
 	it('keeps the stored settings on an edit that names none, and resends the policy as it stands', async () => {
 		engine.put.mockResolvedValue({ ...PROVIDER });
 		await actions.save(actionEvent({ id: 'p1', name: 'Renamed', type: 'ga4', enabled: 'false', max_attempts: '3', backoff_seconds: '30' }));
@@ -200,5 +223,26 @@ describe('deleting a destination', () => {
 		vi.mocked(requireRole).mockImplementationOnce(async (_event, roles) => assertRole({ id: 'u2', roles: ['editor'] } as never, roles));
 		await expect(actions.delete(actionEvent({ id: 'p1' }))).rejects.toMatchObject({ status: 403 });
 		expect(engine.delete).not.toHaveBeenCalled();
+	});
+});
+
+describe('a destination whose save got no answer', () => {
+	const said = async (fields: Record<string, string>) => {
+		engine.post.mockRejectedValue(new TypeError('fetch failed'));
+		engine.put.mockRejectedValue(new TypeError('fetch failed'));
+		return ((await actions.save(actionEvent({ name: 'Hook', enabled: 'true', max_attempts: '1', backoff_seconds: '0', ...fields }))) as Failure).data.error;
+	};
+
+	it.each([
+		['a new webhook', { type: 'webhook', config_url: 'https://hooks.example.com/a' }],
+		['a new secret', { id: 'p1', type: 'webhook', rotate_secret: 'true' }],
+	])('says how to get another signing secret after %s', async (_what, fields) => {
+		expect(await said(fields)).toBe(
+			'Check whether your change was saved, then try again. If it was saved, edit the destination and select Make a new signing secret. The first one cannot be shown again.',
+		);
+	});
+
+	it('says nothing of a secret for an edit that makes none', async () => {
+		expect(await said({ id: 'p1', type: 'webhook' })).toBe('Check whether your change was saved, then try again.');
 	});
 });

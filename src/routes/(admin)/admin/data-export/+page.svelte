@@ -62,6 +62,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { liveText } from '#lib/live-text.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const startEdits = unsavedEdits();
 	const scheduleEdits = unsavedEdits();
@@ -75,6 +76,7 @@
 	const POLL_MS = 2000;
 
 	const running = $derived(data.jobs.filter(active));
+	const withActions = $derived(data.jobs.some((job) => downloadable(job) || active(job)));
 	const runningText = $derived(running.length === 1 ? 'One export is running.' : `${formatCount(running.length)} exports are running.`);
 	const spokenRunning = liveText(() => (running.length > 0 ? runningText : ''));
 	const failed = $derived(data.jobs.filter((j) => j.status === 'failed').length);
@@ -159,7 +161,7 @@
 		setAside = form;
 		startOpen = true;
 	}
-	const start = submitter(() => (startOpen = false));
+	const start = submitter(() => (startOpen = false), { reloadOnFailure: true });
 
 	// Schedule drawer.
 	let scheduleOpen = $state(false);
@@ -188,7 +190,7 @@
 		setAside = form;
 		scheduleOpen = true;
 	}
-	const createSchedule = submitter(() => (scheduleOpen = false));
+	const createSchedule = submitter(() => (scheduleOpen = false), { reloadOnFailure: true });
 
 	function removeSchedule(s: ExportSchedule): SubmitFunction {
 		return confirmed(
@@ -235,11 +237,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Exports" value={formatCount(data.total)} />
-			<Stat size="sm" mono label={paged ? 'Running on this page' : 'Running'} value={formatCount(running.length)} />
-			<Stat
+			<Stat class="tabular-nums" size="sm" label="Exports" value={formatCount(data.total)} />
+			<Stat class="tabular-nums" size="sm" label={paged ? 'Running on this page' : 'Running'} value={formatCount(running.length)} />
+			<Stat class="tabular-nums"
 				size="sm"
-				mono
 				label={paged ? 'Failed on this page' : 'Failed'}
 				value={formatCount(failed)}
 				tone={failed > 0 ? 'danger' : undefined}
@@ -304,7 +305,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Exports">
+					<Table actions={withActions} label="Exports" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Name</th>
@@ -312,7 +313,9 @@
 								<th scope="col">Status</th>
 								<th scope="col">Entries</th>
 								<th scope="col">Size</th>
-								<th scope="col" class="text-right">Actions</th>
+								{#if withActions}
+									<th scope="col">Actions</th>
+								{/if}
 							</tr>
 						</thead>
 						<tbody>
@@ -364,28 +367,30 @@
 									<td data-cell="nowrap" class="text-xs"
 										>{job.file_size > 0 ? formatBytes(job.file_size, 'GB') : NO_VALUE}</td
 									>
-									<td>
-										<div class="flex items-center justify-end gap-2">
-											{#if downloadable(job)}
-												<Button
-													variant="ghost"
-													size="sm"
-													href={downloadHref(job.id)}
-													aria-label="Download {job.name}"
-												>
-													<Download size={ICON.sm} />
-												</Button>
-											{/if}
-											{#if active(job)}
-												<form method="post" action="?/cancel" use:enhance={cancel.enhance}>
-													<input type="hidden" name="id" value={job.id} />
-													<Button variant="ghost" size="sm" type="submit" loading={cancel.pending} aria-label="Cancel {job.name}">
-														<X size={ICON.sm} />
+									{#if withActions}
+										<td>
+											<div class="flex items-center justify-end gap-2">
+												{#if downloadable(job)}
+													<Button
+														variant="ghost"
+														size="sm"
+														href={downloadHref(job.id)}
+														aria-label="Download {job.name}"
+													>
+														<Download size={ICON.sm} />
 													</Button>
-												</form>
-											{/if}
-										</div>
-									</td>
+												{/if}
+												{#if active(job)}
+													<form method="post" action="?/cancel" use:enhance={cancel.enhance}>
+														<input type="hidden" name="id" value={job.id} />
+														<Button variant="ghost" size="sm" type="submit" loading={cancel.pending} aria-label="Cancel {job.name}">
+															<X size={ICON.sm} />
+														</Button>
+													</form>
+												{/if}
+											</div>
+										</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>
@@ -435,7 +440,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Schedules">
+				<Table actions label="Schedules" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Name</th>
@@ -444,7 +449,7 @@
 							<th scope="col">State</th>
 							<th scope="col">Last run</th>
 							<th scope="col">Next run</th>
-							<th scope="col" class="text-right">Actions</th>
+							<th scope="col">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -492,7 +497,7 @@
 										<form method="post" action="?/deleteSchedule" use:enhance={removeSchedule(schedule)}>
 											<input type="hidden" name="id" value={schedule.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {schedule.name}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>

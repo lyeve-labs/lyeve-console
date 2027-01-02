@@ -24,10 +24,9 @@
 	} from '@lyeve-labs/ui-kit';
 	import type { SubmitFunction } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
-	import { applyAction } from '$app/forms';
 	import { enhance } from '#lib/enhance.ts';
 	import { CONFIRM_FIELD, CONFIRMED } from '#lib/confirmation.ts';
-	import { goto, refreshAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Ban from '@lucide/svelte/icons/ban';
 	import KeySquare from '@lucide/svelte/icons/key-square';
@@ -38,13 +37,14 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
 	import TokenExpiryField from '#lib/components/admin-tokens/TokenExpiryField.svelte';
-	import { tracked } from '#lib/forms.svelte.ts';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { formatCount, formatDate, formatDateTime, plural, relativeTime } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { filterHref } from '#lib/back.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const createEdits = unsavedEdits();
 	const rotateEdits = unsavedEdits();
@@ -114,6 +114,11 @@
 	let issued = $state<Issued | null>(null);
 	let oldTokenUntil = $state('');
 
+	/** Reads the list again after a failure that names no field, because the change may have landed. */
+	async function showWhatLanded(f: Failure | null) {
+		if (f && Object.keys(f.fields).length === 0) await reloadIfServed();
+	}
+
 	/**
 	 * A create or a rotate. The success path takes the token out of the result
 	 * and reloads the list without applying the result, so the token never
@@ -121,22 +126,23 @@
 	 */
 	function issue(close: () => void): SubmitFunction {
 		return () =>
-			async ({ result }) => {
+			async ({ result, update }) => {
 				secret = '';
 				if (result.type === 'success' && result.data && 'issued' in result.data) {
 					issued = result.data.issued as Issued;
 					failure = null;
 					close();
-					await refreshAll();
+					await reloadIfServed();
 					return;
 				}
 				if (result.type === 'failure') {
 					const f = asFailure(result.data);
 					if (f?.needsMfa) mfa = true;
 					failure = f;
+					await showWhatLanded(f);
 					return;
 				}
-				await applyAction(result);
+				await update();
 			};
 	}
 
@@ -201,18 +207,19 @@
 				return;
 			}
 			formData.set(CONFIRM_FIELD, CONFIRMED);
-			return async ({ result }) => {
+			return async ({ result, update }) => {
 				if (result.type === 'success') {
 					failure = null;
 					toast.success(`Revoked ${t.name}`);
-					await refreshAll();
+					await reloadIfServed();
 					return;
 				}
 				if (result.type === 'failure') {
 					failure = asFailure(result.data);
+					await showWhatLanded(failure);
 					return;
 				}
-				await applyAction(result);
+				await update();
 			};
 		};
 	}
@@ -312,7 +319,7 @@
 			{/snippet}
 		</EmptyState>
 		{:else}
-			<Table label="Admin tokens">
+			<Table actions label="Admin tokens" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name and prefix</th>
@@ -322,7 +329,7 @@
 						<th scope="col">Expires</th>
 						<th scope="col">Last used</th>
 						<th scope="col">Status</th>
-						<th scope="col" class="text-right">Actions</th>
+						<th scope="col">Actions</th>
 					</tr>
 				</thead>
 				<tbody>

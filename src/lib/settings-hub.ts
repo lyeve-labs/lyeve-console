@@ -135,7 +135,7 @@ export function settingsHub(tree: NavTree, personal: PersonalPages): HubGroup[] 
 		entries: [
 			{ id: 'account', label: 'Account and appearance', href: '/admin/settings/account', icon: UserRound, description: 'See your email and roles, and choose your color scheme.' },
 			...(personal.twoFactor
-				? [{ id: 'mfa', label: 'Two-factor authentication', href: '/admin/settings/mfa', icon: ShieldCheck, description: 'Add a second sign-in step with an authenticator app, and manage your recovery codes.' }]
+				? [{ id: 'mfa', label: 'Two-factor authentication', href: '/admin/settings/mfa', icon: ShieldCheck, description: 'Add a second sign-in step with an authenticator app.' }]
 				: []),
 			...(personal.trustedDevices
 				? [{ id: 'devices', label: 'Trusted devices', href: '/admin/settings/devices', icon: MonitorSmartphone, description: 'Trust the devices you sign in from to lower their sign-in risk score, and forget any you no longer use.' }]

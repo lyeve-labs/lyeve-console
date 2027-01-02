@@ -30,6 +30,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import GateNotice from '#lib/components/GateNotice.svelte';
+	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import type { ConfirmFailure } from '#lib/api/step-up.ts';
 	import {
 		certTone,
 		expiryLabel,
@@ -43,6 +45,7 @@
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -52,7 +55,7 @@
 	const unsaved = guardUnsaved();
 
 	// The drawer shows a failed save, and the rest show above the list.
-	type Failure = { error?: string; action?: string } | null;
+	type Failure = Partial<ConfirmFailure> | null;
 	const failure = drawerFailure(() => form as Failure, ['create', 'update']);
 
 	// An admin may read the providers. Every write is the super admin's, so an
@@ -88,6 +91,7 @@
 	let signAuthnRequests = $state(true);
 	let encryptAssertions = $state(false);
 	let enabled = $state(true);
+	let secret = $state('');
 
 	const EMAIL_NAME_ID = 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress';
 
@@ -140,6 +144,7 @@
 		enabled = true;
 		templateKey = '';
 		certHint = '';
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -162,6 +167,7 @@
 		signAuthnRequests = p.sign_authn_requests;
 		encryptAssertions = p.encrypt_assertions;
 		enabled = p.enabled;
+		secret = '';
 		failure.opened();
 		open = true;
 	}
@@ -171,7 +177,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
@@ -233,11 +239,10 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Providers" value={formatCount(data.providers.length)} />
-			<Stat size="sm" mono label="Enabled" value={formatCount(enabledCount)} />
+			<Stat size="sm" label="Providers" value={formatCount(data.providers.length)} />
+			<Stat size="sm" label="Enabled" value={formatCount(enabledCount)} />
 			<Stat
 				size="sm"
-				mono
 				label="Certificates to renew"
 				value={needingAttention}
 				tone={needingAttention > 0 ? 'warn' : 'neutral'}
@@ -319,14 +324,16 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Providers">
+				<Table actions={canWrite} label="Providers" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Provider</th>
 							<th scope="col">Identity provider</th>
 							<th scope="col">Our certificate</th>
 							<th scope="col">Their certificate</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -362,8 +369,8 @@
 									</Badge>
 									<div class="text-xs text-faint">{expiryLabel(p.idp_cert_expires_at)}</div>
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											{#if !p.sp_cert_next}
 												{@const prepare = tracked(() => {})}
@@ -397,12 +404,12 @@
 													type="submit"
 													aria-label="Delete {p.name}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -499,7 +506,7 @@
 				id="saml-attributes"
 				name="attributes_mapping"
 				label="Attribute mapping"
-				hint="One per line, as claim=field. A line with no equals sign is ignored."
+				hint="One field=claim pair per line, such as email=mail when your provider sends the address as mail. A line with no equals sign is ignored."
 				rows={4}
 				bind:value={attributes}
 			/>
@@ -565,6 +572,15 @@
 					bind:checked={enabled}
 				/>
 			</div>
+			{#if failure.drawer?.step}
+				<StepUpField
+					id="saml-step"
+					mfa={failure.drawer.step === 'mfa_code'}
+					passwordName="current_password"
+					bind:value={secret}
+					error={failure.drawer.fields?.step_up}
+				/>
+			{/if}
 		</div>
 	</form>
 	{#snippet footer()}

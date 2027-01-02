@@ -49,6 +49,18 @@ describe('NodePalette', () => {
 		expect(row.className).not.toContain('border');
 	});
 
+	it('gives the name the whole row and sets the type on the line under it', () => {
+		const { container } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
+		const row = container.querySelector('[data-node-type="data.join"]') as HTMLElement;
+		const name = row.querySelector('[data-testid="node-name"]') as HTMLElement;
+		const type = row.querySelector('[data-testid="node-type"]') as HTMLElement;
+		expect(name.textContent).toBe('Join');
+		expect(name.classList).not.toContain('truncate');
+		expect(type.textContent).toBe('data.join');
+		expect(name.parentElement).toBe(type.parentElement);
+		expect(name.parentElement?.classList).toContain('flex-col');
+	});
+
 	it('starts with the search and no heading above it', () => {
 		const { getByTestId } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
 		const top = getByTestId('node-palette').firstElementChild as HTMLElement;
@@ -59,9 +71,9 @@ describe('NodePalette', () => {
 	it('lists contributed types in one section per plugin after the built-ins, marked as a plugin', () => {
 		const { getByTestId, getByRole } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
 		const palette = getByTestId('node-palette');
-		const sections = [...palette.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
-		expect(sections).toEqual(['Data', 'Transform', 'Control', 'Output', 'Email plugin']);
-		const section = palette.querySelector('section[data-plugin="email"]') as HTMLElement;
+		const sections = [...palette.querySelectorAll<HTMLElement>('[data-category]')].map((s) => s.dataset.category);
+		expect(sections).toEqual(['data', 'transform', 'control', 'output', 'email']);
+		const section = palette.querySelector('[data-plugin="email"]') as HTMLElement;
 		expect(section.querySelectorAll('[data-node-type]')).toHaveLength(2);
 		expect(section.querySelector('[data-node-type="email.render"]')).toBeTruthy();
 		const heading = getByRole('button', { name: /^Email plugin/ });
@@ -75,8 +87,13 @@ describe('NodePalette', () => {
 
 	it('shows no plugin section when nothing is contributed', () => {
 		const { getByTestId } = render(NodePalette, { props: { catalog: builtinCatalog, onadd: vi.fn() } });
-		const sections = [...getByTestId('node-palette').querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
-		expect(sections).toEqual(['Data', 'Transform', 'Control', 'Output']);
+		const sections = [...getByTestId('node-palette').querySelectorAll<HTMLElement>('[data-category]')].map((s) => s.dataset.category);
+		expect(sections).toEqual(['data', 'transform', 'control', 'output']);
+	});
+
+	it('names each section once, so no two regions share a plugin name', () => {
+		const { getAllByRole } = render(NodePalette, { props: { catalog: fixtureCatalog, onadd: vi.fn() } });
+		expect(getAllByRole('region', { name: 'Email plugin' })).toHaveLength(1);
 	});
 
 	it('finds a contributed type by its label, its type and its plugin name', async () => {

@@ -17,6 +17,16 @@ describe('API access token action', () => {
 		expect(headers['X-CSRF-Token']).toBe('c');
 	});
 
+	it('says a second factor is needed when the engine answers with a challenge', async () => {
+		const { ev } = event(200, { mfa_required: true, challenge_token: 'ch', mfa_methods: ['totp'] }, { email: 'a@b.c', password: 'pw' });
+		const r = (await actions.token(ev)) as { status: number; data: Record<string, string> };
+		expect(r.status).toBe(400);
+		expect(r.data).toEqual({
+			tokenError:
+				'Signing in to this account needs a second factor, so you cannot get a token with the password alone. Use an account without two-factor authentication, or an API key.',
+		});
+	});
+
 	it('asks for both fields before calling the engine', async () => {
 		const { ev, fetch } = event(200, {}, { email: 'a@b.c' });
 		const r = (await actions.token(ev)) as { status: number };
@@ -28,7 +38,7 @@ describe('API access token action', () => {
 		const refused = event(401, { error: 'invalid credentials', code: 'unauthorized' }, { email: 'a@b.c', password: 'x' });
 		expect(((await actions.token(refused.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('invalid credentials');
 		const broken = event(500, { error: 'pq: boom' }, { email: 'a@b.c', password: 'x' });
-		expect(((await actions.token(broken.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('Could not create the token. Try again.');
+		expect(((await actions.token(broken.ev)) as { data: { tokenError: string } }).data.tokenError).toBe('Check whether your change was saved, then try again.');
 	});
 
 	it.each([
@@ -39,6 +49,6 @@ describe('API access token action', () => {
 		fetch.mockImplementation(async () => answer());
 		const r = (await actions.token(ev)) as { status: number; data: { tokenError: string } };
 		expect(r.status).toBe(400);
-		expect(r.data.tokenError).toBe('Could not create the token. Try again.');
+		expect(r.data.tokenError).toBe('Check whether your change was saved, then try again.');
 	});
 });

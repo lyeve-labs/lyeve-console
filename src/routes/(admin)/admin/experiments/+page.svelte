@@ -42,6 +42,7 @@
 	import { listQuery } from '#lib/back.ts';
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -126,7 +127,7 @@
 		const subject = name;
 		const verb = editing ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
@@ -244,7 +245,7 @@
 				{plural(running, 'experiment is', 'experiments are')} running and splitting traffic now.
 			</p>
 
-			<Table label="Experiments">
+			<Table actions label="Experiments" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Experiment</th>
@@ -274,7 +275,7 @@
 							<td data-cell="nowrap" class="text-xs text-faint">
 								{formatDateTime(e.created_at)}
 							</td>
-							<td data-cell="nowrap">
+							<td>
 								<div class="flex items-center justify-end gap-1">
 									<!-- Only the moves the engine accepts from this status. A
 									     button that can only answer 409 is worse than no
@@ -314,7 +315,7 @@
 											type="submit"
 											aria-label="Delete {e.name}"
 										>
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>

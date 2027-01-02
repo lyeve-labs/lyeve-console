@@ -66,7 +66,7 @@ describe('the sign-in page after a session ended', () => {
 	it('is told so by the address the session sent it to', async () => {
 		const fetch = vi.fn(async () => json([])) as unknown as typeof globalThis.fetch;
 		const url = new URL('https://admin.example.com/login?ended=1');
-		const out = (await load({ fetch, cookies: mockCookies(), url } as never)) as { ended: boolean };
+		const out = (await load({ depends: () => {}, fetch, cookies: mockCookies(), url } as never)) as { ended: boolean };
 		expect(out.ended).toBe(true);
 	});
 });

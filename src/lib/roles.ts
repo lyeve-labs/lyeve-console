@@ -8,8 +8,6 @@
  * validates no list on the way in, so a role is whatever string is sent and
  * only this file keeps the two pickers offering the same four.
  */
-import type { StatusTone } from '@lyeve-labs/ui-kit';
-
 /**
  * Least privileged first. The order is a privilege ladder rather than an
  * accident of who wrote the list, and it puts the safe choice where a reader
@@ -18,6 +16,13 @@ import type { StatusTone } from '@lyeve-labs/ui-kit';
 export const ROLES = ['viewer', 'editor', 'admin', 'super_admin'] as const;
 
 export type Role = (typeof ROLES)[number];
+
+/**
+ * The role of a person who signs in to one of the tenant's sites. The engine
+ * gives it when they join, no picker offers it, and an account that holds any
+ * other role is no member.
+ */
+export const MEMBER_ROLE = 'site_member';
 
 /** A role as a sentence names it: "a super admin", "an editor". */
 function roleInWords(role: string): string {
@@ -34,12 +39,6 @@ export function rolesInWords(roles: readonly string[]): string {
 	const named = [...roles].sort((a, b) => rank(a) - rank(b)).map(roleInWords);
 	return named.length < 2 ? (named[0] ?? '') : `${named.slice(0, -1).join(', ')} or ${named[named.length - 1]}`;
 }
-
-/** The same four as picker options. The value is the role the engine stores. */
-export const ROLE_OPTIONS: { value: string; label: string }[] = ROLES.map((role) => ({
-	value: role,
-	label: role,
-}));
 
 /**
  * What an account holding each built-in role can do, as the user form says it.
@@ -63,6 +62,21 @@ const ACCOUNT_ROLES: Record<Role, { label: string; description: string }> = {
 };
 
 /**
+ * A role as a badge or a picker names it: "Super admin" for the stored
+ * `super_admin`, and a custom role under its own name.
+ */
+export function roleName(role: string): string {
+	if (role === MEMBER_ROLE) return 'Site member';
+	return (ROLES as readonly string[]).includes(role) ? ACCOUNT_ROLES[role as Role].label : role;
+}
+
+/** The same four as picker options. The value is the role the engine stores. */
+export const ROLE_OPTIONS: { value: string; label: string }[] = ROLES.map((role) => ({
+	value: role,
+	label: roleName(role),
+}));
+
+/**
  * The roles the user form offers: the built-in four, then each custom role
  * once, sorted, under its own name.
  */
@@ -76,22 +90,8 @@ export function accountRoleOptions(custom: readonly string[]): { value: string; 
 	return [...builtIn, ...extra];
 }
 
-/** The roles a set of permission rules names beyond the built-in four, once each, sorted. */
+/** The roles a set of permission rules names beyond the built-in four and the site member role, once each, sorted. */
 export function customRolesOf(rules: readonly { role?: unknown }[]): string[] {
 	const named = rules.map((rule) => (typeof rule.role === 'string' ? rule.role.trim() : ''));
-	return [...new Set(named.filter((role) => role && !(ROLES as readonly string[]).includes(role)))].sort();
-}
-
-/**
- * Badge tone for a role.
- *
- * One function for both pages, so a role reads the same on each. An unknown
- * role stays neutral rather than reading as a granted capability. A role is
- * a privilege, not a decoration, so it never takes the violet accent.
- */
-export function roleTone(role: string): StatusTone {
-	if (role === 'super_admin') return 'danger';
-	if (role === 'admin') return 'warn';
-	if (role === 'editor') return 'brand';
-	return 'neutral';
+	return [...new Set(named.filter((role) => role && role !== MEMBER_ROLE && !(ROLES as readonly string[]).includes(role)))].sort();
 }

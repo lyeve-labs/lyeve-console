@@ -155,10 +155,17 @@ describe('mfa verify and disable', () => {
 		expect(calls[0].body).toEqual({ code: '123456' });
 	});
 
+	it('says how to get backup codes when the answer that held them was lost', async () => {
+		const { ev } = event({ '/api/admin/mfa/totp/verify': { status: 502, body: {} } }, { code: '123456', uri: 'otpauth://x', secret: 'ABC' });
+		expect(await actions.verify(ev)).toMatchObject({
+			data: { step: 'confirming', error: 'Reload the page to see whether two-factor authentication is on. If it is, turn it off and set it up again to get backup codes.' },
+		});
+	});
+
 	it('never shows a server failure body', async () => {
 		const { ev } = event({ '/api/admin/mfa/totp/disable': { status: 500, body: { error: 'pq: relation missing' } } }, { code: '123456' });
 		const r = (await actions.disable(ev)) as { data: Record<string, unknown> };
-		expect(r.data.error).toBe('Could not turn off two-factor authentication. Try again.');
+		expect(r.data.error).toBe('Check whether two-factor authentication is off, then try again.');
 	});
 });
 

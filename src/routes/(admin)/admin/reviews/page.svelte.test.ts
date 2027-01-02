@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import ReviewsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -71,8 +72,8 @@ function data(overrides: Record<string, unknown> = {}): PageData {
 describe('reviews page', () => {
 	it('opens on the Assignments tab under the Beta badge', () => {
 		render(ReviewsPage, { props: { data: data() } });
-		expect(screen.getByText('Beta')).toBeTruthy();
-		expect(screen.getByRole('tab', { name: 'Assignments' }).getAttribute('aria-selected')).toBe('true');
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
+		expect(screen.getByRole('link', { name: 'Assignments' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it('lists an assignment with its stage, status, overdue due date and a link to the entry', () => {
@@ -145,7 +146,7 @@ describe('reviews page', () => {
 
 	it('hides the definitions from a reviewer who is not an operator', () => {
 		render(ReviewsPage, { props: { data: data({ operator: false, definitions: [] }) } });
-		expect(screen.queryByRole('tab', { name: 'Definitions' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Definitions' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /New definition/ })).toBeNull();
 		expect(screen.getByTestId('assignment-row')).toBeTruthy();
 	});
@@ -187,5 +188,19 @@ describe('reviews page', () => {
 	it('says when the rules refuse the assignment list', () => {
 		render(ReviewsPage, { props: { data: data({ assignments: { ok: false, gate: { state: 'forbidden' } } }) } });
 		expect(screen.getByText('You cannot see reviews')).toBeTruthy();
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(ReviewsPage, { props: { data: data() } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(ReviewsPage, { props: { data: data({ assignments: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }) } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

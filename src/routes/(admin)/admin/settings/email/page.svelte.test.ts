@@ -121,6 +121,7 @@ describe('email providers page', () => {
 		expect(container.textContent).toContain('so email providers did not load');
 		expect(queryByText('No providers yet')).toBeNull();
 		expect(queryByText('New provider')).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('tells a role the plugin refuses that it cannot open the providers', () => {
@@ -131,7 +132,7 @@ describe('email providers page', () => {
 
 	it('lists transport, endpoint and the webhook path per row and never a key', () => {
 		const { container } = setup();
-		expect(container.textContent).toContain('Beta');
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = [...container.querySelectorAll('tbody tr')];
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('SMTP');
@@ -251,6 +252,12 @@ describe('email providers page', () => {
 		expect(drawerText(container)).not.toContain(failed);
 	});
 
+	it('names the file that holds a mail setting, and the tag that opens it', () => {
+		const pass = { key: 'SMTP_PASS', source: 'file', origin: '/etc/lyeve.yaml:3', editable: false, secret: true, pinned_by: 'file' };
+		const { container } = setup([smtp], { mail: { ok: true, value: [pass] } });
+		expect(container.textContent).toContain('Set in /etc/lyeve.yaml:3. Tag the value !overridable there to edit it here.');
+	});
+
 	it('keeps a mail setting failure out of the provider drawer', async () => {
 		const { getAllByText, container } = setup([smtp], {}, { key: 'SMTP_HOST', error: 'This setting cannot be changed here.' });
 		await fireEvent.click(getAllByText('New provider')[0]);
@@ -287,7 +294,13 @@ describe('email page fallback transport', () => {
 		expect(text).toContain('Set up how this engine sends mail.');
 		expect(text).toContain('The healthy provider with the lowest priority number sends first');
 		expect(text).toContain('used when the pool is empty or every provider in it fails');
-		expect(text).toContain('takes effect at the next engine restart');
+		expect(text).toContain('A change applies to the next message.');
+		expect(text).not.toContain('restart');
+	});
+
+	it('confirms a saved setting for the next message', () => {
+		const { getByTestId } = setup([smtp], { mail: { ok: true, value: mail } }, { key: 'SMTP_HOST', success: true });
+		expect(getByTestId('setting-saved-SMTP_HOST').textContent).toBe('Saved. It applies to the next message.');
 	});
 
 	it('says the transport could not be read rather than leaving it out', () => {

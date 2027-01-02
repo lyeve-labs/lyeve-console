@@ -42,6 +42,7 @@
 	import { formatDateTime, plural } from '#lib/format.ts';
 	import type { ActionData, PageData } from './$types';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const policyEdits = unsavedEdits();
 	const holdEdits = unsavedEdits();
@@ -137,7 +138,7 @@
 
 	const savePolicy: SubmitFunction = () => {
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingPolicy = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingPolicy = false;
 			await update();
 			if (result.type === 'success') toast.success('Policy created');
 		};
@@ -146,7 +147,7 @@
 	const saveHold: SubmitFunction = () => {
 		const subject = holdName;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addingHold = false;
+			if (result.type !== 'failure' && result.type !== 'error') addingHold = false;
 			await update();
 			if (result.type === 'success') toast.success(`Hold ${subject} created`);
 		};
@@ -155,7 +156,7 @@
 	function removePolicy(p: RetentionPolicy): SubmitFunction {
 		return confirmed(
 			`Delete the policy covering ${policyScope(p)}?`,
-			'Entries it covered are no longer deleted, and the audit log grows until another policy covers them.',
+			'Entries that no other policy covers are no longer deleted, so the audit log grows. Entries that another policy covers are still deleted.',
 			{ confirmLabel: 'Delete', success: 'Policy deleted' },
 		);
 	}
@@ -265,13 +266,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Policies">
+				<Table actions={canWrite} label="Policies" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Covers</th>
 							<th scope="col">Kept for</th>
 							<th scope="col">Then</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -294,8 +297,8 @@
 									     between a policy and a data loss incident. -->
 									<Badge tone={archivalTone(p)}>{archivalLabel(p)}</Badge>
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td>
 										<div class="flex justify-end">
 											<Button
 												variant="ghost"
@@ -313,12 +316,12 @@
 													type="submit"
 													aria-label="Delete the policy covering {policyScope(p)}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -351,13 +354,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Legal holds">
+				<Table actions={canWrite} label="Legal holds" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Hold</th>
 							<th scope="col">Protects</th>
 							<th scope="col">Raised</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -382,8 +387,8 @@
 										<div>by {h.created_by}</div>
 									{/if}
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td>
 										<div class="flex justify-end">
 											<form method="POST" action="?/releaseHold" use:enhance={release(h)}>
 												<input type="hidden" name="id" value={h.id} />
@@ -397,8 +402,8 @@
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -423,7 +428,7 @@
 				id="ret-event"
 				name="event_type"
 				label="Event type"
-				hint="Leave empty to cover every event this policy does not already name."
+				hint="Leave empty to cover every event, including events another policy keeps for longer."
 				bind:value={eventType}
 			/>
 			<Input

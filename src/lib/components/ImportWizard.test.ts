@@ -220,6 +220,31 @@ describe('a wizard request that the engine did not answer in its own words', () 
 		expect(document.body.textContent).not.toContain('network error');
 	});
 
+	it('says the same when a proxy answers the start with a page of its own', async () => {
+		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				if (url.endsWith('/preview')) {
+					return json({ source_format: 'csv', source_name: 'orders.csv', columns: ['placed_at'], rows: [], total_rows: 1, errors: [], export: false, schemas: {} });
+				}
+				if (url.endsWith('/validate')) return json({ total_rows: 1, valid_rows: 1, error_rows: 0, errors: [] });
+				return new Response('<html>Bad Gateway</html>', { status: 502 });
+			}),
+		);
+		render(ImportWizard, { props: { open: true, schemas, onstarted: vi.fn() } });
+		await fireEvent.click(screen.getByRole('radio', { name: 'From a web address' }));
+		await fireEvent.input(document.getElementById('import-url') as HTMLInputElement, {
+			target: { value: 'https://example.com/orders.csv' },
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Read the file' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Dry run' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Import 1 row' }));
+		await waitFor(() => expect(document.body.textContent).toContain('Could not confirm whether the import started. Check the entries before you try again.'));
+		expect(document.body.textContent).not.toContain('Nothing was imported');
+		expect(document.body.textContent).not.toContain('Bad Gateway');
+	});
+
 	it('reads out a dry run that every row passes', async () => {
 		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 		vi.stubGlobal(
@@ -264,11 +289,11 @@ describe('a wizard request that the engine did not answer in its own words', () 
 
 	it('keeps the engine words of a 5xx and a code-less 4xx off the screen', async () => {
 		await readWith(async () => new Response(JSON.stringify({ error: 'pq: relation "sys_jobs" does not exist', code: 'internal' }), { status: 500, headers: { 'content-type': 'application/json' } }));
-		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Try again.'));
+		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Nothing was imported. Try again.'));
 		expect(document.body.textContent).not.toContain('pq:');
 		cleanup();
 		await readWith(async () => new Response(JSON.stringify({ error: 'Request Entity Too Large' }), { status: 413, headers: { 'content-type': 'application/json' } }));
-		await waitFor(() => expect(document.body.textContent).toContain('Could not complete the request. Try again.'));
+		await waitFor(() => expect(document.body.textContent).toContain('The file is larger than the 50 MB an import takes.'));
 		expect(document.body.textContent).not.toContain('Request Entity Too Large');
 	});
 
@@ -279,5 +304,145 @@ describe('a wizard request that the engine did not answer in its own words', () 
 		expect(nav.goto).not.toHaveBeenCalled();
 		expect(document.body.textContent).not.toContain('unauthorized');
 		expect((document.getElementById('import-url') as HTMLInputElement).value).toBe('https://example.com/orders.csv');
+	});
+});
+
+// An engine that sends dry_run_counts says how many rows the import would
+// skip. An older one sends none, so the check says that it cannot tell them
+// from the rows it would import.
+describe('the check of a create-only import', () => {
+	const orders = {
+		id: 't2',
+		name: 'Orders by date',
+		content_type: 'order',
+		mode: 'create' as const,
+		upsert_key: 'placed_at',
+		field_mappings: [{ source_field: 'placed_at', target_field: 'placed_at' }],
+		created_at: '2026-10-01T00:00:00Z',
+		updated_at: '2026-10-01T00:00:00Z',
+	};
+
+	async function check(over: Record<string, unknown>, result: Record<string, unknown>): Promise<string> {
+		const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) =>
+				url.endsWith('/preview')
+					? json({ source_format: 'csv', source_name: 'orders.csv', columns: ['placed_at'], rows: [], total_rows: 2, errors: [], export: false, schemas: {} })
+					: json({ total_rows: 2, valid_rows: 2, error_rows: 0, errors: [], ...result }),
+			),
+		);
+		const chosen = { ...orders, ...over };
+		render(ImportWizard, { props: { open: true, schemas, templates: [chosen], onstarted: vi.fn() } });
+		await fireEvent.click(document.getElementById('import-template') as HTMLElement);
+		await fireEvent.click(screen.getByRole('option', { name: 'Orders by date (order)' }));
+		await fireEvent.click(screen.getByRole('radio', { name: 'From a web address' }));
+		await fireEvent.input(document.getElementById('import-url') as HTMLInputElement, {
+			target: { value: 'https://example.com/orders.csv' },
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Read the file' }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Dry run' }));
+		await screen.findByText('Rows in the file');
+		return (document.body.textContent ?? '').replace(/\s+/g, ' ');
+	}
+
+	it('says a row that matches an entry is skipped when the import has a key', async () => {
+		expect(await check({}, {})).toContain('Would import or skip');
+		// The notice draws its words after the region that reads them out.
+		await screen.findByText(/Every row passes\. Rows that match an existing entry are skipped\. A dry run cannot say how many\./);
+	});
+
+	it('says so beside rejected rows too', async () => {
+		const text = await check({}, { total_rows: 3, valid_rows: 2, error_rows: 1, errors: [{ row_index: 1, message: 'bad date' }] });
+		expect(text).toContain('Import now to add the 2 good rows, except those that match an existing entry.');
+	});
+
+	it('counts the skipped rows apart when the engine does', async () => {
+		const text = await check({}, { total_rows: 5, valid_rows: 5, dry_run_counts: { create: 3, update: 0, skip: 2, refuse: 0 } });
+		expect(text).toMatch(/Would import ?3/);
+		expect(text).toMatch(/Would be skipped ?2/);
+		expect(text).not.toContain('or skip');
+		await screen.findByText(/Every row passes\. 2 rows match an existing entry or an earlier row, and will be skipped\./);
+		expect(document.body.textContent).not.toContain('cannot say how many');
+		expect(screen.getByRole('button', { name: 'Import 3 rows' }).hasAttribute('disabled')).toBe(false);
+	});
+
+	it('counts one skipped row beside rejected rows', async () => {
+		const text = await check(
+			{},
+			{
+				total_rows: 4,
+				valid_rows: 3,
+				error_rows: 1,
+				errors: [{ row_index: 1, message: 'bad date' }],
+				dry_run_counts: { create: 2, update: 0, skip: 1, refuse: 1 },
+			},
+		);
+		expect(text).toContain('Import now to add the 2 good rows. 1 row matches an existing entry or an earlier row, and will be skipped.');
+	});
+
+	it('offers no import when every row would be skipped, and says why', async () => {
+		await check({}, { dry_run_counts: { create: 0, update: 0, skip: 2, refuse: 0 } });
+		expect(screen.getByRole('button', { name: 'Import 0 rows' }).hasAttribute('disabled')).toBe(true);
+		await screen.findByText(/There is nothing to import\. Every row matches an existing entry or an earlier row\./);
+		expect(document.body.textContent).not.toContain('Every row passes');
+	});
+
+	it('does not say to import now when the rest of the rows are rejected', async () => {
+		const text = await check(
+			{},
+			{
+				valid_rows: 1,
+				error_rows: 1,
+				errors: [{ row_index: 1, message: 'bad date' }],
+				dry_run_counts: { create: 0, update: 0, skip: 1, refuse: 1 },
+			},
+		);
+		await screen.findByText(
+			/There is nothing to import\. 1 row matches an existing entry or an earlier row, and will be skipped\. Go back to change the mapping, or fix the file/,
+		);
+		expect(text).not.toContain('Import now');
+		expect(screen.getByRole('button', { name: 'Import 0 rows' }).hasAttribute('disabled')).toBe(true);
+	});
+
+	it('says so when an engine without the counts rejects every row', async () => {
+		const text = await check({}, { valid_rows: 0, error_rows: 2, errors: [{ row_index: 0, message: 'bad date' }, { row_index: 1, message: 'bad date' }] });
+		await screen.findByText(/There is nothing to import\. Go back to change the mapping, or fix the file and start again from the Source step\./);
+		expect(text).not.toContain('Import now');
+	});
+
+	it('points at the mapping when an update rejects the whole file', async () => {
+		const text = await check(
+			{ mode: 'upsert' },
+			{
+				valid_rows: 0,
+				error_rows: 2,
+				errors: [{ row_index: -1, message: "source_field 'placed_at' not found in data" }],
+				dry_run_counts: { create: 0, update: 0, skip: 0, refuse: 2 },
+			},
+		);
+		await screen.findByText(/There is nothing to import\. Go back to change the mapping/);
+		expect(text).not.toContain('Import now');
+		expect(document.body.textContent).not.toContain('Every row');
+	});
+
+	it('says that a file with only a header has no rows', async () => {
+		await check({ mode: 'upsert' }, { total_rows: 0, valid_rows: 0, dry_run_counts: { create: 0, update: 0, skip: 0, refuse: 0 } });
+		await screen.findByText('The file has no rows to import.');
+		expect(document.body.textContent).not.toContain('Every row');
+	});
+
+	it('counts created and updated rows together in an update', async () => {
+		const text = await check({ mode: 'upsert' }, { dry_run_counts: { create: 1, update: 1, skip: 0, refuse: 0 } });
+		expect(text).toMatch(/Would import ?2/);
+		expect(text).not.toContain('Would be skipped');
+	});
+
+	it('promises every row when no key can match one', async () => {
+		const text = await check({ upsert_key: '' }, {});
+		await screen.findByText(/Every row passes\./);
+		expect(text).toContain('Would import');
+		expect(text).not.toContain('or skip');
+		expect(document.body.textContent).not.toContain('are skipped');
 	});
 });

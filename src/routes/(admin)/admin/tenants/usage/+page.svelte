@@ -55,6 +55,7 @@
 	import { liveFilter } from '#lib/live-filter.svelte.ts';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -145,9 +146,9 @@
 	}
 	const waiting = $derived(data.requests.ok ? pending(data.requests.value) : []);
 	const stopped = $derived(blocked(data.quotas));
-	const reportingOnly = $derived(
-		data.quotas.filter((q) => hasAnyLimit(q) && !enforces(q)),
-	);
+	const unenforced = $derived(data.quotas.filter((q) => hasAnyLimit(q) && !enforces(q)));
+	const soft = $derived(unenforced.filter((q) => !q.is_hard_limit));
+	const unblocked = $derived(unenforced.filter((q) => q.is_hard_limit));
 	// The plugin searches every quota by tenant, so a match past the first page
 	// shows on the first. An admin's list holds one quota, so the box is a
 	// super admin's.
@@ -215,32 +216,39 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-3">
-			<Stat size="sm" mono label="Quotas set" value={formatCount(data.quotas.length)} />
+			<Stat size="sm" label="Quotas set" value={formatCount(data.quotas.length)} />
 			<Stat
 				size="sm"
-				mono
 				label="Tenants blocked"
 				value={formatCount(stopped.length)}
 				tone={stopped.length > 0 ? 'danger' : 'neutral'}
 			/>
 			<Stat
 				size="sm"
-				mono
-				label="Requests waiting"
+				label="Quota requests waiting"
 				value={data.requests.ok ? formatCount(waiting.length) : '?'}
 				tone={waiting.length > 0 ? 'warn' : 'neutral'}
 			/>
 		</div>
 
-		{#if reportingOnly.length > 0}
+		{#if unenforced.length > 0}
 			<!-- A soft quota is a reporting line: the tenant passes it and
 			     nothing stops. It is also what unticked boxes give you, so a
 			     page showing numbers alone describes enforcement that may not
 			     exist. -->
 			<Alert tone="warn">
-				{reportingOnly.length}
-				{plural(reportingOnly.length, 'quota is', 'quotas are')} reported but not enforced, because
-				Hard limit is off. Tenants can go past those limits.
+				{#if soft.length > 0}
+					{soft.length}
+					{plural(soft.length, 'quota is', 'quotas are')} reported but not enforced, because Hard limit
+					is off.
+				{/if}
+				{#if unblocked.length > 0}
+					{unblocked.length}
+					{plural(unblocked.length, 'quota has', 'quotas have')} Hard limit on but
+					{plural(unblocked.length, 'does', 'do')} not block, because Block the tenant past a limit is
+					off.
+				{/if}
+				Tenants can go past those limits.
 			</Alert>
 		{/if}
 
@@ -248,7 +256,7 @@
 			<SectionHeading level={2}>Usage this month</SectionHeading>
 			<p class="text-xs text-muted" data-testid="usage-scope">
 				API calls and bandwidth count requests made with an API key only. Requests from a signed-in
-				session are not counted.
+				session are not counted here.
 			</p>
 			{#if !data.usage.ok}
 				<GateNotice gate={data.usage.gate} title="what each tenant used" absent="Usage per tenant is not included in this build. The quotas below show their limits only." />
@@ -319,21 +327,29 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Quotas">
+				<p class="text-xs text-muted" data-testid="quota-scope">
+					Requests count traffic with an API key, from a signed-in session or with no sign-in, but
+					only while a tenant has a request limit. Counting stops once the limit is reached.
+					Bandwidth counts requests made with an API key only.
+				</p>
+				<Table actions={isSuperAdmin} label="Quotas" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
-							<th scope="col">API calls</th>
+							<th scope="col">Requests</th>
 							<th scope="col">Storage</th>
 							<th scope="col">Bandwidth</th>
 							<th scope="col">Enforcement</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if isSuperAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
 						{#each data.quotas as q (q.id)}
 							{@const used = usageByTenant.get(q.tenant_id)}
-							{@const callPct = used ? usedPct(used.api_calls, q.requests_limit) : null}
+							{@const counted = q.requests_limit > 0 ? used?.requests_used : undefined}
+							{@const requestPct = counted === undefined ? null : usedPct(counted, q.requests_limit)}
 							{@const storePct = used ? usedPct(used.storage_bytes, q.storage_bytes_limit) : null}
 							{@const bandPct = used ? usedPct(used.bandwidth_bytes, q.bandwidth_bytes_limit) : null}
 							<tr>
@@ -351,12 +367,12 @@
 									{/if}
 								</td>
 								<td data-cell="nowrap">
-									<Badge tone={usageTone(callPct)}>
-										{callPct === null ? limitLabel(q.requests_limit) : `${callPct}%`}
+									<Badge tone={usageTone(requestPct)}>
+										{requestPct === null ? limitLabel(q.requests_limit) : `${requestPct}%`}
 									</Badge>
-									{#if used}
+									{#if counted !== undefined}
 										<div class="text-xs text-faint">
-											{formatCount(used.api_calls)} used
+											{formatCount(counted)} used
 										</div>
 									{/if}
 								</td>
@@ -381,13 +397,13 @@
 								<td data-cell="nowrap">
 									<Badge tone={enforcementTone(q)}>{enforcementLabel(q)}</Badge>
 								</td>
-								<td class="text-right">
-									{#if isSuperAdmin}
+								{#if isSuperAdmin}
+									<td>
 										<Button variant="ghost" size="sm" onclick={() => openQuota(q)} aria-label="Edit the quota for {q.tenant_id}">
 											<Pencil size={ICON.sm} />
 										</Button>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -425,14 +441,16 @@
 				{#if isSuperAdmin && paidReason}
 					<p class="text-xs text-muted" data-testid="approve-held">{paidReason}</p>
 				{/if}
-				<Table label="Requests for more">
+				<Table actions={isSuperAdmin} label="Requests for more" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Tenant</th>
 							<th scope="col">Asking for</th>
 							<th scope="col">Because</th>
 							<th scope="col">Raised</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if isSuperAdmin}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -444,7 +462,7 @@
 								</td>
 								<td class="text-xs text-faint">
 									{#if r.requests_limit}
-										<div>{formatCount(r.requests_limit)} API calls</div>
+										<div>{formatCount(r.requests_limit)} requests</div>
 									{/if}
 									{#if r.storage_bytes_limit}
 										<div>{formatBytes(r.storage_bytes_limit)} storage</div>
@@ -457,8 +475,8 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(r.created_at)}
 								</td>
-								<td data-cell="nowrap">
-									{#if isSuperAdmin}
+								{#if isSuperAdmin}
+									<td>
 									<div class="flex items-center justify-end gap-1">
 										<form method="POST" action="?/review" use:enhance={review(r, 'approve')}>
 											<input type="hidden" name="id" value={r.id} />
@@ -486,8 +504,8 @@
 											</Button>
 										</form>
 									</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -518,7 +536,7 @@
 		<input type="hidden" name="requests_limit" value={requestsLimit} />
 		<input type="hidden" name="storage_bytes_limit" value={keptBytes(storageGib, shownStorageGib, editing?.storage_bytes_limit ?? 0)} />
 		<input type="hidden" name="bandwidth_bytes_limit" value={keptBytes(bandwidthGib, shownBandwidthGib, editing?.bandwidth_bytes_limit ?? 0)} />
-		<NumberInput id="quota-requests" label="API calls a month" min={0} disabled={paidRefusal !== null} bind:value={requestsLimit} />
+		<NumberInput id="quota-requests" label="Requests a month" min={0} disabled={paidRefusal !== null} bind:value={requestsLimit} />
 		<div class="grid gap-4 sm:grid-cols-2">
 			<NumberInput id="quota-storage" label="Storage (GB)" min={0} disabled={paidRefusal !== null} bind:value={storageGib} />
 			<NumberInput id="quota-bandwidth" label="Bandwidth a month (GB)" min={0} disabled={paidRefusal !== null} bind:value={bandwidthGib} />

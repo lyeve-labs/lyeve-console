@@ -39,6 +39,7 @@ export interface ConfigSetting {
 	value?: string;
 	origin?: string;
 	editable: boolean;
+	pinned_by?: string;
 	secret?: boolean;
 }
 
@@ -171,12 +172,14 @@ export const actions: Actions = {
 
 		try {
 			const result = await authedClient(event).put<{
+				saved?: ConfigSetting[];
 				refused?: ConfigRefusal[];
 			}>('/api/admin/config', { values: { [key]: value } });
 
 			const refusal = result.refused?.[0];
 			if (refusal) return fail(409, { key, error: refusalSentence(refusal) });
-			return { success: true, key };
+			// The value as the engine stored it, never a credential's.
+			return { success: true, key, value: secret ? '' : (result.saved?.[0]?.value ?? '') };
 		} catch (e) {
 			// A save whose only key is refused answers 409 with the refusal in
 			// the body and no error field.

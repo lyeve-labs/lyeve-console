@@ -17,6 +17,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -132,7 +133,7 @@
 		previewForm?.requestSubmit();
 	}
 
-	const save = submitter(() => (open = false));
+	const save = submitter(() => (open = false), { reloadOnFailure: true });
 </script>
 
 <PageShell
@@ -176,7 +177,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<Table label="Email templates">
+		<Table actions label="Email templates" class={RAISE_PINNED_CELL}>
 			<thead>
 				<tr>
 					<th scope="col">Name</th>
@@ -215,7 +216,7 @@
 									<form method="POST" action="?/delete" use:enhance={confirmDelete(t)}>
 										<input type="hidden" name="id" value={t.id} />
 										<Button variant="ghost" size="sm" type="submit" aria-label="Delete {t.key}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								{/if}

@@ -26,6 +26,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { ROLES } from '#lib/roles.ts';
 	import type { ActionData, PageData } from './$types';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -226,7 +227,7 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Connected agents">
+					<Table actions label="Connected agents" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Agent</th>
@@ -252,7 +253,7 @@
 									</td>
 									<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(a.first_used_at)}</td>
 									<td data-cell="nowrap" class="text-xs text-faint">{formatDateTime(a.last_used_at)}</td>
-									<td data-cell="nowrap">
+									<td>
 										<div class="flex justify-end">
 											{#if a.disconnected_at}
 												{@const allow = tracked(() => {})}

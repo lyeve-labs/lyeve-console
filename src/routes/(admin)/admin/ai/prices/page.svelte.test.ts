@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
 import Page from './+page.svelte';
+import { expectFixedValue } from '#lib/read-only.test-support.ts';
 import { fixturePrice, fixtureSettings } from '#lib/components/ai/test-support/fixtures.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -52,7 +53,7 @@ describe('AI prices page', () => {
 	it('marks the page Beta beside its title', () => {
 		const { getByTestId } = setup();
 		expect(getByTestId('page-title').textContent?.trim()).toBe('AI prices');
-		expect(getByTestId('page-actions').textContent).toContain('Beta');
+		expect(getByTestId('page-badge').textContent).toContain('Beta');
 	});
 
 	it('edits a row in the drawer, keyed by its kind and model, and offers Save', async () => {
@@ -65,6 +66,8 @@ describe('AI prices page', () => {
 		const form = dialog.querySelector('form[action="?/save"]') as HTMLFormElement;
 		expect((form.querySelector('input[name="kind"]') as HTMLInputElement).value).toBe('openai');
 		expect((form.querySelector('input[name="model"]') as HTMLInputElement).value).toBe('gpt-4o');
+		expectFixedValue(form.querySelector('#price-kind'), 'OpenAI');
+		expectFixedValue(form.querySelector('#price-model'), 'gpt-4o');
 		expect((form.querySelector('input[name="output_per_1k"]') as HTMLInputElement).valueAsNumber).toBe(0.01);
 		expect(dialog.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
 	});
@@ -102,6 +105,7 @@ describe('AI prices page', () => {
 		expect(container.querySelector('tbody button')).toBeNull();
 		expect(container.querySelector('tbody tr')?.textContent).toContain('$0.0025');
 		expect(queryByRole('button', { name: /new price/i })).toBeNull();
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('matches a saved result to its row', () => {
@@ -195,5 +199,12 @@ describe('AI prices table', () => {
 		const row = container.querySelector('tbody tr') as HTMLElement;
 		const updated = [...row.querySelectorAll('td')][5];
 		expect(updated.getAttribute('data-cell')).toBe('nowrap');
+	});
+});
+
+describe('the actions column', () => {
+	it('leaves the column out for a reader without the actions', () => {
+		const { container } = setup({ isSuperAdmin: false });
+		expect(container.querySelector('thead th:last-child')?.textContent?.trim()).toBe('Updated');
 	});
 });

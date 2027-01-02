@@ -230,7 +230,9 @@
 					{/if}
 				</div>
 				{#if plugin.description}
-					<p class="mt-0.5 truncate text-xs text-muted">{plugin.description}</p>
+					<!-- Two lines, not one: cut to one line, a phone showed a few words of
+					     every description. -->
+					<p class="mt-0.5 line-clamp-2 text-xs text-muted">{plugin.description}</p>
 				{/if}
 				{#if plugin.reason}
 					<p class="mt-0.5 truncate text-xs {plugin.state === 'failed' ? 'text-danger' : 'text-faint'}">

@@ -116,7 +116,7 @@ describe('the exporters section', () => {
 describe('the export page', () => {
 	it('carries the telemetry tabs with Export marked', () => {
 		const { getByRole } = render(TelemetryPage, props({ superAdmin: false, exporters: null }));
-		expect(getByRole('tab', { name: 'Export' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Metrics' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('link', { name: 'Export' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Metrics' }).getAttribute('aria-current')).toBeNull();
 	});
 });

@@ -2,6 +2,7 @@
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FieldInput from './FieldInput.svelte';
+import { expectReachable } from '#lib/read-only.test-support.ts';
 import type { Content, FieldType, SchemaField } from '@lyeve-labs/client';
 
 afterEach(() => {
@@ -266,6 +267,24 @@ describe('FieldInput', () => {
 		});
 		expect(getByText(/Could not load the entries in posts/)).toBeTruthy();
 		expect(queryByText(/no entries/)).toBeNull();
+	});
+
+	it.each([
+		['belongs_to', 'Your role cannot view entries of Posts. Enter an ID by hand.'],
+		['many_to_many', 'Your role cannot view entries of Posts.'],
+	] as const)('names the role when it may not view the entries of a %s', (relation_type, words) => {
+		const { getByText, queryByText } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type, relation_to: 'posts' }),
+				value: relation_type === 'belongs_to' ? '' : [],
+				relationItems: [],
+				relationFailed: true,
+				relationRefused: 'Posts',
+				linksFailed: relation_type === 'many_to_many',
+			},
+		});
+		expect(getByText(words)).toBeTruthy();
+		expect(queryByText(/Reload/i)).toBeNull();
 	});
 
 	it('says when the picker offers only part of the related collection', () => {
@@ -677,6 +696,17 @@ describe('FieldInput', () => {
 		expect(queryByText('No linked entries yet.')).toBeNull();
 	});
 
+	it('names the role when it may not read the linked type, and offers no reload', () => {
+		const { getByText, queryByText } = render(FieldInput, {
+			props: {
+				field: field('relation', { relation_type: 'has_many', relation_to: 'comments' }),
+				inverse: { state: 'forbidden', type: 'Comments' },
+			},
+		});
+		expect(getByText('Your role cannot view entries of Comments.')).toBeTruthy();
+		expect(queryByText(/Reload the page/)).toBeNull();
+	});
+
 	it('says a relation with no key to read cannot be shown, and who can fix it', () => {
 		const { getByText, queryByText } = render(FieldInput, {
 			props: {
@@ -733,5 +763,35 @@ describe('FieldInput reports validation on the control', () => {
 			},
 		});
 		expect(getByRole('combobox').getAttribute('aria-describedby')).toBe('field-f-error');
+	});
+});
+
+describe('FieldInput locked', () => {
+	it('keeps a locked boolean in reach of Tab and refuses a click', async () => {
+		const { getByRole, container } = render(FieldInput, {
+			props: { field: field('boolean', { read_only: true }), id: 'f', value: true, locked: true },
+		});
+		const box = getByRole('checkbox', { name: 'f' }) as HTMLInputElement;
+		expectReachable(box);
+		expect(box.getAttribute('aria-readonly')).toBe('true');
+		await fireEvent.click(box);
+		expect(box.checked).toBe(true);
+		expect(container.querySelector('[name]')).toBeNull();
+	});
+
+	it.each([
+		['text', 'Draft'],
+		['integer', 7],
+		['json', { a: 1 }],
+		['rich_text', '<p>Draft</p>'],
+	] as [FieldType, unknown][])('keeps a locked %s in reach of Tab, read-only and out of the post', (type, value) => {
+		const { getByRole, container } = render(FieldInput, {
+			props: { field: field(type, { read_only: true }), id: 'f', value, locked: true },
+		});
+		const box = getByRole('textbox') as HTMLInputElement;
+		expectReachable(box);
+		expect(box.readOnly).toBe(true);
+		expect(box.value).not.toBe('');
+		expect(container.querySelector('[name]')).toBeNull();
 	});
 });

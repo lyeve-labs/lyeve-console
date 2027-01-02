@@ -7,7 +7,7 @@
  *
  * Two settings on a provider are dangerous in a way the row has to show.
  * Credentials that no longer decrypt leave a provider that looks configured
- * and fails every write. The engine marks those rows rather than hiding them.
+ * and that the engine never loads. It marks those rows rather than hiding them.
  * And a local provider set to hand out unsigned URLs is serving every object
  * to anyone holding the key, with no expiry, which is a deliberate choice for
  * a CDN in front of the directory and a data leak anywhere else.
@@ -19,6 +19,7 @@ import { inSentence } from './gate';
 import type { ListEnvelope } from './list';
 
 const PROVIDERS_URL = '/api/admin/storage/providers';
+const HEALTH_URL = '/api/admin/storage/health';
 
 export const PROVIDER_TYPES = ['s3', 'gcs', 'azure_blob', 'minio', 'local'] as const;
 export type ProviderType = (typeof PROVIDER_TYPES)[number];
@@ -68,6 +69,24 @@ export async function listProviders(client: HttpClient): Promise<ListEnvelope<St
 	return client.get<ListEnvelope<StorageProvider>>(PROVIDERS_URL);
 }
 
+/** What the last health check found for one loaded provider. */
+export interface ProviderHealth {
+	provider_id: string;
+	status: 'unknown' | 'healthy' | 'degraded' | 'unhealthy';
+}
+
+export interface HealthReport {
+	providers: ProviderHealth[];
+	/** The tenant the request ran as. Empty for none, whose uploads are refused, and absent from an engine that does not report one. */
+	tenant?: string;
+	/** The region the tenant's uploads are pinned to. Empty without a pin, and absent from an engine that does not report one. */
+	region?: string;
+}
+
+export async function readHealth(client: HttpClient): Promise<HealthReport> {
+	return client.get<HealthReport>(HEALTH_URL);
+}
+
 export async function testProvider(client: HttpClient, id: string): Promise<TestResult> {
 	return client.post<TestResult>(`${PROVIDERS_URL}/${encodeURIComponent(id)}/test`, {});
 }
@@ -98,32 +117,39 @@ export function testMessage(result: TestResult | null | undefined): string {
 /**
  * The provider a new upload goes to.
  *
- * The plugin picks by cost before priority: among enabled providers, the
- * lowest cost weight above zero wins, and only when none carries a weight
- * does the lowest priority number win. The list says which one is actually
- * receiving writes rather than leaving somebody to work it out from a column
- * of integers.
+ * It follows the engine's own choice. A provider that is disabled, unreadable,
+ * not loaded or failing its health check takes nothing. Of the rest, those a
+ * health check has passed come before those it has not reached. Among them the
+ * lowest cost weight above zero wins, and only when none carries a weight does
+ * the lowest priority number win. A tie goes to the lower id.
+ *
+ * A tenant pinned to a region is offered only the providers set to it. With
+ * none there, the engine refuses the upload rather than writing elsewhere.
  */
 export function activeProvider(
-	providers: readonly StorageProvider[]
+	providers: readonly StorageProvider[],
+	health: readonly ProviderHealth[],
+	region = '',
 ): StorageProvider | null {
-	const usable = providers.filter((p) => p.enabled && !p.credentials_unavailable);
-	if (usable.length === 0) return null;
-	const weighted = usable.filter((p) => p.cost_weight > 0);
+	const status = new Map(health.map((h) => [h.provider_id, h.status]));
+	const usable = providers
+		.filter((p) => p.enabled && !p.credentials_unavailable)
+		.filter((p) => status.has(p.id) && status.get(p.id) !== 'unhealthy')
+		.filter((p) => inRegion(p, region))
+		.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1));
+	const checked = usable.filter((p) => status.get(p.id) !== 'unknown');
+	const weighted = checked.filter((p) => p.cost_weight > 0);
 	if (weighted.length > 0) {
-		return weighted.reduce((best, p) =>
-			p.cost_weight < best.cost_weight || (p.cost_weight === best.cost_weight && p.priority < best.priority) ? p : best,
-		);
+		return weighted.reduce((best, p) => (p.cost_weight < best.cost_weight ? p : best));
 	}
-	return usable.reduce((best, p) => (p.priority < best.priority ? p : best));
+	return checked[0] ?? usable[0] ?? null;
 }
 
 /**
  * Providers configured but unusable.
  *
- * A row whose secrets will not decrypt looks configured and fails every write.
- * Nothing else reports it, because a failed upload surfaces as a media error
- * far from this page.
+ * A row whose secrets will not decrypt looks configured, and the engine does
+ * not load it. Its uploads go elsewhere, which no upload reports.
  */
 export function brokenCredentials(
 	providers: readonly StorageProvider[]
@@ -143,20 +169,35 @@ export function publiclyReadable(
 	return providers.filter((p) => p.local_public_unsigned);
 }
 
-export function providerTone(
-	p: StorageProvider
-): StatusTone {
-	if (p.credentials_unavailable) return 'danger';
-	if (!p.enabled) return 'neutral';
-	if (p.local_public_unsigned) return 'warn';
-	return 'success';
+/** Whether a tenant pinned to region may upload to a provider. An empty region is no pin. */
+function inRegion(p: StorageProvider, region: string): boolean {
+	return !region || p.region === region;
 }
 
-export function providerState(p: StorageProvider): string {
+/** Why an enabled provider takes no upload, or nothing when it can. */
+function outOfUse(p: StorageProvider, health: readonly ProviderHealth[] | null): string {
+	if (!health) return '';
+	const status = health.find((h) => h.provider_id === p.id)?.status;
+	if (!status) return 'Not loaded';
+	return status === 'unhealthy' ? 'Out of use after failed health checks' : '';
+}
+
+export function providerTone(p: StorageProvider, health: readonly ProviderHealth[] | null = null, region = ''): StatusTone {
+	if (p.credentials_unavailable) return 'danger';
+	if (!p.enabled) return 'neutral';
+	if (outOfUse(p, health)) return 'danger';
+	if (p.local_public_unsigned || !inRegion(p, region)) return 'warn';
+	return health ? 'success' : 'neutral';
+}
+
+export function providerState(p: StorageProvider, health: readonly ProviderHealth[] | null = null, region = ''): string {
 	if (p.credentials_unavailable) return 'Credentials cannot be decrypted';
 	if (!p.enabled) return 'Disabled';
+	const why = outOfUse(p, health);
+	if (why) return why;
 	if (p.local_public_unsigned) return 'Serving unsigned URLs';
-	return 'Ready';
+	if (!inRegion(p, region)) return `Outside ${region}`;
+	return health ? 'Ready' : 'Health unknown';
 }
 
 /** Where a provider writes, as a reader would describe it. */
@@ -205,6 +246,21 @@ export interface ProviderField {
 }
 
 /**
+ * The region of a type whose driver needs none. The plugin still matches it
+ * against the region a tenant is pinned to, and a save without it erases the
+ * stored one.
+ */
+function optionalRegion(place: string): ProviderField {
+	return {
+		key: 'region',
+		label: 'Region',
+		hint: `Optional. The region the ${place} is in. A tenant whose uploads must stay in one region uses only providers set to exactly that region.`,
+		required: false,
+		placeholder: 'eu-west-1',
+	};
+}
+
+/**
  * What each provider type asks for. It mirrors what the plugin refuses to
  * create without, so the form never offers a save the engine will reject for
  * a missing field.
@@ -228,11 +284,13 @@ export const PROVIDER_FIELDS: Readonly<Record<ProviderType, readonly ProviderFie
 	],
 	gcs: [
 		{ key: 'bucket', label: 'Bucket', hint: 'The Cloud Storage bucket objects are written to.', required: true },
+		optionalRegion('bucket'),
 		{ key: 'secret_key', label: 'Service account key', hint: 'The service account JSON, with Storage Object Admin on this bucket. Stored encrypted.', required: true, secret: true, multiline: true },
 		{ key: 'cdn_base_url', label: 'CDN base URL', hint: 'Optional. A CDN in front of the bucket.', required: false },
 	],
 	azure_blob: [
 		{ key: 'bucket', label: 'Container', hint: 'The blob container objects are written to.', required: true },
+		optionalRegion('container'),
 		{ key: 'access_key', label: 'Storage account name', hint: 'The account the container belongs to.', required: true },
 		{ key: 'secret_key', label: 'Account key', hint: 'One of the account access keys. Stored encrypted.', required: true, secret: true },
 		// The plugin stores what a save sends, so an endpoint missing from the
@@ -242,6 +300,7 @@ export const PROVIDER_FIELDS: Readonly<Record<ProviderType, readonly ProviderFie
 	],
 	local: [
 		{ key: 'endpoint', label: 'Directory', hint: 'A directory on the engine host, absolute or relative to where it runs. Replicas need it on shared storage.', required: true, placeholder: '/var/lib/lyeve/uploads' },
+		optionalRegion('directory'),
 		{ key: 'cdn_base_url', label: 'Public base URL', hint: 'Optional. Where a CDN or web server serves this directory.', required: false, placeholder: 'https://files.example.com' },
 	],
 };

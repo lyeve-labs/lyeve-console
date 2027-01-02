@@ -102,7 +102,7 @@
 		const subject = templateName;
 		const verb = editingTemplate ? 'saved' : 'created';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') open = false;
+			if (result.type !== 'failure' && result.type !== 'error') open = false;
 			await update();
 			if (result.type === 'success') toast.success(`${subject} ${verb}.`);
 		};
@@ -175,7 +175,7 @@
 								aria-label="Remove column {r.source || i + 1}"
 								onclick={() => (rows = rows.filter((x) => x.id !== r.id))}
 							>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 						<TransformField

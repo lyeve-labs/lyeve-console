@@ -1,14 +1,16 @@
 import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
-import type { Schema } from '@lyeve-labs/client';
+import { ApiError, type HttpClient, type Schema } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
 import { authedClient, requireUser, stripProtectedFields } from '#lib/server/authz.ts';
-import { actionFailure } from '#lib/server/action-error.ts';
+import { actionFailure, unconfirmedBy } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { setEntryRelations } from '#lib/server/content-relations.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
-import { entryIdentity } from '#lib/utils/new-entry.ts';
+import { authoredSlug, entryIdentity } from '#lib/utils/new-entry.ts';
+import type { LinkChanges } from '#lib/utils/content-form.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
+import { query } from '#lib/api/list.ts';
 import { getLocales } from '#lib/api/localization.ts';
 import { section, type Section } from '#lib/api/gate.ts';
 import { readContentAccess } from '#lib/api/content-access.ts';
@@ -25,6 +27,22 @@ import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 type LocaleChoice = { code: string; name: string; is_default: boolean };
 
 const LOCALES_FAILED = couldNotLoad('the locales');
+
+/** How the engine starts the refusal of a slug that an entry of the same type may hold. */
+const SLUG_TAKEN = /^slug is already taken (by another entry|in this tenant)/;
+
+/**
+ * The entry that holds a slug, or nothing when none is found or the reader's
+ * role may not see it. A slug the reader typed is a field of the type. One the
+ * form derived is not in the entry's fields, so the search finds it.
+ */
+async function entryWithSlug(client: HttpClient, schema: string, slug: string, typed: boolean): Promise<string> {
+	const by = typed ? { 'filters[slug]': slug } : { q: slug };
+	const found = await client
+		.get<{ data?: { id: string; slug: string }[] | null }>(`/api/admin/content${query({ schema, ...by, limit: 5 })}`)
+		.catch(() => null);
+	return found?.data?.find((entry) => entry.slug === slug)?.id ?? '';
+}
 
 /** The roles the create route admits. */
 const CREATORS = ['admin', 'super_admin'];
@@ -45,7 +63,7 @@ export const load: PageServerLoad = async (event) => {
 	try {
 		[fullDef, access] = await Promise.all([getSchema(params.schema, client), readContentAccess(client, params.schema)]);
 	} catch (err) {
-		readError(err, `Content type "${params.schema}" not found`);
+		readError(err, 'This content type no longer exists.');
 	}
 	// Create is decided apart from read, so a role that may create entries
 	// it cannot read still gets the form.
@@ -115,12 +133,21 @@ export const actions: Actions = {
 		const m2mRaw = form.get('m2m_relations') as string | null;
 		let schemaDef: Schema | null = null;
 		let created = '';
-		let links: Record<string, string[]> | null = null;
+		let slug = '';
+		// Whether the reader typed the slug, and whether they sent the same one
+		// in a try that got no answer.
+		let typed = false;
+		let sentBefore = false;
+		let links: Record<string, LinkChanges> | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
-			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, string[]>) : null;
+			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			schemaDef = await getSchema(params.schema, client).catch(() => null);
-			const { title, slug } = entryIdentity(data, schemaDef?.fields ?? []);
+			const identity = entryIdentity(data, schemaDef?.fields ?? [], String(form.get('slug') ?? ''));
+			const { title } = identity;
+			slug = identity.slug;
+			typed = authoredSlug(data) !== '';
+			sentBefore = typed && form.get('tried') === slug;
 
 			// title and slug are columns on the entry and stay in the body as
 			// well. The engine validates the body against the schema, so a title
@@ -140,7 +167,22 @@ export const actions: Actions = {
 			const shown = (schemaDef?.fields ?? []).filter((f) => !f.system).map((f) => f.name);
 			const refused = fieldRefusalOf(err, shown);
 			if (refused) return fail(422, refused);
-			return actionFailure(err, 'Could not create the entry. Try again.');
+			// The random part of a slug the form derived leaves one holder: the
+			// entry an earlier try made, whose answer was lost. A typed slug can be
+			// anybody's, so it is only a possibility. A 409 can also be about
+			// another unique field, which the engine then names.
+			if (err instanceof ApiError && err.status === 409 && (!typed || sentBefore)) {
+				const holder = await entryWithSlug(client, params.schema, slug, typed);
+				const taken = SLUG_TAKEN.test(err.message);
+				if (typed && (holder || taken)) {
+					const exists = 'An entry with this slug already exists. Your first try may have created it.';
+					return fail(409, holder ? { error: `${exists} Open it to check.`, holder } : { error: exists });
+				}
+				if (holder) return fail(409, { error: 'This entry was already created. Open it to check what was saved.', created: holder });
+				if (taken) return fail(409, { error: 'This entry was already created, but it could not be loaded. Try again, or reload the page to start a new one.' });
+			}
+			const failed = actionFailure(err, 'Could not create the entry. Try again.');
+			return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
 		}
 
 		// The entry exists once the create answered, so a refused link is

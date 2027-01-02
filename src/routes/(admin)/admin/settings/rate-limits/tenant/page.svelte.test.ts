@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, cleanup, fireEvent, screen } from '@testing-library/svelte';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
@@ -51,8 +51,9 @@ const props = (over: Record<string, unknown> = {}, form: unknown = null) => ({
 describe('tenant rate limits', () => {
 	it('offers all four tabs with this one marked', () => {
 		render(TenantPage, { props: props() });
-		expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Limits', 'Right now', 'Tenant controls', 'Refusal history']);
-		expect(screen.getByRole('tab', { name: 'Tenant controls' }).getAttribute('aria-selected')).toBe('true');
+		const strip = screen.getByRole('navigation', { name: 'Rate limits' });
+		expect(within(strip).getAllByRole('link').map((t) => t.textContent?.trim())).toEqual(['Limits', 'Right now', 'Tenant controls', 'Refusal history']);
+		expect(screen.getByRole('link', { name: 'Tenant controls' }).getAttribute('aria-current')).toBe('page');
 	});
 
 	it("says the tenant runs on the engine's limit until it has its own", () => {
@@ -131,6 +132,20 @@ describe('tenant rate limits', () => {
 		expect(drawer.replace(/\s+/g, ' ')).toContain('Add your own address to the allow list first');
 		expect(drawer).toContain('0.0.0.0/0 covers the address you are signed in from');
 		expect(drawer.replace(/\s+/g, ' ')).toContain('only someone signing in from another address could undo that');
+	});
+
+	// A super admin's sign-in carries no role yet, so the deny list refuses it too.
+	it('warns on the deny list alone that your own address would lock you out', async () => {
+		const warning = 'Denying the address you are signed in from would lock you out.';
+		const drawerOf = async (card: number) => {
+			render(TenantPage, { props: props() });
+			await fireEvent.click(screen.getAllByRole('button', { name: 'New address' })[card]);
+			const text = (document.body.querySelector('form#address-form')?.textContent ?? '').replace(/\s+/g, ' ');
+			cleanup();
+			return text;
+		};
+		expect(await drawerOf(1)).toContain(warning);
+		expect(await drawerOf(0)).not.toContain(warning);
 	});
 
 	it('says what an unlicensed install keeps', () => {

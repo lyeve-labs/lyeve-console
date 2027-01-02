@@ -43,3 +43,13 @@ export const BUSY = {
 	title: 'Too many requests',
 	body: 'Too many requests in a short time. Wait a moment, then try again.',
 } as const;
+
+/**
+ * The sentence for a write that met a 5xx, a dropped connection or a proxy's
+ * error page. The change can land before the answer is lost, so it claims
+ * nothing about the change.
+ */
+export const UNCONFIRMED = 'Check whether your change was saved, then try again.';
+
+/** The same for a form whose post got no answer at all, which may have been a sign-in or a test and not a change. */
+export const UNANSWERED = 'Check whether this went through, then try again.';

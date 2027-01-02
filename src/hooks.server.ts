@@ -114,6 +114,26 @@ function withSecurityHeaders(response: Response, framed: boolean, signedIn: bool
 	}
 }
 
+// The calls that say which device a person is on: a password sign-in, and the
+// trust that a later sign-in is compared with. The engine fingerprints the API
+// token call too. It stays out, because that form stands for an external app
+// and shows the engine's refusals, which come in the caller's language.
+const FINGERPRINTED = new Set(['/api/admin/auth/login', '/api/admin/devices/trust']);
+
+// What the fingerprint reads beside the user agent. Only the calls above carry
+// them: the engine serves content in the language of Accept-Language, so on an
+// entry's read it would put a translation in the editor, and a save would store
+// it over the source. Accept is left out, because it says what one request
+// wants. A browser sends another for a page, a form and a script's fetch, and
+// would read as several devices.
+const FINGERPRINT_HEADERS = [
+	'accept-language',
+	'accept-encoding',
+	'sec-ch-ua',
+	'sec-ch-ua-platform',
+	'sec-ch-ua-mobile'
+];
+
 // Rewrite server-side relative /api/* requests to the engine, at the address
 // engineBaseFor names, with or without CORE_INTERNAL_URL.
 //
@@ -137,8 +157,11 @@ export const handleFetch: HandleFetch = async ({ request, fetch, event }) => {
 	// The engine reads the browser from User-Agent: a sign-in's device and
 	// risk score, a trusted device's name, the audit trail. Sent from here,
 	// it would read this server's runtime for every person.
-	const browser = event.request?.headers.get('user-agent');
-	if (browser) outbound.headers.set('user-agent', browser);
+	const described = FINGERPRINTED.has(parsed.pathname) ? ['user-agent', ...FINGERPRINT_HEADERS] : ['user-agent'];
+	for (const name of described) {
+		const value = event.request?.headers.get(name);
+		if (value) outbound.headers.set(name, value);
+	}
 	// SvelteKit's fetch answers a URL on this app's own origin inside the app,
 	// so an engine behind a proxy on that origin would never be reached. The
 	// call goes out on the platform's fetch then.

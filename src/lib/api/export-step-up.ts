@@ -1,7 +1,7 @@
 /**
- * What a person proves before exporting their own data. It is one setting
- * for the whole install, so only a super admin reads or changes it. Every
- * factor chosen is required, and none chosen means no step at all.
+ * What a person proves before exporting or erasing their own data. It is one
+ * setting for the whole install, so only a super admin reads or changes it.
+ * Every factor chosen is required, and none chosen means no step at all.
  *
  * An engine older than the setting answers 404, and the page then leaves it
  * out.

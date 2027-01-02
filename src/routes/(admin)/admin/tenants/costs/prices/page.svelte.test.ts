@@ -7,6 +7,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy: () => {} }) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import PricesPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -26,8 +27,8 @@ function fieldsets(): HTMLFieldSetElement[] {
 describe('tenant cost prices page', () => {
 	it('draws a price card per resource under the strip', () => {
 		render(PricesPage, { props: { data: data(), form: null } });
-		expect(screen.getByRole('tab', { name: 'Prices' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByText('Beta')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Prices' }).getAttribute('aria-current')).toBe('page');
+		expect(screen.getByTestId('page-badge').textContent).toContain('Beta');
 		expect(screen.getByText('Set by this tenant')).toBeTruthy();
 		expect(screen.getByRole('button', { name: /Use default/ })).toBeTruthy();
 		expect(screen.getAllByRole('form', { name: /Price for/ })).toHaveLength(5);
@@ -79,5 +80,19 @@ describe('the price cards on a narrow screen', () => {
 		expect(cards.className).not.toMatch(/(^|\s)lg:grid-cols-2/);
 		const row = document.querySelector('#price-storage-per')?.closest('.grid');
 		expect(row?.className).toContain('minmax(9rem,1.4fr)');
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(PricesPage, { props: { data: data(), form: null } });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
+	});
+
+	it('keeps the outline when the feature is locked', () => {
+		const { container } = render(PricesPage, { props: { data: data({ prices: { ok: false, gate: { state: 'locked', upgradeUrl: '' } } }), form: null } });
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

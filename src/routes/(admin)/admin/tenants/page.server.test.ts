@@ -393,8 +393,7 @@ function writeEvent(
 	roles = ['super_admin'],
 ) {
 	const form = new FormData();
-	form.set('confirmed', 'yes');
-	for (const [key, value] of Object.entries(fields)) form.append(key, value);
+	for (const [key, value] of Object.entries({ confirmed: 'yes', ...fields })) form.append(key, value);
 	const fetch = vi.fn(async (url: string, init?: RequestInit) =>
 		init?.method && init.method !== 'GET'
 			? answer(String(url), init)
@@ -482,16 +481,17 @@ describe('admin/tenants update, toggle and delete', () => {
 
 	it('keeps driver text out of an outage on delete', async () => {
 		const result = await actions.delete(writeEvent({ id: 't1', password: 'mine' }, () => json({ error: 'pq: connection refused' }, 503)));
-		expect(result).toEqual({ status: 400, data: { action: 'delete', error: 'Could not delete the tenant. Try again.' } });
+		expect(result).toEqual({ status: 400, data: { action: 'delete', error: 'Check whether your change was saved, then try again.' } });
 	});
 
 	it('names the direction of a toggle that failed', async () => {
-		const outage = () => json({ error: 'pq: connection refused' }, 503);
-		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'true' }, outage))).toEqual({
+		// A 4xx with no code came from a proxy, so the engine changed nothing.
+		const refused = () => json({ error: 'Request Entity Too Large' }, 413);
+		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'true' }, refused))).toEqual({
 			status: 400,
 			data: { action: 'toggle', error: 'Could not disable the tenant. Try again.' },
 		});
-		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'false' }, outage))).toEqual({
+		expect(await actions.toggle(writeEvent({ id: 't1', enabled: 'false' }, refused))).toEqual({
 			status: 400,
 			data: { action: 'toggle', error: 'Could not enable the tenant. Try again.' },
 		});
@@ -501,6 +501,18 @@ describe('admin/tenants update, toggle and delete', () => {
 		const event = writeEvent({ id: 't1', password: 'mine' }, () => new Response(null, { status: 204 }));
 		expect(await actions.delete(event)).toBeUndefined();
 		expect(writtenBody(event)).toEqual({ password: 'mine' });
+	});
+
+	it('says what goes with the tenant and what stays when the delete is not confirmed', async () => {
+		const answer = vi.fn(() => new Response(null, { status: 204 }));
+		expect(await actions.delete(writeEvent({ id: 't1', confirmed: '' }, answer))).toMatchObject({
+			unconfirmed: {
+				question: 'Delete this tenant?',
+				detail:
+					'All of its data, users and media files are deleted. Any other files, such as backups, exports and audit log archives, stay in your storage until you remove them. This cannot be undone.',
+			},
+		});
+		expect(answer).not.toHaveBeenCalled();
 	});
 
 	it('asks for the password before deleting anything', async () => {

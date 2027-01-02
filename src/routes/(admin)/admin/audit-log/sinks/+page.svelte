@@ -61,7 +61,7 @@
 	let datadogTags = $state('');
 	let enabled = $state(true);
 	let backfill = $state(false);
-	const submit = submitter(() => (open = false));
+	const submit = submitter(() => (open = false), { reloadOnFailure: true });
 
 	const KIND_OPTIONS = SINK_KINDS.map((k) => ({ value: k, label: SINK_KIND_LABELS[k] }));
 	const URL_HINTS: Record<SinkKind, string> = {
@@ -216,7 +216,7 @@
 								>
 									<input type="hidden" name="id" value={s.id} />
 									<Button variant="ghost" size="sm" type="submit" aria-label="Delete {s.name}">
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								</form>
 							</div>
@@ -238,7 +238,7 @@
 		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
 		<Input id="sink-name" name="name" label="Name" required bind:value={name} error={errors.name} placeholder="Security team SIEM" />
 		{#if editing}
-			<Input id="sink-kind" label="Destination" value={SINK_KIND_LABELS[kind]} disabled hint="The destination type cannot be changed. Create a new destination instead." />
+			<Input id="sink-kind" label="Destination" value={SINK_KIND_LABELS[kind]} readonly hint="The destination type cannot be changed. Create a new destination instead." />
 		{:else}
 			<SegmentedControl
 				name="kind"

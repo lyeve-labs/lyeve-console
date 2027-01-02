@@ -82,9 +82,9 @@ describe('MCP settings page', () => {
 		const form = getByTestId('mcp-roles-form');
 		const submit = forms.enhance.mock.calls.find(([node]) => node === form)?.[1];
 		expect(submit, 'the roles form passes its own submit function to enhance').toBeTypeOf('function');
-		const after = await (submit as () => Promise<(o: { update: (o?: { reset?: boolean }) => Promise<void> }) => Promise<void>>)();
+		const after = await (submit as () => Promise<(o: { result: { type: string }; update: (o?: { reset?: boolean }) => Promise<void> }) => Promise<void>>)();
 		const update = vi.fn(async () => {});
-		await after({ update });
+		await after({ result: { type: 'success' }, update });
 		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 

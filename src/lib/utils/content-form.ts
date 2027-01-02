@@ -150,6 +150,17 @@ export function datetimeInput(stored: unknown): string {
 	return dt ? formatLocalInput(dt) : String(stored);
 }
 
+/**
+ * The day a stored value falls on, as `YYYY-MM-DD`, or an empty string when it
+ * names none. A date is its own day in every zone. A datetime falls on a day
+ * of the reader's zone, the one its form control shows.
+ */
+export function dayOf(f: SchemaField, stored: unknown): string {
+	const dt = toInstant(stored, 'utc');
+	if (!dt) return '';
+	return (f.field_type === 'datetime' ? formatLocalInput(dt) : formatUtcInstant(dt)).slice(0, 10);
+}
+
 /** A local wall clock from the DateTimePicker as the UTC instant the API stores. */
 export function datetimeStored(input: string): string {
 	const dt = toInstant(input, 'local');
@@ -218,9 +229,9 @@ export function optionChoices(
 }
 
 /** A rich_text value stored as a document, as the API reads it back. */
-type RichTextDocument = { document: unknown; html: string };
+export type RichTextDocument = { document: unknown; html: string };
 
-function isRichTextDocument(v: unknown): v is RichTextDocument {
+export function isRichTextDocument(v: unknown): v is RichTextDocument {
 	return v !== null && typeof v === 'object' && 'document' in v && typeof (v as { html?: unknown }).html === 'string';
 }
 
@@ -243,6 +254,13 @@ export function fieldKey(f: SchemaField): string {
 		return (f.relation_fk_name ?? `${f.name}_id`);
 	}
 	return f.name;
+}
+
+/** Each field's type, and what a relation points at, by its form key. A form value belongs to the type it was filled for. */
+export function fieldTypes(fields: SchemaField[]): Record<string, string> {
+	return Object.fromEntries(
+		fields.filter((f) => !f.system).map((f) => [fieldKey(f), `${f.field_type} ${f.relation_type ?? ''} ${f.relation_to ?? ''}`]),
+	);
 }
 
 /**
@@ -314,9 +332,7 @@ export function validate(
 		if (v === null || v === undefined || v === '') {
 			errors[f.name] = f.options?.length ? chooseMessage(f) : `Enter ${f.name}.`;
 		} else if (f.field_type === 'rich_text') {
-			if (!String(v).replace(/<[^>]*>/g, '').trim()) {
-				errors[f.name] = `Enter ${f.name}.`;
-			}
+			if (isBlankRichText(String(v))) errors[f.name] = `Enter ${f.name}.`;
 		}
 	}
 	return errors;
@@ -409,6 +425,110 @@ export function serialize(
 	return JSON.stringify(out);
 }
 
+/** A decimal without the zeros and the plus sign the API adds or drops when it stores one. */
+function decimalDigits(text: string): string {
+	const parts = /^([+-]?)0*(\d*)(?:\.(\d*?)0*)?$/.exec(text);
+	if (!parts) return text;
+	const digits = `${parts[2] || '0'}${parts[3] ? `.${parts[3]}` : ''}`;
+	return parts[1] === '-' && digits !== '0' ? `-${digits}` : digits;
+}
+
+/** The elements whose edges take no space. */
+const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'br', 'hr', 'pre']);
+
+/** The code languages the API stores. It drops any other class. */
+const LANGUAGES = new Set(
+	('bash c cpp csharp css diff dockerfile go html java javascript json jsx kotlin markdown php python ruby rust ' +
+		'sql svelte swift toml tsx typescript vue yaml').split(' '),
+);
+
+/**
+ * Rich text without what the API drops from the editor's HTML or writes another
+ * way. Outside a code block a run of white space reads as one space, also
+ * across a mark, and one at the edge of a block as none. An empty paragraph is
+ * dropped. One pass over the text, because a long one is read on the server.
+ */
+function storedHtml(html: string): string {
+	const out: string[] = [];
+	let code = false;
+	// Whether a space here adds nothing, and the text whose last space is the
+	// block's own edge if the block ends next.
+	let spaced = true;
+	let last = -1;
+	for (const part of html.replaceAll('&nbsp;', '\u{A0}').split(/(<[^<>]*>)/)) {
+		if (part.startsWith('<') && part.endsWith('>')) {
+			const name = /^<\/?([a-z0-9]+)/i.exec(part)?.[1].toLowerCase() ?? '';
+			if (BLOCKS.has(name)) {
+				if (last >= 0) out[last] = out[last].replace(/ $/, '');
+				last = -1;
+				spaced = true;
+				if (name === 'pre') code = !part.startsWith('</');
+			}
+			const language = name === 'code' ? (/ class="language-(\w+)"/.exec(part)?.[1] ?? '') : '';
+			out.push(part.replace(LANGUAGES.has(language) ? / (?:target|rel)="[^"]*"/g : / (?:target|rel|class)="[^"]*"/g, ''));
+			continue;
+		}
+		let text = code ? part : part.replace(/[ \t\n\f\r]+/g, ' ');
+		if (!code && spaced && text.startsWith(' ')) text = text.slice(1);
+		if (!text) continue;
+		if (!code) {
+			spaced = text.endsWith(' ');
+			last = spaced ? out.length : -1;
+		}
+		out.push(text);
+	}
+	return out.join('').replaceAll('<p></p>', '');
+}
+
+/** A short hash (cyrb53), which needs no secure context as the browser's own does. */
+function hash(text: string): string {
+	let a = 0xdeadbeef;
+	let b = 0x41c6ce57;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		a = Math.imul(a ^ c, 2654435761);
+		b = Math.imul(b ^ c, 1597334677);
+	}
+	a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+	b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+	return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+/**
+ * One short text for the values an entry holds, equal for what a save sent and
+ * what the API then stores. The API gives a time, a decimal, rich text and an
+ * object's keys back in a form of its own. An empty value counts as none, so
+ * a field the reader's rules hide changes nothing.
+ */
+export function valuesDigest(fields: SchemaField[], data: Record<string, unknown>): string {
+	const values = JSON.parse(serialize(fields, buildFromData(fields, data))) as Record<string, unknown>;
+	for (const f of fields) {
+		const key = fieldKey(f);
+		const value = values[key];
+		if (value === false && f.field_type === 'boolean') values[key] = null;
+		if (typeof value !== 'string') continue;
+		if (f.field_type === 'decimal') values[key] = decimalDigits(value);
+		if (f.field_type === 'rich_text') values[key] = storedHtml(value);
+		// By its instant, because the form's wall clock names two of them in the
+		// hour a time zone repeats.
+		if (f.field_type === 'datetime') values[key] = toInstant(data[key], 'utc')?.getTime() ?? value;
+	}
+	const held = Object.entries(values).filter(([, value]) => value !== null && value !== '');
+	const sorted = (_key: string, value: unknown) =>
+		value !== null && typeof value === 'object' && !Array.isArray(value)
+			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+			: value;
+	return hash(JSON.stringify(Object.fromEntries(held), sorted));
+}
+
+/** The tags the editor leaves around text that is gone. An image, a rule or anything else is content. */
+const TEXT_TAGS = /<\/?(?:p|h[1-6]|ul|ol|li|blockquote|pre|code|br)\b[^>]*>|&nbsp;/g;
+
+/** Whether rich text holds nothing a reader would see, such as the `<p></p>` of an editor typed in and cleared. */
+export function isBlankRichText(html: string): boolean {
+	return html.replace(TEXT_TAGS, '').trim() === '';
+}
+
 /**
  * Extract many_to_many fields with their selected IDs from formValues.
  * Used by the content edit page to call the relations endpoint after saving.
@@ -425,4 +545,63 @@ export function extractM2MRelations(
 				.map(String)
 				.filter(Boolean),
 		}));
+}
+
+/** The links of one many_to_many field a save adds and removes. */
+export interface LinkChanges {
+	add: string[];
+	remove: string[];
+}
+
+/** What turns the links `from` into the links `to`. */
+export function linkChanges(from: readonly string[], to: readonly string[]): LinkChanges {
+	return {
+		add: to.filter((id) => !from.includes(id)),
+		remove: from.filter((id) => !to.includes(id)),
+	};
+}
+
+/** The links `stored` with `changes` made to them. */
+export function changeLinks(stored: readonly string[], changes: LinkChanges): string[] {
+	const kept = stored.filter((id) => !changes.remove.includes(id));
+	return [...kept, ...changes.add.filter((id) => !kept.includes(id))];
+}
+
+/**
+ * The links each many_to_many field gained and lost between `stored` and
+ * `formValues`, without the fields that did not change. A save posts these
+ * rather than the whole set, so a link somebody else added since the entry
+ * was read stays.
+ */
+export function changedLinks(
+	fields: SchemaField[],
+	stored: Record<string, unknown>,
+	formValues: Record<string, unknown>,
+): Record<string, LinkChanges> {
+	const held = new Map(extractM2MRelations(fields, stored).map((r) => [r.fieldName, r.ids]));
+	return Object.fromEntries(
+		extractM2MRelations(fields, formValues)
+			.map((r) => [r.fieldName, linkChanges(held.get(r.fieldName) ?? [], r.ids)] as const)
+			.filter(([, { add, remove }]) => add.length + remove.length > 0),
+	);
+}
+
+/**
+ * `changes` for a save after one whose link writes in `tried` may or may not
+ * have landed. The entry as it was read no longer says what is stored, so each
+ * of those links is sent as `formValues` holds it. The save skips one that is
+ * already so.
+ */
+export function settleLinks(
+	changes: Record<string, LinkChanges>,
+	tried: Record<string, LinkChanges>,
+	formValues: Record<string, unknown>,
+): Record<string, LinkChanges> {
+	const settled = Object.entries(tried).map(([field, was]) => {
+		const now = changes[field] ?? { add: [], remove: [] };
+		const ids = [...new Set([...was.add, ...was.remove, ...now.add, ...now.remove])];
+		const held = formValues[field] as string[];
+		return [field, { add: ids.filter((id) => held.includes(id)), remove: ids.filter((id) => !held.includes(id)) }];
+	});
+	return { ...changes, ...Object.fromEntries(settled) };
 }

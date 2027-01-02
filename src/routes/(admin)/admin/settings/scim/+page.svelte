@@ -43,6 +43,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const connectionEdits = unsavedEdits();
 	const tokenEdits = unsavedEdits();
@@ -117,7 +118,7 @@
 	const saveConnection: SubmitFunction = () => {
 		const subject = name;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') creating = false;
+			if (result.type !== 'failure' && result.type !== 'error') creating = false;
 			await update();
 			if (result.type === 'success') toast.success(`Created ${subject}`);
 		};
@@ -126,7 +127,7 @@
 	const saveToken: SubmitFunction = () => {
 		const subject = rotating?.name ?? '';
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') rotating = null;
+			if (result.type !== 'failure' && result.type !== 'error') rotating = null;
 			await update();
 			if (result.type === 'success') toast.success(`Rotated the token for ${subject}`);
 		};
@@ -178,7 +179,7 @@
 		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
-			<Stat size="sm" mono label="Connections" value={formatCount(data.providers.length)} />
+			<Stat size="sm" label="Connections" value={formatCount(data.providers.length)} />
 		</div>
 
 		<section class="flex flex-col gap-4">
@@ -232,13 +233,15 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Connections">
+				<Table actions={canWrite} label="Connections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Connection</th>
 							<th scope="col">Deprovisioned accounts are</th>
 							<th scope="col">Created</th>
-							<th scope="col"><span class="sr-only">Actions</span></th>
+							{#if canWrite}
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -258,8 +261,8 @@
 								<td data-cell="nowrap" class="text-xs text-faint">
 									{formatDateTime(p.created_at)}
 								</td>
-								<td data-cell="nowrap">
-									{#if canWrite}
+								{#if canWrite}
+									<td>
 										<div class="flex items-center justify-end gap-1">
 											<Button
 												variant="ghost"
@@ -278,12 +281,12 @@
 													type="submit"
 													aria-label="Delete {p.name}"
 												>
-													<Trash2 size={ICON.sm} class="text-danger" />
+													<Trash2 size={ICON.sm} />
 												</Button>
 											</form>
 										</div>
-									{/if}
-								</td>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>

@@ -10,6 +10,8 @@ export type RelationChoices = {
 	total: number;
 	/** Whether the read failed, so `items` is empty for no reason the collection gave. */
 	failed: boolean;
+	/** The related type's name, when the read failed because the reader's role may not view its entries. */
+	refused?: string;
 	/**
 	 * The name an assistant reads for each entry, by id. Set when the related
 	 * type marks a field No AI or private, because the name a person sees may

@@ -6,12 +6,11 @@ import RulesLegend from './RulesLegend.svelte';
 afterEach(cleanup);
 
 describe('RulesLegend', () => {
-	it('says what each mark and bar in the matrix stands for', () => {
+	it('leaves the marks to the key above the matrix', () => {
 		const { container } = render(RulesLegend);
 		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
-		expect(text).toContain('A filled dot is a stored grant, a ring is an inherited grant and a dash is a denied action.');
-		expect(text).toContain('A shield marks a role these rules never limit.');
-		expect(text).toContain('half full on some content types and full on all');
+		expect(text).not.toContain('A filled dot is a stored grant');
+		expect(text).not.toContain('A dashed ring marks this default.');
 	});
 
 	it('names the exempt role and says a schema rule replaces the wildcard rule', () => {
@@ -19,6 +18,14 @@ describe('RulesLegend', () => {
 		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('super_admin is never limited by these rules.');
 		expect(text).toContain('A content type rule replaces the wildcard rule on that content type.');
+	});
+
+	it('says which roles can write entries', () => {
+		const { container } = render(RulesLegend);
+		const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+		expect(text).toContain(
+			'Only an editor, an admin or a super admin can create, update or delete entries. Those actions have no effect in a rule for a custom role.',
+		);
 	});
 
 	it('states the admin default in the first rule a reader meets', () => {

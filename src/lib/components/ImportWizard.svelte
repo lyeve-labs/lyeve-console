@@ -265,13 +265,12 @@
 			}
 			refusal = refusalOf(e);
 			if (!refusal) {
-				// The engine's words reach the reader only on a 4xx that names an
-				// error code. A 5xx can carry driver text, and a 4xx without a code
-				// came from something in front of the engine.
+				// The import calls throw a sentence made for the reader: the engine's
+				// own on a 4xx that names an error code, and the console's for a 5xx
+				// and for anything in front of the engine.
+				error = e.message;
 				const code = errorCodeOf(e);
-				const relayed = e.status >= 400 && e.status < 500 && code !== '' && e.message;
-				error = relayed || 'Could not complete the request. Try again.';
-				hint = relayed ? parseRefusalHint(error, code) : '';
+				hint = e.status < 500 && code ? parseRefusalHint(error, code) : '';
 			}
 			return null;
 		} finally {
@@ -362,7 +361,14 @@
 		onstarted(job);
 	}
 
-	const importable = $derived(checked ? checked.valid_rows : 0);
+	// A create-only import with a key skips the rows that match an entry. They
+	// count as valid, and an engine that sends no dry_run_counts does not say
+	// how many they are.
+	const counts = $derived(checked?.dry_run_counts);
+	const importable = $derived(counts ? counts.create + counts.update : (checked?.valid_rows ?? 0));
+	const maySkip = $derived(mode === 'create' && key !== '');
+	const uncounted = $derived(maySkip && !counts);
+	const skipped = $derived(counts?.skip ?? 0);
 
 	// Past the first step the reader has read a file and mapped its columns,
 	// and on it they have chosen a source. Either is lost on close.
@@ -370,6 +376,11 @@
 		step > 0 || file !== null || url !== '' || sheet !== '' || kind !== 'upload' || format !== 'auto' || templateId !== '',
 	);
 </script>
+
+{#snippet skips()}
+	{formatCount(skipped)}
+	{plural(skipped, 'row matches', 'rows match')} an existing entry or an earlier row, and will be skipped.
+{/snippet}
 
 <Drawer
 	bind:open
@@ -555,12 +566,14 @@
 			/>
 			<Select id="import-key" label="Key field" searchable bind:value={key} options={keyOptions} />
 		{:else if step === 2 && checked}
-			<div class="grid gap-3 sm:grid-cols-3">
-				<Stat size="sm" mono label="Rows in the file" value={formatCount(checked.total_rows)} />
-				<Stat size="sm" mono label="Would import" value={formatCount(checked.valid_rows)} tone="success" />
+			<div class={['grid gap-3', maySkip && counts ? 'sm:grid-cols-2' : 'sm:grid-cols-3']}>
+				<Stat size="sm" label="Rows in the file" value={formatCount(checked.total_rows)} />
+				<Stat size="sm" label={uncounted ? 'Would import or skip' : 'Would import'} value={formatCount(importable)} tone="success" />
+				{#if maySkip && counts}
+					<Stat size="sm" label="Would be skipped" value={formatCount(skipped)} />
+				{/if}
 				<Stat
 					size="sm"
-					mono
 					label="Would be rejected"
 					value={formatCount(checked.error_rows)}
 					tone={checked.error_rows > 0 ? 'danger' : undefined}
@@ -583,12 +596,33 @@
 						{/each}
 					</tbody>
 				</Table>
-				<p class="text-xs text-muted">
-					Import now to add the {formatCount(checked.valid_rows)} good rows. The rest are kept with their reasons,
-					so you can download them, fix them and import them again.
-				</p>
+				{#if importable === 0}
+					<Alert tone="info" announce>
+						There is nothing to import.
+						{#if skipped > 0}{@render skips()}{/if}
+						Go back to change the mapping, or fix the file and start again from the Source step.
+					</Alert>
+				{:else}
+					<p class="text-xs text-muted">
+						Import now to add the {formatCount(importable)} good rows{uncounted ? ', except those that match an existing entry' : ''}.
+						{#if skipped > 0}{@render skips()}{/if}
+						The rejected rows are kept with their reasons, so you can download them, fix them and import them again.
+					</p>
+				{/if}
+			{:else if checked.total_rows === 0}
+				<Alert tone="info" announce>The file has no rows to import.</Alert>
+			{:else if importable === 0}
+				<Alert tone="info" announce>
+					There is nothing to import. Every row matches an existing entry or an earlier row. To update those entries, go back and
+					choose Create and update.
+				</Alert>
 			{:else}
-				<Alert tone="success" announce>Every row passes. {mode === 'upsert' ? 'Rows that match an existing entry are updated.' : ''}</Alert>
+				<Alert tone="success" announce>
+					Every row passes.
+					{#if mode === 'upsert'}Rows that match an existing entry are updated.{/if}
+					{#if uncounted}Rows that match an existing entry are skipped. A dry run cannot say how many.{/if}
+					{#if skipped > 0}{@render skips()}{/if}
+				</Alert>
 			{/if}
 			<p class="flex items-center gap-2 text-xs text-muted">
 				<Badge tone="neutral">{mode === 'upsert' ? 'Create and update' : 'Create only'}</Badge>

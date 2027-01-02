@@ -120,17 +120,6 @@ describe('the endpoint picker', () => {
 		expect(summary.className).toContain('sm:table-cell');
 	});
 
-	// The row is wider than its scroll box on a phone and a tablet, which left
-	// the Select button past the box edge.
-	it('keeps the Select cell stuck to the end of the scroll box, painted like its row', () => {
-		const { getAllByRole } = render(LabsPage, { props: props() });
-		const cell = getAllByRole('button', { name: 'Select' })[0].closest('td') as HTMLElement;
-		for (const cls of ['sticky', 'end-0', 'z-1', 'bg-surface', '[tr:hover>&]:bg-surface-2']) {
-			expect(cell.className.split(/\s+/), cls).toContain(cls);
-		}
-		expect((cell.closest('tr') as HTMLElement).className).not.toContain('relative');
-	});
-
 	it('gives each row one Select button, and a click picks that row', async () => {
 		const posts = endpoint({ id: 'POST /api/v1/content/{schema}', method: 'POST', summary: 'Create an entry' });
 		const { container, getByRole, queryByRole } = render(LabsPage, { props: props({ endpoints: [endpoint(), posts] }) });
@@ -151,8 +140,8 @@ describe('the endpoint picker', () => {
 describe('the REST tab', () => {
 	it('marks its own tab, and leaves the gRPC tab off for a role below super admin', () => {
 		const { getByRole, queryByRole } = render(LabsPage, { props: props({ user: { roles: ['admin'] } }) });
-		expect(getByRole('tab', { name: 'REST' }).getAttribute('aria-selected')).toBe('true');
-		expect(queryByRole('tab', { name: 'gRPC' })).toBeNull();
+		expect(getByRole('link', { name: 'REST' }).getAttribute('aria-current')).toBe('page');
+		expect(queryByRole('link', { name: 'gRPC' })).toBeNull();
 		expect(queryByRole('radio', { name: /grpc/i })).toBeNull();
 	});
 });

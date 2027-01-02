@@ -17,7 +17,7 @@
 	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { formatNs, latencyTone, type EndpointStats } from '#lib/api/profiler.ts';
-	import { NO_VALUE, formatBytes, formatCount, formatTime } from '#lib/format.ts';
+	import { NO_VALUE, formatBytes, formatCount, formatTime, plural } from '#lib/format.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import ProfilerTabs from '#lib/components/ProfilerTabs.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -119,7 +119,7 @@
 	{#if form?.form === 'reset'}
 		{#if 'error' in form && form.error}
 			<Alert tone="danger">{form.error}</Alert>
-		{:else}
+		{:else if 'reset' in form}
 			<Alert tone="success" autoDismiss>Profiler reset.</Alert>
 		{/if}
 	{/if}
@@ -128,8 +128,7 @@
 		<div class="flex flex-wrap items-center gap-2">
 			<SectionHeading level={2}>Slowest endpoints</SectionHeading>
 			<span class="text-xs text-faint">
-				The 20 slowest, by p95.{#if data.endpoints.ok}
-					{formatCount(data.endpoints.value.length)} endpoints sampled.{/if}
+				The 20 slowest, by p95.{#if data.endpoints.ok}{' '}{formatCount(data.endpoints.value.length)} {plural(data.endpoints.value.length, 'endpoint')} sampled.{/if}
 			</span>
 		</div>
 		{#if !data.slowest.ok}

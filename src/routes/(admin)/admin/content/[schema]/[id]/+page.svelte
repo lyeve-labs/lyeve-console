@@ -4,7 +4,8 @@
 	import { Alert, Badge, Breadcrumb, Button, Card, CopyField, NumberInput, PageShell, SectionHeading, confirm, motion } from '@lyeve-labs/ui-kit';
 	import type { PageData, ActionData } from './$types';
 	import type { SchemaField } from '@lyeve-labs/client';
-	import { enhance } from '#lib/enhance.ts';
+	import type { ActionResult } from '$app/forms';
+	import { enhance, mayHaveLanded } from '#lib/enhance.ts';
 	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -14,7 +15,7 @@
 	import { crumbsAfter } from '#lib/breadcrumb.ts';
 	import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 	import { actionWithQuery } from '#lib/back.ts';
-	import { buildFromData, validate, serialize, extractM2MRelations, fieldKey } from '#lib/utils/content-form.ts';
+	import { buildFromData, validate, serialize, changedLinks, changeLinks, linkChanges, settleLinks, extractM2MRelations, fieldKey, fieldTypes, valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 	import { isInverse } from '#lib/relations.ts';
 	import { entryTitle, shortId } from '#lib/utils/entry-identity.ts';
 	import { formatDateTime } from '#lib/format.ts';
@@ -52,43 +53,148 @@
 	// over. So a reload refills each field the reader has not changed since
 	// the last fill, and keeps each one they have. A field someone saved from
 	// another tab shows its new value, so the next Save never writes the old
-	// one back. Another entry, or a restore, refills every field. Plain
+	// one back. Another entry, or a restore, refills every field. A content
+	// type that gained or retyped a field fills again too. So does a read that
+	// brings other links, which leave the update time as it was. A field whose
+	// links the reader changed takes the new ones too, with that change made to
+	// them, and so does one whose links an earlier save tried to write. Plain
 	// variables, not $state, so the effect does not depend on what it writes.
+	const loadedVersion = () =>
+		JSON.stringify([data.item?.id, data.item?.updated_at, data.item?.data, fieldTypes(userFields), data.linksFailed]);
 	const fieldText = (values: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
-	// svelte-ignore state_referenced_locally
-	let seededVersion = `${data.item?.id}:${data.item?.updated_at}`;
+	let seededVersion = loadedVersion();
 	// svelte-ignore state_referenced_locally
 	let seededId = data.item?.id;
 	// svelte-ignore state_referenced_locally
 	let seededFields = fieldText(formValues);
+	// svelte-ignore state_referenced_locally
+	let seededTypes = fieldTypes(userFields);
 	let replacing = false;
-	$effect(() => {
-		const version = `${data.item?.id}:${data.item?.updated_at}`;
+	// The links a save tried to write and may have written, until the entry is
+	// read again.
+	let triedLinks = $state<Record<string, LinkChanges>>({});
+	// Whether the reader changed links that the last read could not bring. A
+	// save leaves them out, and they are still something to lose.
+	let linksWaiting = $state(false);
+	// svelte-ignore state_referenced_locally
+	let readItem = data.item;
+	// Before the draw, because a field needs its value when it first shows.
+	$effect.pre(() => {
+		// The shell can read its own part again, which brings the same entry.
+		if (data.item === readItem) return;
+		readItem = data.item;
+		const version = loadedVersion();
+		const types = fieldTypes(userFields);
+		// A value typed for another type would be posted as something the
+		// reader never entered, so a retyped field takes the stored one.
+		const keep = (key: string) => !replacing && data.item?.id === seededId && types[key] === seededTypes[key];
+		// Links this reload could not read say nothing of what is stored, so
+		// the field keeps what it holds until a later one reads them.
+		const unread = (key: string) => keep(key) && (data.linksFailed ?? []).includes(key);
+		const tried = untrack(() => $state.snapshot(triedLinks)) as Record<string, LinkChanges>;
+		triedLinks = Object.fromEntries(Object.entries(tried).filter(([key]) => unread(key)));
 		if (version === seededVersion) return;
 		seededVersion = version;
 		const stored = buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {});
 		const current = untrack(() => $state.snapshot(formValues)) as Record<string, unknown>;
-		const keep = !replacing && data.item?.id === seededId;
-		const typed = (key: string) => keep && JSON.stringify(current[key]) !== seededFields[key];
-		const merged = Object.fromEntries(Object.keys(stored).map((key) => [key, typed(key) ? current[key] : stored[key]]));
-		seededFields = fieldText(stored);
+		const typed = (key: string) => keep(key) && (key in tried || JSON.stringify(current[key]) !== seededFields[key]);
+		const links = new Set(extractM2MRelations(userFields, stored).map((r) => r.fieldName));
+		const relinked = (key: string) => {
+			const typedLinks = { [key]: linkChanges(JSON.parse(seededFields[key]), current[key] as string[]) };
+			const changes = settleLinks(typedLinks, key in tried ? { [key]: tried[key] } : {}, current);
+			return changeLinks(stored[key] as string[], changes[key]);
+		};
+		const merged = Object.fromEntries(
+			Object.keys(stored).map((key) => {
+				if (unread(key)) return [key, current[key]];
+				if (!typed(key)) return [key, stored[key]];
+				return [key, links.has(key) ? relinked(key) : current[key]];
+			}),
+		);
+		const waiting = Object.entries(seededFields).filter(([key]) => unread(key));
+		linksWaiting = waiting.some(([key]) => typed(key));
+		seededFields = { ...fieldText(stored), ...Object.fromEntries(waiting) };
+		seededTypes = types;
 		seededId = data.item?.id;
 		formValues = merged;
 	});
 	let validationErrors = $state<Record<string, string>>({});
 	let errorKeys = $state<Record<string, string>>({});
 	let pathErrors = $state<Record<string, string>>({});
-	const save = tracked(() => {});
-	const publish = tracked(() => {});
-	const unpublish = tracked(() => {});
+	// What the next save names until the entry is read again: its revision, and
+	// the digest of the values each write that got no answer would leave. `held`
+	// is what the entry holds at that revision. A save whose links failed wrote
+	// the entry and hands its revision back.
+	const item = $derived(data.item);
+	let next = $derived<{ etag?: string; held: Record<string, unknown>; tried: string[] }>({ etag: item.etag, held: item.data, tried: [] });
+	// A write of the status leaves the values, so after a lost save it names
+	// that save's again. The values from before it then stay somebody else's.
+	function noteWrite(result: ActionResult, sent?: Record<string, unknown>) {
+		if (!mayHaveLanded(result)) return;
+		const digest = (!sent && next.tried.at(-1)) || valuesDigest(userFields, sent ?? next.held);
+		next = { ...next, tried: [...next.tried, digest] };
+	}
+	// enhance posts the form whatever an onsubmit handler decided, so a wrong
+	// field cancels the post here. Save goes to the list, and the translations
+	// panel saves on its own, so text typed there would go with the page.
+	const save = tracked(async ({ cancel, formData }) => {
+		const errors = validate(userFields, formValues);
+		if (Object.keys(errors).length > 0) {
+			validationErrors = errors;
+			errorKeys = {};
+			pathErrors = {};
+			cancel();
+			return;
+		}
+		if (translationsUnsaved) {
+			const discard = await confirm(
+				'Discard your unsaved translations?',
+				'Saving the entry does not save them. Save each translation first to keep it.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) {
+				cancel();
+				return;
+			}
+		}
+		if (linksWaiting) {
+			const discard = await confirm(
+				'Discard your changed links?',
+				'Saving the entry does not save them, because the links could not be loaded.',
+				{ confirmLabel: 'Discard and save' },
+			);
+			if (!discard) {
+				cancel();
+				return;
+			}
+		}
+		return async ({ result, update }) => {
+			const sent = JSON.parse(String(formData.get('data')));
+			if (result.type === 'failure' && result.data?.triedLinks) {
+				next = { etag: result.data.etag ?? next.etag, held: sent, tried: [] };
+				triedLinks = result.data.triedLinks;
+			}
+			noteWrite(result, sent);
+			// An action that answered stopped before the links. No answer at all
+			// leaves them open too.
+			if (result.type === 'error' && mayHaveLanded(result)) triedLinks = JSON.parse(String(formData.get('m2m_relations')));
+			await update();
+		};
+	});
+	const setStatus = () => async ({ result, update }: { result: ActionResult; update: () => Promise<void> }) => {
+		noteWrite(result);
+		await update();
+	};
+	const publish = tracked(setStatus);
+	const unpublish = tracked(setStatus);
 	const openRevision = tracked(() => {});
 
 	// What the form held when the entry was read, so a restore can tell
 	// whether it would throw away edits nobody saved.
 	const pristine = $derived(serialize(userFields, buildFromData(data.schemaDef?.fields ?? [], data.item?.data ?? {}), data.item?.data));
 	const restore = tracked(async ({ cancel, formData }) => {
-		if (serialized !== pristine) {
+		if (dirty) {
 			const revision = String(formData.get('rev_num') ?? '');
 			if (!(await confirm(`Restore revision ${revision}?`, 'Your unsaved changes to this entry are lost.', { confirmLabel: 'Restore' }))) {
 				cancel();
@@ -111,15 +217,25 @@
 	const restored = $derived(form && 'restored' in form ? Number(form.restored) : null);
 
 	let serialized = $derived(serialize(userFields, formValues, data.item?.data));
-	guardUnsaved({ dirty: () => dirty });
-	// A field whose links could not be read opened empty, and posting it would
-	// delete every link it holds, so the save leaves it out.
+	// The translations panel saves on its own, so its typed text never counts
+	// as an edit of the entry, only as something the reader would lose.
+	let translationsDirty = $state(false);
+	const translationsUnsaved = $derived(!!data.localization && translationsDirty);
+	guardUnsaved({ dirty: () => dirty || translationsUnsaved });
+	// A field whose links could not be read has nothing to compare with, and
+	// the page says a save leaves its links as they are, so none of its changes
+	// are sent, not even one an earlier save tried.
+	const linksRead = (name: string) => !(data.linksFailed ?? []).includes(name);
 	let m2mRelations = $derived(
 		JSON.stringify(
-			Object.fromEntries(
-				extractM2MRelations(userFields, formValues)
-					.filter((r) => !(data.linksFailed ?? []).includes(r.fieldName))
-					.map((r) => [r.fieldName, r.ids]),
+			settleLinks(
+				changedLinks(
+					userFields.filter((f) => linksRead(f.name)),
+					buildFromData(userFields, data.item?.data ?? {}),
+					formValues,
+				),
+				Object.fromEntries(Object.entries(triedLinks).filter(([name]) => linksRead(name))),
+				formValues,
 			),
 		),
 	);
@@ -134,25 +250,16 @@
 		}
 	});
 
-	function handleSubmit(e: SubmitEvent) {
-		const errors = validate(userFields, formValues);
-		if (Object.keys(errors).length > 0) {
-			e.preventDefault();
-			validationErrors = errors;
-			errorKeys = {};
-			pathErrors = {};
-		}
-	}
-
 	let schemaName = $derived(data.schemaDef?.name ?? '');
 	let schemaLabel = $derived(data.schemaDef?.display_name || schemaName);
 	// Without update the reader's rules let them read the entry and change
 	// nothing, so the page shows its values and offers no write.
 	let canUpdate = $derived(may(data.access, 'update'));
 	let canPublish = $derived(canUpdate && !!data.canPublish);
-	// Typed edits nobody saved. Publish and Unpublish post the stored entry,
-	// so the page says so beside them while there are any.
-	let dirty = $derived(canUpdate && serialized !== pristine);
+	// Edits nobody saved, a changed link included. A link is stored beside the
+	// entry and not in its values, so it is compared on its own. Publish and
+	// Unpublish post the stored entry, so the page says so beside them.
+	let dirty = $derived(canUpdate && (serialized !== pristine || m2mRelations !== '{}' || linksWaiting));
 	// The list forwards its view and page on the row link, so the way back
 	// lands on the list the reader left rather than on its first page. Every
 	// write posts with it, so the address an action returns to keeps it too.
@@ -342,51 +449,26 @@
 		</div>
 	{/snippet}
 
-	<!-- The history stays mounted, so the toggle always has its target. It
-	     stacks under the form below the large breakpoint and sits beside it
-	     above. It takes its size at once, because a width or rows that travel
-	     lay out the whole form again on every frame, and its card enters with
-	     transform and opacity. The space between the two is the history's own
-	     padding, so it goes with it. -->
-	<div class="flex flex-col lg:flex-row lg:items-start">
+	<!-- The fields come first. Review, the API address, the release and the
+	     history sit in a side column from xl and stack under the entry below
+	     it. From 1024 to 1279 the sidebar leaves 752px, and a 340px column
+	     beside the fields left their inputs about as narrow as on a phone. -->
+	<div class="flex flex-col gap-5 xl:flex-row xl:items-start">
 		<div class="min-w-0 flex-1">
 			{#if restored !== null}
 				<div class="mb-5">
 					<Alert tone="success" autoDismiss>Revision {restored} restored.</Alert>
 				</div>
 			{/if}
-			{#if data.review}
-				<div class="mb-5">
-					<ReviewBar
-						entryId={entryId}
-						assignment={data.review.assignment}
-						stages={data.review.stages}
-						definitions={data.review.definitions}
-						approvalsNeeded={data.review.approvalsNeeded}
-						userId={data.review.userId}
-						people={data.review.people}
-						named={data.review.named}
-						unavailable={data.review.unavailable}
-						forbidden={data.review.forbidden}
-						definitionsFailed={data.review.definitionsFailed}
-						error={reviewError?.message}
-						errorStatus={reviewError?.status}
-						{listQuery}
-					/>
+			{#if data.item?.copySlug}
+				<div class="mb-5" data-testid="slug-differs">
+					<Alert tone="neutral">
+						<span class="wrap-anywhere">
+							The slug of this entry is <strong>{data.item.data.slug}</strong> in the Content API and <strong>{data.item.copySlug}</strong> in the Admin API.
+						</span>
+					</Alert>
 				</div>
 			{/if}
-
-			<!-- The console's origin routes the engine's API, so the address a
-			     reader copies here is one their client can call. -->
-			<div class="mb-5">
-				<CopyField
-					id="entry-api-address"
-					label="API address"
-					value="{page.url.origin}/api/v1/content/{schemaName}/{encodeURIComponent(entryId)}"
-					mono
-				/>
-			</div>
-
 			{#if !canUpdate}
 				<div class="flex flex-col gap-5" data-testid="entry-read-only">
 					<Alert tone="neutral">Your role can view entries of {schemaLabel} but cannot change them.</Alert>
@@ -397,7 +479,9 @@
 								<div class="flex min-w-0 flex-col gap-1">
 									<dt class="text-sm font-medium text-fg">{humanizeFieldName(field.name)}</dt>
 									<dd class="min-w-0 text-sm break-words text-muted">
-										{#if back?.state === 'failed'}
+										{#if back?.state === 'forbidden'}
+											Your role cannot view entries of {back.type}.
+										{:else if back?.state === 'failed'}
 											<span class="text-danger">Could not load the linked entries. Reload the page to try again.</span>
 										{:else if back?.state === 'unresolved'}
 											<span class="text-danger">
@@ -413,15 +497,31 @@
 					</Card>
 				</div>
 			{:else}
+			<!-- Save sticks in view, so a long entry never hides it, and clear of
+			     the toasts in the bottom right corner. Below xl it sticks to the
+			     top, above the fields. From xl the side column holds that corner,
+			     so it sticks to the bottom under them. Each place has its own
+			     button, first or last in the form, so Tab reaches Save where it is
+			     drawn, and the other is not drawn. Only the button takes the
+			     pointer, so the fields beside it stay reachable. A focused field
+			     scrolls clear of the bar: each control keeps a margin the height
+			     of the bar on the side Save sticks to. -->
+			{#snippet saveBar(place: string)}
+				<div class="pointer-events-none sticky z-10 flex justify-end {place}">
+					<Button type="submit" loading={save.pending} class="pointer-events-auto shadow-card">Save</Button>
+				</div>
+			{/snippet}
 			<form
 				method="POST"
 				action={actionWithQuery('save', listQuery)}
 				use:enhance={save.enhance}
-				onsubmit={handleSubmit}
-				class="flex flex-col gap-5"
+				class="flex flex-col gap-5 max-xl:[&_*]:scroll-mt-16 xl:[&_*]:scroll-mb-16"
 			>
+				{@render saveBar('top-3 xl:hidden')}
 				<input type="hidden" name="data" value={serialized} />
 				<input type="hidden" name="m2m_relations" value={m2mRelations} />
+				{#if next.etag}<input type="hidden" name="etag" value={next.etag} />{/if}
+				{#each next.tried as digest, i (i)}<input type="hidden" name="tried" value={digest} />{/each}
 
 				<Card>
 					<div class="flex flex-col gap-5">
@@ -442,23 +542,8 @@
 					</div>
 				</Card>
 
-				<div class="flex justify-end">
-					<Button type="submit" loading={save.pending}>Save</Button>
-				</div>
+				{@render saveBar('bottom-4 max-xl:hidden')}
 			</form>
-			{/if}
-
-			{#if data.releases && canUpdate}
-				<div class="mt-5">
-					<AddToRelease
-						releases={data.releases.open}
-						holding={data.releases.holding}
-						failed={data.releases.failed}
-						error={releaseError || undefined}
-						refused={releaseError ? sideRefusal : null}
-						added={!!form && 'addedToRelease' in form}
-					/>
-				</div>
 			{/if}
 
 			{#if data.comments}
@@ -480,100 +565,143 @@
 						fields={userFields}
 						locales={data.localization.locales}
 						translations={data.localization.translations}
-						unavailable={data.localization.unavailable}
+						gate={data.localization.gate}
 						error={translationError?.message}
 						errorLocale={translationError?.locale}
 						readOnly={!canUpdate}
 						{listQuery}
+						{entryId}
+						bind:dirty={translationsDirty}
 					/>
 				</div>
 			{/if}
 		</div>
 
-		<aside
-			id="revision-history"
-			data-testid="revision-history"
-			inert={!showHistory}
-			class="pt-5 lg:w-69 lg:shrink-0 lg:pt-0 lg:pl-5 {showHistory ? '' : 'hidden'}"
-		>
-			<div
-				class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 lg:starting:translate-x-2 lg:starting:translate-y-0"
+		<div data-testid="entry-side" class="flex min-w-0 flex-col gap-5 xl:w-80 xl:shrink-0">
+			<!-- The history stays mounted, so the toggle always has its target.
+			     It takes its size at once, because a width or rows that travel
+			     lay out the whole form again on every frame, and its card enters
+			     with transform and opacity. -->
+			<aside
+				id="revision-history"
+				data-testid="revision-history"
+				inert={!showHistory}
+				class={showHistory ? '' : 'hidden'}
 			>
-				<Card pad="none">
-					{#snippet header()}
-						<SectionHeading level={3}>Revision history</SectionHeading>
-					{/snippet}
-					<ul class="max-h-96 divide-y divide-line overflow-y-auto">
-						{#each revisions as rev (rev.id)}
-							<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
-								<button
-									type="button"
-									class="w-full rounded text-left outline-none focus-visible:ring-2
-										focus-visible:ring-focus"
-									onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
-								>
-									<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
-									<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
-								</button>
-								{#if selectedRev === rev.id && canUpdate}
-									<div class="mt-2 grid" transition:motion.collapse>
-										<div class="min-h-0">
-											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
-												<input type="hidden" name="rev_num" value={rev.revision_num} />
+				<div
+					class="transition-[translate,opacity] duration-base ease-enter starting:translate-y-1 starting:opacity-0 xl:starting:translate-x-2 xl:starting:translate-y-0"
+				>
+					<Card pad="none">
+						{#snippet header()}
+							<SectionHeading level={3}>Revision history</SectionHeading>
+						{/snippet}
+						<ul class="max-h-96 divide-y divide-line overflow-y-auto">
+							{#each revisions as rev (rev.id)}
+								<li class="px-4 py-3 {selectedRev === rev.id ? 'bg-surface-2/60' : ''}">
+									<button
+										type="button"
+										class="w-full rounded text-left outline-none focus-visible:ring-2
+											focus-visible:ring-focus"
+										onclick={() => (selectedRev = selectedRev === rev.id ? null : rev.id)}
+									>
+										<span class="block text-xs text-fg">{formatDateTime(rev.created_at)}</span>
+										<span class="mt-0.5 block truncate text-xs text-faint">{revDiff(rev)}</span>
+									</button>
+									{#if selectedRev === rev.id && canUpdate}
+										<div class="mt-2 grid" transition:motion.collapse>
+											<div class="min-h-0">
+												<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance}>
+													<input type="hidden" name="rev_num" value={rev.revision_num} />
+													<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
+														<RotateCcw size={ICON.sm} /> Restore
+													</Button>
+												</form>
+											</div>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{#if openedRevision}
+							<div class="grid" transition:motion.collapse>
+								<div class="min-h-0">
+									<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
+										<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
+										<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
+										<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
+										{#if canUpdate}
+											<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
+												<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
 												<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
 													<RotateCcw size={ICON.sm} /> Restore
 												</Button>
 											</form>
-										</div>
+										{/if}
 									</div>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					{#if openedRevision}
-						<div class="grid" transition:motion.collapse>
-							<div class="min-h-0">
-								<div class="border-t border-line px-4 py-3" data-testid="opened-revision">
-									<p class="text-xs font-medium text-fg">Revision {openedRevision.revision_num}</p>
-									<p class="mt-0.5 text-xs text-faint">{formatDateTime(openedRevision.created_at)}</p>
-									<p class="mt-0.5 truncate text-xs text-faint">{revDiff(openedRevision)}</p>
-									{#if canUpdate}
-										<form method="POST" action={actionWithQuery('restore', listQuery)} use:enhance={restore.enhance} class="mt-2">
-											<input type="hidden" name="rev_num" value={openedRevision.revision_num} />
-											<Button variant="secondary" size="sm" type="submit" loading={restore.pending}>
-												<RotateCcw size={ICON.sm} /> Restore
-											</Button>
-										</form>
-									{/if}
 								</div>
 							</div>
-						</div>
-					{/if}
-					{#if olderHidden || olderUnlisted > 0 || revisionError}
-						<div class="flex flex-col gap-3 border-t border-line p-3">
-							{#if olderUnlisted > 0 && !olderHidden}
-								<p class="text-xs text-muted">
-									Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
-								</p>
-								{#if nextOlder > 0}
-									{@render revisionOpener()}
-								{/if}
-							{/if}
-							{#if olderHidden}
-								<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+						{/if}
+						{#if olderHidden || olderUnlisted > 0 || revisionError}
+							<div class="flex flex-col gap-3 border-t border-line p-3">
+								{#if olderUnlisted > 0 && !olderHidden}
+									<p class="text-xs text-muted">
+										Showing the newest {revisions.length} of {revisionTotal} revisions. Open an older one by its number.
+									</p>
 									{#if nextOlder > 0}
 										{@render revisionOpener()}
 									{/if}
-								</OlderHidden>
-							{/if}
-							{#if revisionError}
-								<FormErrors message={revisionError} refused={revisionRefusal} />
-							{/if}
-						</div>
-					{/if}
-				</Card>
-			</div>
-		</aside>
+								{/if}
+								{#if olderHidden}
+									<OlderHidden count={hiddenOlder} noun="revisions" {windowDays}>
+										{#if nextOlder > 0}
+											{@render revisionOpener()}
+										{/if}
+									</OlderHidden>
+								{/if}
+								{#if revisionError}
+									<FormErrors message={revisionError} refused={revisionRefusal} />
+								{/if}
+							</div>
+						{/if}
+					</Card>
+				</div>
+			</aside>
+			{#if data.review}
+				<ReviewBar
+					entryId={entryId}
+					assignment={data.review.assignment}
+					stages={data.review.stages}
+					definitions={data.review.definitions}
+					approvalsNeeded={data.review.approvalsNeeded}
+					userId={data.review.userId}
+					people={data.review.people}
+					named={data.review.named}
+					gate={data.review.gate}
+					definitionsFailed={data.review.definitionsFailed}
+					error={reviewError?.message}
+					errorStatus={reviewError?.status}
+					{listQuery}
+				/>
+			{/if}
+			<!-- The console's origin routes the engine's API, so the address a
+			     reader copies here is one their client can call. -->
+			<CopyField
+				id="entry-api-address"
+				label="API address"
+				value="{page.url.origin}/api/v1/content/{schemaName}/{encodeURIComponent(entryId)}"
+				mono
+			/>
+			{#if data.releases && canUpdate}
+				<AddToRelease
+					releases={data.releases.open}
+					holding={data.releases.holding}
+					failed={data.releases.failed}
+					error={releaseError || undefined}
+					refused={releaseError ? sideRefusal : null}
+					added={!!form && 'addedToRelease' in form}
+				/>
+			{/if}
+		</div>
 	</div>
 </PageShell>
 

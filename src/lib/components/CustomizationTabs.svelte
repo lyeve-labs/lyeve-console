@@ -8,7 +8,6 @@
 	 * alone.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which feature is on screen. */
@@ -17,19 +16,12 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		brand: '/admin/settings/customization',
-		menu: '/admin/settings/customization/menu',
-		dashboard: '/admin/settings/customization/dashboard',
-		pages: '/admin/settings/customization/pages'
-	};
-
 	const items = [
-		{ id: 'brand', label: 'Brand' },
-		{ id: 'menu', label: 'Menu' },
-		{ id: 'dashboard', label: 'Dashboard' },
-		{ id: 'pages', label: 'Pages' }
+		{ id: 'brand', label: 'Brand', href: '/admin/settings/customization' },
+		{ id: 'menu', label: 'Menu', href: '/admin/settings/customization/menu' },
+		{ id: 'dashboard', label: 'Dashboard', href: '/admin/settings/customization/dashboard' },
+		{ id: 'pages', label: 'Pages', href: '/admin/settings/customization/pages' }
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="Customization" />

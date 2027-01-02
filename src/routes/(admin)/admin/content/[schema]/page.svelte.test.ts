@@ -236,6 +236,43 @@ describe('the actions column holds its control', () => {
 	});
 });
 
+describe('content listing layout', () => {
+	const two = () =>
+		data({
+			items: items(2),
+			schemas: { ok: true, value: [{ name: 'posts', display_name: 'Posts' }, { name: 'pages', display_name: 'Pages' }] },
+		});
+
+	it('sets the actions heading over its icons, at the end of the column', () => {
+		const { container } = render(ContentListPage, { props: { data: two(), form: null } });
+		const th = [...container.querySelectorAll('thead th')].find((h) => h.textContent?.trim() === 'Actions') as HTMLElement;
+		expect(th.nextElementSibling).toBeNull();
+		expect(th.closest('[class~="[&_tr>:last-child:not([colspan])]:text-end"]')).not.toBeNull();
+	});
+
+	it('keeps the bulk forms out of the section rhythm, so they leave no gap', () => {
+		const drafted = two();
+		drafted.schemaDef = { ...drafted.schemaDef, with_draft_publish: true } as typeof drafted.schemaDef;
+		const { container } = render(ContentListPage, { props: { data: drafted, form: null } });
+		for (const id of ['bulk-publish', 'bulk-unpublish', 'bulk-delete']) {
+			const form = container.querySelector(`#${id}`);
+			expect(form, id).toBeTruthy();
+			expect(form?.classList, id).toContain('hidden');
+		}
+	});
+
+	it('offers the other content types without repeating the one in the title', async () => {
+		render(ContentListPage, { props: { data: two(), form: null } });
+		const picker = screen.getByRole('combobox', { name: 'Open another content type' }) as HTMLInputElement;
+		expect(picker.value).toBe('');
+		await fireEvent.focus(picker);
+		await fireEvent.keyDown(picker, { key: 'ArrowDown' });
+		const options = screen.getAllByRole('option').map((o) => o.textContent?.trim() ?? '');
+		expect(options.some((o) => o.includes('Pages'))).toBe(true);
+		expect(options.some((o) => o.includes('Posts') || o.includes('posts'))).toBe(false);
+	});
+});
+
 describe('content listing row links', () => {
 	it('carry the page they were opened from so the entry can hand it back', () => {
 		const { container } = render(ContentListPage, {
@@ -889,6 +926,20 @@ describe('content listing filter rows, as a person uses them', () => {
 		});
 
 		await waitFor(() => expect(screen.getByTestId('entry-count').textContent).toBe('No draft entries.'));
+	});
+
+	it('names the role when it may not view the related entries', async () => {
+		render(ContentListPage, {
+			props: {
+				data: viewed('limit=100&filters[tags][eq]=t1', {
+					relationChoices: Promise.resolve({ tag: { ...choices([], 0, true), refused: 'Tags' } }),
+				}),
+				form: null,
+			},
+		});
+
+		await waitFor(() => expect(screen.getByText('Your role cannot view entries of Tags. Enter an ID by hand.')).toBeTruthy());
+		expect(screen.queryByText(/Could not load the entries in/)).toBeNull();
 	});
 
 	it('asks for an ID by hand when the related entries could not be read', async () => {

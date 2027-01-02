@@ -151,6 +151,8 @@ export const ACTION_LABELS: Readonly<Record<string, string>> = {
 	rollback: 'Restored',
 	scheduled_publish: 'Scheduled publish',
 	scheduled_unpublish: 'Scheduled unpublish',
+	history_settings: 'History settings changed',
+	history_deleted: 'History deleted',
 };
 
 export function actionLabel(action: string): string {

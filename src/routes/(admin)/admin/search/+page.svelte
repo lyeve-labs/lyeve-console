@@ -81,15 +81,13 @@
 										<Badge>{hit.status}</Badge>
 										{#if hit.slug}<span class="text-faint">/{hit.slug}</span>{/if}
 									</div>
-									{#if hit.snippets}
-										{#each Object.entries(hit.snippets) as [field, snippet] (field)}
-											<p class="mt-2 text-xs text-muted">
-												<span class="text-faint">{field}</span>
-												{#each snippetParts(snippet) as part, i (i)}
-													{#if part.mark}<mark class="rounded-sm bg-warn/15 text-fg">{part.text}</mark>{:else}{part.text}{/if}
-												{/each}
-											</p>
-										{/each}
+									<!-- The heading above already shows the title, so its snippet would repeat it. -->
+									{#if hit.snippets?.body}
+										<p class="mt-2 text-xs text-muted">
+											{#each snippetParts(hit.snippets.body) as part, i (i)}
+												{#if part.mark}<mark class="rounded-sm bg-warn/15 text-fg">{part.text}</mark>{:else}{part.text}{/if}
+											{/each}
+										</p>
 									{/if}
 									{#if hit.tags && hit.tags.length}
 										<div class="mt-2 flex flex-wrap gap-1">
@@ -117,8 +115,8 @@
 				{:else}
 					{@const analytics = data.analytics.value}
 					<div class="grid grid-cols-2 gap-3">
-						<Stat size="sm" mono label="Searches" value={formatCount(analytics.total_searches)} />
-						<Stat size="sm" mono label="No results" value={formatPercent(analytics.zero_result_pct / 100)} />
+						<Stat size="sm" label="Searches" value={formatCount(analytics.total_searches)} />
+						<Stat size="sm" label="No results" value={formatPercent(analytics.zero_result_pct / 100)} />
 					</div>
 					{#if analytics.top_queries.length > 0}
 						<ul class="mt-3 space-y-1 text-xs">

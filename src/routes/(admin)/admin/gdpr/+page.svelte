@@ -5,7 +5,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import FileJson from '@lucide/svelte/icons/file-json';
-	import type { DsarExportResult, DsarEraseResult } from '@lyeve-labs/client-rest';
+	import type { DsarEraseResult } from '@lyeve-labs/client-rest';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import FormErrors from '#lib/components/FormErrors.svelte';
 	import NotRunning from '#lib/components/NotRunning.svelte';
@@ -14,6 +14,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import { tracked } from '#lib/forms.svelte.ts';
 	import { plural, formatCount } from '#lib/format.ts';
+	import { exportGaps, type ExportAnswer } from '#lib/api/export-gaps.ts';
 	import type { StepUpFactor } from '#lib/api/export-step-up.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -23,12 +24,12 @@
 			value: 'password',
 			label: 'Their password',
 			description:
-				'They type their password again. Someone who signs in only through an identity provider has no password here, and cannot export while this is ticked.',
+				'They type their password again. Someone who signs in only through an identity provider has no password here, and cannot export or erase their own data while this is ticked.',
 		},
 		{
 			value: 'code',
 			label: 'A code from their authenticator app',
-			description: 'Someone without two-factor authentication set up cannot export while this is ticked.',
+			description: 'Someone without two-factor authentication set up cannot export or erase their own data while this is ticked.',
 		},
 		{
 			value: 'email',
@@ -64,17 +65,21 @@
 	);
 
 	const exportResult = $derived(
-		form?.action === 'export' && form.ok ? (form.result as DsarExportResult) : null
+		form?.action === 'export' && form.ok ? (form.result as ExportAnswer) : null
 	);
+	const gaps = $derived(exportResult ? exportGaps(exportResult) : null);
 	/**
-	 * The engine also names the legal holds that stopped an erasure. The
-	 * client's type does not carry them yet, so the page reads them through
-	 * its own.
+	 * The engine also names the legal holds that stopped an erasure, and sets
+	 * awaits_hold when no part failed and only a hold on another account keeps
+	 * it from finishing. The client's type does not carry them yet, so the page
+	 * reads them through its own.
 	 */
 	interface HeldErasure extends DsarEraseResult {
 		holds?: { id: string; reason?: string }[];
 		complete?: boolean;
 		failed?: string[];
+		awaits_hold?: boolean;
+		warnings?: string[];
 	}
 
 	const eraseResult = $derived(
@@ -93,6 +98,16 @@
 	const eraseKeptShared = $derived(
 		eraseResult?.complete === false && (eraseResult.failed ?? []).length === 0
 	);
+	// What only a person can judge. It comes beside any outcome, a complete one
+	// included, whose own message clears itself. The three forms here share one
+	// answer, so the last erasure is kept: exporting the subject to see what is
+	// left would take its warnings away before they were read.
+	let lastErasure: HeldErasure | null = null;
+	const warnedErasure = $derived.by(() => {
+		lastErasure = eraseResult ?? lastErasure;
+		return lastErasure;
+	});
+	const eraseWarnings = $derived(warnedErasure?.warnings ?? []);
 
 	const exportJson = $derived(exportResult ? JSON.stringify(exportResult, null, 2) : '');
 	const exportHref = $derived(
@@ -154,13 +169,47 @@
 
 		{#if exportResult}
 			<div class="grid" transition:motion.collapse|global>
-				<div class="min-h-0 flex flex-col gap-4">
-					<!-- The exporters' own error text is the engine's, so it stays in the
-					     file and the page says what it means for the file. -->
-					{#if exportResult.errors.length > 0}
+				<div class="min-h-0 min-w-0 flex flex-col gap-4">
+					<!-- The engine's own error text stays in the file. The page says what
+					     each gap means for the file and what the reader can do about it. -->
+					{#if gaps}
 						<Alert tone="warn" title="This export is incomplete">
-							{exportResult.errors.length === 1 ? 'One plugin' : `${formatCount(exportResult.errors.length)} plugins`} could not export this subject's data, so the file is missing it.
-							Export again before you send the file.
+							<div class="flex flex-col gap-2">
+								{#if gaps.failed > 0}
+									<p>
+										{gaps.failed === 1 ? 'One plugin' : `${formatCount(gaps.failed)} plugins`} could not export this subject's data, so the file is missing it.
+										Export again before you send the file.
+									</p>
+								{/if}
+								{#if gaps.tenantsUnread}
+									<p>
+										{#if gaps.noTenant}
+											This export covers no tenant, because you are not signed in to one.
+										{:else if gaps.tenants.length > 0}
+											This subject also belongs to {gaps.tenants.length === 1 ? 'a tenant' : 'tenants'} this export does not cover: {gaps.tenants.join(', ')}.
+										{:else}
+											This export may not cover every tenant this subject belongs to.
+										{/if}
+										To cover every tenant, copy the curl request for <code class="font-mono text-xs">POST /api/admin/gdpr/export</code> from the <a href="/admin/api-reference?api=admin" class="link-inline">API reference</a>, put this subject in its body and add <code class="font-mono text-xs">"all_tenants": true</code>.
+										The same address can belong to someone else in another tenant, so check whose records they are before you send the file.
+									</p>
+								{/if}
+								{#if gaps.shared}
+									<p>
+										Some records were left out, because they cannot be told apart from another account's data. Exporting again does not add them.
+										Look for records under this subject's address yourself, and check whose they are before you add them to the file.
+									</p>
+								{/if}
+								{#if gaps.stopped.length > 0}
+									<p>
+										{gaps.stopped.length === 1 ? `The ${gaps.stopped[0]} plugin is not running` : `These plugins are not running: ${gaps.stopped.join(', ')}`}. Any data stored there about this subject is not in the file.
+										See why under <a href="/admin/plugins" class="link-inline">Plugins</a>, and export again once {gaps.stopped.length === 1 ? 'it runs' : 'they run'}.
+									</p>
+								{/if}
+								{#if gaps.other}
+									<p>Some data could not be exported. The errors list in the file says why.</p>
+								{/if}
+							</div>
 						</Alert>
 					{/if}
 					<Card pad="none">
@@ -185,7 +234,13 @@
 								</a>
 							</div>
 						{/snippet}
-						<pre class="max-h-96 overflow-auto p-4 text-xs text-fg">{exportJson}</pre>
+						<!-- The box scrolls and holds no control, so it takes focus itself. -->
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+						<pre
+							role="group"
+							aria-label="Exported data"
+							tabindex="0"
+							class="max-h-96 overflow-auto p-4 text-xs text-fg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">{exportJson}</pre>
 					</Card>
 				</div>
 			</div>
@@ -266,6 +321,22 @@
 					{/each}
 				</ul>
 			</Alert>
+		{:else if eraseResult?.awaits_hold}
+			<!-- Stays until dismissed: the reader has to come back once the hold has ended. -->
+			<Alert tone="warn" title="Erasure waiting for a legal hold" dismissible>
+				<p>
+					Erased <span class="font-medium">{eraseResult.total_rows}</span>
+					{plural(eraseResult.total_rows, 'row')} for
+					<span class="font-mono text-xs">{eraseResult.identifier}</span>. Some records were kept, because
+					a legal hold covers another account with the same address. This subject's account stays signed out and locked
+					until the erasure finishes. Run the erasure again once that hold has ended.
+				</p>
+				<ul class="mt-2 list-disc pl-5 text-xs">
+					{#each eraseFailures as reason, i (i)}
+						<li>{reason}</li>
+					{/each}
+				</ul>
+			</Alert>
 		{:else if eraseResult && eraseKeptShared}
 			<!-- Stays until dismissed: records are still held, and the reader has to know why. -->
 			<Alert tone="warn" title="Erasure kept some records" dismissible>
@@ -300,21 +371,38 @@
 				</p>
 			</Alert>
 		{/if}
+
+		{#if warnedErasure && eraseWarnings.length > 0}
+			<!-- Stays until dismissed: the reader has records to check by hand. The
+			     key opens it again for the next erasure once it was dismissed. -->
+			{#key warnedErasure}
+				<Alert tone="warn" title="Some records need a manual check" dismissible>
+					<p>
+						Data about <span class="font-mono text-xs">{warnedErasure.identifier}</span> may still be stored.
+					</p>
+					<ul class="mt-2 list-disc pl-5 text-xs">
+						{#each eraseWarnings as warning (warning)}
+							<li>{warning}</li>
+						{/each}
+					</ul>
+				</Alert>
+			{/key}
+		{/if}
 	</section>
 
 	{#if data.stepUp}
-		<section class="flex flex-col gap-4" aria-label="Before a person exports their own data">
+		<section class="flex flex-col gap-4" aria-label="Before a person exports or erases their own data">
 			<div class="flex flex-col gap-1">
-				<SectionHeading level={2}>Before a person exports their own data</SectionHeading>
+				<SectionHeading level={2}>Before a person exports or erases their own data</SectionHeading>
 				<p class="text-sm text-muted">
-					Signed-in people can download a copy of their own data. Choose what they must confirm first. This
-					applies to every tenant on this engine.
+					Signed-in people can download a copy of their own data or erase their own account. Choose what they
+					must confirm first. This applies to every tenant on this engine.
 				</p>
 			</div>
 			{#if 'stopped' in data.stepUp}
 				<!-- Only a super admin opens this page, and may read the plugin list. -->
 				<NotRunning
-					title="Identity check before export"
+					title="Identity check before export or erasure"
 					plugin={PLUGIN.productAnalytics}
 					reason={data.stepUp.stopped}
 					operator
@@ -322,8 +410,8 @@
 			{:else if !data.stepUp.ok}
 				<GateNotice
 					gate={data.stepUp.gate}
-					title="Identity check before export"
-					absent="Export requirements are not included in this build. Being signed in is enough to export."
+					title="Identity check before export or erasure"
+					absent="Export and erasure requirements are not included in this build. Being signed in is enough to do either."
 				/>
 			{:else}
 				<Card>
@@ -331,14 +419,14 @@
 						<CheckboxGroup
 							name="factors"
 							label="Required checks"
-							hint="Every ticked step is required. With nothing ticked, being signed in is enough."
+							hint="Every ticked step is required. With nothing ticked, being signed in is enough. A site member always confirms their password."
 							options={FACTOR_OPTIONS}
 							bind:value={factors}
 						/>
 						{#if stepUpResult?.error}
 							<FormErrors message={stepUpResult.error} refused={stepUpResult.refused} />
 						{:else if stepUpResult?.ok}
-							<Alert tone="success" autoDismiss>Export requirements saved. They apply to the next export on every tenant.</Alert>
+							<Alert tone="success" autoDismiss>Requirements saved. They apply on every tenant, the next time a person exports or erases their own data.</Alert>
 						{/if}
 						<div class="flex justify-end">
 							<Button type="submit" variant="primary" loading={saveStepUp.pending}>Save</Button>

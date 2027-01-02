@@ -30,7 +30,7 @@
 	import MailPlus from '@lucide/svelte/icons/mail-plus';
 	import { duplicateRow } from '#lib/duplicate.ts';
 	import SettingRow from '#lib/components/SettingRow.svelte';
-	import type { ConfigSetting } from './+page.server';
+	import { whyFixed } from '#lib/config-forms.ts';
 	import { enhance } from '#lib/enhance.ts';
 	import type { ActionData, PageData } from './$types';
 	import { API_METHODS, BODY_PLACEHOLDERS, WEBHOOK_EVENTS, webhookPath, type EmailProvider } from '#lib/api/email.ts';
@@ -38,6 +38,7 @@
 	import { guardUnsaved, unsavedEdits } from '#lib/unsaved.svelte.ts';
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -76,16 +77,6 @@
 
 	function settingLabel(key: string): string {
 		return key.replace(/^SMTP_/, '').toLowerCase();
-	}
-
-	function settingHint(setting: ConfigSetting): string {
-		if (setting.source === 'env') return 'Set by an environment variable, which always wins.';
-		if (setting.source === 'file') {
-			return setting.origin
-				? `Set in ${setting.origin}. Tag the value !overridable there to edit it here.`
-				: 'Set in the configuration file. Tag the value !overridable there to edit it here.';
-		}
-		return '';
 	}
 
 	const TRANSPORT_OPTIONS = [
@@ -203,29 +194,31 @@
 	const placeholderHint = `A JSON template. ${BODY_PLACEHOLDERS.map((p) => `{{${p}}}`).join(', ')} are filled in at send time. {{to}} is an array of addresses, {{to_first}} its first address and {{to_objects}} the same list as objects with an email key.`;
 </script>
 
+{#snippet headerActions()}
+	<Button variant="secondary" size="sm" href="/admin/settings/email/templates">
+		<FileText size={ICON.sm} />
+		Templates
+	</Button>
+	<Button variant="secondary" size="sm" href="/admin/settings/email/triggers">
+		<MailPlus size={ICON.sm} />
+		Triggers
+	</Button>
+	<Button variant="primary" size="sm" onclick={openCreate}>
+		<Plus size={ICON.sm} />
+		New provider
+	</Button>
+{/snippet}
+
 <PageShell
 	title="Email"
 	documentTitle="Email providers"
 	description="Set up how this engine sends mail."
 	width="wide"
 	back={{ href: '/admin/settings', label: 'Settings' }}
+	actions={data.providers.ok ? headerActions : undefined}
 >
-	{#snippet actions()}
+	{#snippet badge()}
 		<Badge tone="violet" size="sm">Beta</Badge>
-		{#if data.providers.ok}
-			<Button variant="secondary" size="sm" href="/admin/settings/email/templates">
-				<FileText size={ICON.sm} />
-				Templates
-			</Button>
-			<Button variant="secondary" size="sm" href="/admin/settings/email/triggers">
-				<MailPlus size={ICON.sm} />
-				Triggers
-			</Button>
-			<Button variant="primary" size="sm" onclick={openCreate}>
-				<Plus size={ICON.sm} />
-				New provider
-			</Button>
-		{/if}
 	{/snippet}
 
 	<section class="flex flex-col gap-4">
@@ -254,7 +247,7 @@
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<Table label="Email providers">
+			<Table actions label="Email providers" class={RAISE_PINNED_CELL}>
 				<thead>
 					<tr>
 						<th scope="col">Name</th>
@@ -294,7 +287,7 @@
 									<form method="POST" action="?/delete" use:enhance={confirmDelete(p)}>
 										<input type="hidden" name="id" value={p.id} />
 										<Button variant="ghost" size="sm" type="submit" title="Delete" aria-label="Delete {p.name}">
-											<Trash2 size={ICON.sm} class="text-danger" />
+											<Trash2 size={ICON.sm} />
 										</Button>
 									</form>
 								</div>
@@ -321,7 +314,7 @@
 			<p class="text-sm text-muted">
 				These engine settings are used when the pool is empty or every provider in it fails.
 				Password resets and sign-in links use them when no provider can send, so those still arrive
-				on an engine with no pool. A change takes effect at the next engine restart. A password
+				on an engine with no pool. A change applies to the next message. A password
 				is never shown again after you save it, and saving a new one replaces it.
 			</p>
 
@@ -347,7 +340,7 @@
 										value={setting.value}
 										secret={setting.secret}
 										action="?/saveSetting"
-										saved="Saved. It applies at the next engine restart."
+										saved="Saved. It applies to the next message."
 										result={settingResult}
 									/>
 								</div>
@@ -366,7 +359,7 @@
 										</code>
 									{/if}
 								</div>
-								<p class="mt-1 text-xs text-faint">{settingHint(setting)}</p>
+								<p class="mt-1 text-xs text-faint">{whyFixed(setting)}</p>
 							{/if}
 						</div>
 					{/each}
@@ -431,7 +424,7 @@
 							<Input id="ep-header-key-{i}" name="api_header_key" label="Header" bind:value={h.key} class="min-w-0 flex-1" />
 							<Input id="ep-header-value-{i}" name="api_header_value" label="Value" bind:value={h.value} class="min-w-0 flex-1" />
 							<Button variant="ghost" size="sm" aria-label="Remove header {h.key || i + 1}" onclick={() => (apiHeaders = apiHeaders.filter((_, j) => j !== i))}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 					{/each}
@@ -471,7 +464,7 @@
 								<Select id="ep-event-value-{i}" name="event_map_value" label="Means" options={EVENT_OPTIONS} value={m.value || 'delivered'} onvaluechange={(v) => (m.value = v)} />
 							</div>
 							<Button variant="ghost" size="sm" aria-label="Remove mapping {m.key || i + 1}" onclick={() => (eventMap = eventMap.filter((_, j) => j !== i))}>
-								<Trash2 size={ICON.sm} class="text-danger" />
+								<Trash2 size={ICON.sm} />
 							</Button>
 						</div>
 					{/each}

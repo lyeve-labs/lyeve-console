@@ -35,6 +35,7 @@
 	import { ICON } from '#lib/icon.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const limitEdits = unsavedEdits();
 	const addressEdits = unsavedEdits();
@@ -83,7 +84,7 @@
 	}
 
 	const saveLimit = tracked(() => async ({ result, update }) => {
-		if (result.type !== 'failure') limitOpen = false;
+		if (result.type !== 'failure' && result.type !== 'error') limitOpen = false;
 		await update();
 		if (result.type === 'success') toast.success('Tenant limit saved.');
 	});
@@ -105,7 +106,7 @@
 		const subject = cidr;
 		const where = list;
 		return async ({ result, update }) => {
-			if (result.type !== 'failure') addressOpen = false;
+			if (result.type !== 'failure' && result.type !== 'error') addressOpen = false;
 			await update();
 			if (result.type === 'success') toast.success(`Added ${subject} to the ${where} list`);
 		};
@@ -148,7 +149,7 @@
 					{which === 'allow' ? 'No address skips the rules.' : 'No address is refused.'}
 				</p>
 			{:else}
-				<Table label={title}>
+				<Table actions label={title} class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Address</th>
@@ -161,12 +162,12 @@
 							<tr>
 								<td data-cell="nowrap" class="font-mono text-xs">{e.cidr}</td>
 								<td class="text-xs text-muted">{e.note || '-'}</td>
-								<td data-cell="nowrap">
+								<td>
 									<div class="flex justify-end">
 										<form method="POST" action="?/deleteAddress" use:enhance={removeAddress(e)}>
 											<input type="hidden" name="id" value={e.id} />
 											<Button variant="ghost" size="sm" type="submit" aria-label="Delete {e.cidr}">
-												<Trash2 size={ICON.sm} class="text-danger" />
+												<Trash2 size={ICON.sm} />
 											</Button>
 										</form>
 									</div>
@@ -362,8 +363,8 @@
 			<Input id="address-note" name="note" label="Note" hint="Why it is here, for whoever reads the list next." bind:value={note} />
 			{#if list === 'deny'}
 				<p class="text-xs text-muted">
-					A deny entry that covers the address you are signed in from is refused unless that address is on the
-					allow list.
+					Denying the address you are signed in from would lock you out. Add it to the allow list before you deny
+					a range that covers it.
 				</p>
 			{/if}
 		</div>

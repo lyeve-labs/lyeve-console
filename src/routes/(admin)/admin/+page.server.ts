@@ -1,4 +1,4 @@
-import type { PageServerLoad, Actions } from './$types';
+import type { PageServerLoad, Actions, RequestEvent } from './$types';
 import { getCustomPage } from '#lib/api/customization.ts';
 import { resolveBlocks } from '#lib/server/custom-blocks.ts';
 import { getDashboardLayout } from '#lib/api/custom-dashboard.ts';
@@ -6,7 +6,7 @@ import { resolveWidgets } from '#lib/server/dashboard-widgets.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { runs } from '#lib/plugins.ts';
 import { fail, redirect } from '@sveltejs/kit';
-import type { DeadLetter, GlobalHealthStats, Schema } from '@lyeve-labs/client';
+import { ApiError, type DeadLetter, type GlobalHealthStats, type Schema } from '@lyeve-labs/client';
 import {
 	getEndpoints,
 	getGlobalHealth,
@@ -19,9 +19,10 @@ import {
 	type LogSearchResponse,
 	type Summary,
 } from '@lyeve-labs/client-rest';
-import { applyMigrations, pendingMigrations } from '#lib/api/migrate.ts';
+import { applyMigrations, dismissMigration, pendingMigrations, retryMigration } from '#lib/api/migrate.ts';
 import { section, type Gate, type Section } from '#lib/api/gate.ts';
 import { rowsOf, statedTotal, type ListEnvelope } from '#lib/api/list.ts';
+import { errorCodeOf } from '#lib/api/limits.ts';
 import { actionFailure } from '#lib/server/action-error.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { localPath } from '#lib/server/local-path.ts';
@@ -288,6 +289,22 @@ function webhooksOf(health: GlobalHealthStats): { total: number; unhealthy: numb
 
 export type { DeadLetter, LogEntry };
 
+const QUEUE_CHANGED = 'Someone changed the migration queue after you opened it. Review it again.';
+const QUEUE_BUSY = 'Could not finish applying the migrations because another change was in progress. Review the list, then try again.';
+
+/** Posts a decision about one failed statement, which only a super admin may make. */
+async function settleFailed(event: RequestEvent, settle: typeof retryMigration, fallback: string) {
+	await requireRole(event, ['super_admin']);
+	const form = await event.request.formData();
+	try {
+		await settle(authedClient(event), String(form.get('schema_name') ?? ''), Number(form.get('version')));
+	} catch (err) {
+		// Someone else tried it again or dismissed it first.
+		if (err instanceof ApiError && err.status === 404) return fail(409, { error: QUEUE_CHANGED });
+		return actionFailure(err, fallback);
+	}
+}
+
 export const actions: Actions = {
 	/*
 	 * Applying the pending migrations, driven by the status chip in the shell
@@ -310,22 +327,42 @@ export const actions: Actions = {
 		const back = localPath(form.get('redirectTo'), '/admin');
 		const client = authedClient(event);
 
+		let listsFailed = false;
 		try {
 			// The engine applies whatever is queued when the post arrives, which
 			// can hold a drop another tenant's save queued after the reader's list
 			// was read. Only the queue the reader confirmed is applied.
-			const queued = (await pendingMigrations(client)).items.map((item) => item.description);
-			if (JSON.stringify(queued) !== String(form.get('expected') ?? '')) {
-				return fail(409, { error: 'Someone changed the migration queue after you opened it. Review it again.' });
+			const queue = await pendingMigrations(client);
+			listsFailed = queue.failed !== undefined;
+			if (JSON.stringify(queue.items.map((item) => item.description)) !== String(form.get('expected') ?? '')) {
+				return fail(409, { error: QUEUE_CHANGED });
 			}
-			await applyMigrations(client);
+			// An engine that does not refuse a held lock answers that nothing ran,
+			// as it does for a run that only canceled drops. Work still queued
+			// tells the two apart.
+			const applied = await applyMigrations(client);
+			if (applied === 0 && (await pendingMigrations(client)).pending) return fail(409, { error: QUEUE_BUSY });
 		} catch (err) {
-			// A migration that fails names the statement that failed, and that
-			// sentence is the whole value of the message.
-			return actionFailure(err, 'Could not apply the migrations. Try again.');
+			if (errorCodeOf(err) === 'SCHEMA_LOCK_HELD') return fail(409, { error: QUEUE_BUSY });
+			// The engine runs the queue in order and takes a statement that fails
+			// off it. One that does not list those leaves the reader to look for
+			// it in the history.
+			const failed = listsFailed
+				? 'If one of them failed, it is listed below.'
+				: 'A statement that failed is no longer in the queue. Look for it in the History tab of its content type.';
+			return actionFailure(
+				err,
+				`Could not finish applying the migrations. ${failed}`,
+				400,
+				`Check whether the migrations ran, then try again. ${failed}`,
+			);
 		}
 
 		// Back where the reader was, with the shell's count read again on arrival.
 		redirect(303, back);
 	},
+
+	// Neither runs the statement, so neither is held to the queue the reader saw.
+	retryMigration: (event) => settleFailed(event, retryMigration, 'Could not put the migration back in the queue. Try again.'),
+	dismissMigration: (event) => settleFailed(event, dismissMigration, 'Could not dismiss the migration. Try again.'),
 };

@@ -16,6 +16,8 @@ export interface ConfigSetting {
 	value?: string;
 	origin?: string;
 	editable: boolean;
+	/** Why it cannot be edited. Engines up to 0.70.0 do not say. */
+	pinned_by?: string;
 	secret?: boolean;
 	/** What the setting does, when the engine describes it. */
 	description?: string;
@@ -103,7 +105,8 @@ export const actions: Actions = {
 
 			const refusal = result.refused?.[0];
 			if (refusal) return fail(409, { key, error: refusalSentence(refusal) });
-			return { success: true, key };
+			// The value as the engine stored it, never a credential's.
+			return { success: true, key, value: secret ? '' : (result.saved?.[0]?.value ?? '') };
 		} catch (e) {
 			// A save whose only key is refused answers 409 with the refusal in
 			// the body and no error field.

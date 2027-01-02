@@ -30,7 +30,7 @@ import {
 	type ProbeLimits,
 } from '#lib/api/synthetic.ts';
 import { type Gate, GATE_OK, section, type Section } from '#lib/api/gate.ts';
-import { channelsFrom, hasChannels } from '#lib/api/alert-channels.ts';
+import { channelsFrom, channelsUnconfirmed, hasChannels } from '#lib/api/alert-channels.ts';
 
 /** What the notice channels drawer posts its fields under. */
 const CHANNEL_PREFIX = 'channel_';
@@ -115,6 +115,40 @@ function keptFrom(raw: FormDataEntryValue | null): Kept {
 	} catch {
 		return none;
 	}
+}
+
+/**
+ * The expected response the form posts as a JSON list of names and values.
+ * The plugin compares both exactly, so neither is trimmed. A blank name is
+ * kept only where it is stored. Undefined when the form does not say, which
+ * keeps the stored one.
+ */
+function expectedFrom(
+	raw: FormDataEntryValue | null,
+	stored: Record<string, string>,
+): { fields: Record<string, string> } | { error: string } | undefined {
+	let rows: unknown;
+	try {
+		rows = JSON.parse(String(raw ?? ''));
+	} catch {
+		return undefined;
+	}
+	if (!Array.isArray(rows)) return undefined;
+	const fields = new Map<string, string>();
+	for (const row of rows as { name?: unknown; value?: unknown }[]) {
+		const name = String(row?.name ?? '');
+		const value = String(row?.value ?? '');
+		if (name.trim() === '' && stored[name] !== value) {
+			if (value === '') continue;
+			return { error: 'Enter a field name for each value.' };
+		}
+		// The loaded page cannot carry an object with this key, so saving it
+		// would stop the probe list from opening.
+		if (name === '__proto__') return { error: 'Enter another field name. __proto__ cannot be used.' };
+		if (fields.has(name)) return { error: `Enter each expected field once. ${name} is there twice.` };
+		fields.set(name, value);
+	}
+	return { fields: Object.fromEntries(fields) };
 }
 
 /** The one field each probe type cannot run without. */
@@ -234,6 +268,12 @@ async function save(event: Parameters<Actions[string]>[0], id: string | null) {
 	}
 	if (secret && type === 'login_flow') config.password = secret;
 	if (secret && type === 'api_canary') config.auth_token = secret;
+	const expected = type === 'webhook_delivery' ? expectedFrom(form.get('expected_response'), kept.config.expected_response ?? {}) : undefined;
+	if (expected && 'error' in expected) return fail(400, { error: expected.error, drawer: 'probe' });
+	if (expected) {
+		if (Object.keys(expected.fields).length > 0) config.expected_response = expected.fields;
+		else delete config.expected_response;
+	}
 	const required = REQUIRED_TARGET[type];
 	if (required && !config[required.field]) {
 		return fail(400, { error: required.says, drawer: 'probe' });
@@ -309,7 +349,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (runOutlastedTheWait(err)) return { running: id, already: false };
 			if (runAlreadyGoing(err)) return { running: id, already: true };
-			return actionFailure(err, 'Could not run the probe. Try again.');
+			return actionFailure(err, 'Could not run the probe. Try again.', 400, 'Check whether the probe ran, then try again.');
 		}
 	},
 
@@ -324,7 +364,7 @@ export const actions: Actions = {
 		try {
 			saved = await putProbeChannels(authedClient(event), id, hasChannels(next) ? next : null);
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not save the notice channels. Try again.');
+			const failed = actionFailure(err, 'Could not save the notice channels. Try again.', 400, channelsUnconfirmed(next));
 			return fail(failed.status, { ...failed.data, channels: true });
 		}
 		return { channelsSaved: id, signingSecret: saved.webhook_signing_secret ?? '' };

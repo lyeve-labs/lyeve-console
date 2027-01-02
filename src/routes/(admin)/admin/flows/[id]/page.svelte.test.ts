@@ -184,8 +184,8 @@ describe('flow editor page', () => {
 	it('renders the palette grouped by category from the catalog, without the triggers', () => {
 		const { getByTestId } = setup();
 		const palette = getByTestId('node-palette');
-		const groups = [...palette.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
-		expect(groups).toEqual(['Data', 'Transform', 'Control', 'Output', 'Email plugin']);
+		const groups = [...palette.querySelectorAll<HTMLElement>('[data-category]')].map((s) => s.dataset.category);
+		expect(groups).toEqual(['data', 'transform', 'control', 'output', 'email']);
 		expect(palette.querySelector('[data-node-type="content.query"]')).toBeTruthy();
 		expect(palette.querySelector('[data-node-type="trigger.http"]')).toBeNull();
 		expect(palette.querySelector('[data-node-type="note"]')).toBeTruthy();
@@ -320,6 +320,20 @@ describe('flow editor page', () => {
 			expect(url).toBe('/api/admin/flows/f1/validate');
 			expect(init.method).toBe('POST');
 			expect(JSON.parse(String(init.body)).name).toBe('Renamed');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('counts a masked value the validation refused as a problem on the canvas', async () => {
+		vi.useFakeTimers();
+		try {
+			const body = { error: 'A field holds a masked value. Enter the value in full and save again.', code: 'masked_value', field: 'nodes.0.config.schema' };
+			vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 422, headers: { 'content-type': 'application/json' } })));
+			const { container, getByRole } = setup();
+			await fireEvent.input(container.querySelector('#flow-name') as HTMLInputElement, { target: { value: 'Renamed' } });
+			await vi.advanceTimersByTimeAsync(600);
+			expect(getByRole('button', { name: '1 problem' })).toBeTruthy();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -482,6 +496,37 @@ describe('flow editor page', () => {
 		expect((getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(false);
 		expect(getByRole('button', { name: 'Disable flow' }).className).toContain('text-danger');
 		expect(container.querySelector('form#flow-disable')?.getAttribute('action')).toBe('?/disable');
+	});
+
+	// A published flow with unsaved changes and problems carries the widest
+	// toolbar. Its words need a 1,760px row, which the sidebar leaves at no
+	// common window, so they follow the row's width and not the window's.
+	const WIDE = '@min-[1760px]/flowbar:inline';
+	const word = (el: Element, text: string) =>
+		[...el.querySelectorAll('span')].find((s) => s.textContent?.trim() === text && s.children.length === 0);
+
+	it('shows the toolbar words only on a row wide enough for all of them, named for a screen reader without them', () => {
+		const { container, getByRole, getByTestId } = setup(null, { flow: { ...fixtureFlow, status: 'active', version: 2 } });
+		const bar = container.querySelector('[role="toolbar"]') as HTMLElement;
+		expect(bar.closest('.\\@container\\/flowbar')).toBeTruthy();
+		for (const name of ['Run', 'Test', 'Datasources', 'Variables']) {
+			const control = getByRole(name === 'Run' || name === 'Test' ? 'button' : 'link', { name });
+			expect(control.getAttribute('aria-label')).toBe(name);
+			expect(word(control, name)?.classList).toContain('hidden');
+			expect(word(control, name)?.classList).toContain(WIDE);
+		}
+		const back = getByTestId('page-back');
+		expect(back.getAttribute('aria-label')).toBe('Flows');
+		expect(word(back, 'Flows')?.classList).toContain(WIDE);
+		expect(bar.querySelector('[class*="2xl:"]')).toBeNull();
+		expect((container.querySelector('#flow-name') as HTMLElement).closest('.w-32')).toBeTruthy();
+	});
+
+	it('keeps the problem count to its number on a narrow row, with the whole count as its name', () => {
+		const { getByRole } = setup({ errors: [{ path: '/settings/timeout', message: 'not a duration' }, { path: '/trigger', message: 'required' }] });
+		const count = getByRole('button', { name: '2 problems' });
+		expect(word(count, 'problems')?.classList).toContain(WIDE);
+		expect(count.textContent?.replace(/\s+/g, ' ').trim()).toBe('2 problems');
 	});
 
 	it('shows the problem count only while the draft is invalid, and opens the problems list from it', async () => {
@@ -1209,6 +1254,19 @@ describe('the room the editor has', () => {
 		expect(getByTestId('panel-inspector').inert).toBe(false);
 	});
 
+	it('brings what a problem names into view once the inspector has its room', async () => {
+		const { getByRole, getByLabelText } = setup({ errors: [{ node_id: 'join', path: '/config/left_key', message: 'required' }] });
+		await fireEvent.click(getByRole('button', { name: 'Collapse Inspector' }));
+		const open = () => getByLabelText('Inspector', { selector: 'aside' }).getAttribute('data-open');
+		const seen: string[] = [];
+		const push = vi.spyOn(moves, 'push').mockImplementation((move) => seen.push(`${move}, inspector open: ${open()}`));
+		await fireEvent.click(getByRole('button', { name: '1 problem' }));
+		await fireEvent.click(getByRole('button', { name: /left_key|Left key/ }));
+		await tick();
+		push.mockRestore();
+		expect(seen).toEqual(['reveal join, inspector open: true']);
+	});
+
 	it.each([
 		['docked in focus mode, which takes the sidebar too', '1', DOCK_MIN - 224, DOCK_MIN],
 		['floating in focus mode', '1', DOCK_MIN - 225, DOCK_MIN - 1],
@@ -1471,7 +1529,7 @@ describe('flow editor refusal', () => {
 			error: '2 elements use what this instance does not enable: the trigger, orders.',
 			refusal: { nodeIds: ['trigger', 'orders'], limit: null, current: null, upgradeUrl: '' },
 			errors: [
-				{ node_id: 'trigger', path: '/trigger/type', message: 'not enabled here' },
+				{ node_id: 'trigger', path: '/type', message: 'not enabled here' },
 				{ node_id: 'orders', path: '/type', message: 'not enabled here' },
 			],
 		};

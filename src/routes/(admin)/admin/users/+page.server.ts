@@ -7,8 +7,9 @@ import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning } from '#lib/plugins.ts';
 import { actionError, actionFailure, tagged } from '#lib/server/action-error.ts';
 import { checked } from '#lib/checkbox.ts';
-import { createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
+import { DELETE_DETAIL, createAccount, enableAccount, passwordTooLong, setAccountRoles, setUserPassword, waitingAccountIds, type ListedUser, type StepUpBody } from '#lib/api/users.ts';
 import { mfaEnrolled, stepUpAnswer, stepUpFailure, type StepUpStep } from '#lib/api/step-up.ts';
+import { activeKeysCreatedBy } from '#lib/api/api-keys.ts';
 import { seatRefusal } from '#lib/api/admin-seats.ts';
 import { refusalText } from '#lib/api/refusal.ts';
 import { errorCodeOf } from '#lib/api/limits.ts';
@@ -16,6 +17,7 @@ import { isOutage, section, type Section } from '#lib/api/gate.ts';
 import { chipOf, pageWindow, pastEndOffset, query, searchOf, withOffset } from '#lib/api/list.ts';
 import { couldNotLoad } from '#lib/outage.ts';
 import { ROLES, customRolesOf, rolesInWords } from '#lib/roles.ts';
+import { maskedValueOf } from '#lib/api/masked-value.ts';
 import { asked } from '#lib/server/asked.ts';
 
 /** The engine's own page size when a request names none. */
@@ -124,6 +126,21 @@ function confirmationRefused(err: unknown, step: StepUpStep, action: string) {
 	return fail(refused.status, { action, error: 'Check the highlighted fields.', fields: { step_up: refused.message }, needsMfa: refused.needsMfa });
 }
 
+/** The API keys an account created that go on working after its password was set or it was deleted. */
+export type KeysLeft = { state: 'found'; count: number; otherTenant: string } | { state: 'failed'; otherTenant: string } | null;
+
+/**
+ * The keys are read in the account's own tenant, which can differ from the
+ * one the reader acts in. The write already landed, so a read that fails is
+ * reported and fails nothing.
+ */
+async function keysLeft(event: Parameters<Actions[string]>[0], account: string, tenant?: string, acting?: string): Promise<KeysLeft> {
+	const other = tenant && tenant !== acting ? tenant : '';
+	const read = await section(activeKeysCreatedBy(authedClient(event, other ? { 'X-Tenant-ID': other } : {}), account), '');
+	if (!read.ok) return read.gate.state === 'absent' ? null : { state: 'failed', otherTenant: other };
+	return read.value > 0 ? { state: 'found', count: read.value, otherTenant: other } : null;
+}
+
 export const actions: Actions = {
 	create: async (event) => {
 		await requireRole(event, ['super_admin']);
@@ -185,6 +202,10 @@ export const actions: Actions = {
 			// 422 is the password policy, whose sentence names the rule.
 			if (err instanceof ApiError && err.status === 422) {
 				const code = errorCodeOf(err);
+				const masked = maskedValueOf(err);
+				if (masked?.path === 'email') {
+					return fail(422, { action: 'create', error: 'Check the highlighted field.', fields: { email: masked.message } });
+				}
 				if (code === 'VALIDATION_EMAIL') {
 					return fail(422, { action: 'create', error: 'Check the highlighted field.', fields: { email: 'Enter a valid email address.' } });
 				}
@@ -214,6 +235,10 @@ export const actions: Actions = {
 			.flatMap((value) => String(value).split(','))
 			.map((r) => r.trim())
 			.filter(Boolean);
+		// The engine refuses an account with no role, whatever it held before.
+		if (roles.length === 0) {
+			return fail(400, { action: 'updateRoles', error: 'Check the highlighted field.', fields: { roles: 'Choose at least one role.' } });
+		}
 		// The drawer asks for the confirmation only where it grants super admin
 		// to an account that lacks it, and then it is required.
 		let confirmed: Confirmation = { step: 'password', body: {} };
@@ -271,7 +296,7 @@ export const actions: Actions = {
 		} catch (err) {
 			// The drawer posts only the enable on its next try, so the roles
 			// are not sent twice.
-			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400);
+			const failed = actionFailure(err, 'Could not enable the account. Its roles were saved. Try again.', isOutage(err) ? 503 : 400, 'The roles were saved. Check whether the account is enabled, then try again.');
 			return fail(failed.status, { ...failed.data, action: 'approve', rolesSaved: true });
 		}
 	},
@@ -293,18 +318,19 @@ export const actions: Actions = {
 	delete: asked(
 		{
 			question: 'Delete this user?',
-			detail: 'Their sessions end immediately and their audit trail is kept. This cannot be undone.',
+			detail: DELETE_DETAIL,
 			label: 'Delete',
 		},
 		async (event) => {
-			await requireRole(event, ['super_admin']);
+			const me = await requireRole(event, ['super_admin']);
 			const { request } = event;
 			const client = authedClient(event);
 			const form = await request.formData();
 			const id = String(form.get('id') ?? '');
+			const tenant = String(form.get('tenant_id') ?? '');
 			try {
 				await deleteUser(id, client);
-				return { ok: true };
+				return { ok: true, keysLeft: await keysLeft(event, id, tenant, me?.tenant_id) };
 			} catch (err) {
 				return tagged('delete', actionFailure(err, 'Could not delete the user. Try again.'));
 			}
@@ -312,7 +338,7 @@ export const actions: Actions = {
 	),
 
 	setPassword: async (event) => {
-		await requireRole(event, ['super_admin']);
+		const me = await requireRole(event, ['super_admin']);
 		const { request } = event;
 		const client = authedClient(event);
 		const form = await request.formData();
@@ -334,7 +360,7 @@ export const actions: Actions = {
 		const removePasskeys = checked(form, 'remove_passkeys');
 		try {
 			const saved = await setUserPassword(id, password, client, removePasskeys, confirmed.body);
-			return { ok: true, passkeysRemoved: saved?.passkeys_removed ?? 0 };
+			return { ok: true, passkeysRemoved: saved?.passkeys_removed ?? 0, keysLeft: await keysLeft(event, id, saved?.tenant_id, me?.tenant_id) };
 		} catch (err) {
 			const stepRefused = confirmationRefused(err, confirmed.step, 'setPassword');
 			if (stepRefused) return stepRefused;

@@ -106,6 +106,17 @@ describe('SAML writes', () => {
 		expect(calls).toEqual([]);
 	});
 
+	it.each(['create', 'update'] as const)('asks for the confirmation on %s when the engine does, and then sends it', async (name) => {
+		const asked = json({ error: 'mfa_code is required: this account has MFA enrolled.', code: 'forbidden' }, 403);
+		const first = write({ id: 'p1', ...PROVIDER }, asked);
+		expect(await actions[name](first.event)).toMatchObject({ status: 403, data: { action: name, step: 'mfa_code' } });
+		expect(first.calls[0].body).not.toHaveProperty('mfa_code');
+
+		const second = write({ id: 'p1', ...PROVIDER, step: 'password', current_password: 'mine' });
+		expect(await actions[name](second.event)).toEqual({ saved: 'Okta' });
+		expect(second.calls[0].body).toMatchObject({ current_password: 'mine', name: 'Okta' });
+	});
+
 	it('creates a provider and keeps only the attribute lines that name a pair', async () => {
 		const { event, calls } = write(PROVIDER);
 		expect(await actions.create(event)).toEqual({ saved: 'Okta' });
@@ -182,11 +193,11 @@ describe('SAML writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the provider. Try again.'],
-		['update', 'Could not save the provider. Try again.'],
-		['delete', 'Could not delete the provider. Try again.'],
-		['prepare', 'Could not prepare a new certificate. Try again.'],
-		['rollover', 'Could not promote the certificate. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['update', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
+		['prepare', 'Check whether your change was saved, then try again.'],
+		['rollover', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write({ ...PROVIDER, id: 'p1' }, OUTAGE);
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

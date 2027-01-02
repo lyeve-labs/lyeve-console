@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const forms = vi.hoisted(() => ({ submits: new Map<HTMLFormElement, (input: unknown) => unknown>() }));
@@ -75,6 +75,25 @@ describe('release page', () => {
 	it('renders a refused write as the refusal notice', () => {
 		const { getAllByTestId } = setup({}, { error: 'x', refused: { kind: 'feature', feature: 'example-capability', plugin: 'example', upgradeUrl: '' } });
 		expect(getAllByTestId('refusal-notice')[0].textContent).toContain('Not included in your license');
+	});
+
+	it('says a release still publishing is not out yet, and never that it was published', async () => {
+		const { container } = setup({ release: { ...release, status: 'publishing' } }, { published: false });
+		await waitFor(() => expect(container.textContent).toContain('This release is still being published'));
+		expect(container.textContent).not.toContain('Release published.');
+		expect(container.textContent).not.toContain('This release will not be published.');
+	});
+
+	it('states it in the schedule of a release opened while it publishes', () => {
+		const { container } = setup({ release: { ...release, status: 'publishing' } });
+		expect(container.textContent).toContain('Publishing now. Some entries may not be live yet.');
+		expect(container.textContent).not.toContain('This release will not be published.');
+	});
+
+	it('confirms a release that went out', async () => {
+		const { container } = setup({ release: { ...release, status: 'published', published_at: '2026-10-01T00:00:00Z' } }, { published: true });
+		await waitFor(() => expect(container.textContent).toContain('Release published.'));
+		expect(container.textContent).not.toContain('still being published');
 	});
 
 	it('offers no edits once the release went out', () => {

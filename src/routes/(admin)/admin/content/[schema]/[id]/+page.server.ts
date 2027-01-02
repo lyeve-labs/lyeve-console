@@ -2,21 +2,22 @@ import type { PageServerLoad, Actions, RequestEvent } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { ApiError, type Schema, type SchemaField, type HttpClient } from '@lyeve-labs/client';
 import { getSchema } from '@lyeve-labs/client-rest';
-import { authedClient, exactParse, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
-import { actionError, actionFailure } from '#lib/server/action-error.ts';
+import { authedClient, etagOf, exactParse, onlyAt, requireUser, stripProtectedFields, withExactIntegers } from '#lib/server/authz.ts';
+import { ENTRY_CHANGED, ENTRY_MOVED, actionError, actionFailure, readOnlyFailure, unconfirmedBy } from '#lib/server/action-error.ts';
 import { readError } from '#lib/server/read-error.ts';
 import { readRelationChoices } from '#lib/server/relation-choices.ts';
 import { readEntryLinks, readInverseEntries, setEntryRelations } from '#lib/server/content-relations.ts';
 import { isInverse } from '#lib/relations.ts';
 import { fieldRefusalOf } from '#lib/server/content-validation.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
-import { runs } from '#lib/plugins.ts';
+import { notRunning, runs } from '#lib/plugins.ts';
 import { listMediaChoices, type MediaChoice } from '#lib/api/media.ts';
 import { createComment, setThreadResolved } from '#lib/api/content-comments.ts';
 import { addReleaseItem } from '#lib/api/content-releases.ts';
-import { createTranslation, translationInput, updateTranslation, type TranslationStatus } from '#lib/api/localization.ts';
+import { createTranslation, getTranslation, translationInput, updateTranslation, type TranslationInput, type TranslationStatus } from '#lib/api/localization.ts';
 import { createAssignment, isTransitionAction, transitionAssignment } from '#lib/api/review.ts';
-import { listPeople, tenantAccounts } from '#lib/server/people.ts';
+import { listPeople, reviewAccounts, tenantAccounts } from '#lib/server/people.ts';
+import { valuesDigest, type LinkChanges } from '#lib/utils/content-form.ts';
 import { listPath, listQueryFrom } from '#lib/utils/entry-view.ts';
 import { loadComments, loadLocalization, loadReleases, loadReview } from '#lib/server/entry-panels.ts';
 import { forbiddenText } from '#lib/api/gate.ts';
@@ -35,13 +36,36 @@ type StoredEntry = {
 	id: string;
 	created_at: string;
 	updated_at: string;
+	created_by?: string;
 	title?: unknown;
+	slug?: unknown;
 	body?: unknown;
 	meta?: unknown;
 	status?: string;
+	/** The number of the entry's last write, which its ETag quotes. */
+	current_rev?: number;
 	/** Absent for an entry of no tenant. */
 	tenant_id?: string;
 };
+
+/** The author of a copied entry, and of one whose author's personal data was erased. */
+const NO_AUTHOR = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The store's own slug for its copy of an entry the Content API made, when the
+ * entry's `slug` field holds another one, and empty otherwise. That API lets
+ * two entries share a slug and the store does not, so the copy of the second
+ * gets a suffix. An edit of the field here leaves the store's slug as it was,
+ * which sets them apart too. An entry that names an author was made in the
+ * console and is left out: its form sends a suffixed slug of its own whenever
+ * the author leaves the field to the engine.
+ */
+function slugOfCopy(e: StoredEntry, body: Record<string, unknown>, fields: readonly SchemaField[]): string {
+	if (e.created_by !== NO_AUTHOR || !fields.some((f) => f.name === 'slug')) return '';
+	if (typeof e.slug !== 'string' || typeof body.slug !== 'string') return '';
+	const field = body.slug.trim().normalize('NFC');
+	return field && field !== e.slug ? e.slug : '';
+}
 
 /**
  * Fetch the entry from the admin store and normalize it to the editor shape.
@@ -62,7 +86,10 @@ async function getEntry(client: HttpClient, id: string, fields: Promise<SchemaFi
 	);
 	return {
 		id: e.id,
+		// The revision the form is opened on, which a save names so it cannot overwrite a later one.
+		etag: etagOf(e),
 		access: accessOf(e),
+		copySlug: slugOfCopy(e, body, await fields),
 		tenant_id: e.tenant_id ?? '',
 		created_at: e.created_at,
 		updated_at: e.updated_at,
@@ -218,11 +245,11 @@ export const load: PageServerLoad = async (event) => {
 	// by then is an unhandled one. The entry's own failure is reported below.
 	const tenant = entry.then((e) => e.tenant_id).catch(() => '');
 	// One read of the tenant's accounts serves the mention list and the review
-	// picker, which offer no one else.
+	// picker.
 	const own = tenantAccounts(client, people, tenant, runs(plugins, PLUGIN.multitenant));
 
 	const [schemaDef, item, typeAccess, entryLinks, revisionList, localization, review, comments, releases] = await Promise.all([
-		schema.catch((err: unknown): Schema => readError(err, `Content type "${params.schema}" not found`)),
+		schema.catch((err: unknown): Schema => readError(err, 'This content type no longer exists.')),
 		entry.catch(async (err: unknown) => {
 			// The rules refuse the entry's type, so the refusal names the type.
 			if (err instanceof ApiError && err.status === 403) {
@@ -230,7 +257,7 @@ export const load: PageServerLoad = async (event) => {
 				const subject = def?.display_name || params.schema;
 				error(403, forbiddenText(`entries of ${subject}`), { subject });
 			}
-			return readError(err, 'Entry not found');
+			return readError(err, 'This entry no longer exists.');
 		}),
 		// The entry's own report decides what this page shows. The type's is
 		// read beside it for an engine whose entries carry none, and its
@@ -238,9 +265,9 @@ export const load: PageServerLoad = async (event) => {
 		readContentAccess(client, params.schema).catch(() => UNKNOWN_ACCESS),
 		fields.then((f) => readEntryLinks(client, params.id, f)),
 		listRevisions(client, params.id, fields),
-		loadLocalization(client, params.id, runs(plugins, PLUGIN.localization)),
+		loadLocalization(client, params.id, !notRunning(plugins, PLUGIN.localization)),
 		loadReview(client, params.id, runs(plugins, PLUGIN.review), user).then(async (r) =>
-			r ? { ...r, people: await own, named: await people } : null,
+			r ? { ...r, people: await reviewAccounts(people, tenant, own), named: await people } : null,
 		),
 		// A read that throws is a failed read, so each panel stays on the entry
 		// and says so. Only a build without the plugin leaves a panel off.
@@ -310,6 +337,34 @@ function entryAddress(event: RequestEvent): string {
 	return `/admin/content/${event.params.schema}/${event.params.id}${listQueryFrom(event.url)}`;
 }
 
+/** The number an entry's ETag quotes, NaN for any other text. */
+function revisionOf(etag: string | undefined): number {
+	return Number(/^"(\d+)"$/.exec(etag ?? '')?.[1]);
+}
+
+/**
+ * The ETag of the entry when its values have one of the digests in `tried`,
+ * and undefined when it holds anything else. A write whose answer was lost may
+ * have moved the entry on, and only equal values show that the revision is
+ * the reader's own and not somebody else's change. Each write moves it by one
+ * at most, so an entry further from `etag` than the last write of its values
+ * was changed by somebody else, who may have put earlier values back.
+ */
+async function ownRevision({ params }: RequestEvent, client: HttpClient, etag: string, tried: string[]): Promise<string | undefined> {
+	if (tried.length === 0) return undefined;
+	const fields = (await getSchema(params.schema, client)).fields ?? [];
+	const item = await getEntry(client, params.id, Promise.resolve(fields));
+	const moved = revisionOf(item.etag) - revisionOf(etag);
+	const at = tried.lastIndexOf(valuesDigest(fields, item.data));
+	return at >= 0 && moved <= at + 1 ? item.etag : undefined;
+}
+
+/** The failure of a write of the entry, which says when the write may have been stored all the same. */
+function writeFailure(err: unknown, fallback: string) {
+	const failed = actionFailure(err, fallback);
+	return unconfirmedBy(err) ? fail(failed.status, { ...failed.data, unanswered: true }) : failed;
+}
+
 /** Moves the entry to `status`, and returns `failed` when the engine refuses. */
 async function setStatus(event: RequestEvent, status: 'published' | 'draft', failed: string) {
 	await requireUser(event);
@@ -318,7 +373,7 @@ async function setStatus(event: RequestEvent, status: 'published' | 'draft', fai
 	try {
 		await client.put(`/api/admin/content/${encodeURIComponent(params.id)}`, { status });
 	} catch (err) {
-		return actionFailure(err, failed);
+		return writeFailure(err, failed);
 	}
 	redirect(303, entryAddress(event));
 }
@@ -333,22 +388,35 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const raw = form.get('data') as string;
 		const m2mRaw = form.get('m2m_relations') as string | null;
+		let etag = String(form.get('etag') ?? '');
+		const tried = form.getAll('tried').map(String);
 
-		let links: Record<string, string[]> | null = null;
+		let links: Record<string, LinkChanges> | null = null;
+		let saved: StoredEntry | null = null;
 		try {
 			const data = stripProtectedFields(JSON.parse(raw) as Record<string, unknown>);
-			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, string[]>) : null;
+			links = m2mRaw ? (JSON.parse(m2mRaw) as Record<string, LinkChanges>) : null;
 			// title is written twice on purpose. It is a column on the entry, and
 			// the load overlays that column on top of body, so a title only in
 			// body never reads back. It is also a field of the schema, and the
 			// engine validates body against that schema, so a title only in the
 			// column fails the required check and the whole write is refused.
 			const { title } = data;
-			await client.put(`/api/admin/content/${encodeURIComponent(params.id)}`, {
-				...(typeof title === 'string' ? { title } : {}),
-				body: data,
+			const write = () =>
+				client.put<StoredEntry>(
+					`/api/admin/content/${encodeURIComponent(params.id)}`,
+					{ ...(typeof title === 'string' ? { title } : {}), body: data },
+					onlyAt(etag),
+				);
+			saved = await write().catch(async (err: unknown) => {
+				if (!(err instanceof ApiError && err.status === 412)) throw err;
+				const own = await ownRevision(event, client, etag, tried);
+				if (!own) throw err;
+				etag = own;
+				return write();
 			});
 		} catch (err) {
+			if (err instanceof ApiError && err.status === 412) return fail(412, { error: tried.length > 0 ? ENTRY_MOVED : ENTRY_CHANGED });
 			// The fields the form shows are the schema's own, so a refusal names
 			// them against the schema rather than against what the form sent.
 			if (err instanceof ApiError && err.status === 422) {
@@ -357,14 +425,25 @@ export const actions: Actions = {
 				const refused = fieldRefusalOf(err, shown);
 				if (refused) return fail(422, refused);
 			}
-			return actionFailure(err, 'Could not save the entry. Try again.');
+			return writeFailure(err, 'Could not save the entry. Try again.');
 		}
 
 		// The entry is saved by now, so a refused link is reported as such
 		// rather than as a failed save or a finished one.
 		if (links) {
 			const failed = await setEntryRelations(event, params.id, links);
-			if (failed) return fail(400, { error: `Entry saved. ${failed}` });
+			if (failed) {
+				// The write moved the entry on, so a second try names the revision
+				// it made. The answer is read after the write, so a later number
+				// is somebody else's change, and the second try is then refused.
+				const sent = revisionOf(etag);
+				const rev = saved?.current_rev;
+				return fail(400, {
+					error: `Entry saved. ${failed}`,
+					triedLinks: links,
+					...(rev === sent || rev === sent + 1 ? { etag: `"${rev}"` } : {}),
+				});
+			}
 		}
 		redirect(303, `${listPath(params.schema)}${listQueryFrom(event.url)}`);
 	},
@@ -391,6 +470,18 @@ export const actions: Actions = {
 		if (!locale) {
 			return fail(400, { error: 'Choose a locale first.', translationLocale: locale });
 		}
+		// The plugin replaces every stored field with the ones sent, and the
+		// panel posts only the fields it shows. The rest go back as stored, such
+		// as one no longer marked as translated.
+		let stored: Record<string, unknown> = {};
+		if (exists) {
+			try {
+				stored = (await getTranslation(client, params.id, locale)).body;
+			} catch (err) {
+				const failed = readOnlyFailure(err, 'Could not save the translation. Try again.');
+				return fail(failed.status, { ...failed.data, translationLocale: locale });
+			}
+		}
 		try {
 			const values = JSON.parse(String(form.get('data') ?? '{}')) as Record<string, unknown>;
 			const input = {
@@ -400,13 +491,15 @@ export const actions: Actions = {
 					: {}),
 			};
 			if (exists) {
+				const unposted = Object.entries(stored).filter(([name]) => !Object.hasOwn(values, name));
+				input.body = { ...input.body, ...Object.fromEntries(unposted) };
 				await updateTranslation(client, params.id, locale, input);
 			} else {
 				// The localization plugin refuses a new translation with no title,
 				// so a title left empty saves the source title as it is now. The
 				// panel says so beside the empty box.
-				if (!input.title?.trim()) {
-					const source = await client.get<{ title?: string }>(`/api/admin/content/${encodeURIComponent(params.id)}`);
+				if (!input.title) {
+					const source = await client.get<Pick<TranslationInput, 'title'>>(`/api/admin/content/${encodeURIComponent(params.id)}`);
 					if (source?.title) input.title = source.title;
 				}
 				await createTranslation(client, params.id, locale, input);
@@ -527,7 +620,7 @@ export const actions: Actions = {
 				...(parentId ? { parent_id: parentId } : {}),
 			});
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not post the comment. Try again.');
+			const failed = actionFailure(err, 'Could not post the comment. Try again.', 400, 'Check whether your comment was posted, then try again.');
 			return fail(failed.status, { ...failed.data, comments: true });
 		}
 		return { commented: true };
@@ -617,7 +710,7 @@ export const actions: Actions = {
 				`/api/admin/content/${encodeURIComponent(params.id)}/revisions/${num}`,
 			);
 		} catch (err) {
-			const failed = actionFailure(err, 'Could not open the revision. Try again.');
+			const failed = readOnlyFailure(err, 'Could not open the revision. Try again.');
 			return fail(failed.status, { ...failed.data, revision: true });
 		}
 		// Without the schema the revision still opens, with its plain values.

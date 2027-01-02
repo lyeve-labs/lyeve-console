@@ -6,34 +6,42 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import {
 		completenessOf,
+		hidesSource,
 		translatableFields,
 		translationValues,
 		usesMarkedFields,
+		withStoredDocuments,
+		writtenText,
 		type LocalePreferences,
 		type Translation,
 		type TranslationStatus,
 	} from '#lib/api/localization.ts';
+	import type { Gate } from '#lib/api/gate.ts';
+	import PanelGate from './PanelGate.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import FieldCell from './FieldCell.svelte';
 	import { ICON } from '#lib/icon.ts';
 	import { actionWithQuery } from '#lib/back.ts';
 	import { plural } from '#lib/format.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		fields,
 		locales,
 		translations,
-		unavailable = false,
+		gate = null,
 		error = null,
 		errorLocale = '',
 		readOnly = false,
 		listQuery = '',
+		entryId = '',
+		dirty = $bindable(false),
 	}: {
 		fields: SchemaField[];
 		locales: LocalePreferences;
 		translations: Translation[];
-		/** The plugin is entitled and did not answer. */
-		unavailable?: boolean;
+		/** Why the translations were not read, or null when they were. */
+		gate?: Gate | null;
 		/** The last action's refusal, shown under the locale it was about. */
 		error?: string | null;
 		errorLocale?: string;
@@ -41,9 +49,15 @@
 		readOnly?: boolean;
 		/** The query of the list the entry was opened from, which each write carries back to the entry's address. */
 		listQuery?: string;
+		/** The entry the translations belong to. Another entry starts from its own text. */
+		entryId?: string;
+		/** Whether any locale holds typed text that is not saved. */
+		dirty?: boolean;
 	} = $props();
 
-	let textFields = $derived(translatableFields(fields));
+	// A required field may stay empty in a translation: a new one takes the
+	// source title, a saved title stays, and any other field reads the source.
+	let textFields = $derived(translatableFields(fields).map((f) => ({ ...f, required: false })));
 	const markTranslated = tracked(() => {});
 
 	// The source is written in the default locale, so it is never a tab: a
@@ -61,25 +75,72 @@
 	/**
 	 * One field map per locale, seeded from what the plugin holds. Every
 	 * action redirects back to this page, which swaps the props without
-	 * remounting, so the seed is redone whenever a translation changes.
+	 * remounting, so the boxes are filled again whenever a translation changes.
 	 */
 	function seed(): Record<string, Record<string, string>> {
 		return Object.fromEntries(targets.map((l) => [l, translationValues(byLocale.get(l), textFields)]));
 	}
+	/** The boxes of every locale as they are compared, counted and saved. */
+	function written(values: Record<string, Record<string, string>>): Record<string, Record<string, string>> {
+		return Object.fromEntries(Object.entries(values).map(([l, boxes]) => [l, writtenText(boxes, textFields)]));
+	}
 	function version(): string {
-		return translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|') + '#' + targets.join(',');
+		return [
+			entryId,
+			translations.map((t) => `${t.locale}:${t.updated_at}:${t.translation_status}`).join('|'),
+			targets.join(','),
+			textFields.map((f) => f.name).join(','),
+		].join('#');
 	}
 	// The open tab, the field maps and the version they were seeded from.
 	// svelte-ignore state_referenced_locally
 	const draft = $state({ active: firstTab(), values: seed(), version: version() });
-	$effect(() => {
+
+	const texts = $derived(written(draft.values));
+
+	// One write changes one locale at most, and the reload after it brings
+	// every locale back. So a box the reader has not changed since the last
+	// fill takes the stored text, and one they have keeps theirs. Another entry
+	// fills every box. Plain variables, not $state, so the effect does not
+	// depend on what it writes.
+	let filled = seed();
+	// svelte-ignore state_referenced_locally
+	let filledEntry = entryId;
+	// A reload that could not read this entry's translations brings none, so
+	// the boxes wait for one that can.
+	const unread = () => gate !== null && entryId === filledEntry;
+	// A fill that had to wait. The read that works next can bring the version
+	// already shown, which alone would fill nothing.
+	let owed = false;
+	function fill() {
+		owed = unread();
+		if (owed) return;
+		const stored = seed();
+		const current = untrack(() => $state.snapshot(draft.values));
+		const now = written(current);
+		const before = written(filled);
+		const text = (locale: string, name: string) => {
+			const typed = entryId === filledEntry ? current[locale]?.[name] : undefined;
+			return typed === undefined || now[locale][name] === (before[locale]?.[name] ?? '') ? stored[locale][name] : typed;
+		};
+		draft.values = Object.fromEntries(
+			Object.entries(stored).map(([l, boxes]) => [l, Object.fromEntries(Object.keys(boxes).map((name) => [name, text(l, name)]))]),
+		);
+		filled = stored;
+		filledEntry = entryId;
+	}
+	// Before the draw, because a box needs its value when it first shows.
+	$effect.pre(() => {
 		const v = version();
-		if (v === draft.version) return;
+		if (unread() || (v === draft.version && !owed)) return;
 		draft.version = v;
-		draft.values = seed();
+		fill();
 	});
 	$effect(() => {
-		if (!targets.includes(draft.active)) draft.active = firstTab();
+		dirty = !readOnly && JSON.stringify(texts) !== JSON.stringify(written(gate ? filled : seed()));
+	});
+	$effect(() => {
+		if (!gate && !targets.includes(draft.active)) draft.active = firstTab();
 	});
 
 	function current(locale: string): Translation | undefined {
@@ -110,7 +171,7 @@
 	);
 
 	let submitting = $state(false);
-	let serialized = $derived(JSON.stringify(draft.values[draft.active] ?? {}));
+	let serialized = $derived(JSON.stringify(withStoredDocuments(texts[draft.active] ?? {}, current(draft.active))));
 
 	// Whether the schema has been marked, or the panel is still guessing from
 	// the field types. Worth saying, because the two answers can differ and an
@@ -126,7 +187,7 @@
 	 */
 	let progress = $derived(
 		Object.fromEntries(
-			targets.map((l) => [l, completenessOf(draft.values[l] ?? {}, textFields)]),
+			targets.map((l) => [l, completenessOf(texts[l] ?? {}, textFields)]),
 		),
 	);
 	let activeProgress = $derived(progress[draft.active]);
@@ -152,7 +213,7 @@
 			if (!l || seen.has(l)) continue;
 			seen.add(l);
 			if (l === locales.default_locale) break;
-			if ((draft.values[l]?.[field] ?? '').trim() !== '') return l;
+			if ((texts[l]?.[field] ?? '').trim() !== '') return l;
 		}
 		return locales.default_locale;
 	}
@@ -174,10 +235,15 @@
 	{/snippet}
 
 	<div class="flex flex-col gap-4" data-testid="translations-panel">
-		{#if unavailable}
-			<Alert tone="warn" title="Could not load translations">
-				The localization plugin is not running on this engine, so translations are not available.
-			</Alert>
+		{#if gate}
+			<PanelGate
+				{gate}
+				title="Translations"
+				absent="The localization plugin is not running on this engine, so translations are not available."
+			/>
+			{#if dirty}
+				<p class="text-sm text-muted">The text you typed is kept on this page, but it has not been saved.</p>
+			{/if}
 		{:else if targets.length === 0}
 			<p class="text-sm text-muted">
 				No locales to translate into yet. Enable one under
@@ -273,9 +339,17 @@
 						action={actionWithQuery('saveTranslation', listQuery)}
 						use:enhance={() => {
 							submitting = true;
-							return async ({ update }) => {
+							const locale = draft.active;
+							const posted = $state.snapshot(draft.values[locale]);
+							return async ({ result, update }) => {
 								submitting = false;
+								if (result.type !== 'redirect') return update();
+								// Saved text is no longer the reader's own, so the box shows what
+								// was stored for it, such as the title an empty box gets. A save
+								// that changed nothing brings no new version, so it fills here.
+								filled[locale] = posted;
 								await update();
+								fill();
 							};
 						}}
 						class="flex flex-col gap-4"
@@ -286,12 +360,14 @@
 
 						{#each textFields as field (field.name)}
 							<div class="flex flex-col gap-1.5" data-field-name={field.name}>
-								<Label
-									for={field.field_type === 'rich_text' ? undefined : `translation-${draft.active}-${field.name}`}
-									hint={field.field_type}
-								>
-									{field.name}
-								</Label>
+								<div id="translation-{draft.active}-{field.name}-label">
+									<Label
+										for={field.field_type === 'rich_text' ? undefined : `translation-${draft.active}-${field.name}`}
+										hint={field.field_type}
+									>
+										{field.name}
+									</Label>
+								</div>
 								<FieldInput
 									{field}
 									id="translation-{draft.active}-{field.name}"
@@ -302,7 +378,7 @@
 								     nobody can work out from there whether this box
 								     being empty means French or Spanish reaches the
 								     reader. -->
-								{#if (draft.values[draft.active][field.name] ?? '').trim() === ''}
+								{#if (texts[draft.active][field.name] ?? '').trim() === ''}
 									<!-- Once the locale has a translation, the reader gets that
 									     one row, and a field it leaves out reads from the source.
 									     The plugin keeps a saved title when a save sends none, and
@@ -313,6 +389,8 @@
 											A new translation needs a title. If you leave it empty, it copies the current source title, and later changes to the source do not update it.
 										{:else if field.name === 'title'}
 											If you leave it empty, the title saved for {draft.active} stays as it is.
+										{:else if hidesSource(t, field)}
+											This field is saved empty, which replaces the source. Save to use the source instead.
 										{:else if from === locales.default_locale}
 											Readers of {draft.active} see the source while this is empty.
 										{:else}

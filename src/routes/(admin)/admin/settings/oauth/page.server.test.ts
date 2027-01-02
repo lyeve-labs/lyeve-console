@@ -83,6 +83,25 @@ describe('OAuth provider writes', () => {
 		]);
 	});
 
+	const PASSWORD_ASKED = json({ error: 'password is required to confirm this change.', code: 'forbidden' }, 403);
+
+	it.each(['create', 'update'] as const)('sends no confirmation on the first %s and asks for one when the engine does', async (name) => {
+		const { event, calls } = write(PROVIDER, { reply: PASSWORD_ASKED });
+		const out = (await actions[name](event)) as { status: number; data: unknown };
+		expect(calls[0].body).not.toHaveProperty('current_password');
+		expect(calls[0].body).not.toHaveProperty('mfa_code');
+		expect(out).toMatchObject({
+			status: 403,
+			data: { action: name, error: 'Confirm it is you, then save again.', fields: { step_up: 'Enter your current password.' }, step: 'password' },
+		});
+	});
+
+	it.each(['create', 'update'] as const)('sends the confirmation with the %s once it was asked', async (name) => {
+		const { event, calls } = write({ ...PROVIDER, step: 'mfa_code', mfa_code: ' 123456 ' });
+		expect(await actions[name](event)).toEqual({ success: true });
+		expect(calls[0].body).toMatchObject({ mfa_code: '123456', name: 'Google' });
+	});
+
 	it('splits the scopes and roles a reader typed', async () => {
 		const { event, calls } = write({ ...PROVIDER, scopes: 'openid, groups,', default_roles: 'viewer , editor' });
 		await actions.create(event);
@@ -136,9 +155,9 @@ describe('OAuth provider writes', () => {
 	});
 
 	it.each([
-		['create', 'Could not create the provider. Try again.'],
-		['update', 'Could not save the provider. Try again.'],
-		['delete', 'Could not delete the provider. Try again.'],
+		['create', 'Check whether your change was saved, then try again.'],
+		['update', 'Check whether your change was saved, then try again.'],
+		['delete', 'Check whether your change was saved, then try again.'],
 	] as const)('keeps outage detail off the page on %s', async (name, sentence) => {
 		const { event } = write(PROVIDER, { reply: json({ error: 'dial tcp 10.0.0.4:5432' }, 503) });
 		expect(((await actions[name](event)) as Failure).data).toEqual({ action: name, error: sentence });

@@ -17,8 +17,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { tick } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { tracked } from '#lib/forms.svelte.ts';
-	import { refreshAll } from '$app/navigation';
+	import { reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import type { Gate } from '#lib/api/gate.ts';
 	import type { SchemaPreset } from '#lib/api/schema-preset-catalog.ts';
 	import FormErrors from '#lib/components/FormErrors.svelte';
@@ -41,6 +40,7 @@
 	 */
 	let {
 		open = $bindable(false),
+		tenant,
 		presets,
 		presetsGate,
 		canWrite,
@@ -49,6 +49,8 @@
 		deleteFailure,
 	}: {
 		open?: boolean;
+		/** The tenant the page was opened for, sent with each form here. */
+		tenant: string;
 		presets: SchemaPreset[] | undefined;
 		presetsGate: Gate | null | undefined;
 		canWrite: boolean | undefined;
@@ -105,7 +107,7 @@
 				importField = String(data?.importField ?? '');
 				// A 5xx may follow a write that landed. SvelteKit reloads the page
 				// data only on a success, so the list is read again here.
-				if (result.status >= 500) await refreshAll();
+				if (result.status >= 500) await reloadIfServed();
 				return;
 			} else if (result.type === 'success') {
 				formElement.reset();
@@ -144,6 +146,7 @@
 		<p class="text-sm text-muted">A preset creates a set of content types with their fields and relations. After that, each one is an ordinary content type.</p>
 		{#if canWrite}
 			<form {@attach drawerEdits.form} method="POST" action="?/importPreset" enctype="multipart/form-data" use:enhance={presetImport} class="flex flex-col gap-3" data-testid="preset-import">
+				<input type="hidden" name="tenant" value={tenant} />
 				{#if imported}
 					<Alert tone="success" autoDismiss>Content types created.</Alert>
 				{/if}
@@ -172,6 +175,7 @@
 			{#if canSavePresets}
 				<Collapsible label="Save a preset from a URL or a file">
 					<form {@attach drawerEdits.form} method="POST" action="?/savePreset" enctype="multipart/form-data" use:enhance={presetSave} class="flex flex-col gap-4 pt-2">
+						<input type="hidden" name="tenant" value={tenant} />
 						<FormErrors message={presetSaveError || undefined} />
 						<p class="text-sm text-muted">A preset document is JSON or YAML with an id, a name, a description and its content types, each in the same shape as a new content type. Once saved, it appears here next to the built-in presets. Saving the same id again replaces it, so you can save the URL again to refresh it.</p>
 						<Input id="preset-url" name="url" type="url" label="URL" placeholder="https://example.com/presets/blog.json" hint="An http or https address. Private and loopback addresses are refused." />
@@ -208,7 +212,7 @@
 								{/if}
 								{#if canWrite}
 									<Button variant="ghost" size="sm" class="ms-auto" aria-label="Delete the preset {preset.name}" loading={presetDelete.pending && presetDeleteId === preset.id} onclick={() => void deletePreset(preset.id, preset.name)}>
-										<Trash2 size={ICON.sm} class="text-danger" />
+										<Trash2 size={ICON.sm} />
 									</Button>
 								{/if}
 							</div>
@@ -229,6 +233,7 @@
 								action="?/preset"
 								use:enhance={presetSubmit(preset.id)}
 							>
+								<input type="hidden" name="tenant" value={tenant} />
 								<input type="hidden" name="id" value={preset.id} />
 								<Button
 									variant="primary"
@@ -246,6 +251,7 @@
 		{/if}
 	</div>
 	<form method="POST" action="?/deletePreset" use:enhance={presetDelete.enhance} bind:this={presetDeleteForm} class="hidden">
+		<input type="hidden" name="tenant" value={tenant} />
 		<input type="hidden" name="id" value={presetDeleteId} />
 	</form>
 	{#snippet footer()}

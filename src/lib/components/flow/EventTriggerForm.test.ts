@@ -31,6 +31,12 @@ describe('EventTriggerForm', () => {
 		expect(hint?.textContent).toContain('A hook a plugin publishes');
 	});
 
+	it('offers the filter for a content event and keeps the one a flow already has', () => {
+		const { container } = setup({ schema: 'customers', event: 'after_create', filter: "trigger.data.status == 'paid'" });
+		const field = container.querySelector<HTMLTextAreaElement>('#trigger-filter');
+		expect(field?.value).toBe("trigger.data.status == 'paid'");
+	});
+
 	it('switches to a system event and drops what belonged to the content event', async () => {
 		const { onchange } = setup({ kind: 'content', schema: 'customers', event: 'after_create', filter: 'true' });
 		await fireEvent.click(screen.getByRole('radio', { name: 'System' }));

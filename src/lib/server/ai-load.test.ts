@@ -71,8 +71,8 @@ describe('aiActionError', () => {
 		expect(aiActionError(new ApiError(402, 'x'), 'f')).toBe('Your license does not include AI.');
 		expect(aiActionError(new ApiError(404, 'x'), 'f')).toContain('switched off');
 		expect(aiActionError(new ApiError(503, 'no enabled AI provider configured', { error: 'no enabled AI provider configured' }), 'f')).toContain('provider');
-		expect(aiActionError(new ApiError(503, 'failed to list models', { error: 'failed to list models' }), 'f')).toBe('f');
-		expect(aiActionError(new ApiError(503, '<html>Service Unavailable</html>'), 'f')).toBe('f');
+		expect(aiActionError(new ApiError(503, 'failed to list models', { error: 'failed to list models' }), 'f')).toBe('Check whether your change was saved, then try again.');
+		expect(aiActionError(new ApiError(503, '<html>Service Unavailable</html>'), 'f')).toBe('Check whether your change was saved, then try again.');
 		expect(aiActionError(new ApiError(409, 'x'), 'f')).toContain('supports');
 		const coded = new ApiError(400, 'base_url is required for the openai_compatible kind', {
 			error: 'base_url is required for the openai_compatible kind',
@@ -83,9 +83,11 @@ describe('aiActionError', () => {
 		expect(aiActionError(new ApiError(413, 'Request Entity Too Large'), 'f')).toBe('f');
 	});
 
-	it('collapses a 5xx to the fallback so driver text never reaches the page', () => {
-		expect(aiActionError(new ApiError(500, 'pq: boom'), 'Failed to save')).toBe('Failed to save');
-		expect(aiActionError(new TypeError('fetch failed'), 'Failed to save')).toBe('Failed to save');
+	it('answers a 5xx with how to check the change, so driver text never reaches the page', () => {
+		expect(aiActionError(new ApiError(500, 'pq: boom'), 'Failed to save')).toBe('Check whether your change was saved, then try again.');
+		expect(aiActionError(new TypeError('fetch failed'), 'Failed to save')).toBe('Check whether your change was saved, then try again.');
+		// A read passes its own sentence, because it is safe to repeat.
+		expect(aiActionError(new ApiError(500, 'pq: boom'), 'Could not load', 'admin', 'Could not load')).toBe('Could not load');
 	});
 });
 

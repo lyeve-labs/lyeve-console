@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 import RefusalsPage from './+page.svelte';
+import { headingsRepeatingTab, outlineSkips } from '#lib/test-outline.ts';
 
 afterEach(cleanup);
 
@@ -42,8 +43,8 @@ const props = (over: Record<string, unknown> = {}) => ({
 describe('refusal history', () => {
 	it('carries the strip with this tab marked', () => {
 		render(RefusalsPage, { props: props() });
-		expect(screen.getByRole('tab', { name: 'Refusal history' }).getAttribute('aria-selected')).toBe('true');
-		expect(screen.getByRole('tab', { name: 'Limits' })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Refusal history' }).getAttribute('aria-current')).toBe('page');
+		expect(screen.getByRole('link', { name: 'Limits' })).toBeTruthy();
 	});
 
 	it('sums the refusal minutes per entry, named by the range it denied', () => {
@@ -82,5 +83,14 @@ describe('the history window', () => {
 		expect(current?.textContent).toContain('Last week');
 		expect(current?.getAttribute('href')).toBe('?hours=168');
 		expect(group.querySelectorAll('a[href^="?hours="]')).toHaveLength(3);
+	});
+});
+
+// The tab strip names the open view, so no heading under it says it again.
+describe('the open tab', () => {
+	it('is named once, by the tab', () => {
+		const { container } = render(RefusalsPage, { props: props() });
+		expect(headingsRepeatingTab(container)).toEqual([]);
+		expect(outlineSkips(container)).toEqual([]);
 	});
 });

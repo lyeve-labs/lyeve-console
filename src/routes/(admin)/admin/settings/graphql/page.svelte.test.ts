@@ -104,7 +104,7 @@ describe('the schema tab', () => {
 
 	it('marks its own tab and sends the allowlist to the other', () => {
 		const { getByRole, container } = render(GraphqlPage, { props: props() });
-		expect(getByRole('tab', { name: 'Schema' }).getAttribute('aria-selected')).toBe('true');
+		expect(getByRole('link', { name: 'Schema' }).getAttribute('aria-current')).toBe('page');
 		expect(container.textContent?.replace(/\s+/g, ' ')).toContain('the query must be on the Persisted queries tab.');
 		expect(container.textContent).not.toContain('No persisted queries yet');
 	});

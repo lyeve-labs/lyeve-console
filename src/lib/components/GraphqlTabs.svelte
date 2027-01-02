@@ -8,7 +8,6 @@
 	 * link somebody can keep.
 	 */
 	import { Tabs } from '@lyeve-labs/ui-kit';
-	import { goto } from '$app/navigation';
 
 	interface Props {
 		/** Which half is on screen. */
@@ -17,15 +16,10 @@
 
 	let { active }: Props = $props();
 
-	const HREF: Record<string, string> = {
-		schema: '/admin/settings/graphql',
-		persisted: '/admin/settings/graphql/persisted'
-	};
-
 	const items = [
-		{ id: 'schema', label: 'Schema' },
-		{ id: 'persisted', label: 'Persisted queries' }
+		{ id: 'schema', label: 'Schema', href: '/admin/settings/graphql' },
+		{ id: 'persisted', label: 'Persisted queries', href: '/admin/settings/graphql/persisted' }
 	];
 </script>
 
-<Tabs {items} {active} onchange={(id) => goto(HREF[id])} />
+<Tabs {items} {active} label="GraphQL" />

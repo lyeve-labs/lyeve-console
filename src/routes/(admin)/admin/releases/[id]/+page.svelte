@@ -42,6 +42,7 @@
 	import { couldNotLoad } from '#lib/outage.ts';
 	import { shortId } from '#lib/utils/entry-identity.ts';
 	import { ICON } from '#lib/icon.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
 
 	const releaseEdits = unsavedEdits();
@@ -79,7 +80,7 @@
 		if ('removed' in form) return 'Entry removed from the release.';
 		if ('scheduled' in form) return 'Release scheduled.';
 		if ('unscheduled' in form) return 'Schedule removed. The release is a draft again.';
-		if ('published' in form) return 'Release published.';
+		if ('published' in form && form.published) return 'Release published.';
 		if ('canceled' in form) return 'Release canceled.';
 		return '';
 	});
@@ -103,7 +104,7 @@
 	let entryId = $state('');
 	let picked = $state<string | null>(null);
 	let itemAction = $state<'publish' | 'unpublish'>('publish');
-	const add = submitter(() => (addOpen = false));
+	const add = submitter(() => (addOpen = false), { reloadOnFailure: true });
 	const ACTIONS: { value: 'publish' | 'unpublish'; label: string }[] = [
 		{ value: 'publish', label: 'Publish it' },
 		{ value: 'unpublish', label: 'Unpublish it' },
@@ -216,6 +217,9 @@
 			{#if success}
 				<Alert tone="success" autoDismiss>{success}</Alert>
 			{/if}
+			{#if release.status === 'publishing' && form && 'published' in form}
+				<Alert tone="brand" announce>This release is still being published. You do not need to publish it again.</Alert>
+			{/if}
 			{#if release.status === 'failed' && release.failure_reason}
 				<Alert tone="danger" title="The release did not publish">{release.failure_reason}</Alert>
 			{/if}
@@ -241,6 +245,8 @@
 							Schedule
 						</Button>
 					</form>
+				{:else if release.status === 'publishing'}
+					<p class="text-sm text-muted">Publishing now. Some entries may not be live yet. Reload the page in a few minutes to check.</p>
 				{:else}
 					<p class="text-sm text-muted">
 						{release.published_at ? `Published ${formatDateTime(release.published_at)}.` : 'This release will not be published.'}
@@ -293,14 +299,16 @@
 						{#snippet iconSnippet()}<FileText size={ICON.lg} />{/snippet}
 					</EmptyState>
 				{:else}
-					<Table label="Entries in the release">
+					<Table actions={canEdit} label="Entries in the release" class={RAISE_PINNED_CELL}>
 						<thead>
 							<tr>
 								<th scope="col">Entry</th>
 								<th scope="col">Content type</th>
 								<th scope="col">Does</th>
 								<th scope="col">Outcome</th>
-								<th scope="col"><span class="sr-only">Actions</span></th>
+								{#if canEdit}
+									<th scope="col"><span class="sr-only">Actions</span></th>
+								{/if}
 							</tr>
 						</thead>
 						<tbody>
@@ -321,13 +329,13 @@
 									<td class="text-xs text-muted">{label?.schema ?? ''}</td>
 									<td><Badge tone={it.action === 'publish' ? 'success' : 'warn'}>{it.action === 'publish' ? 'Publishes' : 'Unpublishes'}</Badge></td>
 									<td class="text-xs text-muted">{it.outcome ?? ''}</td>
-									<td class="text-right">
-										{#if canEdit}
+									{#if canEdit}
+										<td>
 											<Button variant="ghost" size="sm" onclick={() => askRemove(it.entry_id)} loading={removing.pending && removeEntry === it.entry_id} aria-label="Remove {label?.title || it.entry_id}">
 												<X size={ICON.sm} />
 											</Button>
-										{/if}
-									</td>
+										</td>
+									{/if}
 								</tr>
 							{/each}
 						</tbody>

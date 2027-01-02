@@ -200,15 +200,37 @@ describe('logo upload', () => {
 		const broken = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }), {
 			upload: Response.json({ error: 'pq: boom' }, { status: 503 }),
 		});
-		expect(((await actions.uploadLogo(broken.ev)) as { data: { logoError: string } }).data.logoError).toBe('Could not upload the logo. Try again.');
+		expect(((await actions.uploadLogo(broken.ev)) as { data: { logoError: string } }).data.logoError).toBe('Check whether the logo is in the media library, then try again.');
 		expect(api.saveCustomization).not.toHaveBeenCalled();
 	});
 
+	it('sends the reader to the library when the answer to the upload is lost', async () => {
+		const { ev } = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }));
+		(ev as { fetch: unknown }).fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		});
+		expect(await actions.uploadLogo(ev)).toMatchObject({ data: { logoError: 'Check whether the logo is in the media library, then try again.' } });
+	});
+
 	it('says the file is in the library when it could not be published there', async () => {
-		const { ev } = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }), { publish: new Response('', { status: 503 }) });
+		const { ev } = uploadEvent(new File([PNG], 'logo.png', { type: 'image/png' }), { publish: new Response('', { status: 403 }) });
 		const res = (await actions.uploadLogo(ev)) as { data: { logoError: string } };
 		expect(res.data.logoError).toMatch(/Could not publish the logo. It was uploaded to the media library/);
 		expect(api.saveCustomization).not.toHaveBeenCalled();
+	});
+
+	it('claims nothing about the publish when its answer was lost', async () => {
+		const file = () => new File([PNG], 'logo.png', { type: 'image/png' });
+		const unsure = { data: { logoError: 'Check whether the logo is published in the media library, then try again.' } };
+		expect(await actions.uploadLogo(uploadEvent(file(), { publish: new Response('', { status: 503 }) }).ev)).toMatchObject(unsure);
+		const { ev } = uploadEvent(file());
+		const held = ev as unknown as { fetch: typeof globalThis.fetch };
+		const base = held.fetch;
+		held.fetch = (async (url: string, init?: RequestInit) => {
+			if (init?.method === 'PATCH') throw new TypeError('fetch failed');
+			return base(url, init);
+		}) as typeof globalThis.fetch;
+		expect(await actions.uploadLogo(ev)).toMatchObject(unsure);
 	});
 });
 

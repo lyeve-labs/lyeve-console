@@ -1,21 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const goto = vi.fn();
-vi.mock('$app/navigation', () => ({ goto: (href: string) => goto(href) }));
+import { afterEach, describe, expect, it } from 'vitest';
 
 import ObservabilityTabs from './ObservabilityTabs.svelte';
 
-afterEach(() => {
-	cleanup();
-	goto.mockClear();
-});
+afterEach(cleanup);
 
 describe('ObservabilityTabs', () => {
 	it('names the overview and its two tools', () => {
 		const { getAllByRole } = render(ObservabilityTabs, { props: { active: 'overview' } });
-		expect(getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual([
+		expect(getAllByRole('link').map((t) => t.textContent?.trim())).toEqual([
 			'Overview',
 			'Goroutine engine',
 			'Live log tail',
@@ -24,18 +18,17 @@ describe('ObservabilityTabs', () => {
 
 	it('marks the route that is on screen', () => {
 		const { getByRole } = render(ObservabilityTabs, { props: { active: 'goroutines' } });
-		expect(getByRole('tab', { name: 'Goroutine engine' }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('false');
+		expect(getByRole('navigation', { name: 'Observability' })).toBeTruthy();
+		expect(getByRole('link', { name: 'Goroutine engine' }).getAttribute('aria-current')).toBe('page');
+		expect(getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
 	});
 
 	it.each([
 		['Overview', '/admin/observability'],
 		['Goroutine engine', '/admin/observability/goroutines'],
 		['Live log tail', '/admin/observability/log-tail'],
-	])('navigates to the %s route rather than swapping a panel', async (label, href) => {
+	])('links to the %s route rather than swapping a panel', (label, href) => {
 		const { getByRole } = render(ObservabilityTabs, { props: { active: 'log-tail' } });
-		getByRole('tab', { name: label }).click();
-		await Promise.resolve();
-		expect(goto).toHaveBeenCalledWith(href);
+		expect(getByRole('link', { name: label }).getAttribute('href')).toBe(href);
 	});
 });

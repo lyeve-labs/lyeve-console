@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '@lyeve-labs/client';
-import { authedClient } from '#lib/server/authz.ts';
+import { authedClient, keyClient, requireRole } from '#lib/server/authz.ts';
 import { PLUGIN } from '#lib/plugin-names.ts';
 import { notRunning, runs } from '#lib/plugins.ts';
 import { forbiddenText, gateOf, GATE_OK, isOutage, section, type Gate, type Section } from '#lib/api/gate.ts';
@@ -29,12 +29,17 @@ import {
 	WITHHELD,
 	STATIC_SITES_REFUSED,
 	FORM_KEY_SAID,
+	SERVER_KEY_CREATORS,
+	SERVER_KEY_ROLES,
 	SERVER_KEY_SAID,
 	SERVER_KEY_SCOPES,
 	SITE_NOT_FOUND,
 	bindServerKey,
+	lacksRole,
+	lacksSignIn,
 	listServerKeys,
 	namedServerKeys,
+	pagesRefused,
 	revokePreviousFormKey,
 	serverKeyName,
 	getSettings,
@@ -103,6 +108,8 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null as Section<boolean> | null,
 			sites: null as Section<SiteOption[]> | null,
 			serverKeys: null as Section<ServerKey[]> | null,
+			canCreateServerKey: false,
+			canEditRules: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -126,10 +133,14 @@ export const load: PageServerLoad = async (event) => {
 		listServerKeys(client).then(async (bound) => {
 			if (bound.length === 0) return bound;
 			const live = await namedServerKeys(client, 'active').then(
-				(keys) => new Set(keys.map((k) => k.id)),
+				(keys) => new Map(keys.map((k) => [k.id, k])),
 				() => null,
 			);
-			return live ? bound.filter((k) => live.has(k.key_id)) : bound;
+			if (!live) return bound;
+			return bound.flatMap((b) => {
+				const key = live.get(b.key_id);
+				return key ? [{ ...b, lacksRole: lacksRole(key), lacksSignIn: lacksSignIn(key) }] : [];
+			});
 		}),
 		'Could not load server keys.',
 	);
@@ -152,6 +163,8 @@ export const load: PageServerLoad = async (event) => {
 			formsPreset: null,
 			sites: null,
 			serverKeys: null,
+			canCreateServerKey: false,
+			canEditRules: false,
 			mfaEnrolled: false,
 		};
 	}
@@ -169,6 +182,8 @@ export const load: PageServerLoad = async (event) => {
 		formsPreset: formsPreset ? await formsPreset : null,
 		sites: await sites,
 		serverKeys: await serverKeys,
+		canCreateServerKey: SERVER_KEY_CREATORS.some((r) => user.roles.includes(r)),
+		canEditRules: user.roles.includes('super_admin'),
 		// Which confirmation creating a server key asks for.
 		mfaEnrolled: await mfa,
 	};
@@ -286,7 +301,7 @@ export const actions: Actions = {
 		(form) => !!String(form.get('site') ?? '').trim(),
 	),
 
-	// Creates an API key that reads what a site's server needs, binds it to
+	// Creates an API key with the scopes a site's server needs, binds it to
 	// the site as its server key and shows it once. A key the bind refuses is
 	// deleted, so no unbound key is left behind with the refusal scope. The
 	// key the bind replaced keeps its other read scopes, so a site that reads
@@ -294,6 +309,7 @@ export const actions: Actions = {
 	createServerKey: asked(
 		{ question: 'Create a new server key for this site?', detail: SERVER_KEY_SAID.detail, label: SERVER_KEY_SAID.label },
 		async (event) => {
+			await requireRole(event, SERVER_KEY_CREATORS);
 			const form = await event.request.formData();
 			const site = String(form.get('site') ?? '').trim();
 			if (!site) return fail(400, { serverKeyError: SERVER_KEY_SAID.chooseSite });
@@ -316,7 +332,7 @@ export const actions: Actions = {
 				previous = bound.find((k) => k.site === site)?.key_id;
 				created = await createKey(client, {
 					name: serverKeyName(name),
-					roles: [],
+					roles: [...SERVER_KEY_ROLES],
 					schemas: [],
 					scopes: [...SERVER_KEY_SCOPES],
 					expires_at: null,
@@ -345,7 +361,10 @@ export const actions: Actions = {
 				if (e.status === 405) return fail(405, { serverKeyError: SERVER_KEY_SAID.tooOld });
 				return fail(e.status, { serverKeyError: refusalSentence(e, SERVER_KEY_SAID.failed) });
 			}
-			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous } };
+			// The key reads pages through the editor role's rules, which can be
+			// missing or narrowed, and only the key itself can ask.
+			const refused = await pagesRefused(keyClient(event, created.raw_key), client);
+			return { serverKeyCreated: { site, name: created.name, raw_key: created.raw_key, replaced: !!previous, pagesRefused: refused } };
 		},
 		(form) => !!String(form.get('site') ?? '').trim(),
 	),

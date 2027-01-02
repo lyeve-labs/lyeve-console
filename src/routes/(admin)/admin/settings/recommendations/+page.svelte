@@ -259,9 +259,9 @@
 				</EmptyState>
 			{:else if stats}
 				<div class="grid gap-4 sm:grid-cols-3">
-					<Stat size="sm" mono label="Readers assigned" value={formatCount(stats.total_users)} />
-					<Stat size="sm" mono label="Getting recommendations" value={formatPercent(stats.recommendation_pct / 100)} />
-					<Stat size="sm" mono label="Control arm, random" value={formatPercent(stats.random_pct / 100)} />
+					<Stat size="sm" label="Readers assigned" value={formatCount(stats.total_users)} />
+					<Stat size="sm" label="Getting recommendations" value={formatPercent(stats.recommendation_pct / 100)} />
+					<Stat size="sm" label="Control arm, random" value={formatPercent(stats.random_pct / 100)} />
 				</div>
 				<p class="text-xs text-muted">
 					{stats.recommendation_count} readers see computed recommendations and
@@ -281,7 +281,7 @@
 		<section class="flex flex-col gap-4">
 			<SectionHeading level={2}>Wire it into your application</SectionHeading>
 			<p class="text-sm text-muted">
-				Send the reader's token or an API key with every call. The tenant comes from that token or key.
+				Send the reader's own token with every call. The tenant comes from that token. A call with an API key is not counted for any reader.
 			</p>
 			<div class="flex flex-col gap-2">
 				<div class="flex justify-end"><CopyButton value={INTEGRATION_EXAMPLE} label="Copy the calls" /></div>

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '#lib/enhance.ts';
-	import { refreshAll } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import type { SubmitFunction } from '$app/forms';
 	import {
@@ -28,7 +27,7 @@
 	import GateNotice from '#lib/components/GateNotice.svelte';
 	import NotEnabled from '#lib/components/NotEnabled.svelte';
 	import StepUpField from '#lib/components/admin-tokens/StepUpField.svelte';
-	import { confirmed, tracked } from '#lib/forms.svelte.ts';
+	import { confirmed, reloadIfServed, tracked } from '#lib/forms.svelte.ts';
 	import { expiresIn, normalizeUserCode, rolesLabel } from '#lib/device-login.ts';
 	import { formatDate, formatDateTime, plural, relativeTime } from '#lib/format.ts';
 	import { pageHref, pageNumber } from '#lib/api/list.ts';
@@ -44,6 +43,7 @@
 	} from '#lib/api/connected-editors.ts';
 	import type { ActionData, PageData } from './$types';
 	import { unsavedEdits } from '#lib/unsaved.svelte.ts';
+	import { RAISE_PINNED_CELL } from '#lib/pinned-cell.ts';
 
 	const drawerEdits = unsavedEdits();
 
@@ -100,6 +100,12 @@
 	}
 
 	let open = $state(initiallyOpen());
+	// An open drawer stays when a reload finds the plugin refusing. A page that
+	// was never served draws none.
+	let served = $state(false);
+	$effect.pre(() => {
+		if (data.gate.state === 'ok') served = true;
+	});
 	let held = $state<Held>(nextHeld(null, initialDrawer()));
 	let codeInput = $state(initialDrawer()?.code ?? '');
 	let secret = $state('');
@@ -190,7 +196,7 @@
 				await update({ reset: false });
 				if (kind !== 'lookup' && result.type === 'success') close();
 				// A request someone else decided changed the list behind the drawer.
-				if (result.type === 'failure' && (result.data as Answer | undefined)?.drawer?.decided) await refreshAll();
+				if (result.type === 'failure' && (result.data as Answer | undefined)?.drawer?.decided) await reloadIfServed();
 			} finally {
 				pending = null;
 			}
@@ -212,6 +218,7 @@
 		);
 	}
 
+	const anyApproved = $derived(data.connections.some((c) => c.status === 'approved'));
 	const anyActive = $derived(
 		data.connections.some((c) => c.status === 'approved') || (data.total ?? 0) > data.connections.length,
 	);
@@ -322,7 +329,7 @@
 					{/snippet}
 				</EmptyState>
 			{:else}
-				<Table label="Builder connections">
+				<Table actions={anyApproved} label="Builder connections" class={RAISE_PINNED_CELL}>
 					<thead>
 						<tr>
 							<th scope="col">Approved by</th>
@@ -331,7 +338,9 @@
 							<th scope="col">Last used</th>
 							<th scope="col">Expires</th>
 							<th scope="col">Status</th>
-							<th scope="col"><span class="sr-only">Revoke</span></th>
+							{#if anyApproved}
+								<th scope="col"><span class="sr-only">Revoke</span></th>
+							{/if}
 						</tr>
 					</thead>
 					<tbody>
@@ -355,25 +364,27 @@
 									{formatDate(c.expires_at)}
 								</td>
 								<td data-cell="nowrap"><Badge tone={status.tone} dot>{status.label}</Badge></td>
-								<td data-cell="nowrap">
-									{#if c.status === 'approved'}
-										<div class="flex justify-end">
-											<form method="POST" action="?/revoke" use:enhance={revokeOne(c)}>
-												<input type="hidden" name="id" value={c.id} />
-												<input type="hidden" name="person" value={personOf(c)} />
-												<Button
-													variant="ghost"
-													size="sm"
-													type="submit"
-													disabled={!online}
-													aria-label="Revoke {personOf(c)}'s connection"
-												>
-													Revoke
-												</Button>
-											</form>
-										</div>
-									{/if}
-								</td>
+								{#if anyApproved}
+									<td>
+										{#if c.status === 'approved'}
+											<div class="flex justify-end">
+												<form method="POST" action="?/revoke" use:enhance={revokeOne(c)}>
+													<input type="hidden" name="id" value={c.id} />
+													<input type="hidden" name="person" value={personOf(c)} />
+													<Button
+														variant="ghost"
+														size="sm"
+														type="submit"
+														disabled={!online}
+														aria-label="Revoke {personOf(c)}'s connection"
+													>
+														Revoke
+													</Button>
+												</form>
+											</div>
+										{/if}
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					</tbody>
@@ -392,7 +403,7 @@
 	{/if}
 </PageShell>
 
-{#if data.gate.state === 'ok'}
+{#if data.gate.state === 'ok' || (served && open)}
 <Drawer dirty={drawerEdits.dirty} bind:open title="Approve a connection" onclose={close}>
 	<div class="flex flex-col gap-5">
 		<p class="text-sm text-muted">

@@ -93,7 +93,7 @@ describe('flows list page', () => {
 			last_run: { id: 'r1', status: 'succeeded' as const, started_at: new Date(Date.now() - 120_000).toISOString(), duration_ms: 40 },
 		};
 		const { container, getByText } = setup({ flows: [fixtureFlow, active] });
-		expect(getByText('Beta')).toBeTruthy();
+		expect(container.querySelector('[data-testid="page-badge"]')?.textContent).toContain('Beta');
 		const rows = container.querySelectorAll('tbody tr');
 		expect(rows).toHaveLength(2);
 		expect(rows[0].textContent).toContain('Draft');
@@ -207,6 +207,11 @@ describe('flows list page', () => {
 		cleanup();
 		const admin = setup();
 		expect(admin.container.querySelector('a[href="/admin/flows/datasources"]')).not.toBeNull();
+	});
+
+	it('draws no header actions for a reader who can neither open the admin routes nor create', () => {
+		const { container } = setup({ user: { roles: ['editor'] }, canCreate: false });
+		expect(container.querySelector('[data-testid="page-actions"]')).toBeNull();
 	});
 
 	it('filters by status and search through query parameters', () => {
@@ -346,12 +351,14 @@ describe('flows list page', () => {
 	});
 
 	it('reads the list again when an import meets a 5xx, since the flow may exist', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, redirected: false })));
 		const { container, getByText } = setup();
 		await fireEvent.click(getByText('Import'));
 		const form = container.ownerDocument.querySelector('#flow-import-form') as HTMLFormElement;
 		const submit = forms.submits.get(form) as (input: unknown) => Promise<(a: unknown) => Promise<void>>;
 		const after = await submit({ formData: new FormData(), formElement: form, action: new URL('http://x/?/import'), cancel: vi.fn(), submitter: null, controller: new AbortController() });
 		await after({ result: { type: 'failure', status: 502, data: {} }, update: vi.fn(async () => {}) });
+		vi.unstubAllGlobals();
 		expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 	});
 });
@@ -457,6 +464,13 @@ describe('flows list page role grants', () => {
 		const { getByLabelText, queryByLabelText } = setup({ flows: [{ ...fixtureFlow, actions: ['read', 'update'] }, other] });
 		expect(getByLabelText('Delete Send receipt')).toBeTruthy();
 		expect(queryByLabelText(`Delete ${fixtureFlow.name}`)).toBeNull();
+	});
+
+	it('draws no actions column when no listed flow carries delete', () => {
+		const { container } = setup({ flows: [{ ...fixtureFlow, actions: ['read', 'update'] }] });
+		const headings = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(headings).not.toContain('Actions');
+		expect(headings.at(-1)).toBe('Last run');
 	});
 
 	it('draws everything when the engine carries no grants', () => {
@@ -565,5 +579,16 @@ describe('flows list links', () => {
 		const { container } = setup({ flows: [fixtureFlow] });
 		expect(container.querySelector(`a[href^="/admin/flows/${fixtureFlow.id}"]`)).toBeTruthy();
 		expect(hoverSnaps(container)).toEqual([]);
+	});
+});
+
+describe('an open drawer on a reload that finds the plugin refusing', () => {
+	it('keeps the drawer and the text typed in it', async () => {
+		const { getAllByRole, getByLabelText, container, rerender } = setup();
+		await fireEvent.click(getAllByRole('button', { name: /new flow/i })[0]);
+		await fireEvent.input(getByLabelText(/^Name/), { target: { value: 'typed' } });
+		await rerender({ data: { flows: [], limit: 50, offset: 0, total: null, hasMore: false, status: '', q: '', locked: true, gate: { state: 'ok' }, user: { roles: ['super_admin'] }, entitlements: licensed } } as never);
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		expect((getByLabelText(/^Name/) as HTMLInputElement).value).toBe('typed');
 	});
 });

@@ -4,10 +4,14 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Each form's submit handler, by its action, so a test can play an outcome through it.
-const forms = vi.hoisted(() => ({ submits: new Map<string, (input: unknown) => Promise<unknown>>() }));
+const forms = vi.hoisted(() => ({
+	submits: new Map<string, (input: unknown) => Promise<unknown>>(),
+	byForm: new Map<HTMLFormElement, (input: unknown) => Promise<unknown>>(),
+}));
 vi.mock('$app/forms', () => ({
 	enhance: (el: HTMLFormElement, submit: (input: unknown) => Promise<unknown>) => {
 		forms.submits.set(el.getAttribute('action') ?? '', submit);
+		forms.byForm.set(el, submit);
 		return { destroy() {} };
 	},
 }));
@@ -28,6 +32,7 @@ import Page from './+page.svelte';
 import { refreshAll } from '$app/navigation';
 import { FORM_KEY_SAID, SAID, SERVER_KEY_SAID, STATIC_SITES_REFUSED } from '#lib/api/connected-editors.ts';
 import { FORMS_TYPE_TAKEN, SUBMISSIONS_PUBLIC } from '#lib/api/form-destinations.ts';
+import { pageServed } from '#lib/served.test-support.ts';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -57,23 +62,18 @@ function props(over: Record<string, unknown> = {}, form: unknown = null) {
 			flows: null,
 			formsPreset: null,
 			sites: null,
+			canCreateServerKey: true,
 			...over,
 		} as never,
 		form: form as never,
 	};
 }
 
-/** Lets an outcome alert take its text, which it does two frames after it mounts. */
-async function frames() {
-	await new Promise((r) => setTimeout(r, 50));
-	await tick();
-}
-
 describe('the page', () => {
 	it('carries the strip with Builder settings marked', () => {
 		render(Page, { props: props() });
-		const tab = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === 'Builder settings');
-		expect(tab?.getAttribute('aria-selected')).toBe('true');
+		const tab = [...document.querySelectorAll('a[data-tab]')].find((t) => t.textContent?.trim() === 'Builder settings');
+		expect(tab?.getAttribute('aria-current')).toBe('page');
 	});
 
 	it('shows four skeleton rows while the settings load', () => {
@@ -215,6 +215,46 @@ describe('the settings card', () => {
 	it('says a setting saved, and lets the words clear themselves', async () => {
 		render(Page, { props: props({}, { saved: { field: 'limits', settings: SETTINGS } }) });
 		await vi.waitFor(() => expect(said()).toContain('Settings saved.'));
+	});
+
+	/**
+	 * Posts a form through its handler the way SvelteKit applies a success: it
+	 * resets the form unless told not to, then the page takes the data the load
+	 * reads again and the action's answer.
+	 */
+	async function saveThrough(form: HTMLFormElement, rerender: (p: ReturnType<typeof props>) => Promise<void>, stored: typeof SETTINGS, answer: unknown) {
+		const submit = forms.byForm.get(form);
+		const after = (await submit?.({ cancel: vi.fn(), formData: new FormData(form), formElement: form })) as (opts: unknown) => Promise<void>;
+		const update = async ({ reset = true }: { reset?: boolean } = {}) => {
+			if (reset) HTMLFormElement.prototype.reset.call(form);
+			await Promise.resolve();
+			await rerender(props({ settings: { ok: true, value: { ...stored } } }, answer));
+		};
+		await after({ result: { type: 'success', status: 200, data: answer }, formElement: form, update });
+		await tick();
+	}
+
+	const limitsForm = () => document.querySelector('input[name="field"][value="limits"]')?.closest('form') as HTMLFormElement;
+	const allowedForm = () => document.querySelector('input[name="field"][value="allowed"]')?.closest('form') as HTMLFormElement;
+
+	it('keeps a ticked content type ticked after Save', async () => {
+		const before = { ...SETTINGS, show_schemas: [] };
+		const { rerender } = render(Page, { props: props({ settings: { ok: true, value: before } }) });
+		const box = () => document.querySelector('input[type="checkbox"][value="products"]') as HTMLInputElement;
+		await fireEvent.click(box());
+		expect(box().checked).toBe(true);
+		const stored = { ...SETTINGS, show_schemas: ['products'] };
+		await saveThrough(limitsForm(), rerender, stored, { saved: { field: 'limits', settings: stored } });
+		expect(box().checked).toBe(true);
+	});
+
+	it('keeps the write limit after Save once the builder was turned on in place', async () => {
+		const off = { ...SETTINGS, allowed: false };
+		const { rerender } = render(Page, { props: props({ settings: { ok: true, value: off } }) });
+		const on = { ...SETTINGS, allowed: true };
+		await saveThrough(allowedForm(), rerender, on, { saved: { field: 'allowed', settings: on } });
+		await saveThrough(limitsForm(), rerender, on, { saved: { field: 'limits', settings: on } });
+		expect((document.querySelector('#writes-per-minute') as HTMLInputElement).value).toBe('120');
 	});
 
 	it('lands a refused value on its field', () => {
@@ -373,14 +413,15 @@ describe('where forms can send', () => {
 
 	it('names what was created when the preset is applied', async () => {
 		render(Page, { props: props({ settings: { ok: true, value: FORM_SETTINGS }, formSchemas: FORM_SCHEMAS }, { presetApplied: { created: true, settings: FORM_SETTINGS } }) });
-		await frames();
-		expect(said()).toContain('The Forms and Form submissions content types were created. Forms can send to Form submissions now.');
+		await vi.waitFor(() => expect(said()).toContain('The Forms and Form submissions content types were created. Forms can send to Form submissions now.'));
 	});
 
 	it.each([
-		[{ presetCreated: true, presetError: 'created' }, 1],
-		[{ presetError: 'refused' }, 0],
-	])('reloads the page data only when setup created the types and the save after them failed', async (data, reloads) => {
+		[{ presetCreated: true, presetError: 'created' }, true, 1],
+		[{ presetCreated: true, presetError: 'created' }, false, 0],
+		[{ presetError: 'refused' }, true, 0],
+	])('reloads the page data only when setup created the types, the save after them failed and the page is served', async (data, served, reloads) => {
+		pageServed(served);
 		vi.mocked(refreshAll).mockClear();
 		render(Page, { props: props({ settings: { ok: true, value: NONE_ALLOWED }, formsPreset: PRESET }) });
 		const submit = forms.submits.get('?/formsPreset');
@@ -389,6 +430,7 @@ describe('where forms can send', () => {
 		await after({ result: { type: 'failure', status: 422, data }, update });
 		expect(update).toHaveBeenCalledTimes(1);
 		expect(refreshAll).toHaveBeenCalledTimes(reloads);
+		vi.unstubAllGlobals();
 	});
 
 	it('offers no preset once its submissions type is allowed', () => {
@@ -502,15 +544,13 @@ describe('previous form signing key', () => {
 
 	it('says the key was revoked in an alert that clears itself', async () => {
 		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'revoked' } }) });
-		await frames();
-		expect(card().textContent).toContain(REVOKED);
+		await vi.waitFor(() => expect(card().textContent).toContain(REVOKED));
 	});
 
 	it('says so in a neutral alert when the site had no previous key, and claims no revoke', async () => {
 		const none = 'Agency has no previous form signing key to revoke. A previous key lasts an hour after a production build replaces it.';
 		render(Page, { props: props({ sites: SITES }, { formKeyRevoked: { site: A, status: 'none' } }) });
-		await frames();
-		expect(said()).toContain(none);
+		await vi.waitFor(() => expect(said()).toContain(none));
 		expect(card().textContent).not.toContain(REVOKED);
 	});
 
@@ -557,6 +597,30 @@ describe('server keys', () => {
 		expect(buttons).toEqual([SERVER_KEY_SAID.label]);
 	});
 
+	it('asks for a new key only beside a key that cannot sign members in', () => {
+		const old = { ok: true, value: [{ ...KEYS.value[0], lacksSignIn: true }, { site: B, key_id: 'k8', bound_at: '2026-12-28T09:00:00Z', lacksSignIn: false }] };
+		render(Page, { props: props({ sites: SITES, serverKeys: old }) });
+		const rows = [...card().querySelectorAll('li')];
+		expect(rows[0]?.textContent).toContain('This server key does not support member sign-in. To let members sign in to this site, create a new server key below.');
+		expect(rows[1]?.textContent).not.toContain('member sign-in');
+	});
+
+	it('says a key with no role cannot read pages, and leaves out the sign-in line a new key settles too', () => {
+		const old = { ok: true, value: [{ ...KEYS.value[0], lacksRole: true, lacksSignIn: true }] };
+		render(Page, { props: props({ sites: SITES, serverKeys: old }) });
+		const row = card().querySelector('li');
+		expect(row?.textContent).toContain(SERVER_KEY_SAID.lacksRole);
+		expect(row?.textContent).not.toContain('member sign-in');
+	});
+
+	it('offers no form to a person who cannot create a server key, and says who can', () => {
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canCreateServerKey: false }) });
+		expect(card().querySelector('button[type="submit"]')).toBeNull();
+		expect(card().querySelector('[name="site"]')).toBeNull();
+		expect(card().textContent).toContain(SERVER_KEY_SAID.needsRole);
+		expect(card().querySelectorAll('li')).toHaveLength(2);
+	});
+
 	it('asks first, naming the site and how long its current key keeps working', async () => {
 		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }) });
 		const formData = new FormData();
@@ -565,7 +629,7 @@ describe('server keys', () => {
 		await forms.submits.get('?/createServerKey')!({ formData, cancel, action: new URL('http://admin'), formElement: card(), controller: new AbortController(), submitter: null });
 		expect(kit.confirm).toHaveBeenCalledWith(
 			'Create a new server key for Agency?',
-			'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts.',
+			'The current server key keeps working until you delete it on the API keys page, so you can deploy the new key first. Only the new key can read refused form posts and sign members in.',
 			{ confirmLabel: SERVER_KEY_SAID.label },
 		);
 		expect(cancel).toHaveBeenCalled();
@@ -586,6 +650,21 @@ describe('server keys', () => {
 		expect(card().textContent).toContain('LYEVE_API_KEY');
 		expect(card().textContent).toContain("Set it as LYEVE_API_KEY on the site's server now, because it is not shown again.");
 		expect(card().textContent).not.toContain(SERVER_KEY_SAID.replaced);
+	});
+
+	it('says the key cannot read the pages, and links Permissions for the one role that opens it', () => {
+		const made = { site: A, name: 'Server key: Agency', raw_key: 'lyeve_secret' };
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canEditRules: true }, { serverKeyCreated: { ...made, pagesRefused: true } }) });
+		expect(card().textContent).toContain(SERVER_KEY_SAID.pagesRefused);
+		expect(card().querySelector('a[href="/admin/settings/permissions"]')).toBeTruthy();
+		expect(card().textContent).toContain(SERVER_KEY_SAID.noRules);
+		cleanup();
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS, canEditRules: false }, { serverKeyCreated: { ...made, pagesRefused: true } }) });
+		expect(card().textContent).toContain(`${SERVER_KEY_SAID.pagesRefused} ${SERVER_KEY_SAID.askForRule}`);
+		expect(card().querySelector('a[href="/admin/settings/permissions"]')).toBeNull();
+		cleanup();
+		render(Page, { props: props({ sites: SITES, serverKeys: KEYS }, { serverKeyCreated: { ...made, pagesRefused: false } }) });
+		expect(card().textContent).not.toContain(SERVER_KEY_SAID.pagesRefused);
 	});
 
 	it('reads out that the key was created when it appears', async () => {

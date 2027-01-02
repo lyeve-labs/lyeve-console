@@ -718,11 +718,13 @@ describe('action-button', () => {
     const cards = (b) => `{#each rows as r}<Card>${b}</Card>{/each}`;
     expect(check('action-button', cards('<Button variant="ghost" size="sm">Edit</Button>'))).toHaveLength(2);
     expect(check('action-button', cards('<Button variant="danger" size="sm">Delete</Button>'))).toHaveLength(3);
-    expect(
-      check('action-button', cards('<Button variant="ghost" size="sm" aria-label="Delete r"><Trash2 size={14} /></Button>')),
-    ).toHaveLength(1);
+    // Red on every row at rest made a list read as a page of errors, so a row
+    // delete stays neutral until its confirmation asks.
     expect(
       check('action-button', cards('<Button variant="ghost" size="sm" aria-label="Delete r"><Trash2 size={14} class="text-danger" /></Button>')),
+    ).toHaveLength(1);
+    expect(
+      check('action-button', cards('<Button variant="ghost" size="sm" aria-label="Delete r"><Trash2 size={14} /></Button>')),
     ).toEqual([]);
     // A table row is a row whatever it holds. A Configure link in one is not a CRUD control.
     expect(check('action-button', '<tr><td><Button variant="ghost" size="sm">Configure</Button></td></tr>')).toEqual([]);

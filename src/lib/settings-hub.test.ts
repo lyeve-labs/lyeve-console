@@ -43,6 +43,13 @@ describe('settings hub', () => {
 		expect(groups[0].entries.map((e) => e.href)).toEqual(['/admin/settings/account', '/admin/settings/mfa']);
 	});
 
+	// The page shows backup codes once, at setup, and cannot replace them.
+	it('promises no recovery code management on the two-factor page', () => {
+		const groups = settingsHub(adminNav(['viewer']), { twoFactor: true, trustedDevices: false, connectedEditors: false });
+		const tile = groups[0].entries.find((e) => e.id === 'mfa');
+		expect(tile?.description).toBe('Add a second sign-in step with an authenticator app.');
+	});
+
 	it('lists connected editors only while its plugin runs', () => {
 		const hrefs = (connectedEditors: boolean) =>
 			settingsHub(adminNav(['editor']), { twoFactor: false, trustedDevices: false, connectedEditors })[0].entries.map((e) => e.href);

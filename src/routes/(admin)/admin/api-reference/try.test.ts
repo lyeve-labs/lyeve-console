@@ -70,6 +70,15 @@ describe('trying an endpoint', () => {
 		expect(out.data.tryError).toBe('Could not send the request. Try again.');
 	});
 
+	it('claims nothing about a write whose answer was lost', async () => {
+		const fetch = vi.fn(async () => {
+			throw new TypeError('fetch failed');
+		}) as unknown as typeof globalThis.fetch;
+		const out = (await actions.try(tryEvent({ method: 'DELETE', path: '/api/admin/tenants/t1', acknowledge: 'on' }, fetch))) as Failure;
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(out.data.tryError).toBe('Check whether your change was saved, then try again.');
+	});
+
 	// The runtime's words for a failed connection can name an internal address.
 	it('prints none of the transport error', async () => {
 		const fetch = vi.fn(async () => {

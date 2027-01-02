@@ -65,7 +65,7 @@
 	type Labeling = 'for' | 'self' | 'group';
 
 	function labeling(field: SchemaField): Labeling {
-		// A locked field is a disabled input, select or textarea of the kit.
+		// A locked field is one input, checkbox, textarea or date button of the kit, which a label can name.
 		if (isLocked(field, stored)) return 'for';
 		// Segments are a group of buttons, which the control names itself.
 		if (field.field_type === 'text' && field.options?.length && optionChoices(field, '').segmented) return 'self';
@@ -176,6 +176,7 @@
 						relationItems={relationOf(field)?.items ?? []}
 						relationTotal={relationOf(field)?.total}
 						relationFailed={relationOf(field)?.failed ?? false}
+						relationRefused={relationOf(field)?.refused}
 						linksFailed={linksFailed.includes(field.name)}
 						inverse={inverse?.[field.name]}
 						relationAssistantLabels={relationOf(field)?.assistantLabels}
@@ -203,6 +204,7 @@
 					relationItems={relationOf(field)?.items ?? []}
 					relationTotal={relationOf(field)?.total}
 					relationFailed={relationOf(field)?.failed ?? false}
+					relationRefused={relationOf(field)?.refused}
 					linksFailed={linksFailed.includes(field.name)}
 					inverse={inverse?.[field.name]}
 					relationAssistantLabels={relationOf(field)?.assistantLabels}

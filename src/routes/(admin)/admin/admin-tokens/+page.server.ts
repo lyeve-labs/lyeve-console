@@ -154,10 +154,12 @@ function issued(t: AdminTokenIssued, rotated: boolean) {
 	return { issued: { token: t.token, name: t.name, expires_at: t.expires_at, rotated } };
 }
 
-function refused(err: unknown, step: 'password' | 'mfa_code', action: string) {
-	const status = err instanceof ApiError ? err.status : 500;
-	const refusal = describeRefusal(status, err instanceof ApiError ? err.message : '', step);
-	return fail(status === 429 ? 429 : 400, { action, ...refusal });
+function refused(err: unknown, step: 'password' | 'mfa_code', action: 'create' | 'rotate') {
+	if (!(err instanceof ApiError) || err.status >= 500) {
+		// The token can exist although its answer was lost.
+		return fail(400, { action, error: `Check whether the token was ${action}d, then try again.`, fields: {} });
+	}
+	return fail(err.status === 429 ? 429 : 400, { action, ...describeRefusal(err.status, err.message, step) });
 }
 
 export const actions: Actions = {
